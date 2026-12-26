@@ -1,0 +1,143 @@
+// Finding models, datasets, Spaces, papers and collections: search, filters, sorting and pages.
+import { nothing, TemplateResult } from 'lit';
+import { html, say } from '../words';
+import { btn, chip, icon, iconBtn, progress, select, textField, toggle } from '../c';
+import { errorView, load, redraw } from '../load';
+import { newSearch, searchBox, filterBy } from '../regex/search-box';
+import { avatar, empty, pageHeader, when } from '../views/parts';
+import { exportData } from '../exports';
+import { tp } from '../i18n';
+import { Answer, ask, get, hub, more, WHY_NO_HUB } from './api';
+import { at, bytes, count, repoHref, stat, tagText, TYPE_ICON } from './format';
+import { me } from './state';
+import { openAction } from './form';
+
+type Kind = 'models' | 'datasets' | 'spaces' | 'papers' | 'collections';
+const KINDS: [Kind, [string, string], string][] = [['models', ['Models', '模型'], 'deployed_code'], ['datasets', ['Datasets', '數據集'], 'database'], ['spaces', ['Spaces', 'Spaces'], 'widgets'], ['papers', ['Papers', '論文'], 'article'], ['collections', ['Collections', '收藏'], 'collections_bookmark']];
+const SORTS: Record<string, [string, string, string][]> = {
+  models: [['trendingScore', 'Trending', '熱門'], ['downloads', 'Most downloaded', '最多人下載'], ['likes', 'Most liked', '最多心心'], ['lastModified', 'Recently updated', '最近更新'], ['createdAt', 'Newest', '最新']],
+  papers: [['publishedAt', 'Newest', '最新'], ['trending', 'Trending', '熱門']],
+  collections: [['trending', 'Trending', '熱門'], ['upvotes', 'Most upvoted', '最多人撐'], ['lastModified', 'Recently updated', '最近更新']],
+};
+SORTS.datasets = SORTS.models;
+SORTS.spaces = SORTS.models.filter(([k]) => k !== 'downloads');
+
+interface Query { search: string; author: string; sort: string; task: string; filters: string[]; gated: string; provider: string; warm: boolean; size: [string, string]; meaning: boolean; date: string }
+const fresh = (kind: Kind): Query => ({ search: '', author: '', sort: SORTS[kind][0][0], task: '', filters: [], gated: '', provider: '', warm: false, size: ['', ''], meaning: false, date: '' });
+const queries = new Map<Kind, Query>();
+const query = (k: Kind): Query => { if (!queries.has(k)) queries.set(k, fresh(k)); return queries.get(k)!; };
+interface Found { key: string; busy: boolean; items: any[]; next?: string; total?: number; error?: Error }
+const results = new Map<Kind, Found>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+let showFilters = true;
+const tagSearch = newSearch();
+let tagKind = '';
+
+function values(kind: Kind, q: Query): [string, Record<string, unknown>] {
+  if (kind === 'papers') return q.search ? ['papers.search', { q: q.search, limit: 60 }] : ['papers.daily', { sort: q.sort, date: q.date, limit: 50 }];
+  if (kind === 'collections') return ['collections.list', { q: q.search, owner: q.author ? [q.author] : undefined, sort: q.sort, limit: 40 }];
+  if (kind === 'spaces' && q.meaning && q.search) return ['spaces.semantic', { q: q.search, filter: q.filters }];
+  return [`${kind}.list`, {
+    search: q.search, author: q.author, sort: q.sort, limit: 36, filter: q.filters.length ? q.filters : undefined, full: true,
+    ...(kind !== 'spaces' && q.gated ? { gated: q.gated === 'yes' } : {}),
+    ...(kind === 'models' ? { pipeline_tag: q.task, inference: q.warm ? 'warm' : undefined, inference_provider: q.provider ? [q.provider] : undefined, num_parameters: q.size[0] || q.size[1] ? [q.size[0] && `min:${q.size[0]}`, q.size[1] && `max:${q.size[1]}`].filter(Boolean).join(',') : undefined } : {}),
+  }];
+}
+
+async function search(kind: Kind): Promise<void> {
+  const [op, v] = values(kind, query(kind));
+  const key = JSON.stringify([op, v]);
+  const before = results.get(kind);
+  results.set(kind, { key, busy: true, items: before?.items ?? [] });
+  redraw();
+  let r: Answer | undefined, error: Error | undefined;
+  try { r = await ask(op, v); } catch (e) { error = e as Error; }
+  if (results.get(kind)?.key !== key) return; // a newer search is on its way
+  results.set(kind, { key, busy: false, items: r ? list(r.data) : [], next: r?.next, total: r?.total, error });
+  redraw();
+}
+const list = (d: any): any[] => (Array.isArray(d) ? d : d?.items ?? d?.collections ?? []);
+async function next(kind: Kind): Promise<void> {
+  const f = results.get(kind)!;
+  f.busy = true; redraw();
+  try { const r = await more(f.next!); f.items = [...f.items, ...list(r.data)]; f.next = r.next; } catch (e) { f.error = e as Error; }
+  f.busy = false; redraw();
+}
+function set(kind: Kind, change: Partial<Query>, slow = false): void {
+  Object.assign(query(kind), change);
+  clearTimeout(timer);
+  timer = setTimeout(() => void search(kind), slow ? 350 : 0);
+  redraw();
+}
+/** Opens the finder with something already chosen, from a tag or a profile. */
+export function openWith(kind: Kind, change: Partial<Query>): void { queries.set(kind, { ...fresh(kind), ...change }); results.delete(kind); location.hash = at('hub', kind); redraw(); }
+
+const paramText = (m: any): string => count(m.safetensors?.total ?? m.gguf?.total);
+export function repoCard(type: string, r: any): TemplateResult {
+  const [owner, name] = String(r.id).includes('/') ? r.id.split('/') : ['', r.id];
+  const tags: string[] = (r.tags ?? []).filter((x: string) => !/^(region:|endpoints_compatible|autotrain_compatible|model-index|arxiv:|doi:|dataset:|text-generation-inference|has_space|library:|modality:|format:)/.test(x));
+  const lead = r.pipeline_tag ?? (type === 'space' ? r.sdk : undefined);
+  return html`<li class="h-card" data-key=${`${type}/${r.id}`}><a href=${repoHref(type, r.id)}>
+    <span class="row"><span class="h-shape type-${type}">${type === 'space' && r.cardData?.emoji ? r.cardData.emoji : icon(TYPE_ICON[type])}</span><span class="f1"><small class="muted">${owner}</small><strong>${type === 'space' && r.cardData?.title ? r.cardData.title : name}</strong></span>
+      ${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${r.gated ? html`<span title=${say('Asks for permission')}>${icon('key')}</span>` : nothing}</span>
+    ${r.description || r.cardData?.short_description || r.ai_short_description ? html`<p>${String(r.description ?? r.cardData?.short_description ?? r.ai_short_description).trim().slice(0, 160)}</p>` : nothing}
+    <span class="labels">${lead ? html`<span class="label-chip lead">${lead}</span>` : nothing}${paramText(r) ? html`<span class="label-chip">${say`${paramText(r)} parameters`}</span>` : nothing}${tags.filter((x) => x !== lead).slice(0, 3).map((x) => html`<span class="label-chip">${tagText(x)}</span>`)}</span>
+    <span class="row h-stats">${stat('favorite', count(r.likes), say('Likes'))}${stat('download', count(r.downloads), say('Downloads'))}${r.runtime?.stage ? html`<span class="badge state-${String(r.runtime.stage).toLowerCase()}">${String(r.runtime.stage).replace(/_/g, ' ').toLowerCase()}</span>` : nothing}<span class="f1"></span><small class="muted">${r.lastModified ? when(r.lastModified) : nothing}</small></span>
+  </a></li>`;
+}
+function paperCard(p: any): TemplateResult {
+  const x = p.paper ?? p;
+  return html`<li class="h-card" data-key=${x.id}><a href=${at('paper', x.id)}><strong>${x.title}</strong><p>${String(x.summary ?? '').slice(0, 220)}</p><span class="row h-stats">${stat('thumb_up', count(x.upvotes), say('Upvotes'))}${stat('chat', count(p.numComments), say('Comments'))}<span class="f1"></span><small class="muted">${x.publishedAt ? when(x.publishedAt) : nothing}</small></span></a></li>`;
+}
+export function collectionCard(c: any): TemplateResult {
+  return html`<li class="h-card" data-key=${c.slug}><a href=${at('collection', c.slug)}><span class="row"><span class="h-shape type-collection">${icon('collections_bookmark')}</span><span class="f1"><small class="muted">${c.owner?.name}</small><strong>${c.title}</strong></span>${c.private ? icon('lock') : nothing}</span>${c.description ? html`<p>${c.description}</p>` : nothing}<span class="row h-stats">${stat('thumb_up', count(c.upvotes), say('Upvotes'))}<span class="muted">${say`${(c.items ?? []).length} items`}</span><span class="f1"></span><small class="muted">${c.lastUpdated ? when(c.lastUpdated) : nothing}</small></span></a></li>`;
+}
+const KIND_NAMES: Record<string, [string, string]> = { pipeline_tag: ['Task', '任務'], library: ['Library', '函式庫'], language: ['Language', '語言'], license: ['License', '授權'], dataset: ['Trained on', '用咩訓練'], region: ['Region', '地區'], other: ['Other', '其他'], task_categories: ['Task', '任務'], size_categories: ['Size', '大小'], modality: ['Kind of data', '數據種類'], format: ['Format', '格式'], task_ids: ['Detailed task', '細分任務'], benchmark: ['Benchmark', '評測'] };
+const PROVIDERS = ['auto', 'cerebras', 'cohere', 'fal-ai', 'featherless-ai', 'fireworks-ai', 'groq', 'hf-inference', 'hyperbolic', 'nebius', 'novita', 'nscale', 'ovhcloud', 'publicai', 'replicate', 'sambanova', 'scaleway', 'together', 'wavespeed', 'zai-org'].slice(1);
+
+function filters(kind: Kind): TemplateResult {
+  const q = query(kind);
+  const tags = kind === 'models' || kind === 'datasets' ? load(`tags:${kind}`, () => get(`${kind}.tags`), (all: Record<string, { id: string; label: string }[]>) => {
+    const groups = Object.keys(all).filter((g) => all[g]?.length);
+    const now = groups.includes(tagKind) ? tagKind : groups.includes('library') ? 'library' : groups[0];
+    const found = filterBy(tagSearch, all[now] ?? [], (x) => `${x.label} ${x.id}`, redraw);
+    const task = kind === 'models' && now === 'pipeline_tag';
+    return html`${select(say('Filter by'), now, groups.map((g): [string, string] => [g, KIND_NAMES[g] ? tp(...KIND_NAMES[g]) : g]), (v) => { tagKind = v; tagSearch.text = ''; redraw(); }, 'hub-tag-kind')}
+      ${searchBox({ label: say('Find a filter'), state: tagSearch, onChange: redraw, id: 'hub-tag-search' })}
+      <div class="row wrap h-tags">${found.items.slice(0, 60).map((x) => { const on = task ? q.task === x.id : q.filters.includes(x.id); return chip(x.label, on, () => set(kind, task ? { task: on ? '' : x.id } : { filters: on ? q.filters.filter((f) => f !== x.id) : [...q.filters, x.id] })); })}</div>${found.items.length > 60 ? html`<p class="muted">${say`${found.items.length - 60} more, search to find them`}</p>` : nothing}`;
+  }) : nothing;
+  return html`<aside class="h-side" aria-label=${say('Filters')}>
+    ${kind !== 'papers' ? textField(say('By person or organization'), q.author, (v) => set(kind, { author: v.trim() }, true), { id: 'hub-author' }) : textField(say('Papers of the day'), q.date, (v) => set(kind, { date: v }, true), { type: 'date', id: 'hub-date' })}
+    ${kind === 'models' ? html`${select(say('Runs at provider'), q.provider, [['', say('Any or none')], ...PROVIDERS.map((p): [string, string] => [p, p])], (v) => set(kind, { provider: v }), 'hub-provider')}
+      <div class="h-two">${textField(say('Smallest size'), q.size[0], (v) => set(kind, { size: [v.trim(), q.size[1]] }, true), { placeholder: '1B', id: 'hub-min' })}${textField(say('Largest size'), q.size[1], (v) => set(kind, { size: [q.size[0], v.trim()] }, true), { placeholder: '13B', id: 'hub-max' })}</div>
+      ${toggle(say('Ready to use now'), q.warm, (v) => set(kind, { warm: v }), say('A provider has it running'), 'hub-warm')}` : nothing}
+    ${kind === 'spaces' ? toggle(say('Search by meaning'), q.meaning, (v) => set(kind, { meaning: v }), say('Finds Spaces by what they do'), 'hub-meaning') : nothing}
+    ${kind === 'models' || kind === 'datasets' ? select(say('Permission'), q.gated, [['', say('All')], ['no', say('Open to everyone')], ['yes', say('Asks for permission')]], (v) => set(kind, { gated: v }), 'hub-gated') : nothing}
+    ${tags}
+  </aside>`;
+}
+
+export function browseView(params: string[]): TemplateResult {
+  const kind = (KINDS.some(([k]) => k === params[0]) ? params[0] : 'models') as Kind;
+  const q = query(kind);
+  const f = results.get(kind);
+  if (!f && hub()) queueMicrotask(() => { if (!results.has(kind)) void search(kind); });
+  const type = kind.slice(0, -1);
+  const active = [...(q.task ? [[q.task, { task: '' }] as const] : []), ...q.filters.map((x) => [tagText(x), { filters: q.filters.filter((y) => y !== x) }] as const), ...(q.author ? [[q.author, { author: '' }] as const] : []), ...(q.provider ? [[q.provider, { provider: '' }] as const] : [])];
+  const title = tp(...KINDS.find(([k]) => k === kind)![1]);
+  return html`${pageHeader(say('Hub'), undefined, html`${kind === 'collections' ? btn(say('Make a collection'), () => openAction('collection.create', { namespace: me()?.name }, { done: () => void search(kind) }), { icon: 'add', kind: 'tonal' }) : kind !== 'papers' ? btn(say('New repository'), () => { location.hash = at('publish', type); }, { icon: 'add', kind: 'tonal' }) : nothing}`)}
+    <nav class="h-tabs" aria-label=${say('Kinds')}>${KINDS.map(([k, name, i]) => html`<a href=${at('hub', k)} class=${k === kind ? 'on' : ''} aria-current=${k === kind ? 'page' : nothing}>${icon(i)}<span>${tp(...name)}</span></a>`)}</nav>
+    <div class="h-find row wrap"><label class="h-search f1">${icon('search')}<input type="search" id="hub-search" aria-label=${say`Search ${title}`} placeholder=${say`Search ${title}`} .value=${q.search} @input=${(e: Event) => set(kind, { search: (e.target as HTMLInputElement).value }, true)}></label>
+      ${select(say('Sort by'), q.sort, SORTS[kind].map(([v, en, yue]): [string, string] => [v, tp(en, yue)]), (v) => set(kind, { sort: v }), 'hub-sort')}
+      ${iconBtn('tune', showFilters ? say('Hide filters') : say('Show filters'), () => { showFilters = !showFilters; redraw(); })}
+      ${iconBtn('download', say('Export this list'), () => exportData(kind, f?.items ?? []), !f?.items.length)}</div>
+    ${active.length ? html`<div class="row wrap h-chips">${active.map(([label, change]) => html`<button class="h-pill" @click=${() => set(kind, change as Partial<Query>)}>${label}<span aria-hidden="true">×</span><span class="sr-only">${say('Remove')}</span></button>`)}${btn(say('Clear all'), () => { queries.set(kind, fresh(kind)); void search(kind); }, { kind: 'text' })}</div>` : nothing}
+    <div class="h-split ${showFilters ? '' : 'wide'}">${showFilters ? filters(kind) : nothing}<div class="h-main" aria-busy=${String(!!f?.busy)}>
+      ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : f?.error ? errorView(f.error, () => void search(kind)) : nothing}
+      ${f?.busy ? progress() : nothing}
+      <p class="muted" role="status">${f && !f.busy && !f.error ? (f.total ? say`${count(f.total)} found` : say`${f.items.length}${f.next ? '+' : ''} shown`) : ''}</p>
+      ${f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'papers' ? paperCard(x) : kind === 'collections' ? collectionCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
+      ${f?.next && !f.busy ? html`<div class="row center">${btn(say('Load more'), () => void next(kind), { kind: 'tonal', icon: 'expand_more' })}</div>` : nothing}
+    </div></div>`;
+}
+export { avatar, bytes };

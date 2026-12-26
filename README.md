@@ -1,1 +1,130 @@
-# material-hugging-face
+<div align="center">
+
+<img src="ui/public/icon.svg" width="96" alt="">
+
+# Material Hugging Face
+
+**A Material Design 3 desktop app for [Hugging Face](https://huggingface.co): models, datasets, Spaces, a real chat window, downloads, jobs and every setting in one place.**
+
+[![CI](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/ci.yml)
+[![Desktop release](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/desktop-release.yml/badge.svg?branch=main)](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/desktop-release.yml)
+
+</div>
+
+> [!NOTE]
+> This project is new. It is an independent client and is not made by Hugging Face.
+
+## Get it
+
+Take the newest release from the [Releases page](https://github.com/Ding-Ding-Projects/material-hugging-face/releases).
+
+- **Installer for Windows:** the file whose name ends in `Setup.exe`.
+- **Portable for Windows:** the file whose name ends in `portable.exe`. It installs nothing.
+- **Linux:** a `.deb`, an `.AppImage` or a portable `.tar.gz`.
+
+Nothing is signed, so Windows may show an unknown publisher.
+
+## What it does
+
+- **Chat:** bubbles, versions of every message, several chats answering at once, a waiting line for the next message, pictures, tools the model may use, and up to four models side by side. Models run at Hugging Face, at your own address, or on this computer.
+- **Hub:** search models, datasets, Spaces, papers and collections. Read cards, files, history and discussions. Look through dataset rows with charts.
+- **Inference:** a form for each task, from pictures and speech to translation.
+- **Local:** downloads that pause, resume and check themselves, the shared cache, and model servers on this computer.
+- **Compute:** jobs, schedules, endpoints, buckets and webhooks, with prices shown first.
+- **Publish:** new repositories, uploads, pull requests and collections.
+- **Every action:** a form for each of the 144 documented actions, and for newer ones read from Hugging Face's own live description.
+- **Configuration:** each setting the Hugging Face tools read, as a control.
+- **Your way:** tabs you can dock, a command palette, English and Hong Kong Cantonese, an appearance editor, sounds, focus aids, and a plain look that saves memory.
+
+Your tokens are encrypted by the operating system and never reach the pages of the app.
+
+## What has been tested
+
+Automatic tests run against a made-up Hub in this repository. A separate check reads public pages of the real one. Actions that need an account, cost money or change something have only run against the made-up Hub so far.
+
+## Build it yourself
+
+```sh
+npm ci
+npm start
+```
+
+On Windows, `build.bat --run` also fetches the right Node first, checks it, and needs no administrator rights. `build-installer.bat --no-publish` makes the installer and the portable app.
+
+## Folders
+
+| Folder | What is in it |
+| --- | --- |
+| `ui/` | The pages (TypeScript, Lit, Material Web components) |
+| `desktop/` | The desktop app. Requests, tokens, downloads and the cache live in `desktop/src/hf/` |
+| `design/` | The design boards, colours and icons |
+| `docs/` | Help articles, which the app also carries |
+| `huggingface/` | Copies of upstream repositories, for reference. The app does not need them to build |
+
+## Questions and answers
+
+<!-- faq:start -->
+<details><summary>How do I start?</summary>
+
+Look around without an account: search for a model on the Hub page and open it. To chat, upload or see private repositories, add your account on the Account page.
+
+</details>
+
+<details><summary>Where do I paste my token, and who can read it?</summary>
+
+Press Add your account. A small separate window asks for the token. The operating system encrypts it, and the pages of the app never see it. If this computer cannot encrypt, the token is kept only until you close the app, and the app says so.
+
+</details>
+
+<details><summary>Does chatting cost money?</summary>
+
+Models at Hugging Face run at inference providers. Your account has some free use each month, and use after that can cost money. A model on this computer costs nothing. The app asks before an action that starts paid hardware.
+
+</details>
+
+<details><summary>Can I chat with no internet?</summary>
+
+Yes, with a model server on this computer such as Ollama, LM Studio or llama.cpp. Choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
+
+</details>
+
+<details><summary>Why is a button grey?</summary>
+
+The reason is written beside the button or shown when you hold the pointer over it. Most often there is no account yet, or the token may not do that. Tokens can be allowed to read only.
+
+</details>
+
+<details><summary>Where are my downloads?</summary>
+
+In the same cache folder the other Hugging Face tools on this computer use, so nothing is downloaded twice. You can choose a normal folder instead when you start a download.
+
+</details>
+
+<details><summary>A download stopped halfway. Is it lost?</summary>
+
+No. Press Resume and it continues from the last piece it has. Large files are checked against the checksum Hugging Face publishes.
+
+</details>
+
+<details><summary>May I do something else while a download or an answer runs?</summary>
+
+Yes. Downloads, answers, uploads and tests of models carry on while you use other pages. In a chat, a message you send during an answer waits in line and goes out next.
+
+</details>
+
+<details><summary>Who can see my chats?</summary>
+
+Chats are kept on this computer. What you write goes to the provider that runs the model you chose, or nowhere when the model is on this computer.
+
+</details>
+
+<details><summary>Is this made by Hugging Face?</summary>
+
+No. It is an independent client that uses the public interfaces of Hugging Face.
+
+</details>
+<!-- faq:end -->
+
+## Licence
+
+[MIT with additional terms](LICENSE). The copies in `huggingface/` keep their own licences.

@@ -1,0 +1,41 @@
+# Questions and answers
+
+## How do I start? {#start}
+Look around without an account: search for a model on the Hub page and open it. To chat, upload or see private repositories, add your account on the Account page.
+[Open the Account page](#/account)
+
+## Where do I paste my token, and who can read it? {#token}
+Press Add your account. A small separate window asks for the token. The operating system encrypts it, and the pages of the app never see it. If this computer cannot encrypt, the token is kept only until you close the app, and the app says so.
+[Open the Account page](#/account)
+
+## Does chatting cost money? {#cost}
+Models at Hugging Face run at inference providers. Your account has some free use each month, and use after that can cost money. A model on this computer costs nothing. The app asks before an action that starts paid hardware.
+[Look at jobs, endpoints and prices](#/compute)
+
+## Can I chat with no internet? {#offline}
+Yes, with a model server on this computer such as Ollama, LM Studio or llama.cpp. Choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
+[Open the chat](#/chat)
+
+## Why is a button grey? {#grey-buttons}
+The reason is written beside the button or shown when you hold the pointer over it. Most often there is no account yet, or the token may not do that. Tokens can be allowed to read only.
+[Open the Account page](#/account)
+
+## Where are my downloads? {#downloads}
+In the same cache folder the other Hugging Face tools on this computer use, so nothing is downloaded twice. You can choose a normal folder instead when you start a download.
+[Open Local](#/local)
+
+## A download stopped halfway. Is it lost? {#resume}
+No. Press Resume and it continues from the last piece it has. Large files are checked against the checksum Hugging Face publishes.
+[Open Local](#/local)
+
+## May I do something else while a download or an answer runs? {#meanwhile}
+Yes. Downloads, answers, uploads and tests of models carry on while you use other pages. In a chat, a message you send during an answer waits in line and goes out next.
+[Open the chat](#/chat)
+
+## Who can see my chats? {#privacy}
+Chats are kept on this computer. What you write goes to the provider that runs the model you chose, or nowhere when the model is on this computer.
+[Open Configuration](#/config)
+
+## Is this made by Hugging Face? {#independent}
+No. It is an independent client that uses the public interfaces of Hugging Face.
+[Open Help](#/help)

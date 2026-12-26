@@ -33,7 +33,7 @@ export const VARIABLES = [
 ];
 
 export const HOSTS = { hub: 'https://huggingface.co', router: 'https://router.huggingface.co', endpoints: 'https://api.endpoints.huggingface.cloud/v2', catalog: 'https://endpoints.huggingface.co/api/v1/catalog', viewer: 'https://datasets-server.huggingface.co' };
-const APP = { parallel: { min: 1, max: 16, default: 4 }, billTo: { max: 200, default: '' }, keepPartial: { default: true } };
+const APP = { parallel: { min: 1, max: 16, default: 4 }, billTo: { max: 200, default: '' } };
 
 const truthy = (s) => /^(1|on|yes|true)$/i.test(String(s ?? ''));
 

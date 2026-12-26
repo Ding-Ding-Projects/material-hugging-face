@@ -1,0 +1,48 @@
+// Accounts: which one is in use, what its token may do, credits and organizations.
+import { nothing, TemplateResult } from 'lit';
+import { html, say } from '../words';
+import { btn, icon, iconBtn, progress } from '../c';
+import { load, redraw } from '../load';
+import { avatar, card, empty, pageHeader, when } from '../views/parts';
+import { confirm, toast } from '../ui';
+import { moment } from '../motion/moment';
+import { Account, get, hub, WHY_NO_HUB } from './api';
+import { at, count, repoHref, TYPE_ICON } from './format';
+import { me, readAccounts, state } from './state';
+import { openWeb } from './paper';
+import { answer } from './form';
+
+let adding = false;
+export async function addAccount(done: () => void = redraw): Promise<void> {
+  const h = hub();
+  if (!h) { toast(WHY_NO_HUB, { tone: 'error' }); return; }
+  adding = true; done();
+  const r = await h.addAccount();
+  adding = false;
+  await readAccounts();
+  if (r.ok) { moment('account', r.name ?? ''); toast(r.kept ? say`Welcome, ${r.name ?? ''}` : say`Welcome, ${r.name ?? ''}. This computer has no safe place for tokens, so you will be asked again after a restart.`); }
+  else if (r.error) toast(r.error, { tone: 'error', timeout: 9000 });
+  done();
+}
+const role: Record<string, string> = { read: 'Can read', write: 'Can read and write', fineGrained: 'Has chosen permissions', admin: 'Can do everything' };
+
+function tile(a: Account): TemplateResult {
+  const forget = async () => { if (await confirm(say`Forget ${a.name}?`, say('The token is removed from this computer. It keeps working elsewhere until you delete it on the website.'), say('Forget'))) { await hub()!.removeAccount(a.id); await readAccounts(); } };
+  return html`<li class="card h-account ${a.active ? 'on' : ''}" data-key=${a.id}><div class="row">${avatar(a.name, a.avatar, 56)}<div class="f1"><strong>${a.fullname}</strong><small class="muted">${a.name}${a.pro ? html` <span class="badge">PRO</span>` : nothing}</small><small class="muted">${say(role[a.role] ?? a.role)}${a.tokenName ? html`, ${a.tokenName}` : nothing}, <code>…${a.last4}</code></small></div>
+    ${a.active ? html`<span class="badge state-running">${say('In use')}</span>` : btn(say('Use this one'), async () => { await hub()!.useAccount(a.id); await readAccounts(); }, { kind: 'tonal' })}${iconBtn('logout', say('Forget this account'), () => void forget())}</div>
+    ${a.broken ? html`<p class="h-error">${say('This token can no longer be read on this computer. Add it again.')}</p>` : !a.kept ? html`<p class="muted">${say('Kept only until the app closes, because this computer offers no safe place for it.')}</p>` : nothing}
+    ${a.role === 'read' ? html`<p class="muted">${say('This token can only read. To upload, comment or run jobs, make one that can write.')}</p>` : nothing}
+    ${a.scopes ? html`<details><summary>${say('What the token may do')}</summary><ul class="h-rows small">${a.scopes.global.map((g) => html`<li>${icon('public')}<span>${g}</span></li>`)}${a.scopes.scoped.map((s) => html`<li>${icon('key')}<span class="f1"><strong>${s.on}</strong><small>${s.may.join(', ')}</small></span></li>`)}</ul></details>` : nothing}
+    ${a.orgs.length ? html`<div class="row wrap">${a.orgs.map((o) => html`<a class="h-pill" href=${at('user', o.name)}>${o.fullname ?? o.name}${o.role ? html` <small>${o.role}</small>` : nothing}</a>`)}</div>` : nothing}</li>`;
+}
+
+export function accountView(): TemplateResult {
+  const a = me();
+  return html`${pageHeader(say('Account'), say('Your tokens stay on this computer, encrypted by it. The pages of this app never see them.'), html`${btn(state.accounts.length ? say('Add another') : say('Add your account'), () => void addAccount(), { icon: 'person_add', important: true, disabled: adding || !hub(), why: hub() ? undefined : WHY_NO_HUB })}`)}
+    ${adding ? html`${progress()}<p role="status">${say('Finish in the small window that opened.')}</p>` : nothing}
+    ${!state.accounts.length ? card(html`<div class="h-hello"><span class="h-shape big">${icon('account_circle')}</span><div class="f1"><h2>${say('Browsing works without an account')}</h2><p>${say('Chat, uploads, jobs and private repositories need one. Make a token on the website, then paste it in the small window.')}</p><div class="row wrap">${openWeb('settings/tokens/new?tokenType=write', say('Make a token on the website'))}</div></div></div>`) : html`<ul class="h-stack">${state.accounts.map(tile)}</ul>`}
+    ${a && hub() ? html`<div class="h-grid wide">
+      ${card(html`<h2>${say('Credits')}</h2>${load('credits', () => get('billing.credits'), (c: any) => html`${c?.balanceUsd !== undefined ? html`<p class="h-big">$${Number(c.balanceUsd).toFixed(2)}</p>` : answer(c, 'text')}<p>${openWeb('settings/billing', say('Billing on the website'))}</p>`)}`)}
+      ${card(html`<h2>${say('Your repositories')}</h2>${load('my-repos', async () => { const [m, d, s] = await Promise.all(['models', 'datasets', 'spaces'].map((k) => get<any[]>(`${k}.list`, { author: a.name, limit: 8, sort: 'lastModified' }))); return [...m.map((x) => ({ ...x, type: 'model' })), ...d.map((x) => ({ ...x, type: 'dataset' })), ...s.map((x) => ({ ...x, type: 'space' }))].sort((x, y) => String(y.lastModified).localeCompare(String(x.lastModified))).slice(0, 10); }, (l) => (l.length ? html`<ul class="h-rows small">${l.map((r) => html`<li>${icon(TYPE_ICON[r.type])}<a class="f1" href=${repoHref(r.type, r.id)}>${r.id}</a>${r.private ? icon('lock') : nothing}<small class="muted">${r.lastModified ? when(r.lastModified) : count(r.likes)}</small></li>`)}</ul>` : empty(say('Nothing yet.'), 'folder', btn(say('Make the first one'), () => { location.hash = '#/publish'; }, { kind: 'tonal' }))))}<p><a href=${at('user', a.name)}>${say('See your profile')}</a></p>`)}
+    </div>` : nothing}`;
+}

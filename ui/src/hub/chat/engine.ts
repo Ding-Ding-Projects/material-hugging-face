@@ -1,0 +1,182 @@
+// Asks the model and keeps the conversation up to date while the answer arrives. Any number of
+// chats can be answering at once, and what is written meanwhile waits in line and goes by itself.
+import { hub } from '../api';
+import { onStream } from '../state';
+import { redraw } from '../../load';
+import { notifications } from '../../notifications';
+import { add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
+import { specs, TOOLS } from './tools';
+
+interface Live { stream?: number; chat: Chat; message: Message; started: number; thinking?: number; rounds: number; stopped?: boolean }
+const live = new Map<string, Live>(); // by the id of the message being written
+const MAX_ROUNDS = 8;
+let looking = ''; // the chat on screen
+export const lookAt = (id: string): void => { looking = id; const c = chats.get(id); if (c?.unread) { c.unread = 0; void chats.save(c); } };
+export const isLive = (c: Chat): boolean => [...live.values()].some((l) => l.chat.id === c.id);
+export const liveMessage = (id: string): boolean => live.has(id);
+export const liveCount = (): number => live.size;
+
+type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+const userContent = (m: { text: string; pictures?: Picture[]; files?: { name: string; text: string }[] }): string | Part[] => {
+  const text = [m.text, ...(m.files ?? []).map((f) => `\n\n[File: ${f.name}]\n${f.text}`)].join('');
+  return m.pictures?.length ? [...m.pictures.map((p): Part => ({ type: 'image_url', image_url: { url: p.url } })), { type: 'text', text }] : text;
+};
+const called = (t: ToolCall) => ({ id: t.id, type: 'function', function: { name: t.name, arguments: t.arguments || '{}' } });
+const answered = (tools: ToolCall[]) => tools.map((t) => ({ role: 'tool', tool_call_id: t.id, content: t.result ?? '' }));
+
+/** The request a chat would send for the messages up to and including `last`. */
+export function requestFor(c: Chat, upTo?: Message): { server?: string; model: string; messages: any[]; params: Params & { tools?: any[] } } {
+  const all = thread(c);
+  const end = upTo ? all.findIndex((m) => m.id === upTo.id) : all.length;
+  const kept = all.slice(0, end < 0 ? all.length : end).filter((m) => !(m.role === 'assistant' && !m.text && !m.tools?.length)).slice(-Math.max(1, c.keep));
+  while (kept.length && kept[0].role !== 'user') kept.shift();
+  const messages: any[] = c.system.trim() ? [{ role: 'system', content: c.system }] : [];
+  for (const m of kept) {
+    if (m.role === 'user') { messages.push({ role: 'user', content: userContent(m) }); continue; }
+    for (const b of m.before ?? []) messages.push({ role: 'assistant', content: b.text, tool_calls: b.tools.map(called) }, ...answered(b.tools));
+    if (m.text) messages.push({ role: 'assistant', content: m.text });
+  }
+  for (const b of upTo?.before ?? []) messages.push({ role: 'assistant', content: b.text, tool_calls: b.tools.map(called) }, ...answered(b.tools));
+  const tools = specs(c.tools, c.custom);
+  const { tool_choice, ...params } = c.params;
+  return { ...(c.server ? { server: c.server } : {}), model: c.server || !c.provider ? c.model : `${c.model}:${c.provider}`, messages, params: { ...params, ...(tools.length ? { tools, ...(tool_choice && tool_choice !== 'auto' ? { tool_choice } : {}) } : {}) } };
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+const soon = () => { timer ??= setTimeout(() => { timer = undefined; redraw(); }, 60); };
+let listening = false;
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  onStream((e) => {
+    const l = [...live.values()].find((x) => x.stream === e.id);
+    if (!l) return;
+    const m = l.message;
+    if (e.type === 'delta') {
+      if (e.thought) { l.thinking ??= Date.now(); m.thought = (m.thought ?? '') + e.thought; }
+      if (e.text) { if (l.thinking && !m.thoughtMs) m.thoughtMs = Date.now() - l.thinking; m.text += e.text; }
+      soon();
+    } else if (e.type === 'end') void finish(l, e);
+  });
+}
+
+async function finish(l: Live, e: any): Promise<void> {
+  const { chat: c, message: m } = l;
+  const r = e.message;
+  if (r) {
+    if (!m.text && r.content) m.text = r.content;
+    m.finish = r.finish; m.provider = r.provider ?? m.provider;
+    if (r.usage) m.tokens = { in: (m.tokens?.in ?? 0) + (r.usage.prompt_tokens ?? 0), out: (m.tokens?.out ?? 0) + (r.usage.completion_tokens ?? 0) };
+  }
+  if (l.thinking && !m.thoughtMs) m.thoughtMs = Date.now() - l.thinking;
+  m.first ??= e.first;
+  m.ms = Date.now() - l.started;
+  if (e.stopped || l.stopped) m.stopped = true; else if (!e.ok) { m.error = e.error; m.needs = e.needs; }
+  const calls: ToolCall[] = (r?.tools ?? []).filter((t: any) => t?.name);
+  if (e.ok && !l.stopped && calls.length) { m.tools = calls.map((t, i) => ({ ...t, id: t.id || `call-${i}-${m.id}` })); await runTools(l); return; }
+  end(l);
+}
+
+/** Runs what the model asked for. Tools that are not ours, or need a yes, wait for the person. */
+async function runTools(l: Live): Promise<void> {
+  const m = l.message;
+  await Promise.all(m.tools!.map(async (t) => {
+    const tool = TOOLS.find((x) => x.id === t.name);
+    if (!tool || !l.chat.auto) { t.state = 'asking'; return; }
+    await runTool(t);
+  }));
+  void chats.save(l.chat);
+  if (m.tools!.some((t) => t.state === 'asking')) { live.delete(m.id); redraw(); if (looking !== l.chat.id || document.hidden) notifications.add({ source: 'action', tone: 'info', title: `${l.chat.title || l.chat.model} waits for you`, href: `#/chat/${l.chat.id}` }); return; }
+  await goOn(l.chat, m, l.rounds + 1, l.started);
+}
+async function runTool(t: ToolCall): Promise<void> {
+  const tool = TOOLS.find((x) => x.id === t.name)!;
+  const from = Date.now();
+  t.state = 'running'; soon();
+  try { const v = await tool.run(JSON.parse(t.arguments || '{}')); t.result = (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 30_000); t.state = 'done'; }
+  catch (e) { t.result = `Error: ${(e as Error).message}`; t.state = 'failed'; }
+  t.ms = Date.now() - from; soon();
+}
+/** Answers one waiting tool call: run it, give a result by hand, or say no. */
+export async function answerTool(c: Chat, m: Message, t: ToolCall, how: 'run' | 'no' | { result: string }): Promise<void> {
+  if (how === 'run') await runTool(t);
+  else if (how === 'no') { t.state = 'declined'; t.result = 'The person declined this call.'; }
+  else { t.state = 'done'; t.result = how.result; }
+  void chats.save(c); redraw();
+  if (!m.tools!.some((x) => x.state === 'asking' || x.state === 'running')) await goOn(c, m, 1, Date.now());
+}
+async function goOn(c: Chat, m: Message, rounds: number, started: number): Promise<void> {
+  m.before = [...(m.before ?? []), { text: m.text, tools: m.tools! }];
+  m.tools = undefined; m.text = ''; m.error = undefined;
+  if (rounds > MAX_ROUNDS) { m.error = `Stopped after ${MAX_ROUNDS} rounds of tools.`; end({ chat: c, message: m, started, rounds }); return; }
+  await start(c, m, rounds, started);
+}
+
+function end(l: Live): void {
+  const { chat: c, message: m } = l;
+  live.delete(m.id);
+  c.at = Date.now();
+  if (looking !== c.id || document.hidden) { c.unread = (c.unread ?? 0) + 1; if (!m.stopped) notifications.add({ source: 'action', tone: m.error ? 'error' : 'info', title: m.error ? `${c.title || c.model} could not answer` : `${c.title || c.model} answered`, detail: m.error, href: `#/chat/${c.id}` }); }
+  void chats.save(c);
+  redraw();
+  if (!m.error && !m.stopped && !c.named && !c.title) void name(c);
+  const next = !m.error && c.waiting.shift();
+  if (next) void send(c, next.text, next.pictures, next.files);
+}
+
+async function start(c: Chat, m: Message, rounds = 0, started = Date.now()): Promise<void> {
+  listen();
+  const l: Live = { chat: c, message: m, started, rounds };
+  live.set(m.id, l);
+  redraw();
+  const r = await hub()!.chat(requestFor(c, m));
+  if (r.ok) { l.stream = r.id; if (l.stopped) void hub()!.stopStream(r.id); }
+  else { m.error = r.error; m.needs = r.needs; m.ms = 0; end(l); }
+}
+
+/** Sends a message, or puts it in line while the model is still busy with the one before. */
+export async function send(c: Chat, text: string, pictures?: Picture[], files?: { name: string; text: string }[]): Promise<void> {
+  if (isLive(c)) { c.waiting.push({ text, pictures, files }); void chats.save(c); redraw(); return; }
+  const hook = await runBridge0(text);
+  const last = thread(c).at(-1);
+  add(c, { parent: last?.id ?? null, role: 'user', text: hook, ...(pictures?.length ? { pictures } : {}), ...(files?.length ? { files } : {}) });
+  if (!c.title) c.title = (text || files?.[0]?.name || pictures?.[0]?.name || '').replace(/\s+/g, ' ').slice(0, 60);
+  c.archived = false;
+  answer(c);
+}
+/** Extensions may tidy a message before it goes; with none switched on it is sent as written. */
+async function runBridge0(text: string): Promise<string> {
+  if (!(globalThis as any).materialHuggingFace?.bridge || !text) return text;
+  try { const r = await (globalThis as any).materialHuggingFace.bridge.run({ op: 'ext-run', hook: 'chat.message', input: { message: text } }); const list = r.ok ? JSON.parse(r.output).results : []; return list.reduce((t: string, x: any) => (typeof x.answer?.message === 'string' && x.answer.message ? x.answer.message : t), text); } catch { return text; }
+}
+export function answer(c: Chat): void {
+  const last = thread(c).at(-1);
+  if (!last) return;
+  const m = add(c, { parent: last.id, role: 'assistant', text: '', model: c.model });
+  chats.put(c);
+  void start(c, m);
+}
+/** Another answer to the same question; the first one stays as a version. */
+export function again(c: Chat, m: Message, model?: string): void {
+  if (isLive(c)) return;
+  const n = add(c, { parent: m.parent, role: 'assistant', text: '', model: model ?? c.model });
+  void start(c, n);
+}
+/** The same place with other words; what followed the old words stays as a version. */
+export function rewrite(c: Chat, m: Message, text: string): void {
+  if (isLive(c)) return;
+  add(c, { parent: m.parent, role: 'user', text, pictures: m.pictures, files: m.files });
+  answer(c);
+}
+export function choose(c: Chat, m: Message, to: Message): void { c.pick[m.parent ?? ROOT] = to.id; void chats.save(c); redraw(); }
+export function stopChat(c: Chat): void { for (const l of live.values()) if (l.chat.id === c.id) { l.stopped = true; if (l.stream) void hub()!.stopStream(l.stream); } }
+
+/** A chat is named after its first words; asking the model for a better name is up to the person. */
+async function name(c: Chat): Promise<void> { c.title ||= thread(c)[0]?.text.slice(0, 60) ?? ''; void chats.save(c); }
+export function askForName(c: Chat): void {
+  const first = thread(c).slice(0, 4).map((m) => `${m.role}: ${m.text.slice(0, 600)}`).join('\n');
+  let text = '', id = -1;
+  const off = onStream((e) => { if (e.id !== id) return; if (e.type === 'delta') text += e.text ?? ''; if (e.type === 'end') { off(); const t = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim().split('\n').pop()!.replace(/^["'*#\s]+|["'*.\s]+$/g, '').slice(0, 80); if (t) { c.title = t; c.named = true; void chats.save(c); redraw(); } } });
+  void hub()!.chat({ ...(c.server ? { server: c.server } : {}), model: c.server ? c.model : `${c.model}:${c.provider}`, messages: [{ role: 'user', content: `Give this conversation a title of at most six words, in its own language. Answer with the title only.\n\n${first}` }], params: { max_tokens: 400 } }).then((r) => { if (r.ok) id = r.id; else off(); });
+}
+

@@ -1,0 +1,56 @@
+// What every page may want to know at any time: who is signed in, the configuration of this
+// computer and the downloads. The main process tells us when something changes.
+import { hub, Account, Config, Download } from './api';
+import { redraw, refresh } from '../load';
+import { notifications } from '../notifications';
+import { moment } from '../motion/moment';
+import { reported } from '../motion/events';
+import { offerNext } from '../momentum';
+
+export const state = {
+  ready: false,
+  canSave: true,
+  accounts: [] as Account[],
+  config: undefined as Config | undefined,
+  downloads: [] as Download[],
+  free: undefined as number | undefined,
+};
+export const me = (): Account | undefined => state.accounts.find((a) => a.active);
+/** The names repositories, jobs and collections can be made under. */
+export const namespaces = (): string[] => { const a = me(); return a ? [a.name, ...a.orgs.map((o) => o.name)] : []; };
+export const running = (): Download[] => state.downloads.filter((d) => d.state === 'running' || d.state === 'waiting');
+export const webBase = (): string => (state.config?.hosts.hub ?? 'https://huggingface.co').replace(/\/+$/, '');
+
+export async function readAccounts(): Promise<void> {
+  const h = hub();
+  if (h) { const r = await h.accounts(); state.accounts = r.accounts; state.canSave = r.canSave; }
+  state.ready = true;
+  redraw();
+}
+export async function readConfig(): Promise<void> { state.config = await hub()?.config(); redraw(); }
+
+const listeners = new Set<(e: any) => void>();
+export const onStream = (fn: (e: any) => void): (() => void) => { listeners.add(fn); return () => listeners.delete(fn); };
+const uploadListeners = new Set<(e: any) => void>();
+export const onUpload = (fn: (e: any) => void): (() => void) => { uploadListeners.add(fn); return () => uploadListeners.delete(fn); };
+
+export function startState(): void {
+  const h = hub();
+  if (!h) { state.ready = true; return; }
+  void readAccounts();
+  void readConfig();
+  void h.downloads().then((d) => { state.downloads = d.list; state.free = d.free; redraw(); });
+  h.on('downloads', (e: { list: Download[] }) => {
+    const before = new Map(state.downloads.map((d) => [d.id, d.state]));
+    state.downloads = e.list;
+    for (const d of e.list) {
+      if (d.state === 'failed' && before.get(d.id) !== 'failed') { notifications.add({ source: 'action', tone: 'error', title: `${d.repo} could not be downloaded`, detail: d.error, href: '#/local/downloads' }); moment('failed', d.repo); }
+    }
+    const l = location.hash;
+    if (l.startsWith('#/local') || l.startsWith('#/home') || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
+  });
+  h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); reported('download', true, true); offerNext({ op: 'download', type: d.type, repo: d.repo }); });
+  h.on('account', () => { void readAccounts().then(() => refresh()); });
+  h.on('stream', (e) => { for (const l of listeners) l(e); });
+  h.on('upload', (e) => { for (const l of uploadListeners) l(e); });
+}

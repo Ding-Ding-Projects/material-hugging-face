@@ -5,6 +5,7 @@
   if (!config) return;
   get('where').textContent = config.host;
   get('warning').hidden = config.canSave;
+  get('kept').hidden = !config.canSave;
   get('found').hidden = !config.found;
   if (config.found) get('found').title = config.found;
   const token = get('token');

@@ -1,0 +1,19 @@
+// Which page of the Hugging Face side belongs to an address.
+import { TemplateResult } from 'lit';
+import { homeView } from './home';
+import { browseView } from './browse';
+import { repoView } from './repo';
+import { collectionView, paperView, userView } from './paper';
+import { chatView } from './chat/view';
+import { playgroundView } from './playground';
+import { computeView } from './compute';
+import { localView } from './local';
+import { publishView } from './publish';
+import { actionsView } from './actions';
+import { configView } from './config';
+import { accountView } from './account';
+
+const VIEWS: Record<string, (params: string[]) => TemplateResult> = {
+  home: homeView, hub: browseView, repo: repoView, paper: paperView, collection: collectionView, user: userView, chat: chatView, inference: playgroundView, compute: computeView, local: localView, publish: publishView, actions: actionsView, config: configView, account: accountView,
+};
+export const hubPage = (name: string, params: string[]): TemplateResult | undefined => VIEWS[name]?.(params);

@@ -1,0 +1,4559 @@
+{
+ "info": {
+  "name": "Hugging Face",
+  "_postman_id": "material-hugging-face-hub",
+  "description": "Every documented action the app knows. Set the variable token to use the ones that need an account.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "Account",
+   "item": [
+    {
+     "name": "Who the token belongs to",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/whoami-v2",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "whoami-v2"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "About a person",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/users/{{username}}/overview",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "users",
+        "{{username}}",
+        "overview"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Followers of a person",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/users/{{username}}/followers",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "users",
+        "{{username}}",
+        "followers"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Who a person follows",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/users/{{username}}/following",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "users",
+        "{{username}}",
+        "following"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "What a person liked",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/users/{{username}}/likes",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "users",
+        "{{username}}",
+        "likes"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "About an organization",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/overview",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "overview"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Members of an organization",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/members",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "members"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Followers of an organization",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/followers",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "followers"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Your repositories and their storage",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/repositories",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "repositories"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Repositories and storage of an organization",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/settings/repositories",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "settings",
+        "repositories"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Your credit balance",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/billing/credits",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "billing",
+        "credits"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Credit balance of an organization",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/billing/credits",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "billing",
+        "credits"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Your ZeroGPU quota",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/zero-gpu/quota",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "zero-gpu",
+        "quota"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Search",
+   "item": [
+    {
+     "name": "Search models",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models"
+       ],
+       "query": [
+        {
+         "key": "search",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "author",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "filter",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "pipeline_tag",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "apps",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "gated",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "inference",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "inference_provider",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "num_parameters",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sort",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "30",
+         "disabled": true
+        },
+        {
+         "key": "expand",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "full",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "cardData",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": "num_parameters takes a range such as min:3B,max:24B."
+     }
+    },
+    {
+     "name": "Search datasets",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/datasets",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "datasets"
+       ],
+       "query": [
+        {
+         "key": "search",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "author",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "filter",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "gated",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sort",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "30",
+         "disabled": true
+        },
+        {
+         "key": "expand",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "full",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Search Spaces",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/spaces",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces"
+       ],
+       "query": [
+        {
+         "key": "search",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "author",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "filter",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "datasets",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "models",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "linked",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sort",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "30",
+         "disabled": true
+        },
+        {
+         "key": "expand",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "full",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Find Spaces by what they do",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/spaces/semantic-search?q=",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "semantic-search"
+       ],
+       "query": [
+        {
+         "key": "q",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "filter",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sdk",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "includeNonRunning",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Space templates",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/spaces/templates",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "templates"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Every model tag",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models-tags-by-type",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models-tags-by-type"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Every dataset tag",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/datasets-tags-by-type",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "datasets-tags-by-type"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Search papers",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/papers/search",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "papers",
+        "search"
+       ],
+       "query": [
+        {
+         "key": "q",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "30",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Daily papers",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/daily_papers",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "daily_papers"
+       ],
+       "query": [
+        {
+         "key": "date",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "week",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "month",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "submitter",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sort",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "p",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "30",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "About a paper",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/papers/{{id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "papers",
+        "{{id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Read a paper as Markdown",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/papers/{{id}}.md",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "papers",
+        "{{id}}.md"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Repositories",
+   "item": [
+    {
+     "name": "About a repository",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}"
+       ],
+       "query": [
+        {
+         "key": "expand",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "blobs",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "securityStatus",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "About one revision",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/revision/main",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "revision",
+        "main"
+       ],
+       "query": [
+        {
+         "key": "expand",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "blobs",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "securityStatus",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create a repository",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/repos/create",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "repos",
+        "create"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"{{name}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "A Space needs an SDK. Paid hardware is charged while it runs."
+     }
+    },
+    {
+     "name": "Delete a repository",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/repos/delete",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "repos",
+        "delete"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"{{name}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Rename or transfer a repository",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/repos/move",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "repos",
+        "move"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"fromRepo\": \"{{fromRepo}}\",\n  \"toRepo\": \"{{toRepo}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change visibility or gating",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/settings",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "settings"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Duplicate a repository",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/duplicate",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "duplicate"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"repository\": \"{{repository}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "Paid hardware is charged while it runs."
+     }
+    },
+    {
+     "name": "Files in a folder",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/tree/main/{{path}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "tree",
+        "main",
+        "{{path}}"
+       ],
+       "query": [
+        {
+         "key": "recursive",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "expand",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Details of named files",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/paths-info/main",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "paths-info",
+        "main"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"paths\": \"{{paths}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Read a text file",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/{{repo_prefix}}{{repo_id}}/raw/main/{{path}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "{{repo_prefix}}{{repo_id}}",
+        "raw",
+        "main",
+        "{{path}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Commit history",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/commits/main",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "commits",
+        "main"
+       ],
+       "query": [
+        {
+         "key": "limit",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "p",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "expand[]",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Branches and tags",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/refs",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "refs"
+       ],
+       "query": [
+        {
+         "key": "include_prs",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create a branch",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/branch/{{branch}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "branch",
+        "{{branch}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a branch",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/branch/{{branch}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "branch",
+        "{{branch}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Create a tag",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/tag/main",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "tag",
+        "main"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"tag\": \"{{tag}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a tag",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/tag/{{tag}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "tag",
+        "{{tag}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Squash the whole history of a branch",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/super-squash/main",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "super-squash",
+        "main"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"message\": \"{{message}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "The old commits cannot be brought back. This deletes something for good."
+     }
+    },
+    {
+     "name": "Who liked it",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/likers",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "likers"
+       ],
+       "query": [
+        {
+         "key": "limit",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Take back your like",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/like",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "like"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Check that you can open it",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/auth-check",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "auth-check"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Check that you can change it",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/auth-check/write",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "auth-check",
+        "write"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Put it in a resource group",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/resource-group",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "resource-group"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Large files kept by the repository",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/lfs-files",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "lfs-files"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete large files for good",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/lfs-files/batch",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "lfs-files",
+        "batch"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"deletions\": {\n    \"sha\": \"{{deletions_sha}}\"\n  }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Tensors in a safetensors file",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/safetensors-metadata/model.safetensors",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "safetensors-metadata",
+        "model.safetensors"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Check the header of a card",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/validate-yaml",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "validate-yaml"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"content\": \"{{content}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Discussions",
+   "item": [
+    {
+     "name": "Discussions and pull requests",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions"
+       ],
+       "query": [
+        {
+         "key": "type",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "author",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "p",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "One discussion with its events",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}"
+       ],
+       "query": [
+        {
+         "key": "diff",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Open a discussion or an empty pull request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"title\": \"{{title}}\",\n  \"description\": \"{{description}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Comment",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}/comment",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}",
+        "comment"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"comment\": \"{{comment}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Edit a comment",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}/comment/{{comment_id}}/edit",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}",
+        "comment",
+        "{{comment_id}}",
+        "edit"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"content\": \"{{content}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Hide a comment",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}/comment/{{comment_id}}/hide",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}",
+        "comment",
+        "{{comment_id}}",
+        "hide"
+       ]
+      },
+      "description": "Hiding a comment cannot be undone. This deletes something for good."
+     }
+    },
+    {
+     "name": "Rename a discussion",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}/title",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}",
+        "title"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"title\": \"{{title}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Close or reopen",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}/status",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}",
+        "status"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"{{status}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Merge a pull request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/discussions/{{number}}/merge",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "discussions",
+        "{{number}}",
+        "merge"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Gated access",
+   "item": [
+    {
+     "name": "Access requests",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/user-access-request/pending",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "user-access-request",
+        "pending"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Answer an access request",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/user-access-request/handle",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "user-access-request",
+        "handle"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"{{status}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Give a person access",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/models/{{repo_id}}/user-access-request/grant",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "models",
+        "{{repo_id}}",
+        "user-access-request",
+        "grant"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"user\": \"{{user}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Collections",
+   "item": [
+    {
+     "name": "Search collections",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/collections",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections"
+       ],
+       "query": [
+        {
+         "key": "owner",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "item",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "q",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sort",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "30",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Open a collection",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/collections/{{slug}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections",
+        "{{slug}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create a collection",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/collections",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"title\": \"{{title}}\",\n  \"namespace\": \"{{namespace}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change a collection",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/collections/{{slug}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections",
+        "{{slug}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a collection",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/collections/{{slug}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections",
+        "{{slug}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Add to a collection",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/collections/{{slug}}/items",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections",
+        "{{slug}}",
+        "items"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"item\": {\n    \"id\": \"{{item_id}}\",\n    \"type\": \"{{item_type}}\"\n  }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change a note or the order",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/collections/{{slug}}/items/{{item_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections",
+        "{{slug}}",
+        "items",
+        "{{item_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Take out of a collection",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/collections/{{slug}}/items/{{item_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "collections",
+        "{{slug}}",
+        "items",
+        "{{item_id}}"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Spaces",
+   "item": [
+    {
+     "name": "Is it running, and on what",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/runtime",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "runtime"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Restart a Space",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/restart",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "restart"
+       ],
+       "query": [
+        {
+         "key": "factory",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Pause a Space",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/pause",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "pause"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change the hardware",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/hardware",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "hardware"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"flavor\": \"{{flavor}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Set when it goes to sleep",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/sleeptime",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "sleeptime"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"seconds\": \"{{seconds}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Variables",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/variables",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "variables"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Add or change a variable",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/variables",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "variables"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"key\": \"{{key}}\",\n  \"value\": \"{{value}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a variable",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/variables",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "variables"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"key\": \"{{key}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Names of the secrets",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/secrets",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "secrets"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Add or change a secret",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/secrets",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "secrets"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"key\": \"{{key}}\",\n  \"value\": \"{{value}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a secret",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/secrets",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "secrets"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"key\": \"{{key}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Set the mounted volumes",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/volumes",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "volumes"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"volumes\": \"{{volumes}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Take every volume off",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/volumes",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "volumes"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Turn dev mode on or off",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/spaces/{{repo_id}}/dev-mode",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "{{repo_id}}",
+        "dev-mode"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"enabled\": \"{{enabled}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Hardware for Spaces and its price",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/spaces/hardware",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "spaces",
+        "hardware"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Jobs",
+   "item": [
+    {
+     "name": "Hardware for jobs and its price",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/jobs/hardware",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "hardware"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Your jobs",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me"
+       ],
+       "query": [
+        {
+         "key": "stage",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "label",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Run a job",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me"
+       ]
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "One job",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me/{{job_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me",
+        "{{job_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Run a job again",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me/{{job_id}}/duplicate",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me",
+        "{{job_id}}",
+        "duplicate"
+       ]
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Stop a job",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me/{{job_id}}/cancel",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me",
+        "{{job_id}}",
+        "cancel"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change the labels of a job",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me/{{job_id}}/labels",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me",
+        "{{job_id}}",
+        "labels"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"labels\": \"{{labels}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change the open ports of a job",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/jobs/me/{{job_id}}/expose",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "jobs",
+        "me",
+        "{{job_id}}",
+        "expose"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Scheduled jobs",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me"
+       ],
+       "query": [
+        {
+         "key": "label",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Schedule a job",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"schedule\": \"{{schedule}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "schedule takes @hourly, @daily, @weekly, @monthly or a cron line such as 0 9 * * 1. This can cost money."
+     }
+    },
+    {
+     "name": "One scheduled job",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a scheduled job",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Pause a scheduled job",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}/suspend",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}",
+        "suspend"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Resume a scheduled job",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}/resume",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}",
+        "resume"
+       ]
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Run a scheduled job now",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}/run",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}",
+        "run"
+       ]
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Change when it runs",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}/schedule",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}",
+        "schedule"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"schedule\": \"{{schedule}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change the labels of a scheduled job",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/scheduled-jobs/me/{{schedule_id}}/labels",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "scheduled-jobs",
+        "me",
+        "{{schedule_id}}",
+        "labels"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"labels\": \"{{labels}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Buckets",
+   "item": [
+    {
+     "name": "Your buckets",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/buckets/me",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "me"
+       ],
+       "query": [
+        {
+         "key": "search",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "About a bucket",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/buckets/{{bucket_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "{{bucket_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create a bucket",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/buckets/{{bucket_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "{{bucket_id}}"
+       ]
+      },
+      "description": "Storage above your plan is charged."
+     }
+    },
+    {
+     "name": "Change a bucket",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/buckets/{{bucket_id}}/settings",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "{{bucket_id}}",
+        "settings"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a bucket",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/buckets/{{bucket_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "{{bucket_id}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Files in a bucket",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/buckets/{{bucket_id}}/tree/{{prefix}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "{{bucket_id}}",
+        "tree",
+        "{{prefix}}"
+       ],
+       "query": [
+        {
+         "key": "recursive",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Details of named files in a bucket",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/buckets/{{bucket_id}}/paths-info",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "buckets",
+        "{{bucket_id}}",
+        "paths-info"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"paths\": \"{{paths}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Webhooks",
+   "item": [
+    {
+     "name": "Your webhooks",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "One webhook",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks/{{webhook_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks",
+        "{{webhook_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create a webhook",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"watched\": \"{{watched}}\",\n  \"domains\": \"repo,discussions\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "watched is a list such as [{\"type\":\"user\",\"name\":\"me\"}]."
+     }
+    },
+    {
+     "name": "Change a webhook",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks/{{webhook_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks",
+        "{{webhook_id}}"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"watched\": \"{{watched}}\",\n  \"domains\": \"repo,discussions\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Turn a webhook on",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks/{{webhook_id}}/enable",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks",
+        "{{webhook_id}}",
+        "enable"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Turn a webhook off",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks/{{webhook_id}}/disable",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks",
+        "{{webhook_id}}",
+        "disable"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a webhook",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/settings/webhooks/{{webhook_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "settings",
+        "webhooks",
+        "{{webhook_id}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Inference Endpoints",
+   "item": [
+    {
+     "name": "Your Inference Endpoints",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "One endpoint",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}/{{name}}",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}",
+        "{{name}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create an endpoint",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"{{name}}\",\n  \"type\": \"authenticated\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Change an endpoint",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}/{{name}}",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}",
+        "{{name}}"
+       ]
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Pause an endpoint",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}/{{name}}/pause",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}",
+        "{{name}}",
+        "pause"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Resume an endpoint",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}/{{name}}/resume",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}",
+        "{{name}}",
+        "resume"
+       ]
+      },
+      "description": "This can cost money."
+     }
+    },
+    {
+     "name": "Scale an endpoint to zero",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}/{{name}}/scale-to-zero",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}",
+        "{{name}}",
+        "scale-to-zero"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete an endpoint",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/endpoint/{{namespace}}/{{name}}",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "endpoint",
+        "{{namespace}}",
+        "{{name}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    },
+    {
+     "name": "Hardware for endpoints and its price",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "https://api.endpoints.huggingface.cloud/v2/compute/{{namespace}}",
+       "host": [
+        "https://api.endpoints.huggingface.cloud/v2"
+       ],
+       "path": [
+        "compute",
+        "{{namespace}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Ready-made endpoints",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://endpoints.huggingface.co/api/v1/catalog/list",
+       "host": [
+        "https://endpoints.huggingface.co/api/v1/catalog"
+       ],
+       "path": [
+        "list"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Resource groups",
+   "item": [
+    {
+     "name": "Resource groups",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/resource-groups",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "resource-groups"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "One resource group",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/resource-groups/{{group_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "resource-groups",
+        "{{group_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Create a resource group",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/resource-groups",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "resource-groups"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"{{name}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Change a resource group",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/resource-groups/{{group_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "resource-groups",
+        "{{group_id}}"
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Delete a resource group",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token}}"
+       }
+      ],
+      "url": {
+       "raw": "{{base}}/api/organizations/{{organization}}/resource-groups/{{group_id}}",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "organizations",
+        "{{organization}}",
+        "resource-groups",
+        "{{group_id}}"
+       ]
+      },
+      "description": "This deletes something for good."
+     }
+    }
+   ]
+  },
+  {
+   "name": "Dataset viewer",
+   "item": [
+    {
+     "name": "What the viewer can show",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/is-valid?dataset=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "is-valid"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Subsets and splits",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/splits?dataset=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "splits"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "First rows",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/first-rows?dataset=&config=&split=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "first-rows"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": false
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Rows",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/rows?dataset=&config=&split=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "rows"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "offset",
+         "value": "0",
+         "disabled": true
+        },
+        {
+         "key": "length",
+         "value": "100",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Search in the rows",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/search?dataset=&config=&split=&query=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "search"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "query",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "offset",
+         "value": "0",
+         "disabled": true
+        },
+        {
+         "key": "length",
+         "value": "100",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Filter the rows",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/filter?dataset=&config=&split=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "filter"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "where",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "orderby",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "offset",
+         "value": "0",
+         "disabled": true
+        },
+        {
+         "key": "length",
+         "value": "100",
+         "disabled": true
+        }
+       ]
+      },
+      "description": "where takes conditions such as \"age\">30 AND \"city\"='Paris'."
+     }
+    },
+    {
+     "name": "Parquet files",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/parquet?dataset=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "parquet"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Rows and bytes",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/size?dataset=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "size"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Columns and their types",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/info?dataset=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "info"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Statistics of each column",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/statistics?dataset=&config=&split=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "statistics"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "config",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "split",
+         "value": "",
+         "disabled": false
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Croissant metadata",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://datasets-server.huggingface.co/croissant-crumbs?dataset=",
+       "host": [
+        "https://datasets-server.huggingface.co"
+       ],
+       "path": [
+        "croissant-crumbs"
+       ],
+       "query": [
+        {
+         "key": "dataset",
+         "value": "",
+         "disabled": false
+        }
+       ]
+      },
+      "description": ""
+     }
+    },
+    {
+     "name": "Leaderboard of a benchmark",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{base}}/api/datasets/{{repo_id}}/leaderboard",
+       "host": [
+        "{{base}}"
+       ],
+       "path": [
+        "api",
+        "datasets",
+        "{{repo_id}}",
+        "leaderboard"
+       ],
+       "query": [
+        {
+         "key": "base_model",
+         "value": "",
+         "disabled": true
+        }
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  },
+  {
+   "name": "Inference Providers",
+   "item": [
+    {
+     "name": "Chat models and who serves them",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "https://router.huggingface.co/v1/models",
+       "host": [
+        "https://router.huggingface.co"
+       ],
+       "path": [
+        "v1",
+        "models"
+       ]
+      },
+      "description": ""
+     }
+    }
+   ]
+  }
+ ],
+ "variable": [
+  {
+   "key": "base",
+   "value": "https://huggingface.co"
+  },
+  {
+   "key": "token",
+   "value": ""
+  }
+ ]
+}

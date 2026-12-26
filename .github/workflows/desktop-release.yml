@@ -1,0 +1,123 @@
+name: Desktop release
+
+# Builds the Windows installer and portable app, and the Linux ones, with the same scripts a person
+# runs, then publishes each set as a release. Runs on every push to main that can change the app.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['huggingface/**', 'design/boards/**', 'design/preview/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            design
+            desktop
+            docs
+            scripts
+            ui
+      - name: Record the start time
+        shell: pwsh
+        run: '"STARTED=$([DateTimeOffset]::UtcNow.ToString(''o''))" >> $env:GITHUB_ENV'
+      # Every release needs its own number, or the installed app never sees a newer one.
+      - name: Number this release
+        shell: pwsh
+        run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version --allow-same-version --workspace desktop
+      - name: Run build-installer.bat (silent, no local publish)
+        shell: cmd
+        run: build-installer.bat /s --no-publish
+      - name: Start the built app once
+        shell: pwsh
+        run: node scripts/start-check.mjs "desktop/release/win-unpacked/Material Hugging Face.exe"
+      - name: Publish the release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha = '${{ github.sha }}'
+          $version = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
+          $tag = "desktop-v$version-${{ github.run_number }}-$($sha.Substring(0, 12))"
+          $files = @(Get-ChildItem desktop/release/squirrel-windows -File) + @(Get-ChildItem desktop/release -Filter '*portable.exe' -File) + @(Get-Item desktop/release/SHA256SUMS.txt)
+          $took = [DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($env:STARTED)
+          $sums = Get-Content desktop/release/SHA256SUMS.txt -Raw
+          $notes = @"
+          ## Material Hugging Face $version
+
+          - **Installer:** run ``Material-Hugging-Face-$version-Setup.exe``. Later versions install themselves from ``RELEASES`` and the ``.nupkg``.
+          - **Portable:** run ``Material-Hugging-Face-$version-portable.exe`` from anywhere. It installs nothing.
+          - Both are **unsigned**, so Windows may show an unknown publisher or SmartScreen warning.
+          - The Linux downloads are in the release named ``desktop-linux-v...`` of the same build.
+
+          Source: $sha · build started $($env:STARTED), took $([int][Math]::Floor($took.TotalMinutes)) min $($took.Seconds) s
+
+          ``````
+          $sums
+          ``````
+          "@
+          gh release create $tag --target $sha --title "Desktop $version (build ${{ github.run_number }})" --notes $notes @($files.FullName)
+          if ($LASTEXITCODE -ne 0) { throw 'The release was not made.' }
+          gh release view $tag --json assets --jq '.assets[].name'
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github
+            design
+            desktop
+            docs
+            scripts
+            ui
+      - name: Record the start time
+        run: echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Number this release
+        run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version --allow-same-version --workspace desktop
+      - name: Run build-installer.sh (silent)
+        run: sh ./build-installer.sh --silent
+      - name: Start the built app once
+        run: xvfb-run -a node scripts/start-check.mjs desktop/release/linux-unpacked/material-hugging-face
+      - name: Publish the release
+        run: |
+          set -eu
+          version=$(node -p "require('./desktop/package.json').version")
+          sha='${{ github.sha }}'
+          tag="desktop-linux-v$version-${{ github.run_number }}-$(echo "$sha" | cut -c1-12)"
+          took=$(( $(date -u +%s) - $(date -u -d "$STARTED" +%s) ))
+          {
+            echo "## Material Hugging Face $version for Linux"
+            echo
+            echo "- **Installer:** the \`.deb\` (Debian, Ubuntu). Its dependencies install with it."
+            echo "- **Portable:** the \`.AppImage\`, or unpack the \`.tar.gz\` anywhere and run \`material-hugging-face\`."
+            echo "- The Windows downloads are in the release named \`desktop-v...\` of the same build."
+            echo "- Unsigned."
+            echo
+            echo "Source: $sha · build started $STARTED, took $((took / 60)) min $((took % 60)) s"
+            echo
+            echo '```'
+            cat desktop/release/SHA256SUMS-linux.txt
+            echo '```'
+          } > notes.md
+          gh release create "$tag" --target "$sha" --latest=false --title "Desktop $version for Linux (build ${{ github.run_number }})" --notes-file notes.md \
+            desktop/release/*-linux-*.deb desktop/release/*-linux-*.AppImage desktop/release/*-linux-*-portable.tar.gz desktop/release/SHA256SUMS-linux.txt
+          gh release view "$tag" --json assets --jq '.assets[].name'
