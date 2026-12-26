@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2022, what: disks }
+          - { os: windows-2022, what: 'disks --look' }
           - { os: windows-2022, what: ollama }
           - { os: ubuntu-24.04, what: ollama }
     runs-on: ${{ matrix.os }}

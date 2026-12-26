@@ -182,8 +182,9 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
     if (stop.signal.aborted) { if (d.state !== 'removed') d.state = 'paused'; }
     else if (failed) { d.state = 'failed'; Object.assign(d, failed); }
     else {
-      d.state = 'done'; d.ended = Date.now();
       if (!d.dir) await writeRef(join(config.cache(), folderName(d.type, d.repo)), d.revision, d.commit).catch(() => {});
+      if (d.state !== 'removed') d.state = 'done';
+      d.ended = Date.now();
       onDone(view(d));
     }
     if (d.state === 'removed') list = list.filter((x) => x !== d);

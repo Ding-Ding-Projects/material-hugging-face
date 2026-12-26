@@ -16,14 +16,22 @@ async function disks() {
   const machines = createMachines({ appData: root, documents: root });
   const ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
   const at = (n) => join(root, n);
+  if (process.argv.includes('--look')) {
+    // What diskpart itself says to the same words, for finding out why it refuses.
+    const { diskpartScript } = await import('../desktop/src/machines/disk-change.mjs');
+    const { execFileSync } = await import('node:child_process');
+    for (const lines of [[`create vdisk file="${at('look.vhd')}" maximum=1024 type=fixed`], [`create vdisk file="${at('look2.vhdx')}" maximum=1024 type=expandable`]]) {
+      const script = diskpartScript(lines).replace(' | Out-Null; $code', '; $code');
+      try { console.log(String(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]))); } catch (e) { console.log('diskpart failed', e.status, String(e.stdout), String(e.stderr)); }
+    }
+  }
   const made = await step('a growing disk is made', () => ask('disk-create', { folder: root, name: 'grow', gigabytes: 1 }));
   const vhd = made?.path ?? made?.target ?? at('grow.vhd');
   await step('Windows attaches it', async () => { await ask('disk-attach', { path: vhd }); must((await ask('disk-state', { path: vhd })).attached === true, 'it is not attached'); });
   await step('Windows detaches it', async () => { await ask('disk-detach', { path: vhd }); must((await ask('disk-state', { path: vhd })).attached === false, 'it is still attached'); });
-  const name = vhd.split(/[\\/]/).pop();
-  await step('it grows to 2 GB', async () => { await ask('disk-resize', { path: vhd, name, gigabytes: 2 }); const i = await ask('disk-inspect', { path: vhd }); return i; });
-  await step('it becomes a VHDX', () => ask('disk-convert', { path: vhd, name, format: 'vhdx', fixed: false }));
-  await step('it is made as small as it can be', () => ask('disk-compact', { path: vhd, name }));
+  await step('it grows to 2 GB', async () => { await ask('disk-resize', { path: vhd, name: 'bigger', gigabytes: 2 }); return ask('disk-inspect', { path: at('bigger.vhd') }); });
+  await step('it becomes a VHDX', () => ask('disk-convert', { path: vhd, name: 'other', format: 'vhdx', fixed: false }));
+  await step('it is made as small as it can be', () => ask('disk-compact', { path: vhd, name: 'small' }));
   await step('a fixed disk is made', async () => { const f = await ask('disk-create', { folder: root, name: 'fixed', gigabytes: 1, fixed: true }); const p = f?.path ?? f?.target ?? at('fixed.vhdx'); if (existsSync(p)) must((await stat(p)).size >= 1024 ** 3, 'it does not take its whole size'); return f; });
 }
 
