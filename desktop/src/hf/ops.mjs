@@ -200,17 +200,18 @@ op('webhook.delete', 'webhooks', 'DELETE /api/settings/webhooks/{webhook_id}', [
 // Inference Endpoints
 const E = '/endpoint/{namespace}';
 const EP = { host: 'endpoints', auth: true };
-const SHAPE = ['compute.accelerator[cpu|gpu|neuron]', 'compute.instanceType', 'compute.instanceSize', 'compute.scaling.minReplica:int', 'compute.scaling.maxReplica:int', 'compute.scaling.scaleToZeroTimeout:int', 'model.repository', 'model.framework[pytorch|custom|llamacpp]', 'model.revision', 'model.task', 'model.image:json', 'model.env:map', 'model.secrets:map', 'model.command:list', 'model.args:list', 'tags:list'];
+const SHAPE = ['compute.accelerator[cpu|gpu|neuron]', 'compute.instanceType', 'compute.instanceSize', 'compute.scaling.minReplica:int', 'compute.scaling.maxReplica:int', 'compute.scaling.scaleToZeroTimeout:int', 'compute.scaling.measure.pendingRequests:number', 'compute.scaling.measure.hardwareUsage:number', 'compute.geoRegion[us|eu]', 'model.repository', 'model.framework[pytorch|custom|llamacpp]', 'model.revision', 'model.task', 'model.image:json', 'model.env:map', 'model.secrets:map', 'model.command:list', 'model.args:list', 'tags:list'];
 op('endpoints.list', 'endpoints', `GET ${E}`, ['Your Inference Endpoints', '你嘅推理端點'], [], EP);
 op('endpoint.get', 'endpoints', `GET ${E}/{name}`, ['One endpoint', '一個端點'], [], EP);
-op('endpoint.create', 'endpoints', `POST ${E}`, ['Create an endpoint', '開端點'], ['name*', 'type*[authenticated|public|private]=authenticated', 'provider.vendor=aws', 'provider.region=us-east-1', ...SHAPE], { ...EP, risk: 'cost' });
+op('endpoint.create', 'endpoints', `POST ${E}`, ['Create an endpoint', '開端點'], ['name*', 'type*[authenticated|public|private]=authenticated', 'provider.vendor', 'provider.region', 'privateService.accountId', 'privateService.region[us-east-1|eu-west-1]', 'route.domain', 'route.path', 'cacheHttpResponses:bool', ...SHAPE], { ...EP, risk: 'cost' });
 op('endpoint.update', 'endpoints', `PUT ${E}/{name}`, ['Change an endpoint', '改端點'], SHAPE, { ...EP, risk: 'cost' });
 op('endpoint.pause', 'endpoints', `POST ${E}/{name}/pause`, ['Pause an endpoint', '暫停端點'], [], EP);
 op('endpoint.resume', 'endpoints', `POST ${E}/{name}/resume`, ['Resume an endpoint', '恢復端點'], [], { ...EP, risk: 'cost' });
 op('endpoint.zero', 'endpoints', `POST ${E}/{name}/scale-to-zero`, ['Scale an endpoint to zero', '端點縮到零'], [], EP);
 op('endpoint.delete', 'endpoints', `DELETE ${E}/{name}`, ['Delete an endpoint', '刪除端點'], [], EP);
 op('endpoints.compute', 'endpoints', 'GET /compute/{namespace}', ['Hardware for endpoints and its price', '端點硬件同價錢'], [], EP);
-op('endpoints.catalog', 'endpoints', 'GET /list', ['Ready-made endpoints', '現成端點'], [], { host: 'catalog' });
+op('endpoints.catalog', 'endpoints', 'GET /list', ['Ready-made endpoints', '現成端點'], ['search', 'task', 'accelerator[cpu|gpu|neuron]', 'engine[vllm|sglang|llamacpp|tei]', 'license', 'limit:int'], { host: 'catalog' });
+op('endpoint.ready', 'endpoints', 'POST /recipe/{recipe_id}/deploy', ['Start a ready-made endpoint', '開一個現成端點'], ['namespace*', 'config.name'], { host: 'catalog', auth: true, risk: 'cost' });
 
 // Resource groups
 const G = '/api/organizations/{organization}/resource-groups';

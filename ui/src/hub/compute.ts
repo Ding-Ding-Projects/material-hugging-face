@@ -13,6 +13,7 @@ import { copy, toast } from '../ui';
 import { get, hub, WHY_NO_HUB } from './api';
 import { at, bytes, duration, money, repoHref } from './format';
 import { act, code, openAction } from './form';
+import { deployView } from './deploy';
 import { me, namespaces } from './state';
 import { follow, linesOf, logView, Reading } from './space';
 import { liveChart } from '../live-chart';
@@ -138,7 +139,7 @@ function endpoint(name: string): TemplateResult {
 function endpoints(params: string[]): TemplateResult {
   if (params[0]) return endpoint(params[0]);
   const key = `endpoints:${ns()}`, again = () => refresh(key, true);
-  return html`<div class="row wrap">${whose()}${btn(say('New endpoint'), () => openAction('endpoint.create', { namespace: ns(), type: 'protected', 'provider.vendor': 'aws', 'provider.region': 'us-east-1', 'compute.accelerator': 'gpu', 'compute.instanceType': 'nvidia-a10g', 'compute.instanceSize': 'x1', 'compute.scaling.minReplica': '0', 'compute.scaling.maxReplica': '1', 'compute.scaling.scaleToZeroTimeout': '15', 'model.framework': 'pytorch', 'model.repository': '', 'model.task': 'text-generation', 'model.image': '{ "huggingface": {} }' }, { done: again }), { icon: 'add', important: true })}${iconBtn('refresh', say('Look again'), again)}</div>
+  return html`<div class="row wrap">${whose()}${btn(say('New endpoint'), () => { location.hash = at('compute', 'deploy'); }, { icon: 'add', important: true })}${iconBtn('refresh', say('Look again'), again)}</div>
     ${load(key, () => get('endpoints.list', { namespace: ns() }), (r: any) => { const l = (r.items ?? []) as any[]; if (!l.length) return empty(say('No endpoints yet. An endpoint is a machine of your own that keeps one model running.'), 'dns');
       const on = l.filter((e) => AWAKE.includes(e.status?.state)), states = [...new Set(l.map((e) => String(e.status?.state)))], found = filterBy(findEnd, onlyEnds ? l.filter((e) => e.status?.state === onlyEnds) : l, (e) => `${e.name} ${e.model?.repository} ${e.compute?.instanceType}`, redraw);
       return html`<div class="h-numbers"><div class="card ${on.length ? 'h-live' : ''}"><small>${tp('On now', '開緊')}</small><strong>${on.length}</strong></div><div class="card"><small>${tp('Asleep or paused', '瞓緊或者暫停')}</small><strong>${l.length - on.length}</strong></div>
@@ -205,7 +206,7 @@ export function computeView(params: string[]): TemplateResult {
   const tabs: [string, string, string][] = [['jobs', say('Jobs'), 'terminal'], ['schedules', say('Schedules'), 'schedule'], ['endpoints', say('Endpoints'), 'dns'], ['buckets', say('Buckets'), 'inventory_2'], ['containers', say('Containers'), 'deployed_code'], ['webhooks', say('Webhooks'), 'webhook'], ['hardware', say('Hardware and prices'), 'memory']];
   const open = tab === 'hardware' || !!me();
   return html`${pageHeader(say('Compute'), say('Machines at Hugging Face that work for you'))}
-    <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('compute', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : !open ? empty(say('This part works with your account.'), 'account_circle', btn(say('Add an account'), () => void addAccount())) : tab === 'schedules' ? schedules() : tab === 'endpoints' ? endpoints(params.slice(1)) : tab === 'buckets' ? buckets(params.slice(1)) : tab === 'containers' ? containers() : tab === 'webhooks' ? webhooks() : tab === 'hardware' ? hardware() : jobs(params.slice(1))}`;
+    <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('compute', k)} class=${k === tab || (k === 'endpoints' && tab === 'deploy') ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : !open ? empty(say('This part works with your account.'), 'account_circle', btn(say('Add an account'), () => void addAccount())) : tab === 'schedules' ? schedules() : tab === 'endpoints' ? endpoints(params.slice(1)) : tab === 'deploy' ? deployView(ns(), whose(), params[1]) : tab === 'buckets' ? buckets(params.slice(1)) : tab === 'containers' ? containers() : tab === 'webhooks' ? webhooks() : tab === 'hardware' ? hardware() : jobs(params.slice(1))}`;
 }
 

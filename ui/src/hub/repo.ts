@@ -2,9 +2,10 @@
 import { copySheet } from './copy-repo';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
-import { btn, icon, select, toggle } from '../c';
-import { load, redraw, refresh } from '../load';
-import { avatar, card, empty, idChip, labels, when } from '../views/parts';
+import { tp } from '../i18n';
+import { btn, icon, select } from '../c';
+import { load, redraw } from '../load';
+import { card, empty, idChip, labels, when } from '../views/parts';
 import { rendered } from '../records/rendered';
 import { contextMenu, copy, toast } from '../ui';
 import { get, RepoType } from './api';
@@ -13,7 +14,7 @@ import { act, code, openAction } from './form';
 import { inApp, openWeb } from './paper';
 import { commitsView, filesView, readText, webDir } from './files';
 import { communityView } from './community';
-import { spaceApp, spaceControls } from './space';
+import { spaceApp } from './space';
 import { viewerView } from './viewer';
 import { sqlView } from './sql';
 import { snippets } from './snippets';
@@ -98,6 +99,7 @@ export function repoView(params: string[]): TemplateResult {
       contextMenu(r.left, r.bottom, [
         { label: say('Copy the name'), run: () => copy(id, 'Name') },
         { label: say('Copy the link'), run: () => copy(webDir(type, id), 'Link') },
+        ...(type === 'model' ? [{ label: tp('Deploy on a machine of its own', '喺專用機度部署'), run: () => { location.hash = at('compute', 'deploy', id); }, disabled: me() ? undefined : say('Add an account first') }] : []),
         isWatched(type, id) ? { label: say('Stop watching'), run: () => { unwatch(type, id); toast(say('No longer watched')); } } : { label: say('Watch'), run: () => { watch(type, id, i.lastModified ?? ''); toast(say('You will hear when it changes')); } },
         { label: say('Add to a collection'), run: () => openAction('collection.add', { 'item.id': id, 'item.type': type }, { hidden: ['item.id', 'item.type'], about: say('The address of a collection looks like owner/title-id.') }), disabled: me() ? undefined : say('Add an account first') },
         { label: say('Make a copy'), run: () => copySheet(type, id, i.sdk), disabled: me() ? undefined : say('Add an account first') },

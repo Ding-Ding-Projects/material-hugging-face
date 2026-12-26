@@ -69,7 +69,7 @@
 | Universal local file converter | Done | 7z, RAR, HEIC, TIFF and more video kinds use programs already on the computer, and the list says when one is missing |
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |
-| Full Microsoft Windows virtual disk manager | Partly | Making, attaching, detaching, growing, converting and compacting ran for real on Windows in GitHub Actions; the page also shrinks, prepares an empty disk with a file system and a letter, follows and merges chains, keeps points in disk sets and attaches at sign-in, and GitHub Actions is being taught to try each of those; starting a computer from a disk is missing |
+| Full Microsoft Windows virtual disk manager | Done | Making, attaching, growing, shrinking, converting, compacting, preparing with a file system and a letter, chains and merging, disk sets with points to go back to, new identifiers and attaching at sign-in all ran for real on Windows in GitHub Actions |
 | Quick pack on a public GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | The setup it makes is built, installed, updated and removed on Windows in GitHub Actions; other kinds of installer are missing |

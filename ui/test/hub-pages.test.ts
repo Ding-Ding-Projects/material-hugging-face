@@ -10,7 +10,7 @@ import { settings } from '../src/settings';
 import { missing } from '../src/cantonese';
 
 const ADDRESSES = ['home', 'chat/new', 'chat/compare', 'hub/models', 'tools/web', 'tools', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/models', 'hub/datasets', 'hub/spaces', 'hub/papers', 'hub/collections', 'inference', 'inference/text-to-image',
-  'compute/jobs', 'compute/schedules', 'compute/endpoints', 'compute/buckets', 'compute/webhooks', 'compute/hardware', 'local/downloads', 'local/cache', 'local/servers', 'publish', 'agents', 'agents/servers', 'train', 'train/merge', 'train/shrink', 'train/runs', 'compute/containers', 'agents/sessions', 'agents/skills', 'evaluate', 'evaluate/own', 'evaluate/score', 'evaluate/leaderboards/tiny%2Fquestions', 'evaluate/arena', 'evaluate/run',
+  'compute/jobs', 'compute/schedules', 'compute/endpoints', 'compute/deploy', 'compute/deploy/tiny%2Fchat-7b', 'compute/buckets', 'compute/webhooks', 'compute/hardware', 'local/downloads', 'local/cache', 'local/servers', 'publish', 'agents', 'agents/servers', 'train', 'train/merge', 'train/shrink', 'train/runs', 'compute/containers', 'agents/sessions', 'agents/skills', 'evaluate', 'evaluate/own', 'evaluate/score', 'evaluate/leaderboards/tiny%2Fquestions', 'evaluate/arena', 'evaluate/run',
   'actions', 'actions/repo.info', 'commands', 'commands/upload', 'commands/jobs%20run', 'config', 'config/network', 'config/libraries', 'config/older', 'config/app', 'config/export', 'account', 'notifications',
   'repo/model/tiny%2Fchat-7b', 'repo/model/tiny%2Fchat-7b/files', 'repo/model/tiny%2Fchat-7b/files/main/config.json', 'repo/model/tiny%2Fchat-7b/community', 'repo/model/tiny%2Fchat-7b/commits', 'repo/model/tiny%2Fchat-7b/upload', 'repo/model/tiny%2Fchat-7b/settings', 'repo/model/tiny%2Fchat-7b/community/1',
   'repo/dataset/tiny%2Fquestions', 'repo/dataset/tiny%2Fquestions/viewer', 'repo/dataset/tiny%2Fquestions/sql', 'repo/space/tiny%2Fdemo-space', 'repo/space/tiny%2Fdemo-space/settings', 'paper/2401.00001', 'collection/tiny%2Ffavourites-1', 'user/tiny', 'org/tiny', 'org/tiny/groups', 'org/tiny/groups/g1', 'org/tiny/rules', 'org/tiny/tokens', 'org/tiny/log', 'org/tiny/numbers', 'org/tiny/money', 'org/tiny/more'];
@@ -41,7 +41,7 @@ for (const language of ['en', 'yue'] as const) {
     });
     if (language === 'yue') it('has Cantonese for all of its own words', () => {
       // Names of products, people, files and settings stay as they are.
-      const NAMES = /^(Transformers|Diffusers|Spaces?|Bash, Zsh|Markdown|Pattern|JavaScript|Python|Modelfile|PowerShell|Command Prompt|Dockerfile|Inference Providers|DuckDB|CPU Basic|Nvidia A10G small(, \$1\.00\/h)?|question, answer, score|A\. Person|AdamW(, 8 bit)?|Adafactor|Lion, 8 bit|q_proj v_proj|Favourites|Repo id \*|[A-Z_, ]+( \*)?)$/;
+      const NAMES = /^(Transformers|Diffusers|Spaces?|Bash, Zsh|Markdown|Pattern|JavaScript|Python|Modelfile|PowerShell|Command Prompt|Dockerfile|Inference Providers|DuckDB|CPU Basic|Nvidia A10G small(, \$1\.00\/h)?|question, answer, score|A\. Person|--max-model-len 32768|AdamW(, 8 bit)?|Adafactor|Lion, 8 bit|q_proj v_proj|Favourites|Repo id \*|[A-Z_, ]+( \*)?)$/;
       const own = [...missing].filter((s) => /[a-z]{3}/.test(s) && !/tiny|made-up|stand-in/i.test(s) && !NAMES.test(s) && !/^\*?\./.test(s) && !LICENSES.some(([, n]) => n === s) && !/^[a-z0-9$~."(*-][^ ]*$|^https?:/.test(s));
       expect(own.join(' | ')).toBe('');
     });
