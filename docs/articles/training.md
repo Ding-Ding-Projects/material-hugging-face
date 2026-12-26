@@ -1,4 +1,4 @@
-# Train and evaluate
+# Train a model
 
 **Train** writes a command for the TRL library and runs it as a job at Hugging Face, or gives it to you for a computer of your own.
 
@@ -15,8 +15,4 @@ The job runs in the background. You can start the next one, chat, or close the a
 
 Both show the whole script before anything runs.
 
-**Evaluate** has three parts.
-
-- **Leaderboards** shows the results gathered for official benchmarks.
-- **Blind comparison** asks two models the same question and hides their names until you choose. Your ranking stays on this computer.
-- **Run tests** starts the benchmarks of lighteval as a job.
+See [Find out how good a model is](evaluation.md) for tests, scores and training curves.

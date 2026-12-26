@@ -12,6 +12,8 @@ import { at, repoHref } from './format';
 import { act, code } from './form';
 import { me, onStream } from './state';
 import { runHere } from './programs';
+import { ownTestsPart } from './own-tests';
+import { scoreTextPart } from './score-text';
 import { rendered } from '../records/rendered';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 
@@ -101,8 +103,8 @@ function arenaPart(): TemplateResult {
 }
 
 export function evaluateView(params: string[]): TemplateResult {
-  const parts = [['leaderboards', say('Leaderboards'), 'leaderboard'], ['arena', say('Blind comparison'), 'balance'], ['run', say('Run tests'), 'speed']] as const;
+  const parts = [['leaderboards', say('Leaderboards'), 'leaderboard'], ['arena', say('Blind comparison'), 'balance'], ['own', say('Your questions'), 'quiz'], ['run', say('Run tests'), 'speed'], ['score', say('Score texts'), 'calculate']] as const;
   const part = parts.some(([k]) => k === params[0]) ? params[0] : 'leaderboards';
   return html`${pageHeader(say('Evaluate'), say('Find out how good a model is'))}${hub() ? html`<nav class="h-tabs">${parts.map(([k, l, i]) => html`<a href=${at('evaluate', k)} class=${k === part ? 'on' : ''} aria-current=${k === part ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
-    ${part === 'run' ? runPart() : part === 'arena' ? arenaPart() : boardsPart(params[0] === 'leaderboards' ? params.slice(1) : [])}` : empty(WHY_NO_HUB, 'desktop_windows')}`;
+    ${part === 'own' ? ownTestsPart() : part === 'score' ? scoreTextPart() : part === 'run' ? runPart() : part === 'arena' ? arenaPart() : boardsPart(params[0] === 'leaderboards' ? params.slice(1) : [])}` : empty(WHY_NO_HUB, 'desktop_windows')}`;
 }

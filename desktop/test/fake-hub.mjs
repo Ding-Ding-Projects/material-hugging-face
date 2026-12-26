@@ -183,6 +183,16 @@ export function createFakeHub() {
     }
     if (path === '/v1/models') return json({ data: [{ id: 'local-model' }] });
 
+    // Trackio, with two made-up runs
+    if (path.startsWith('/api/get_')) {
+      const what = path.slice(5), runs = [{ id: 'r1', name: 'sft-small', created_at: '2026-12-25T10:00:00Z' }, { id: 'r2', name: 'sft-large', created_at: '2026-12-26T01:00:00Z' }];
+      if (what === 'get_all_projects') return json({ data: ['dim-sum'] });
+      if (what === 'get_runs_for_project') return json({ data: runs });
+      if (what === 'get_run_configs') return json({ data: { r1: { learning_rate: 0.0002, model: 'tiny/chat-7b', _Created: 'x' }, r2: { learning_rate: 0.00005, model: 'tiny/chat-7b' } } });
+      if (what === 'get_logs_batch') return json({ data: body().runs.map((r, k) => ({ run: r.run, run_id: r.run_id, logs: Array.from({ length: 40 }, (_, i) => ({ step: i, timestamp: 'x', loss: 2 * Math.exp(-i / (10 + k * 8)) + 0.4, ...(i % 5 ? {} : { 'eval/accuracy': 1 - Math.exp(-i / 20) }) })) })) });
+      return json({ error: 'Unknown API' }, 404);
+    }
+
     // Dataset viewer
     if (path === '/viewer/splits') return json({ splits: [{ dataset: 'tiny/questions', config: 'default', split: 'train' }, { dataset: 'tiny/questions', config: 'default', split: 'test' }] });
     if (path === '/viewer/is-valid') return json({ preview: true, viewer: true, search: true, filter: true, statistics: true });

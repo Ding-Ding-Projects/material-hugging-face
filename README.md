@@ -32,6 +32,7 @@ Nothing is signed, so Windows may show an unknown publisher.
 - **Local:** downloads that pause, resume and check themselves, the shared cache, and model servers on this computer.
 - **Compute:** jobs, schedules, endpoints, buckets and webhooks, with prices shown first.
 - **Publish:** new repositories, uploads, pull requests and collections.
+- **Train and evaluate:** training by seven methods, mixing and shrinking models, live training curves, tests with your own questions, benchmarks and scores.
 - **Organizations:** members, resource groups, rules, tokens, the log, downloads by day, and spending.
 - **Every action:** a form for each of the 170 documented actions, and for newer ones read from Hugging Face's own live description.
 - **Commands:** a form for each of the 168 commands of hf, Hugging Face's own program, run here or copied. A folder can be kept up to date with it.

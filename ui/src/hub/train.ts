@@ -1,6 +1,7 @@
 // Training a language model: a form that writes the command for TRL, shows it, and runs it as a job
 // at Hugging Face or hands it over for a computer of your own.
 import { runHere } from './programs';
+import { runsPart } from './runs';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, select, textField, toggle } from '../c';
@@ -94,6 +95,7 @@ function dataCheck(m: Method): TemplateResult {
 
 export function trainView(params: string[] = []): TemplateResult {
   if (!hub()) return html`${pageHeader(say('Train'))}${empty(WHY_NO_HUB, 'desktop_windows')}`;
+  if (params[0] === 'runs') return html`${pageHeader(say('Train'), say('Follow what your models learn.'))}${shapeTabs('runs')}${runsPart(params.slice(1))}`;
   if (params[0] === 'merge') return html`${pageHeader(say('Train'), say('Mix finished models into a new one.'))}${shapeTabs('merge')}${mixPart()}`;
   if (params[0] === 'shrink') return html`${pageHeader(say('Train'), say('Make a model small enough for a home computer.'))}${shapeTabs('shrink')}${shrinkPart(params[1])}`;
   const m = METHODS.find((x) => x.id === plan.method) ?? METHODS[0], wrong = problems(plan), text = (k: keyof Plan, label: string, o: object = {}) => textField(label, String(plan[k] ?? ''), (v) => set({ [k]: v } as Partial<Plan>), { id: `train-${k}`, ...o });

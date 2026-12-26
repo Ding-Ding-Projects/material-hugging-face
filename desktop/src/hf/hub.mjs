@@ -12,6 +12,7 @@ import { findServers, models } from './local-servers.mjs';
 import { asCurl, build, Refused } from './request.mjs';
 import { createLive } from './live.mjs';
 import { createMcp } from './mcp.mjs';
+import { createTracker } from './tracker.mjs';
 import { createPrograms } from './programs.mjs';
 import * as cache from './cache.mjs';
 
@@ -65,7 +66,7 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   }
 
   return {
-    config, accounts, client, downloads, streams, infer, live, mcp, programs,
+    config, accounts, client, downloads, streams, infer, live, mcp, programs, tracker: createTracker({ fetch: send, token, mine: (name) => { const a = accounts.current(); return !!a && [a.name, ...(a.orgs ?? []).map((o) => o.name)].some((n) => n?.toLowerCase() === name.toLowerCase()); } }),
     call: (op, values) => client.call(op, withToken(op, values ?? {})),
     page: (url, as) => client.page(url, as),
     curl: (op, values) => { try { return { ok: true, text: asCurl(build(op, values ?? {}, config.hosts())) }; } catch (e) { return { ok: false, error: e.message }; } },

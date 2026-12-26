@@ -1,0 +1,118 @@
+{
+ "pairs": [
+  [
+   "The cat sat on the mat.",
+   "The cat is on the mat."
+  ],
+  [
+   "Hello there, General Kenobi!",
+   "Hello there General Kenobi"
+  ],
+  [
+   "It costs $3.50 at the shop.",
+   "It cost $3.50 in the shop, today."
+  ],
+  [
+   "A completely different sentence here",
+   "Nothing in common at all"
+  ],
+  [
+   "the the the the",
+   "the cat the dog"
+  ],
+  [
+   "Models can't always answer well-known questions.",
+   "Models cannot always answer well-known questions, sadly."
+  ],
+  [
+   "We went home early because it was raining",
+   "We went home early because of the rain"
+  ],
+  [
+   "One",
+   "One"
+  ]
+ ],
+ "bleu": 30.038737556336166,
+ "chrf": 61.33603605164818,
+ "rouge1": 67.1875,
+ "rouge2": 38.13186813186813,
+ "rougeL": 67.1875,
+ "wer": 47.61904761904761,
+ "cer": 31.336405529953915,
+ "labels": {
+  "true": [
+   "a",
+   "b",
+   "c",
+   "a",
+   "b",
+   "c",
+   "a",
+   "a",
+   "b",
+   "b",
+   "c",
+   "c",
+   "a",
+   "b",
+   "a",
+   "c",
+   "b",
+   "b",
+   "c",
+   "a"
+  ],
+  "pred": [
+   "a",
+   "b",
+   "c",
+   "a",
+   "a",
+   "c",
+   "a",
+   "a",
+   "b",
+   "b",
+   "c",
+   "b",
+   "a",
+   "b",
+   "a",
+   "c",
+   "c",
+   "b",
+   "c",
+   "a"
+  ],
+  "accuracy": 85.0,
+  "f1": 84.52991452991454,
+  "precision": 84.72222222222223,
+  "recall": 84.92063492063492,
+  "mcc": 0.7773640253954632
+ },
+ "numbers": {
+  "true": [
+   1.0,
+   2.5,
+   3.1,
+   4.8,
+   5.0,
+   7.7,
+   2.2
+  ],
+  "pred": [
+   1.2,
+   2.0,
+   3.9,
+   4.1,
+   5.5,
+   6.6,
+   2.2
+  ],
+  "mae": 0.5428571428571429,
+  "rmse": 0.6414269805898186,
+  "pearson": 0.9560522309089448,
+  "spearman": 0.9642857142857145
+ }
+}
