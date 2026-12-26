@@ -32,6 +32,10 @@ describe('the installer builder', () => {
     [...pages[0].querySelectorAll<HTMLElement>('button.i-page')].find((b) => b.textContent!.includes('Folder'))!.click(); await settle(draw); press('Build 2 kinds'); await settle(draw);
     const [inno] = asked.filter((r) => r.op === 'setup-build'); expect(inno).toMatchObject({ pages: { welcome: false, folder: false, finish: true }, steps: [{ program: 'tea.exe', args: 'in', leaving: false }], services: [{ program: 'tea.exe', auto: true }], vars: [{ name: '' }] });
   });
+  it('an MSIX gets what it can do and the names of the Store', async () => {
+    const draw = await open({ ...filled, kinds: ['msix'], sign: '', storeName: 'Tea.House', storePublisher: 'CN=1' }); press('See what goes in'); await settle(draw); expect(box.textContent).not.toContain('Add a registry value'); press('Build the installer'); await settle(draw);
+    const r = asked.find((x) => x.op === 'setup-build')!; expect(r).toMatchObject({ kind: 'msix', path: true, types: filled.types, storeName: 'Tea.House', storePublisher: 'CN=1' }); expect(r.values).toBeUndefined();
+  });
   it('starts a project from an installer and says what was not taken along', async () => {
     const draw = await open({}); const field = box.querySelector<HTMLInputElement>('#setup-from, [id^="setup-from"]')!; field.value = 'C:\\Work\\old.msi'; field.dispatchEvent(new Event('input', { bubbles: true })); await settle(draw);
     press('Open it as a project'); await settle(draw);

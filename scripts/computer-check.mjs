@@ -66,7 +66,7 @@ async function boxes() {
 }
 
 async function installers() {
-  const { copyFileSync, existsSync: there, mkdirSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
+  const { copyFileSync, cpSync, existsSync: there, mkdirSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { execFileSync, spawnSync } = await import('node:child_process'), ps = (x) => String(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', x])).trim();
   const { createMachines } = await import('../desktop/src/machines/index.mjs'), machines = createMachines({ appData: root, documents: root, tools: join(root, 'tools') });
   const from = join(root, 'demo'); mkdirSync(join(from, 'data', '點心 $x'), { recursive: true });
@@ -78,7 +78,7 @@ async function installers() {
   const compiled = (name, source, more = []) => { const at = join(root, `${name}.cs`); writeFileSync(at, source); execFileSync(csc, ['/nologo', `/out:${join(from, `${name}.exe`)}`, ...more, at], { stdio: 'inherit' }); };
   compiled('step', 'static class P { static void Main(string[] a) { System.IO.File.AppendAllText(System.Environment.GetEnvironmentVariable("PUBLIC") + @"\\mhf-step.txt", string.Join("|", a) + "\\n"); } }');
   compiled('service', 'class S : System.ServiceProcess.ServiceBase { static string[] a; static void Note(string s) { System.IO.File.AppendAllText(System.Environment.GetEnvironmentVariable("PUBLIC") + @"\\mhf-service.txt", s + "\\n"); } protected override void OnStart(string[] x) { Note("start " + string.Join("|", a)); } protected override void OnStop() { Note("stop"); } static void Main(string[] args) { a = args; Run(new S()); } }', ['/reference:System.ServiceProcess.dll']);
-  const said = (f) => (there(f) ? readFileSync(f, 'utf8').trim().split(/\r?\n/) : []), service = (n) => ps(`$s = Get-Service -Name '${n}' -ErrorAction SilentlyContinue; if ($s) { "$($s.Status) $($s.DisplayName)" }`);
+  const said = (f) => (there(f) ? readFileSync(f, 'utf8').trim().split(/\r?\n/) : []), service = (n) => ps(`$s = Get-Service -Name '${n}' -ErrorAction SilentlyContinue; if ($s) { "$($s.Status) $($s.DisplayName)" }; exit 0`);
   const variable = (all) => ps(`$k = ${all ? "[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment')" : "[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')"}; [string]$k.GetValue('DEMO_WORDS', '', 'DoNotExpandEnvironmentNames')`);
   const kept = `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall`;
   const listed = (name) => ps(`Get-ChildItem 'HKCU:\\${kept}','HKLM:\\${kept}' | Get-ItemProperty | Where-Object { $_.DisplayName -like '${name}*' } | ForEach-Object { $_.DisplayVersion }`);
@@ -122,7 +122,9 @@ async function installers() {
   }
   const ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
   const same = (folder) => { must(readFileSync(join(folder, 'data', '點心 $x', 'a {b} & c.txt'), 'utf8') === 'words', 'the file is not the same'); must(there(join(folder, 'demo.exe')), 'no program'); };
-  const one = { folder: from, name: 'Demo squirrel', version: '1.0.0', publisher: 'Us & "them"', main: 'demo.exe', kind: 'squirrel' }, home = join(process.env.LOCALAPPDATA, 'Demosquirrel');
+  // Squirrel starts every program of the folder once, and a service cannot be started that way, so it gets a folder without one.
+  const lone = join(root, 'lone'); cpSync(from, lone, { recursive: true, filter: (f) => !/(step|service)\.exe$/.test(f) });
+  const one = { folder: lone, name: 'Demo squirrel', version: '1.0.0', publisher: 'Us & "them"', main: 'demo.exe', kind: 'squirrel' }, home = join(process.env.LOCALAPPDATA, 'Demosquirrel');
   const out = await step('Squirrel: made', async () => (await ask('setup-build', one)).target);
   if (out) {
     await step('Squirrel: installs for one account', async () => { go(join(out, 'Setup.exe'), ['--silent']); await until(() => there(join(home, 'app-1.0.0', 'demo.exe')) && there(join(home, 'Update.exe')), 'it is not installed'); same(join(home, 'app-1.0.0')); await until(() => listed('Demo') !== '', 'it is not listed'); });
@@ -131,13 +133,26 @@ async function installers() {
   }
   const more = { ...one, path: true, types: [{ ext: '.demox', name: 'A demo' }] };
   await step('an MSI opens again as a project, with its search path and kind of file', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo again', kind: 'msi' })).target }); same(r.folder); must(r.name === 'Demo again' && r.version === '1.0.0' && r.publisher === 'Us & "them"' && r.main === 'demo.exe' && r.path && r.types[0]?.ext === '.demox' && r.types[0].name === 'A demo', JSON.stringify(r)); return r.missed.join(', ') || 'nothing left out'; });
-  await step('an MSI with a service and a variable opens again with both', async () => { const want = { vars: [{ name: 'DEMO_AGAIN', data: 'a {b} [c]' }], services: [{ name: 'demo-again', title: 'Again & again', program: 'service.exe', args: '--x [y]', auto: false }] }; const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, ...want, everyone: true, name: 'Demo served', kind: 'msi' })).target }); must(r.everyone === true && JSON.stringify(r.vars) === JSON.stringify(want.vars) && JSON.stringify(Object.entries(r.services[0]).sort()) === JSON.stringify(Object.entries(want.services[0]).sort()), JSON.stringify([r.vars, r.services, r.everyone])); });
+  for (const kind of ['inno', 'nsis', 'msi']) await step(`what a program needs first is looked at (${kind})`, async () => {
+    const build = Number(ps("(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion').CurrentBuildNumber")), name = `Demo needs ${kind}`, into = join(process.env.LOCALAPPDATA, 'Programs', name), tryIt = async (needs, version) => { const f = (await ask('setup-build', { ...one, name, version, kind, needs })).target; return kind === 'msi' ? spawnSync('msiexec.exe', ['/i', f, '/qn', '/norestart'], { timeout: 180_000 }).status : spawnSync(f, quiet[kind], { timeout: 180_000 }).status; };
+    must(build < 22000, `this check needs an older Windows than build ${build}`); const no = await tryIt(['dotnet48', 'windows11'], '1.0.0'); must(no !== 0 && !there(join(into, 'demo.exe')), `it went on without Windows 11 (${no})`);
+    const yes = await tryIt(['dotnet48', 'vcredist', 'webview2'], '1.0.1'); must(yes === 0 && there(join(into, 'demo.exe')), `it did not see what is here (${yes})`);
+  });
+  await step('an MSI with a service and a variable opens again with both', async () => { const want = { vars: [{ name: 'DEMO_AGAIN', data: 'a {b} [c]' }], services: [{ name: 'demo-again', title: 'Again & again', program: 'service.exe', args: '--x [y]', auto: false }] }; const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, ...want, folder: from, everyone: true, name: 'Demo served', kind: 'msi' })).target }); must(r.everyone === true && JSON.stringify(r.vars) === JSON.stringify(want.vars) && JSON.stringify(Object.entries(r.services[0]).sort()) === JSON.stringify(Object.entries(want.services[0]).sort()), JSON.stringify([r.vars, r.services, r.everyone])); });
   await step('an NSIS setup opens again as a folder', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo nsis again', kind: 'nsis' })).target }); same(r.folder); must(r.name === 'Demo nsis again' && r.version === '1.0.0' && r.publisher === 'Us & "them"', JSON.stringify(r)); });
   await step('an Inno setup is refused in words, since it cannot be read without running it', async () => { const r = await machines({ op: 'setup-open', file: (await ask('setup-build', { ...more, name: 'Demo inno again', kind: 'inno' })).target }); must(!r.ok && /without running it/.test(r.error), JSON.stringify(r)); });
   // A certificate made for this throwaway computer and trusted by nobody.
   ps("$env:PSModulePath = \"$PSHOME\\Modules\"; Import-Module Microsoft.PowerShell.Security, PKI; New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Demo check' -CertStoreLocation Cert:\\CurrentUser\\My | Out-Null");
   await step('setups are signed with a certificate of the computer, and Windows says by whom', async () => {
     const c = (await ask('setup-certs')).find((x) => x.name === 'Demo check'); must(c, 'the certificate is not in the list');
+    await step('an MSIX is built, signed, installed by Windows itself, found by its name and removed', async () => {
+      const r = await ask('setup-build', { ...one, name: 'Demo store', kind: 'msix', path: true, types: [{ ext: '.demostore', name: 'A demo & 示範' }], sign: { id: c.id } }), at = r.target.replaceAll("'", "''"); must(r.signed, 'it is not signed');
+      ps(`$env:PSModulePath = "$PSHOME\\Modules"; $f = Join-Path $env:TEMP 'demo.cer'; Export-Certificate -Cert Cert:\\CurrentUser\\My\\${c.id} -FilePath $f | Out-Null; Import-Certificate -FilePath $f -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople | Out-Null`);
+      ps(`$ErrorActionPreference = 'Stop'; Import-Module Appx; Add-AppxPackage -Path '${at}'`);
+      const found = ps("(Get-AppxPackage -Name '*Demostore').InstallLocation"); must(found && readFileSync(join(found, 'data', '點心 $x', 'a {b} & c.txt'), 'utf8') === 'words', `not installed: ${found}`);
+      must(there(join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'demo.exe')), 'it is not found by its name');
+      ps("Get-AppxPackage -Name '*Demostore' | Remove-AppxPackage"); must(!ps("(Get-AppxPackage -Name '*Demostore').InstallLocation"), 'it is left');
+    });
     for (const kind of ['exe', 'inno', 'msi']) { const r = await ask('setup-build', { ...one, name: `Demo signed ${kind}`, kind, sign: { id: c.id } }); must(r.signed === 'untrusted', `${kind}: ${r.signed}`); must(ps(`$env:PSModulePath = "$PSHOME\\Modules"; (Get-AuthenticodeSignature -LiteralPath '${r.target.replaceAll("'", "''")}').SignerCertificate.Thumbprint`) === c.id, `${kind}: signed by another`); }
   });
 }

@@ -16,6 +16,14 @@ export async function certificates(run) {
   return list.filter((c) => THUMB.test(c.id)).map((c) => ({ id: c.id, name: String(c.name), until: String(c.until) }));
 }
 
+/** Who a certificate says it belongs to, letter for letter. A package has to name the same. */
+export async function subjectOf(run, { id }) {
+  if (!THUMB.test(id ?? '')) throw problem('Choose a certificate.', '揀一張證書。');
+  const r = await ask(run, `(Get-Item ${quoted(`Cert:\\CurrentUser\\My\\${id}`)}).Subject`);
+  if (!r.ok || !r.output.trim()) throw problem('Windows did not list its certificates.', 'Windows 冇列出佢嘅證書。');
+  return r.output.trim();
+}
+
 /** Signs one file and answers with what Windows itself says about it then. */
 export async function sign(run, file, { id, stamp }) {
   if (!THUMB.test(id ?? '')) throw problem('Choose a certificate.', '揀一張證書。');

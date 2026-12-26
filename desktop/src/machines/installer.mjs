@@ -8,8 +8,9 @@ import { compiler, freeName, plan } from './pack.mjs';
 import { fullPath } from './disks.mjs';
 import { writeZip } from './zip.mjs';
 import { problem } from './problem.mjs';
-import { compile, KINDS, SCRIPT_NAMES, scriptFor } from './installer-kinds.mjs';
-import { sign } from './installer-sign.mjs';
+import { compile, KINDS, NEEDS, SCRIPT_NAMES, scriptFor } from './installer-kinds.mjs';
+import { msix } from './installer-msix.mjs';
+import { sign, subjectOf } from './installer-sign.mjs';
 
 export function product({ name, version, publisher = '' }) {
   if (typeof name !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9 ._-]{0,38}[A-Za-z0-9_-])?$/.test(name) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
@@ -21,7 +22,8 @@ export function product({ name, version, publisher = '' }) {
 
 const line = (v, most) => typeof v === 'string' && v.length <= most && !/[\x00-\x1f\u2028\u2029]/.test(v);
 /** What an install does besides putting files there: the search path, kinds of file, values in the registry. */
-export function extras({ path, types = [], values = [], vars = [], services = [], steps = [], pages = {} }) {
+export function extras({ path, types = [], values = [], vars = [], services = [], steps = [], needs = [], pages = {} }) {
+  if (!Array.isArray(needs) || needs.some((n) => !Object.hasOwn(NEEDS, n))) throw problem('That need is not known.', '唔識呢樣需要。');
   if (![types, values, vars, services, steps].every(Array.isArray) || types.length > 40 || values.length > 200 || vars.length > 60 || services.length > 20 || steps.length > 30) throw problem('There are too many entries.', '項目太多。');
   const ts = types.map((t) => ({ ext: String(t?.ext ?? '').trim().toLowerCase().replace(/^(?!\.)/, '.'), name: String(t?.name ?? '').trim() }));
   for (const t of ts) {
@@ -47,7 +49,7 @@ export function extras({ path, types = [], values = [], vars = [], services = []
   for (const v of ss) if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(v.name) || !line(v.title, 100) || v.title.includes('"')) throw problem('A service needs a name of letters, numbers, dots and dashes, and a title with no quotes in it.', '服務要有個用英文字母、數字、點同橫線嘅名，標題唔可以有引號。');
   if (new Set(ss.map((v) => v.name.toLowerCase())).size < ss.length) throw problem('The same service is there twice.', '有個服務出現咗兩次。');
   const ts2 = steps.map((t) => ({ program: String(t?.program ?? ''), args: args(t?.args), leaving: t?.leaving === true }));
-  return { path: path === true, types: ts, values: vs, vars: es, services: ss, steps: ts2, pages: { welcome: pages?.welcome === true, folder: pages?.folder !== false, finish: pages?.finish !== false } };
+  return { path: path === true, types: ts, values: vs, vars: es, services: ss, steps: ts2, needs: [...new Set(needs)], pages: { welcome: pages?.welcome === true, folder: pages?.folder !== false, finish: pages?.finish !== false } };
 }
 
 const text = (value) => JSON.stringify(value);
@@ -182,9 +184,12 @@ async function checked(request) {
   if (more.services.length && request.everyone !== true) throw problem('A service runs for the whole computer, so turn on "For everyone on the computer".', '服務係成部電腦用嘅，所以要開「俾部電腦所有人用」。');
   for (const x of [...more.services, ...more.steps]) if (!p.files.some((f) => f.name === x.program && /\.exe$/i.test(f.name))) throw problem('Choose a program from the folder for each service and each step.', '每個服務同步驟都要喺資料夾入面揀個程式。');
   if (kind === 'squirrel' && request.main.includes('/')) throw problem('Squirrel starts only a program at the top of the folder.', 'Squirrel 淨係開到資料夾最外層嘅程式。');
-  if (kind !== 'zip' && kind !== 'squirrel' && kind !== 'inno' && kind !== 'msi' && p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
+  if (kind !== 'zip' && kind !== 'squirrel' && kind !== 'inno' && kind !== 'msi' && kind !== 'msix' && p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
+  const store = kind === 'msix' ? { storeName: String(request.storeName ?? '').trim() || undefined, storePublisher: String(request.storePublisher ?? '').trim() || undefined } : {};
+  if (store.storeName && !/^[A-Za-z0-9][A-Za-z0-9.-]{2,49}$/.test(store.storeName)) throw problem('The package name is 3 to 50 letters, numbers, dots and dashes, as Partner Center shows it.', '套件名係 3 至 50 個英文字母、數字、點同橫線，照 Partner Center 寫。');
+  if (store.storePublisher && !(/^(CN|O|OU|L|S|C|E)=./.test(store.storePublisher) && line(store.storePublisher, 300))) throw problem('The publisher id starts with CN=, as Partner Center shows it.', '出版者 ID 由 CN= 開始，照 Partner Center 寫。');
   if (request.licence && !/\.txt$/i.test(request.licence)) throw problem('Choose the licence as a text file (.txt).', '授權文字要揀 .txt 檔。');
-  return { kind, p, all: { ...about, ...more, main: request.main, everyone: request.everyone === true, desktop: request.desktop === true, open: request.open === true, licence: request.licence ? fullPath(request.licence) : undefined, files: p.files } };
+  return { kind, p, all: { ...about, ...more, ...store, main: request.main, everyone: request.everyone === true, desktop: request.desktop === true, open: request.open === true, licence: request.licence ? fullPath(request.licence) : undefined, files: p.files } };
 }
 /** The script a compiler would be given, to read or to take along. */
 export async function script(request) {
@@ -200,7 +205,7 @@ export async function build(run, env, request, { dir, fetch } = {}) {
   try {
     if (kind !== 'exe') {
       let made = join(work, 'portable.zip');
-      if (kind === 'zip') await writeZip(made, p.files); else made = await compile(kind, all, work, { run, env, dir, fetch });
+      if (kind === 'zip') await writeZip(made, p.files); else if (kind === 'msix') made = await msix(all, work, { run, subject: request.sign ? await subjectOf(run, request.sign) : undefined }); else made = await compile(kind, all, work, { run, env, dir, fetch });
       const signed = request.sign && kind !== 'zip' ? await sign(run, kind === 'squirrel' ? join(made, 'Setup.exe') : made, request.sign) : undefined;
       if (kind === 'squirrel') await cp(made, target, { recursive: true, errorOnExist: true, force: false }); else await copyFile(made, target, constants.COPYFILE_EXCL);
       return { target, count: p.files.length, leftCount: p.left.length, signed };

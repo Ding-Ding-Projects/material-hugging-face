@@ -14,7 +14,7 @@ export const TOOLS = {
   squirrel: { name: 'Squirrel', pack: 'squirrel.windows', version: '2.0.1', sum: '923e18abb4fd50b5a4878a39dbcd042ed3f7eb68fc0f82c0955cd5380c921ac7', programs: ['tools/Squirrel.exe', 'tools/Setup.exe'] },
   msi: { name: 'WiX Toolset', pack: 'wix', version: '3.14.1', sum: '15d50463c73dce31fbea5440ac33af47e92d54d4188166d207e9e39577b8fe0f', programs: ['tools/candle.exe', 'tools/light.exe', 'tools/dark.exe'] },
 };
-export const KINDS = { exe: '.exe', inno: '.exe', nsis: '.exe', msi: '.msi', squirrel: '', zip: '.zip' };
+export const KINDS = { exe: '.exe', inno: '.exe', nsis: '.exe', msi: '.msi', squirrel: '', msix: '.msix', zip: '.zip' };
 const LIMIT = 80 * 1024 * 1024;
 
 const getting = new Map();
@@ -68,7 +68,15 @@ const VARS_ALL = 'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environme
 /** What sc.exe is told to make a service of a program: its whole command stands in quotes, and the quotes in it are marked. */
 const makeService = (v, at) => `create "${v.name}" binPath= "\\"${at}\\"${v.args ? ` ${v.args.replaceAll('"', '\\"')}` : ''}" start= ${v.auto ? 'auto' : 'demand'} DisplayName= "${v.title}"`;
 
-const whole = (p) => ({ vars: [], services: [], steps: [], ...p, pages: { welcome: false, folder: true, finish: true, ...p.pages } });
+/** What a program can need before it is installed, and where Windows says whether it is there. */
+const WEBVIEW = 'Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+export const NEEDS = {
+  windows11: { say: 'Windows 11', key: 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion', name: 'CurrentBuildNumber', least: 22000, text: true },
+  dotnet48: { say: '.NET Framework 4.8', key: 'SOFTWARE\\Microsoft\\NET Framework Setup\\NDP\\v4\\Full', name: 'Release', least: 528040 },
+  vcredist: { say: 'Visual C++ Redistributable 2015-2022 (x64)', key: 'SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64', name: 'Installed', least: 1 },
+  webview2: { say: 'Microsoft Edge WebView2 Runtime', key: `SOFTWARE\\WOW6432Node\\${WEBVIEW}`, mine: `Software\\${WEBVIEW}`, name: 'pv' },
+};
+const whole = (p) => ({ vars: [], services: [], steps: [], needs: [], ...p, pages: { welcome: false, folder: true, finish: true, ...p.pages } });
 
 export function innoScript(given) {
   const p = whole(given);
@@ -116,7 +124,16 @@ ${[...p.types.flatMap((t) => { const id = typeId(p, t), root = 'Root: HKA; Subke
     `${root}"Software\\Classes\\${id}\\shell\\open\\command"; ValueType: string; ValueData: ${q(`"{app}\\${own(back(p.main))}" "%1"`)}`]; }),
   ...p.vars.map((v) => `Root: ${p.everyone ? 'HKLM' : 'HKCU'}; Subkey: ${q(p.everyone ? VARS_ALL : 'Environment')}; ValueType: ${v.data.includes('%') ? 'expandsz' : 'string'}; ValueName: ${q(v.name)}; ValueData: ${q(own(v.data))}; Flags: uninsdeletevalue`),
   ...p.values.map((v) => `Root: HKA; Subkey: ${q(own(v.key))}; ValueType: ${v.number ? 'dword' : 'string'}; ValueName: ${q(own(v.name))}; ValueData: ${q(own(v.data))}; Flags: uninsdeletevalue uninsdeletekeyifempty`)].join('\n')}
-` : ''}${p.path || p.services.length ? '\n[Code]\n' : ''}${p.services.length ? `// A service of before is stopped and taken out first, or its program could not be replaced.
+` : ''}${p.path || p.services.length || p.needs.length ? '\n[Code]\n' : ''}${p.needs.length ? `function InitializeSetup(): Boolean;
+var Missing, Words: String; Number: Cardinal;
+begin
+  Missing := '';
+${p.needs.map((id) => { const n = NEEDS[id], miss = `Missing := Missing + #13#10 + '- ${n.say}';`, read = (root, key) => `RegQueryStringValue(${root}, '${key}', '${n.name}', Words)`;
+    return n.mine ? `  if not (${read('HKLM64', n.key)} or ${read('HKCU', n.mine)}) then ${miss}` : n.text ? `  if not ${read('HKLM64', n.key)} then Words := '0';\n  if StrToIntDef(Words, 0) < ${n.least} then ${miss}` : `  if not RegQueryDWordValue(HKLM64, '${n.key}', '${n.name}', Number) then Number := 0;\n  if Number < ${n.least} then ${miss}`; }).join('\n')}
+  Result := Missing = '';
+  if not Result then SuppressibleMsgBox('${own(p.name).replaceAll('{{', '{')} needs this on the computer first:' + Missing, mbError, MB_OK, IDOK);
+end;
+` : ''}${p.services.length ? `// A service of before is stopped and taken out first, or its program could not be replaced.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
@@ -199,7 +216,15 @@ ${p.pages.finish ? `${p.open ? `!define MUI_FINISHPAGE_RUN ${inst(main)}\n` : ''
 Function .onInit
   SetRegView 64
   SetShellVarContext ${p.everyone ? 'all' : 'current'}
-FunctionEnd
+${p.needs.length ? `  StrCpy $R0 ""
+${p.needs.map((id) => { const n = NEEDS[id], miss = `  StrCpy $R0 "$R0$\\r$\\n- ${n.say}"\n`, read = (root, key) => `  ReadReg${n.text || n.mine ? 'Str' : 'DWORD'} $0 ${root} "${key}" "${n.name}"\n`;
+    return n.mine ? `${read('HKLM', n.key)}  StrCmp $0 "" 0 has_${id}\n${read('HKCU', n.mine)}  StrCmp $0 "" 0 has_${id}\n${miss}  has_${id}:` : `${read('HKLM', n.key)}  IntCmp $0 ${n.least} has_${id} 0 has_${id}\n${miss}  has_${id}:`; }).join('\n')}
+  StrCmp $R0 "" needs_met
+  MessageBox MB_OK|MB_ICONSTOP "${p.name} needs this on the computer first:$R0" /SD IDOK
+  SetErrorLevel 3
+  Quit
+  needs_met:
+` : ''}FunctionEnd
 Function un.onInit
   SetRegView 64
   SetShellVarContext ${p.everyone ? 'all' : 'current'}
@@ -281,7 +306,8 @@ ${[...after.map((_, i) => `      <Custom Action="after${i}" Before="${i + 1 < af
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="icon.exe" SourceFile="${x(p.files.find((f) => f.name === p.main).from)}" />
     <Property Id="ARPPRODUCTICON" Value="icon.exe" />
-${p.licence ? `    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+${p.needs.map((id) => { const n = NEEDS[id], up = id.toUpperCase(), look = (prop, root, key, bits) => `    <Property Id="${prop}"><RegistrySearch Id="look${prop}" Root="${root}" Key="${x(key)}" Name="${n.name}" Type="raw"${bits} /></Property>\n`, ok = n.mine ? `${up} OR ${up}MINE` : n.text ? `${up} >= ${n.least}` : `${up} >= "#${n.least}"`;
+    return `${look(up, 'HKLM', n.key, ' Win64="yes"')}${n.mine ? look(`${up}MINE`, 'HKCU', n.mine, '') : ''}    <Condition Message="${x(p.name)} needs ${x(n.say)} on the computer first."><![CDATA[Installed OR ${ok}]]></Condition>\n`; }).join('')}${p.licence ? `    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="${x(p.licence)}" />
     <UIRef Id="WixUI_InstallDir" />
 ` : ''}    <Directory Id="TARGETDIR" Name="SourceDir">

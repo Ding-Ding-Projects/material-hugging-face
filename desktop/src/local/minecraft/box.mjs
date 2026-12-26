@@ -35,7 +35,9 @@ export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell =
   return {
     state, runs,
     /** Puts the files of a server there, in place of what was there of it before. */
-    async send(id, files) { await must(['version', '--format', '{{.Server.Version}}']); await need(NODE); await ask(['rm', '-f', mover(id)]); await ask(['volume', 'rm', '-f', volume(id)]); await must(['volume', 'create', '--label', 'material-hugging-face.minecraft', volume(id)]); await withFiles(id, (to) => must(['cp', '-q', `${files}/.`, to], 6 * 3600_000)); },
+    async send(id, files) { await must(['version', '--format', '{{.Server.Version}}']); await need(NODE); await ask(['rm', '-f', mover(id)]); await ask(['volume', 'rm', '-f', volume(id)]); await must(['volume', 'create', '--label', 'material-hugging-face.minecraft', volume(id)]); await withFiles(id, (to) => must(['cp', '-q', `${files}/.`, to], 6 * 3600_000));
+      // The files come with the number of whoever sent them. There they belong to the one the server runs as.
+      await must(['run', '--rm', '--label', 'material-hugging-face.minecraft', '--network', 'none', '--cap-drop', 'ALL', '--cap-add', 'CHOWN', '--cap-add', 'DAC_READ_SEARCH', '-v', `${volume(id)}:/server`, NODE, 'chown', '-R', '1000:1000', '/server'], 30 * 60_000); },
     /** Copies them into a new folder here. Also while the server runs there. */
     async fetch(id, into) { await need(NODE); await withFiles(id, (from) => must(['cp', '-q', `${from}.`, into], 6 * 3600_000)); },
     /** One small file of a server that runs, or undefined. */
@@ -50,7 +52,7 @@ export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell =
       if (await runs(id)) refuse(far ? `This server still runs on ${nameOf(far)}. Bring its files back first, which stops it.` : `A container of this server still runs. Stop it first with: docker stop ${boxName(id)}`, far ? `呢個伺服器仲喺 ${nameOf(far)} 行緊。先攞返啲檔案，咁會停埋佢。` : `呢個伺服器嘅容器仲行緊。先停咗佢：docker stop ${boxName(id)}`);
       const name = image(java); await need(name);
       await ask(['rm', '-f', boxName(id)]);
-      const who = !far && process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
+      const who = far ? ['--user', '1000:1000'] : process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
       // Java takes more than its heap, so the container gets a quarter more and some room for threads.
       return spawn(docker.command, [...docker.prefix, 'run', '--rm', '-i', '--name', boxName(id), '--label', 'material-hugging-face.minecraft', '--memory', `${Math.ceil(memoryMb * 1.25) + 512}m`, '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--stop-timeout', '60', ...who, '-p', `${port}:${port}`, '-v', `${far ? volume(id) : files}:/server`, '-w', '/server', '-e', 'HOME=/server', name, 'java', `-Xmx${memoryMb}M`, ...args, 'nogui'], { stdio: 'pipe', windowsHide: true, env: env() });
     },

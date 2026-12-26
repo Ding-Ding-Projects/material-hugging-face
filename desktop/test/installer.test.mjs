@@ -133,6 +133,8 @@ test('an MSI is read from the text WiX makes of it, without a name that leads ou
   const r = readWix(xml);
   assert.deepEqual([r.name, r.version, r.publisher, r.main, r.path], ['Tea & Co', '2.1.0', 'Us', 'tea.exe', true]);
   assert.deepEqual(r.files.map((f) => f.name), ['tea.exe', 'data/ok.txt']); assert.deepEqual(r.types, [{ ext: '.tea', name: 'Tea leaves' }]); assert.deepEqual(r.missed, ['action']);
+  const served = readWix('<Wix><Product Name="S"><Property Id="ALLUSERS" Value="1" /><Directory Id="TARGETDIR"><Component Id="c"><File Id="f" Name="s.exe" Source="C:\\f" /><ServiceInstall Name="s-1" DisplayName="S &amp; [\\[]1[\\]]" Type="ownProcess" Start="demand" Arguments="--x [\\[]y[\\]]" /><Environment Id="e" Name="S_HOME" Value="a [\\{]b[\\}] [\\[]c[\\]]" Action="set" System="yes" /><Environment Id="g" Name="S_AT" Value="[TARGETDIR]" Action="set" /></Component></Directory></Product></Wix>');
+  assert.deepEqual([served.everyone, served.vars, served.services, served.missed], [true, [{ name: 'S_HOME', data: 'a {b} [c]' }], [{ name: 's-1', title: 'S & [1]', args: '--x [y]', auto: false, program: 's.exe' }], ['environment']]);
 });
 test('signing names a certificate of this computer, and believes only what Windows says afterwards', async () => {
   const { sign, certificates } = await import('../src/machines/installer-sign.mjs'), id = 'AB'.repeat(20), said = [];
@@ -153,5 +155,21 @@ test('services, own steps, variables and pages are written for each compiler, an
   assert.ok(nsis.indexOf('tool.exe" out') > nsis.indexOf('Section "Uninstall"') && nsis.indexOf('tool.exe" out') < nsis.indexOf('Delete "$INSTDIR\\tool.exe"'), 'the last step runs before its program is gone');
   has(wix, '<ServiceInstall Id="service0" Name="demo-svc"', 'Arguments="--say &#34;a b&#34; $c [\\{]d[\\}]"', 'Before="after1">NOT REMOVE', 'Before="InstallFinalize">NOT REMOVE', 'After="InstallInitialize">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE');
   assert.equal([...wix.matchAll(/<Component Id="(\w+)"/g)].length, [...wix.matchAll(/<ComponentRef Id="(\w+)"/g)].length);
-  for (const [o, why] of [[{ vars: [{ name: 'Path', data: 'x' }] }, /Windows itself/], [{ vars: [{ name: 'a b', data: 'x' }] }, /letters/], [{ services: [{ name: 'a"b', program: 'x.exe' }] }, /service needs/], [{ services: [{ name: 'a', title: 'a"' }] }, /no quotes/], [{ steps: [{ program: 'x.exe', args: 'a\nb' }] }, /one line/]]) assert.throws(() => extras(o), why);
+  const first = { ...odd, ...extras({ needs: ['windows11', 'vcredist', 'webview2', 'vcredist'] }) }; assert.deepEqual(first.needs, ['windows11', 'vcredist', 'webview2']);
+  has(innoScript(first), 'function InitializeSetup(): Boolean;', "if StrToIntDef(Words, 0) < 22000 then"); has(nsisScript(first), 'IntCmp $0 22000 has_windows11 0 has_windows11', 'SetErrorLevel 3'); has(wixScript(first), '<![CDATA[Installed OR WINDOWS11 >= 22000]]>', '<![CDATA[Installed OR WEBVIEW2 OR WEBVIEW2MINE]]>');
+  for (const s of [innoScript, nsisScript, wixScript].map((f) => f(odd))) assert.doesNotMatch(s, /InitializeSetup|needs_met|<Condition/);
+  for (const [o, why] of [[{ needs: ['toString'] }, /not known/], [{ vars: [{ name: 'Path', data: 'x' }] }, /Windows itself/], [{ vars: [{ name: 'a b', data: 'x' }] }, /letters/], [{ services: [{ name: 'a"b', program: 'x.exe' }] }, /service needs/], [{ services: [{ name: 'a', title: 'a"' }] }, /no quotes/], [{ steps: [{ program: 'x.exe', args: 'a\nb' }] }, /one line/]]) assert.throws(() => extras(o), why);
+});
+
+test('an MSIX holds every file with sums of its pieces, and a manifest that keeps odd names as they are', async (t) => {
+  const { manifest, partName, pieces, publisherId, writePackage } = await import('../src/machines/installer-msix.mjs'), { entries, read } = await import('../src/local/minecraft/zip.mjs'), { createHash } = await import('node:crypto'), { inflateRawSync } = await import('node:zlib');
+  const dir = await mkdtemp(join(tmpdir(), 'msix-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const big = Buffer.from(Array.from({ length: 150_000 }, (_, i) => (i * 7 + (i >> 9)) & 255)); await writeFile(join(dir, 'big'), big); await writeFile(join(dir, 'none'), '');
+  const { body, blocks } = pieces(big); assert.equal(blocks.length, 3); assert.deepEqual(inflateRawSync(body), big); assert.equal(blocks.reduce((n, b) => n + b.size, 0), body.length); assert.equal(blocks[1].sum, createHash('sha256').update(big.subarray(65536, 131072)).digest('base64'));
+  const p = { ...odd, path: true, types: [{ ext: '.dish', name: 'A "dish" & more' }] }, text = manifest(p, publisherId('A & "B", Ltd'));
+  assert.match(text, /Identity Name="ABcd\.DemoTool" Publisher="CN=&#34;A &#38; &#34;&#34;B&#34;&#34;, Ltd&#34;" Version="1\.2\.0\.0"/); assert.match(text, /ExecutionAlias Alias="tool\.exe"/); assert.match(text, /<uap:FileType>\.dish</); assert.equal(publisherId('Tea house'), 'CN=Tea house');
+  assert.throws(() => manifest({ ...p, version: '0.9.0' }, 'CN=a'), /1\.0\.0/); assert.throws(() => manifest({ ...p, version: '1.2.3.4' }, 'CN=a'), /three numbers/);
+  const file = join(dir, 'a.msix'); await writePackage(file, [{ from: join(dir, 'big'), name: 'data/點心 (1) & {b}.bin' }, { from: join(dir, 'none'), name: 'LICENCE' }], text);
+  const all = await entries(file); assert.deepEqual(all.map((e) => e.name), [partName('data/點心 (1) & {b}.bin'), 'LICENCE', 'AppxManifest.xml', 'AppxBlockMap.xml', '[Content_Types].xml']); assert.deepEqual(await read(file, all[0]), big);
+  const map = (await read(file, all[3])).toString(); assert.match(map, /<File Name="data\\點心 \(1\) &#38; \{b\}\.bin" Size="150000" LfhSize="\d+"><Block /); assert.match(map, /<File Name="LICENCE" Size="0" LfhSize="37"><\/File>/); assert.match((await read(file, all[4])).toString(), /PartName="\/LICENCE"/);
 });
