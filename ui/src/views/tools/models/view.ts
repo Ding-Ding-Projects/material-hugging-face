@@ -2,7 +2,7 @@
 import { nothing, TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { html } from '../../../words';
-import { t, tf } from '../../../i18n';
+import { t, tf, tp } from '../../../i18n';
 import { btn, iconBtn, select, textField, icon } from '../../../c';
 import { pageHeader, empty } from '../../parts';
 import { searchBox, newSearch, filterBy } from '../../../regex/search-box';
@@ -14,7 +14,7 @@ import { size } from '../api/view';
 
 const SECTIONS = [['runtime', 'memory'], ['get', 'download'], ['chat', 'chat']] as const;
 interface Model { name: string; size: number; params: string }
-interface Status { running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number }; models: Model[]; loaded: { name: string; size: number }[] }
+interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number }; models: Model[]; loaded: { name: string; size: number }[] }
 interface Download { name: string; state: 'running' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; error: string }
 interface Turn { role: 'user' | 'assistant'; content: string; tokens?: number; ms?: number; error?: string }
 
@@ -64,11 +64,32 @@ async function remove(name: string): Promise<void> {
   if (await ask({ op: 'ollama-delete', name })) { record('models', `removed ${name}`); await refresh(); }
 }
 
+let looking = 0;
+async function fetchIt(): Promise<void> {
+  const p = await ask<{ version: string; size: number }>({ op: 'ollama-get-plan' });
+  if (!p || !(await confirm(tp(`Fetch Ollama ${p.version}?`, `下載 Ollama ${p.version}？`), tp(`It is ${size(p.size)}, from the Ollama project on GitHub. It is checked and kept in this app’s own folder, and runs only while this app is open.`, `有 ${size(p.size)}，喺 GitHub 嘅 Ollama 項目攞。會核對過先放入呢個程式自己嘅資料夾，淨係程式開住先行。`)))) return;
+  if (await ask({ op: 'ollama-get' })) await refresh();
+}
+/** How far the fetching is. Asked again every second while this page is open. */
+function own(s: Status): TemplateResult | typeof nothing {
+  const j = s.job; clearTimeout(looking);
+  if (!j || j.state === 'done' || j.state === 'stopped') return nothing;
+  if (j.state === 'failed') return html`<p role="alert">${j.error}</p>`;
+  if (location.hash.startsWith('#/tools/models')) looking = window.setTimeout(() => void refresh(), 1000);
+  const words: Record<string, string> = { Starting: tp('Starting', '開始緊'), Downloading: tp('Downloading', '下載緊'), Unpacking: tp('Unpacking', '解壓緊'), 'Starting it': tp('Starting it', '開緊') };
+  return html`<p role="status">${words[j.step] ?? j.step}${j.total ? ` ${size(j.done)} / ${size(j.total)}` : ''}</p><progress max=${j.total || 1} value=${j.total ? j.done : nothing} aria-label="Ollama"></progress>
+    ${btn(t('models.stop'), () => void ask({ op: 'ollama-get-stop' }).then(refresh), { kind: 'text', icon: 'stop' })}`;
+}
+
 function runtime(s: Status): TemplateResult {
   const state = s.running ? 'running' : s.installed ? 'stopped' : 'missing';
   return html`<section class="card model-state"><h2>${icon(s.running ? 'check_circle' : 'error')} ${t(`models.${state}`)}</h2>
       <p class="muted">${s.running ? tf('models.version', { version: s.version ?? '', url: s.url }) : t(`models.${state}.how`)}</p>
-      ${btn(t('models.again'), () => void refresh(), { kind: 'tonal', icon: 'refresh' })}</section>
+      ${own(s)}<div class="row wrap">${!s.running && !s.installed && s.here && s.job?.state !== 'running' ? btn(tp('Fetch Ollama', '下載 Ollama'), () => void fetchIt(), { icon: 'download' }) : nothing}
+      ${!s.running && s.installed && s.here ? btn(tp('Start Ollama', '開 Ollama'), () => void ask({ op: 'ollama-start' }).then(refresh), { icon: 'play_arrow' }) : nothing}
+      ${s.mine ? btn(tp('Stop Ollama', '停 Ollama'), () => void ask({ op: 'ollama-stop' }).then(refresh), { kind: 'tonal', icon: 'stop' }) : nothing}
+      ${s.own ? btn(tp('Remove this copy', '移除呢份'), () => void confirm(tp('Remove Ollama from this app?', '喺呢個程式移除 Ollama？'), tp('The program goes. The models you downloaded stay where Ollama keeps them.', '程式會冇咗，下載咗嘅模型仲喺 Ollama 放嗰度。')).then((y) => { if (y) void ask({ op: 'ollama-remove' }).then(refresh); }), { kind: 'text', icon: 'delete' }) : nothing}
+      ${btn(t('models.again'), () => void refresh(), { kind: 'tonal', icon: 'refresh' })}</div></section>
     ${s.running ? html`<section class="card"><h2>${t('models.here')}</h2>
       ${s.models.length ? html`${searchBox({ label: t('models.pick'), state: search, onChange: draw, id: 'ollama-search' })}<ul class="model-list">${filterBy(search, s.models, (x) => x.name, draw).items.map((x) => html`<li>
           <span class="model-name" data-user-text><strong>${x.name}</strong> <small>${x.params}</small></span><span>${size(x.size)}</span>${fit(x)}

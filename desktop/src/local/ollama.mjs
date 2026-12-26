@@ -1,12 +1,17 @@
-// Talks to an Ollama that is already on this computer. It never installs or starts one, and it only
-// ever reaches the address in OLLAMA_URL (this computer unless the owner set another).
+// Talks to the Ollama on this computer, and only ever at the address in OLLAMA_URL (this computer
+// unless the owner set another). When there is none, a person can have one fetched and started.
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { dataDir } from './where.mjs';
+import { createOwn } from './ollama-get.mjs';
 
 const MODEL = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){0,3}(:[a-z0-9._-]+)?$/i;
 const TEXT_LIMIT = 200_000;
 
-export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434', fetcher = fetch } = {}) {
+export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434', fetcher = fetch, root = () => join(dataDir(), 'ollama') } = {}) {
+  const here = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):11434\/?$/.test(url);
+  const own = createOwn({ root, fetcher, answers: () => fetcher(`${url}/api/version`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false) });
   const downloads = new Map();
   const chats = new Map();
   let nextChat = 0;
@@ -40,12 +45,13 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
     try {
       const [version, tags, ps] = await Promise.all(['/api/version', '/api/tags', '/api/ps'].map(async (p) => (await call(p)).json()));
       return {
-        running: true, installed: true, url, version: String(version.version ?? ''), computer: computer(),
+        running: true, installed: true, here, ...(await own.state()), url, version: String(version.version ?? ''), computer: computer(),
         models: (tags.models ?? []).map((m) => ({ name: m.name, size: m.size, modified: m.modified_at, params: m.details?.parameter_size ?? '' })),
         loaded: (ps.models ?? []).map((m) => ({ name: m.name, size: m.size, graphics: m.size_vram ?? 0, until: m.expires_at })),
       };
     } catch (e) {
-      return { running: false, installed: await installed(), url, error: e.message, computer: computer(), models: [], loaded: [] };
+      const mine = await own.state();
+      return { running: false, installed: mine.own || await installed(), here, ...mine, url, error: e.message, computer: computer(), models: [], loaded: [] };
     }
   }
 
@@ -91,6 +97,12 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
     try {
       switch (op.op) {
         case 'ollama-status': return ok(await status());
+        case 'ollama-get-plan': return ok(await own.plan());
+        case 'ollama-get': if (!here) throw new Error('OLLAMA_URL names another place, so there is nothing to fetch for this computer.'); own.get(() => own.start()); return ok();
+        case 'ollama-get-stop': own.cancel(); return ok();
+        case 'ollama-start': if (!here) throw new Error('OLLAMA_URL names another place, so it cannot be started from here.'); await own.start(); return ok();
+        case 'ollama-stop': own.stop(); return ok();
+        case 'ollama-remove': await own.remove(); return ok();
         case 'ollama-downloads': return ok([...downloads.values()].map(({ stop, ...d }) => d));
         case 'ollama-pull': pull(op.name); return ok();
         case 'ollama-cancel': downloads.get(op.name)?.stop.abort(); return ok();

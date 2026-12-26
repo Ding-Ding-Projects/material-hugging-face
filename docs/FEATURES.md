@@ -65,7 +65,7 @@
 | Provider-authored text is rendered | Done |  |
 | Non-blocking notifications and their centre | Done |  |
 | Workspaces use dockview | Done |  |
-| Every rich text box uses TinyMCE | Not yet |  |
+| Every rich text box uses TinyMCE | Not yet | TinyMCE is free only under the GPL, which does not go together with the additional terms of this licence; the owner decides. Formatted text is written as Markdown until then |
 | Universal local file converter | Done | 7z, RAR, HEIC, TIFF and more video kinds use programs already on the computer, and the list says when one is missing |
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |

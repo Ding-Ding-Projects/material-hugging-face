@@ -7,7 +7,7 @@ on:
     - cron: '20 7 * * 1'
   push:
     branches: [main]
-    paths: ['desktop/src/local/minecraft/**', 'scripts/minecraft-check.mjs', '.github/workflows/outside-check.yml']
+    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/machines/disk*.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', '.github/workflows/outside-check.yml']
 
 permissions:
   contents: read
@@ -33,3 +33,25 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/minecraft-check.mjs ${{ matrix.args }}
+
+  # Tools that change a computer, tried on one that is thrown away afterwards.
+  computer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, what: disks }
+          - { os: windows-2022, what: ollama }
+          - { os: ubuntu-24.04, what: ollama }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/src
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/computer-check.mjs ${{ matrix.what }}
