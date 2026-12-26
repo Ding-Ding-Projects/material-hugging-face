@@ -9,11 +9,11 @@ import { avatar, card, empty, pageHeader, when } from '../views/parts';
 import { exportData } from '../exports';
 import { openModal } from '../modal';
 import { confirm } from '../ui';
-import { t } from '../i18n';
+import { t , tp } from '../i18n';
 import { change, get, hub, WHY_NO_HUB } from './api';
 import { act, answer, code, fail, openAction } from './form';
 import { at, bytes, count, money, repoHref, TYPE_ICON, typeName } from './format';
-import { bars, Line, lines } from './lines';
+import { bars, Line, lines, columns } from './lines';
 import { openWeb } from './paper';
 import { readTable, shown } from './rows';
 import { orgActions } from './actions';
@@ -202,11 +202,30 @@ const numbers = (org: string): TemplateResult => askFirst(`numbers:${org}`, say(
 })}${card(html`<h2>${say('Articles')}</h2>${load(`org:${org}:blog`, async () => { const x = readTable('blog.csv', await get<string>('org.numbers.blog', { organization: org })), c = (n: string) => x.columns.indexOf(n), by = new Map<string, { name: string; value: number; agents: number }>(); for (const { cells } of x.rows) { const name = String(cells[c('blogTitle')] ?? ''); if (!name) continue; const o = by.get(name) ?? { name, value: 0, agents: 0 }; o.value += Number(cells[c('humanViews')]) || 0; o.agents += Number(cells[c('agentViews')]) || 0; by.set(name, o); } return [...by.values()].sort((a, b) => b.value - a.value); }, (l) => (l.length ? html`<p class="muted">${say('Views in the last 90 days, by people. Views by programs are not counted here.')}</p>${bars(l)}` : html`<p class="muted">${say('No articles in the last 90 days.')}</p>`))}`)}`);
 
 // Money and storage
-const cash = (org: string): TemplateResult => html`<div class="h-grid wide">
-  ${card(html`<h2>${say('Credits')}</h2>${load(`org:${org}:credits`, () => get<Any>('org.credits', { organization: org }), (c) => (c?.balanceUsd !== undefined ? html`<p class="h-big">$${Number(c.balanceUsd).toFixed(2)}</p>` : answer(c, 'text')))}<p>${openWeb(`organizations/${org}/settings/billing`, say('Billing on the website'))}</p>`)}
-  ${card(html`<h2>${say('Storage')}</h2>${load(`org:${org}:repos`, () => get<Any[]>('org.repos', { organization: org }), (l) => { const size = (r: Any) => Number(r.storage ?? r.usedStorage ?? r.size ?? 0) || 0, all = l.map((r) => ({ name: String(r.name ?? r.id ?? r.repoId ?? ''), value: size(r), type: r.type ?? r.repoType ?? 'model' })).sort((a, b) => b.value - a.value); return html`<p class="h-big">${bytes(all.reduce((a, r) => a + r.value, 0))}</p>${bars(all.slice(0, 12).map((r) => ({ name: r.name, value: r.value, text: bytes(r.value), href: repoHref(r.type, r.name) })))}`; })}`)}</div>
-  ${card(html`<h2>${say('Spending by resource group')}</h2>${load(`org:${org}:usage-groups`, () => get<any>('org.usage.groups', { organization: org }), (d) => answer(Array.isArray(d) ? d : Array.isArray(d?.resourceGroups) ? d.resourceGroups : d, 'table'))}`)}
-  ${card(html`<h2>${say('Inference Providers this month')}</h2>${load(`org:${org}:usage-inference`, () => get<any>('org.usage.inference', { organization: org }), (d) => answer(Array.isArray(d) ? d : Array.isArray(d?.usage) ? d.usage : d, 'table'))}`)}`;
+/** Adds up what each day, model and provider cost, from the lines Hugging Face gives. */
+export function spending(d: unknown): { days: Map<string, number>; models: Map<string, number>; total: number } {
+  const l = (Array.isArray(d) ? d : Array.isArray((d as Any)?.usage) ? (d as Any).usage : []) as Any[], days = new Map<string, number>(), models = new Map<string, number>();
+  let total = 0;
+  for (const x of l) {
+    const cost = Number(x.costUsd ?? x.totalUsd ?? (x.costNanoUsd !== undefined ? x.costNanoUsd / 1e9 : x.costMicroUsd !== undefined ? x.costMicroUsd / 1e6 : NaN)), at = String(x.date ?? x.day ?? x.timestamp ?? '').slice(0, 10), who = String(x.model ?? x.modelId ?? x.provider ?? '');
+    if (!Number.isFinite(cost)) continue;
+    total += cost; if (/^\d{4}-\d\d-\d\d$/.test(at)) days.set(at, (days.get(at) ?? 0) + cost); if (who) models.set(who, (models.get(who) ?? 0) + cost);
+  }
+  return { days, models, total };
+}
+const usd = (n: number): string => `$${n !== 0 && Math.abs(n) < 0.01 ? n.toPrecision(2) : n.toFixed(2)}`;
+const cash = (org: string): TemplateResult => {
+  const credits = () => get<Any>('org.credits', { organization: org }), repos = () => get<Any[]>('org.repos', { organization: org }), infer = () => get<any>('org.usage.inference', { organization: org }), byGroup = () => get<any>('org.usage.groups', { organization: org });
+  const size = (r: Any) => Number(r.storage ?? r.usedStorage ?? r.size ?? 0) || 0, box = (l: string, v: unknown, cls = '') => html`<div class="card ${cls}"><small>${l}</small><strong>${v}</strong></div>`;
+  return html`<div class="h-numbers">${load(`org:${org}:credits`, credits, (c) => (c?.balanceUsd !== undefined ? box(say('Credits'), usd(Number(c.balanceUsd)), 'h-live') : card(answer(c, 'text'))))}
+      ${load(`org:${org}:usage-inference`, infer, (d) => { const x = spending(d); return html`${box(tp('Inference Providers', '推理提供者'), usd(x.total))}`; })}
+      ${load(`org:${org}:repos`, repos, (l) => html`${box(say('Storage'), bytes(l.reduce((a, r) => a + size(r), 0)))}${box(say('Repositories'), l.length)}`)}</div>
+    <div class="h-half"><section class="card"><h2>${icon('bar_chart')}${tp('Each day', '每日')}</h2>${load(`org:${org}:usage-inference`, infer, (d) => { const x = spending(d), days = everyDay([...x.days.keys()].sort(), 31); return days.length > 1 ? columns(`money-${org}`, tp('Spent each day', '每日使咗'), days, days.map((k) => x.days.get(k) ?? 0), usd) : days.length ? html`<p>${days[0]}: <strong>${usd(x.days.get(days[0]) ?? 0)}</strong></p>` : html`<p class="muted">${tp('Nothing was spent in these days.', '呢排冇使過錢。')}</p>`; })}</section>
+      <section class="card"><h2>${icon('deployed_code')}${tp('What it went on', '使咗喺邊')}</h2>${load(`org:${org}:usage-inference`, infer, (d) => { const x = spending(d); return x.models.size ? bars([...x.models].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, value]) => ({ name, value, text: usd(value), href: /^[\w.-]+\/[\w.-]+$/.test(name) ? repoHref('model', name) : undefined }))) : answer(Array.isArray(d) ? d : d?.usage ?? d, 'table'); })}</section>
+      <section class="card"><h2>${icon('group_work')}${say('Spending by resource group')}</h2>${load(`org:${org}:usage-groups`, byGroup, (d) => { const l = (Array.isArray(d) ? d : Array.isArray(d?.resourceGroups) ? d.resourceGroups : []) as Any[], all = l.map((x) => ({ name: String(x.name ?? x.resourceGroup?.name ?? ''), value: Number(x.totalUsd ?? x.costUsd ?? NaN) })).filter((x) => x.name && Number.isFinite(x.value)); return all.length ? bars(all.sort((a, b) => b.value - a.value).map((x) => ({ ...x, text: usd(x.value) }))) : answer(l.length ? l : d, 'table'); })}</section>
+      <section class="card"><h2>${icon('database')}${say('Storage')}</h2>${load(`org:${org}:repos`, repos, (l) => { const all = l.map((r) => ({ name: String(r.name ?? r.id ?? r.repoId ?? ''), value: size(r), type: r.type ?? r.repoType ?? 'model' })).sort((a, b) => b.value - a.value); return bars(all.slice(0, 12).map((r) => ({ name: r.name, value: r.value, text: bytes(r.value), href: repoHref(r.type, r.name) }))); })}</section></div>
+    <p>${openWeb(`organizations/${org}/settings/billing`, say('Billing on the website'))}</p>`;
+};
 
 export function orgView(params: string[]): TemplateResult {
   const org = params[0] ?? '', tab = params[1] ?? 'people', a = me(), mine = a?.orgs.find((o) => o.name === org);

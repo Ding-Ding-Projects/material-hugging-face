@@ -1,6 +1,7 @@
 // The notification centre: what finished, what failed and what changed in watched repositories.
 // Kept on this device only.
 import { jobs, Job } from './jobs';
+import { listed, tellOutside } from './notice-rules';
 
 export type NoticeSource = 'action' | 'fetch' | 'watch' | 'reminder';
 export interface Notice { id: string; at: number; source: NoticeSource; tone: 'info' | 'error'; title: string; detail?: string; href: string; read: boolean }
@@ -47,6 +48,8 @@ export const notifications = {
     const list = read();
     // The same message again within a minute is one event, not many.
     if (list.some((x) => x.title === n.title && x.tone === n.tone && at - x.at < REPEAT_MS)) return;
+    tellOutside(n);
+    if (!listed(n)) return;
     list.unshift({ ...n, detail: n.detail?.slice(0, 500), id: `${at}-${Math.random().toString(36).slice(2, 8)}`, at, read: false });
     write(list);
   },

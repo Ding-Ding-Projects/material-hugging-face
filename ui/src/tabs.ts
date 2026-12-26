@@ -56,20 +56,20 @@ export function moveBy(s: TabState, key: string, delta: -1 | 1): TabState {
 /** Repositories, papers, collections and people get a tab each; every other page has one. */
 export function tabKey(l: { name: string; params: string[] }): string {
   if (l.name === 'repo' && l.params[1]) return `repo/${l.params[0]}/${l.params[1]}`;
-  if (['paper', 'collection', 'user'].includes(l.name) && l.params[0]) return `${l.name}/${l.params[0]}`;
+  if (['paper', 'collection', 'user', 'org'].includes(l.name) && l.params[0]) return `${l.name}/${l.params[0]}`;
   // An address that names no page shows "not found" in the Home tab rather than making a tab of it.
   return PAGES.some((p) => p.id === l.name) ? l.name : 'home';
 }
 
 export function tabHref(key: string): string {
-  const repo = /^repo\/(model|dataset|space)\/(.+)$/.exec(key);
+  const repo = /^repo\/(model|dataset|space|kernel)\/(.+)$/.exec(key);
   if (repo) return `#/repo/${repo[1]}/${encodeURIComponent(repo[2])}`;
-  const one = /^(paper|collection|user)\/(.+)$/.exec(key);
+  const one = /^(paper|collection|user|org)\/(.+)$/.exec(key);
   return one ? `#/${one[1]}/${encodeURIComponent(one[2])}` : `#/${key}`;
 }
 
 export function tabTitle(key: string): string {
-  const one = /^(repo\/(?:model|dataset|space)|paper|collection|user)\/(.+)$/.exec(key);
+  const one = /^(repo\/(?:model|dataset|space|kernel)|paper|collection|user|org)\/(.+)$/.exec(key);
   if (one) return one[1] === 'collection' ? one[2].split('/').pop()!.replace(/-[0-9a-f]{20,}$/, '') : one[1].startsWith('repo') ? one[2].split('/').pop()! : one[2];
   const p = PAGES.find((x) => x.id === key);
   return p ? (p.emojiOnly ?? t(p.key)) : key;

@@ -1,4 +1,5 @@
 // Opens every page of the app with the real main-process code behind it and a made-up Hub.
+import { LICENSES } from '../src/hub/licenses';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { render, TemplateResult } from 'lit';
 import { backend, until } from './hub-backend';
@@ -41,7 +42,7 @@ for (const language of ['en', 'yue'] as const) {
     if (language === 'yue') it('has Cantonese for all of its own words', () => {
       // Names of products, people, files and settings stay as they are.
       const NAMES = /^(Transformers|Diffusers|Spaces?|Bash, Zsh|PowerShell|Command Prompt|Dockerfile|Inference Providers|DuckDB|CPU Basic|Nvidia A10G small(, \$1\.00\/h)?|question, answer, score|A\. Person|AdamW(, 8 bit)?|Adafactor|Lion, 8 bit|q_proj v_proj|Favourites|Repo id \*|[A-Z_, ]+( \*)?)$/;
-      const own = [...missing].filter((s) => /[a-z]{3}/.test(s) && !/tiny|made-up|stand-in/i.test(s) && !NAMES.test(s) && !/^[a-z0-9$~."(*-][^ ]*$|^https?:/.test(s));
+      const own = [...missing].filter((s) => /[a-z]{3}/.test(s) && !/tiny|made-up|stand-in/i.test(s) && !NAMES.test(s) && !LICENSES.some(([, n]) => n === s) && !/^[a-z0-9$~."(*-][^ ]*$|^https?:/.test(s));
       expect(own.join(' | ')).toBe('');
     });
   });

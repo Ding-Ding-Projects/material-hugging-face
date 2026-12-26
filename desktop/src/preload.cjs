@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const group = (prefix, names) => Object.fromEntries(Object.entries(names).map(([name, channel]) => [name, invoke(`${prefix}:${channel}`)]));
-const EVENTS = ['downloads', 'downloaded', 'stream', 'account', 'upload', 'program'];
+const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program'];
 
 contextBridge.exposeInMainWorld('materialHuggingFace', {
   window: {
@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
   bridge: { run: invoke('bridge:run') },
   // Machine tools: virtual disks and virtual machines on this computer.
   machines: { run: invoke('machines:run') },
+  notice: { show: invoke('notice:show') },
   updates: group('updates', { status: 'status', download: 'download', cancel: 'cancel', restart: 'restart' }),
   records: { history: invoke('records:history') },
   // The GitHub sign-in is held by the GitHub CLI; no token passes through the page.

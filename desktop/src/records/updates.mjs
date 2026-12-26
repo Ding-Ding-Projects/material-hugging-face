@@ -45,11 +45,15 @@ export function createUpdater({ version, execPath, stagingDir, fetchFn = fetch, 
       ready = null;
       const dir = join(stagingDir, tag);
       try {
-        const release = await (await get(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`)).json();
-        if (release.draft || release.prerelease) throw new Error('That release is not published.');
+        // GitHub answers only so many questions an hour for each address, and many computers can share
+        // one. The files themselves have no such limit, so their usual addresses are used then. A
+        // draft has no such address, and both checksums are still compared.
+        const release = await get(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`).then((r) => r.json(), (e) => { if (!/\((403|429)\)/.test(e.message)) throw e; return null; });
+        if (release?.draft || release?.prerelease) throw new Error('That release is not published.');
         const next = /^desktop-v(\d+\.\d+\.\d+)-/.exec(tag)[1];
         if (next.localeCompare(version, undefined, { numeric: true }) <= 0) throw new Error('That release is not newer than this one.');
         const asset = (name) => {
+          if (!release) return `${DOWNLOADS}${tag}/${encodeURIComponent(name)}`;
           const a = release.assets.find((x) => x.name === name);
           if (!a || !a.browser_download_url.startsWith(DOWNLOADS)) throw new Error(`The release has no ${name}.`);
           return a.browser_download_url;

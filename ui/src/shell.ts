@@ -82,7 +82,7 @@ export function viewFor(l: Location): TemplateResult {
   }
 }
 
-const isActive = (p: Page) => current.name === p.id || (p.id === 'hub' && ['repo', 'paper', 'collection', 'user'].includes(current.name));
+const isActive = (p: Page) => current.name === p.id || (p.id === 'hub' && ['repo', 'paper', 'collection', 'user', 'org'].includes(current.name));
 
 function navLabel(p: Page) {
   if (p.emojiOnly) return html`<span class="nav-label" aria-label=${t(p.key)}>${p.emojiOnly}</span>`;

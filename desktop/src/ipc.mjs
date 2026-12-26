@@ -1,7 +1,7 @@
 // The requests the page may make of the main process. Every one checks that it comes from the
 // app's own page.
 import { totalmem } from 'node:os';
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerVault } from './vault.mjs';
@@ -10,6 +10,7 @@ import { askToken } from './token-window.mjs';
 import { folderName } from './hf/cache.mjs';
 
 export function registerHandlers({ hub, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload }) {
+  const shown = new Set(); // kept here, or a message could be cleared away before it is pressed
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
     if (!event.senderFrame?.url.startsWith('app://ui/')) throw new Error('Refused.');
     return fn(event, ...args);
@@ -18,6 +19,16 @@ export function registerHandlers({ hub, first, workspace, localRun, editors, pat
   const reveal = async (path) => { if (!existsSync(path)) return { ok: false, error: 'It is no longer there.' }; const e = await shell.openPath(path); return { ok: !e, error: e || undefined }; };
 
   // Hugging Face
+  // A message of this computer. A press on it brings the app to the front at the page it is about.
+  handle('notice:show', (event, n) => {
+    if (!Notification.isSupported()) return { ok: false };
+    const href = String(n?.href ?? ''), win = BrowserWindow.fromWebContents(event.sender), note = new Notification({ title: String(n?.title ?? '').slice(0, 120), body: String(n?.body ?? '').slice(0, 300) });
+    shown.add(note); const gone = () => shown.delete(note);
+    note.on('close', gone); note.on('failed', gone);
+    note.on('click', () => { gone(); if (win?.isDestroyed() !== false) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (href.startsWith('#/')) win.webContents.send('hub:go', href); });
+    note.show();
+    return { ok: true };
+  });
   handle('hub:call', (_e, op, values) => hub.call(String(op), values));
   handle('hub:page', (_e, url, as) => hub.page(String(url), as));
   handle('hub:curl', (_e, op, values) => hub.curl(String(op), values));

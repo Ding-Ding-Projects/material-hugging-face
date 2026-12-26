@@ -90,8 +90,8 @@ export function createFakeHub() {
       if (inOrg === 'settings/publisher/blog-analytics/export') { res.writeHead(200, { 'content-type': 'text/csv' }); return res.end('blogTitle,blogUrl,publishedAt,date,humanViews,humanVisitors,agentViews\n"Small, and kind",https://example.com,2026-12-01,2026-12-02,87,71,23\n'); }
       if (inOrg === 'settings/repositories') return json([{ type: 'model', name: 'tiny/chat-7b', storage: 14e9 }, { type: 'dataset', name: 'tiny/questions', storage: 2e8 }]);
       if (inOrg === 'billing/credits') return json({ balanceUsd: 40, billingMode: 'postpaid', balances: [] });
-      if (inOrg === 'billing/usage-by-resource-group') return json([{ name: 'Research', totalUsd: 12.4 }]);
-      if (inOrg === 'billing/usage/inference') return json([{ date: '2026-12-01', model: 'tiny/chat-7b', costUsd: 0.4 }]);
+      if (inOrg === 'billing/usage-by-resource-group') return json([{ name: 'Research', totalUsd: 12.4 }, { name: 'Interns', totalUsd: 3.1 }]);
+      if (inOrg === 'billing/usage/inference') return json(Array.from({ length: 24 }, (_x, i) => ({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, model: ['tiny/chat-7b', 'tiny/painter', 'tiny/quick-1b'][i % 3], costUsd: Math.round((0.4 + ((i * 37) % 11) * 0.21) * 100) / 100 })));
       if (/^service-accounts\/[^/]+\/trusted-publishers/.test(inOrg)) return json([{ id: 'p1', provider: 'github', claims: { repository: 'tiny/build' } }]);
     }
     if (/^\/api\/models\/[^/]+\/[^/]+\/resource-group$/.test(path)) { state.moves.push({ path, ...body() }); return json({}); }

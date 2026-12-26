@@ -3,7 +3,7 @@
 export const HUB_COPY: Record<string, [string, string]> = {
   'nav.agents': ['Agents', '代理'], 'nav.train': ['Train', '訓練'], 'nav.evaluate': ['Evaluate', '評估'], 'nav.commands': ['Commands', '指令'],
   'nav.chat': ['Chat', '傾偈'], 'nav.hub': ['Hub', 'Hub'], 'nav.inference': ['Inference', '推理'], 'nav.compute': ['Compute', '運算'], 'nav.local': ['Local', '本機'], 'nav.publish': ['Publish', '發佈'], 'nav.actions': ['Every action', '所有動作'], 'nav.config': ['Configuration', '配置'],
-  'catalog.group.hub': ['Hugging Face', 'Hugging Face'], 'catalog.recent': ['Opened lately', '最近開過'], 'command.group.hub': ['Opened lately', '最近開過'],
+  'catalog.group.hub': ['Hugging Face', 'Hugging Face'], 'catalog.recent': ['Opened lately', '最近開過'], 'command.group.hub': ['Hugging Face', 'Hugging Face'],
   'notices.about': ['Finished work, problems and changes in repositories you watch. Kept on this computer.', '做完嘅嘢、出過嘅問題，同埋你追蹤嘅倉庫有乜變。只留喺呢部電腦。'],
   'notices.summary': ['{unread} unread.', '{unread} 個未讀。'],
   'notices.empty': ['No notifications yet. Downloads, answers and watched repositories report here.', '仲未有通知。下載、回答同追蹤嘅倉庫會喺度話你知。'],

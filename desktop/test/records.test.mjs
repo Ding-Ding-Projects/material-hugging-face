@@ -12,7 +12,7 @@ import { run } from '../src/records/run.mjs';
 
 const temp = () => mkdtemp(join(tmpdir(), 'mr-records-'));
 
-test('an update is staged only when both checksums match, and installs only on restart', { skip: process.platform !== 'win32' && 'Squirrel is Windows only' }, async () => {
+for (const busy of [false, true]) test(`an update is staged only when both checksums match, and installs only on restart${busy ? ', also when GitHub answers no more questions' : ''}`, { skip: process.platform !== 'win32' && 'Squirrel is Windows only' }, async () => {
   const root = await temp();
   await mkdir(join(root, 'app-0.1.0'));
   await writeFile(join(root, 'Update.exe'), '');
@@ -21,6 +21,7 @@ test('an update is staged only when both checksums match, and installs only on r
   let sum = sha('sha256');
   const base = 'https://github.com/Ding-Ding-Projects/material-hugging-face/releases/download/x/';
   const fetchFn = async (url) => {
+    if (busy && url.startsWith('https://api.github.com/')) return new Response('rate limit exceeded', { status: 403 });
     if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ assets: ['SHA256SUMS.txt', 'RELEASES', 'M-0.1.2-full.nupkg'].map((name) => ({ name, browser_download_url: base + name })) }));
     if (url.endsWith('SHA256SUMS.txt')) return new Response(`${sum}  M-0.1.2-full.nupkg\n`);
     if (url.endsWith('RELEASES')) return new Response(`${sha('sha1').toUpperCase()} M-0.1.2-full.nupkg ${pkg.length}\n`);

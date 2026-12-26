@@ -49,6 +49,15 @@ export function lines(id: string, label: string, days: string[], list: Line[]): 
 
 /** Bars for the size of a few things, longest first, each with its number. */
 export const bars = (list: { name: string; value: number; href?: string; text?: string }[]): TemplateResult => {
-  const top = Math.max(1, ...list.map((l) => l.value));
+  const top = Math.max(0, ...list.map((l) => l.value)) || 1;
   return html`<ul class="h-freq h-long">${list.map((l) => html`<li><span title=${l.name}>${l.href ? html`<a href=${l.href}>${l.name}</a>` : l.name}</span><i class="h-len" style="width:${Math.max(0.5, (l.value / top) * 100)}%"></i><strong>${l.text ?? count(l.value)}</strong></li>`)}</ul>`;
 };
+
+/** One column for each day, read by pointer or arrow keys, with the day in words above them. */
+export function columns(id: string, label: string, days: string[], values: number[], value: (v: number) => string): TemplateResult {
+  const top = Math.max(0, ...values) || 1, at = Math.min(reading.get(id) ?? -1, days.length - 1), show = at < 0 ? days.length - 1 : at;
+  const move = (i: number) => { const n = Math.max(-1, Math.min(days.length - 1, i)); if (n !== at) { reading.set(id, n); redraw(); } };
+  return html`<figure class="h-columns" aria-label=${label}><figcaption class="row sb"><span class="muted" role="status">${day(days[show])}</span><strong>${value(values[show])}</strong></figcaption>
+    <div class="h-cols" tabindex="0" role="application" aria-label=${say`${label}. The arrow keys read one place at a time.`} @pointerleave=${() => move(-1)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); move(Math.max(0, show + (e.key === 'ArrowLeft' ? -1 : 1))); } else if (e.key === 'Escape') move(-1); }}>${values.map((v, i) => html`<span class=${i === show ? 'on' : ''} @pointerenter=${() => move(i)}><i style=${`height:${v ? Math.max(2, (v / top) * 100) : 0}%`}></i></span>`)}</div>
+    <div class="row sb muted"><small>${day(days[0])}</small><small>${day(days[days.length - 1])}</small></div></figure>`;
+}

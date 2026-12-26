@@ -38,6 +38,7 @@ const uploadListeners = new Set<(e: any) => void>();
 export const onUpload = (fn: (e: any) => void): (() => void) => { uploadListeners.add(fn); return () => uploadListeners.delete(fn); };
 
 export function startState(): void {
+  hub()?.on?.('go', (href: unknown) => { if (typeof href === 'string' && href.startsWith('#/')) location.hash = href; });
   const h = hub();
   if (!h) { state.ready = true; return; }
   void readAccounts();
