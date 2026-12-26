@@ -152,7 +152,7 @@ async function installers() {
       const found = ps("(Get-AppxPackage -Name '*Demostore').InstallLocation"); must(found && readFileSync(join(found, 'data', '點心 $x', 'a {b} & c.txt'), 'utf8') === 'words', `not installed: ${found}`);
       // Its name is a link that only Windows can follow, so it is looked for in the list and then asked for.
       const names = (await import('node:fs')).readdirSync(join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps')); must(names.includes('demo.exe'), `it is not found by its name: ${names}`);
-      ps("Get-AppxPackage -Name '*Demostore' | Remove-AppxPackage"); must(!ps("(Get-AppxPackage -Name '*Demostore').InstallLocation"), 'it is left'); ps(`Remove-Item Cert:\\LocalMachine\\TrustedPeople\\${c.id}`);
+      ps("Get-AppxPackage -Name '*Demostore' | Remove-AppxPackage"); must(!ps("(Get-AppxPackage -Name '*Demostore').InstallLocation"), 'it is left'); ps(`certutil.exe -delstore TrustedPeople ${c.id} | Out-Null; if ($LASTEXITCODE) { throw 'the certificate stayed trusted' }`);
     });
     for (const kind of ['exe', 'inno', 'msi']) { const r = await ask('setup-build', { ...one, name: `Demo signed ${kind}`, kind, sign: { id: c.id } }); must(r.signed === 'untrusted', `${kind}: ${r.signed}`); must(ps(`$env:PSModulePath = "$PSHOME\\Modules"; (Get-AuthenticodeSignature -LiteralPath '${r.target.replaceAll("'", "''")}').SignerCertificate.Thumbprint`) === c.id, `${kind}: signed by another`); }
   });
