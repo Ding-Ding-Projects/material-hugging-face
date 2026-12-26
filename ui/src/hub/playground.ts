@@ -1,5 +1,6 @@
 // Trying models that are not chat: pictures, film, sound, and text tools. One form for each kind,
 // and results that stay until you clear them. Several can run at the same time.
+import { zh } from '../cantonese';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, progress, select, slider, textField } from '../c';
@@ -108,7 +109,7 @@ function codeCard(t: Task): TemplateResult {
 }
 /** One result with what can be done with it. */
 function resultCard(r: Result, gives: string): TemplateResult {
-  return html`<li class="h-result" data-key=${r.key} aria-busy=${String(r.busy)}>${r.busy ? html`<div class="h-wait">${icon(NAMES[r.task]?.[2] ?? 'bolt')}${progress()}</div>` : r.error ? html`<p class="h-error" role="alert">${r.error}</p>` : show(r, gives)}
+  return html`<li class="h-result" data-key=${r.key} aria-busy=${String(r.busy)}>${r.busy ? html`<div class="h-wait">${icon(NAMES[r.task]?.[2] ?? 'bolt')}${progress()}</div>` : r.error ? html`<p class="h-error" role="alert">${zh(r.error)}</p>` : show(r, gives)}
     <div class="row wrap"><small class="muted f1">${r.model}${r.ms ? html`, ${duration(r.ms)}` : nothing}</small>${r.busy ? btn(say('Stop'), () => void hub()!.stopInfer(r.key), { kind: 'text' }) : html`${r.value?.file ? iconBtn('download', say('Save'), () => void hub()!.save(`${r.task}-${r.at}.${EXT[r.value.type] ?? 'bin'}`, r.value.file)) : nothing}${gives === 'image' && r.urls ? html`${iconBtn('auto_fix_high', tp('Change it', '改佢'), () => pass(r, 'image-to-image'))}${iconBtn('movie', tp('Make a film of it', '變片'), () => pass(r, 'image-to-video'))}` : nothing}${iconBtn('delete', say('Clear'), () => clear([r]))}`}</div></li>`;
 }
 

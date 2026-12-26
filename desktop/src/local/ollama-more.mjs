@@ -83,6 +83,23 @@ export function readLibrary(page) {
   return [...out.values()];
 }
 
+const UNIT = { KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 };
+/** Reads every tag of one model from the page that lists them. A tag may stand there twice, for small and wide screens. */
+export function readTags(page, model) {
+  const out = new Map();
+  for (const part of String(page).split(/(?=<a\b[^>]*href="\/library\/[^":]+:)/i).slice(1)) {
+    const [, name, tag] = /^<a\b[^>]*href="\/library\/([a-z0-9._-]+):([a-z0-9._-]+)"/i.exec(part) ?? [];
+    if (name !== model) continue;
+    const bits = part.slice(0, 8000).replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, ' ').split(/<[^>]+>/).map(text).filter(Boolean), all = bits.join(' '), was = out.get(tag) ?? {};
+    const size = /(?:^|\s)(\d+(?:\.\d+)?)\s?([KMGT]B)\b/.exec(all), input = bits.map((x) => x.replace(/\s*input$/i, '')).find((x) => /^(text|image|audio|video)(,\s*(text|image|audio|video))*$/i.test(x));
+    out.set(tag, {
+      tag, size: was.size || (size ? Math.round(Number(size[1]) * UNIT[size[2]]) : 0), context: was.context || (/(\d+(?:\.\d+)?[KM]?)\s+context/i.exec(all)?.[1] ?? bits.find((x) => /^\d+(\.\d+)?[KM]$/.test(x)) ?? ''),
+      input: was.input || (input ?? ''), id: was.id || (/\b[0-9a-f]{12}\b/.exec(all)?.[0] ?? ''), updated: was.updated || (/\b(\d+ \w+ ago|yesterday|today)\b/i.exec(all)?.[1] ?? ''),
+    });
+  }
+  return [...out.values()];
+}
+
 /** The coding agents that can answer with a model on this computer, and how each is told to. */
 export const CODERS = [
   { id: 'claude', name: 'Claude Code', program: 'claude', args: (m) => ['--model', m], env: (url) => ({ ANTHROPIC_BASE_URL: url, ANTHROPIC_AUTH_TOKEN: 'ollama', ANTHROPIC_API_KEY: '' }), site: 'https://docs.ollama.com/integrations/claude-code' },

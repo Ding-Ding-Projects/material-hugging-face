@@ -1,4 +1,5 @@
 // The private problem log: off until the person turns it on.
+import { zh } from '../cantonese';
 import { nothing } from 'lit';
 import { html } from '../words';
 import { jobs } from '../jobs';
@@ -40,7 +41,7 @@ export function problemsView() {
           ${btn(t('problems.use'), () => void run(() => d.setRepo(repo, false)), { kind: 'text', disabled: !repo, why: t('problems.repoName') })}</div>
         ${toggle(t('problems.enable'), s.enabled, (v) => void run(() => d.setEnabled(v)), t('problems.enable.help'))}` : nothing}
       ${s.paused ? html`<p class="regex-error" role="alert">${t('problems.paused')} ${s.paused}</p>` : nothing}
-      ${problems.error ? html`<p class="regex-error" role="alert">${problems.error}</p>` : nothing}
+      ${problems.error ? html`<p class="regex-error" role="alert">${zh(problems.error)}</p>` : nothing}
       <p class="muted">${tf('problems.queued', { count: s.queued })}${s.lastSent ? ` ${tf('problems.lastSent', { time: s.lastSent })}` : ''}</p>
       <div class="row">${btn(t('problems.send'), () => void run(() => d.send()), { kind: 'tonal', disabled: !s.enabled || !s.queued, why: t('problems.nothing') })}
         ${btn(t('problems.clear'), async () => { if (await confirm(t('problems.clear'), t('problems.clear.body'), t('problems.clear'))) await run(() => d.clear()); }, { kind: 'text', disabled: !s.queued, why: t('problems.nothing') })}</div>`) : nothing}

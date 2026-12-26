@@ -3,14 +3,17 @@
 import { nothing, TemplateResult } from 'lit';
 import { html } from '../../../words';
 import { tp } from '../../../i18n';
-import { btn, icon, progress, select, slider, textField, toggle } from '../../../c';
+import { btn, icon, iconBtn, progress, select, slider, textField, toggle } from '../../../c';
 import { askBridge } from '../../../bridge';
 import { load, redraw, refresh as again } from '../../../load';
 import { confirm, copy, record, toast } from '../../../ui';
 import { pathField } from '../../../pathfield';
 import { filterBy, newSearch, searchBox } from '../../../regex/search-box';
 import { provide } from '../../../workbar';
+import { cantonese, zh } from '../../../cantonese';
 import { code } from '../../../hub/form';
+import { bytes } from '../../../hub/format';
+import { computerLine, type Computer, fitPill, verdict } from './fit';
 
 export async function ask<T>(op: { op: `ollama-${string}`; [k: string]: unknown }, loud = true): Promise<T | undefined> {
   try {
@@ -72,7 +75,7 @@ export function makeOwn(models: { name: string }[], done: () => void): TemplateR
     ${slider(`${tp('Keep away from repeats', '唔好重複')}: ${own.repeat}`, own.repeat, 0.9, 1.6, 0.05, (v) => set({ repeat: v }), 'own-repeat')}`}
     ${level() === 'expert' ? html`${textField(tp('Stop at, one on each line', '去到呢啲字就停，一行一個'), own.stop, (v) => set({ stop: v }), { id: 'own-stop', multiline: true, rows: 2 })}
     ${pathField({ id: 'own-adapter', label: tp('Adapter file, if any', 'adapter 檔（有先填）'), value: own.adapter, kind: 'file', extensions: ['.gguf'], onChange: (v) => set({ adapter: v }), update: redraw })}` : nothing}
-    ${busy ? html`<p role="status">${stepName(making!.step)}</p>${making!.total ? html`<progress max=${making!.total} value=${making!.done} aria-label=${making!.name}></progress>` : progress()}` : making?.state === 'failed' ? html`<p class="h-error" role="alert">${making.error}</p>` : nothing}
+    ${busy ? html`<p role="status">${stepName(making!.step)}</p>${making!.total ? html`<progress max=${making!.total} value=${making!.done} aria-label=${making!.name}></progress>` : progress()}` : making?.state === 'failed' ? html`<p class="h-error" role="alert">${zh(making.error)}</p>` : nothing}
     ${showFile ? html`${code(modelfile({ ...own, file: fromFile ? own.file : '' }), 'Modelfile')}<div class="row">${btn(tp('Copy', '複製'), () => void copy(modelfile({ ...own, file: fromFile ? own.file : '' }), 'Modelfile'), { kind: 'text', icon: 'content_copy' })}</div>` : nothing}
     <div class="row wrap">${btn(showFile ? tp('Hide the Modelfile', '收埋 Modelfile') : tp('See the Modelfile', '睇 Modelfile'), () => { showFile = !showFile; redraw(); }, { kind: 'tonal', icon: 'code' })}
       ${busy ? btn(tp('Stop', '停手'), () => void ask({ op: 'ollama-make-stop' }).then(watch), { kind: 'tonal', icon: 'stop' }) : btn(tp('Make it', '整'), () => void start(), { icon: 'check', disabled: !!why, why })}</div></section>`;
@@ -112,19 +115,44 @@ export function log(mine: boolean): TemplateResult | typeof nothing {
   return html`<section class="card"><h2>${icon('terminal')}${tp('Log', '記錄')}</h2>${load('ollama-log', async () => (await ask<string[]>({ op: 'ollama-log' }, false)) ?? [], (l) => (l.length ? html`<pre class="h-log short" tabindex="0" aria-label=${tp('Log', '記錄')} data-user-text>${(whole ? l : l.slice(-6)).join('\n')}</pre><div class="row">${btn(whole ? tp('Last lines', '最後幾行') : tp('Whole log', '成份記錄'), () => { whole = !whole; redraw(); }, { kind: 'text', icon: 'terminal' })}</div>` : html`<p class="muted">${tp('Nothing said yet.', '未出過聲。')}</p>`))}</section>`;
 }
 
-// The names in Ollama's library.
+// The names in Ollama's library, and every tag of the one that is open.
 interface Entry { name: string; about: string; sizes: string[]; can: string[]; pulls: string; updated: string }
-const find = newSearch(); let can = '', more = 12;
-export function library(here: { name: string }[], pick: (name: string) => void): TemplateResult {
-  return html`<section class="card"><h2>${icon('menu_book')}${tp('The Ollama library', 'Ollama library')}</h2>${load('ollama-library', async () => { const r = await askBridge({ op: 'ollama-library' }); return r.ok ? (JSON.parse(r.output) as { list: Entry[] }).list : r.error ?? ''; }, (all) => {
-    if (typeof all === 'string') return html`<p class="muted" role="alert">${all}</p><div class="row">${btn(tp('Try again', '再試'), () => again('ollama-library'), { kind: 'tonal', icon: 'refresh' })}</div>`;
-    const uses = [...new Set(all.flatMap((x) => x.can))].sort(), l = filterBy(find, all.filter((x) => !can || x.can.includes(can)), (x) => `${x.name} ${x.about}`, redraw).items;
+interface Tag { tag: string; size: number; context: string; input: string; id: string; updated: string }
+interface Read<T> { at: number; list: T[]; old?: string }
+const find = newSearch(), findTag = newSearch(); let can = '', more = 12, open = '', tags = 20, order: 'given' | 'small' | 'large' = 'given', onlyFits = false;
+const readOf = async <T>(op: { op: `ollama-${string}`; [k: string]: unknown }): Promise<Read<T> | string> => { const r = await askBridge(op); return r.ok ? JSON.parse(r.output) as Read<T> : r.error ?? ''; };
+const day = (at: number) => new Date(at).toLocaleString(cantonese() ? 'zh-HK' : undefined, { hour12: false, dateStyle: 'medium', timeStyle: 'short' });
+/** When the list was read, with a button that reads it again. */
+const dated = (r: Read<unknown>, renew: () => void) => html`<div class="row wrap o-dated"><small class="muted" role="status">${r.old ? html`${icon('cloud_off')}${tp(`This is the list of ${day(r.at)}. ${r.old}`, `呢個係 ${day(r.at)} 嘅名單。${zh(r.old)}`)}` : tp(`Read from ollama.com, ${day(r.at)}.`, `${day(r.at)} 喺 ollama.com 讀嘅。`)}</small>${btn(tp('Read again', '再讀'), renew, { kind: 'text', icon: 'refresh' })}</div>`;
+let anew = '';
+const failedPart = (why: string, key: string) => html`<p class="muted" role="alert">${why}</p><div class="row">${btn(tp('Try again', '再試'), () => again(key), { kind: 'tonal', icon: 'refresh' })}</div>`;
+
+function tagList(x: Entry, here: { name: string }[], c: Computer | undefined, pick: (name: string, size?: number) => void): TemplateResult {
+  const key = `ollama-tags:${x.name}`;
+  return load(key, async () => { const fresh = anew === key; anew = ''; return readOf<Tag>({ op: 'ollama-tags', name: x.name, again: fresh }); }, (r) => {
+    if (typeof r === 'string') return failedPart(r, key);
+    const fits = r.list.filter((g) => !onlyFits || ['well', 'limits'].includes(verdict(g.size, c).is)), found = filterBy(findTag, fits, (g) => `${x.name}:${g.tag} ${g.input} ${g.context}`, redraw).items;
+    const l = order === 'given' ? found : [...found].sort((a, b) => (order === 'small' ? 1 : -1) * ((a.size || (order === 'small' ? Infinity : 0)) - (b.size || (order === 'small' ? Infinity : 0))));
+    return html`<div class="o-tags">${searchBox({ label: tp(`Search the tags of ${x.name}`, `搵 ${x.name} 嘅標籤`), state: findTag, onChange: () => { tags = 20; redraw(); }, id: 'ollama-tags' })}
+      <div class="row wrap">${select(tp('Order', '排序'), order, [['given', tp('As published', '照官方次序')], ['small', tp('Smallest first', '細嘅先')], ['large', tp('Largest first', '大嘅先')]], (v) => { order = v as typeof order; redraw(); })}${toggle(tp('Only what runs here', '淨係睇呢度行到嘅'), onlyFits, (v) => { onlyFits = v; tags = 20; redraw(); })}</div>
+      <p class="muted" role="status">${tp(`${l.length} of ${r.list.length} tags`, `${r.list.length} 個標籤入面有 ${l.length} 個`)}</p>
+      <ul class="size-list">${l.slice(0, tags).map((g) => { const n = `${x.name}:${g.tag}`, on = here.some((m) => m.name === n), remote = !g.size && /cloud/.test(g.tag); return html`<li><span class="o-tag" data-user-text><strong>${g.tag}</strong><small class="muted">${[g.context && tp(`${g.context} context`, `上下文 ${g.context}`), g.input, g.updated].filter(Boolean).join(' · ')}</small></span><span>${g.size ? bytes(g.size) : ''}</span>${remote ? html`<span class="status-pill" title=${tp('It runs at Ollama, not on this computer.', '佢喺 Ollama 嗰邊行，唔係呢部電腦。')}>${tp('Not on this computer', '唔喺呢部電腦')}</span>` : fitPill(g.size, c)}${iconBtn(on ? 'check' : 'add', on ? tp(`${g.tag} is here already`, `已經有 ${g.tag}`) : remote ? tp('There is nothing to download.', '冇嘢可以下載。') : tp(`Pick ${g.tag}`, `揀 ${g.tag}`), () => pick(n, g.size || undefined), remote)}</li>`; })}</ul>
+      ${l.length > tags ? html`<div class="row">${btn(tp('Show more', '顯示多啲'), () => { tags += 40; redraw(); }, { kind: 'text', icon: 'expand_more' })}</div>` : nothing}${dated(r, () => { anew = key; again(key, true); })}</div>`;
+  });
+}
+
+export function library(here: { name: string }[], c: Computer | undefined, pick: (name: string, size?: number) => void): TemplateResult {
+  const key = 'ollama-library';
+  return html`<section class="card"><h2>${icon('menu_book')}${tp('The Ollama library', 'Ollama library')}</h2><p class="muted">${computerLine(c)}</p>${load(key, async () => { const fresh = anew === key; anew = ''; return readOf<Entry>({ op: 'ollama-library', again: fresh }); }, (r) => {
+    if (typeof r === 'string') return failedPart(r, key);
+    const all = r.list, uses = [...new Set(all.flatMap((x) => x.can))].sort(), l = filterBy(find, all.filter((x) => !can || x.can.includes(can)), (x) => `${x.name} ${x.about}`, redraw).items;
     return html`${searchBox({ label: tp('Search the library', '搵 library'), state: find, onChange: () => { more = 12; redraw(); }, id: 'ollama-library' })}
-      ${uses.length ? html`<div class="chips" role="group" aria-label=${tp('What it can do', '識做乜')}>${['', ...uses].map((u) => html`<button class="h-pill ${can === u ? 'on' : ''}" aria-pressed=${String(can === u)} @click=${() => { can = u; more = 12; redraw(); }}>${u || tp('All', '全部')}</button>`)}</div>` : nothing}
+      ${uses.length ? html`<div class="chips o-uses" role="group" aria-label=${tp('What it can do', '識做乜')}>${['', ...uses].map((u) => html`<button class="h-pill ${can === u ? 'on' : ''}" aria-pressed=${String(can === u)} @click=${() => { can = u; more = 12; redraw(); }}>${u || tp('All', '全部')}</button>`)}</div>` : nothing}
       <p class="muted" role="status">${tp(`${l.length} of ${all.length} models`, `${all.length} 個模型入面有 ${l.length} 個`)}</p>
-      <ul class="o-library">${l.slice(0, more).map((x) => html`<li><div><a href="https://ollama.com/library/${x.name}" target="_blank" rel="noreferrer" data-user-text><strong>${x.name}</strong></a>${x.pulls ? html`<small class="muted">${tp(`${x.pulls} downloads`, `${x.pulls} 次下載`)}</small>` : nothing}</div><p data-user-text>${x.about}</p>
-        <div class="row wrap">${(x.sizes.length ? x.sizes : ['latest']).map((z) => { const n = `${x.name}:${z}`, on = here.some((m) => m.name === n); return html`<button class="h-pill ${on ? 'on' : ''}" title=${on ? tp('Here already', '已經有') : tp(`Pick ${n}`, `揀 ${n}`)} @click=${() => pick(n)}>${icon(on ? 'check' : 'add')}${z}</button>`; })}</div></li>`)}</ul>
-      ${l.length > more ? html`<div class="row">${btn(tp('Show more', '顯示多啲'), () => { more += 24; redraw(); }, { kind: 'text', icon: 'expand_more' })}</div>` : nothing}`;
+      <ul class="o-library">${l.slice(0, more).map((x) => html`<li class=${open === x.name ? 'wide' : ''}><div><a href="https://ollama.com/library/${x.name}" target="_blank" rel="noreferrer" data-user-text><strong>${x.name}</strong></a>${x.pulls ? html`<small class="muted">${tp(`${x.pulls} downloads`, `${x.pulls} 次下載`)}</small>` : nothing}</div><p data-user-text>${x.about}</p>
+        <div class="row wrap">${(x.sizes.length ? x.sizes : ['latest']).map((z) => { const n = `${x.name}:${z}`, on = here.some((m) => m.name === n); return html`<button class="h-pill ${on ? 'on' : ''}" title=${on ? tp('Here already', '已經有') : tp(`Pick ${n}`, `揀 ${n}`)} @click=${() => pick(n)}>${icon(on ? 'check' : 'add')}${z}</button>`; })}<button class="h-pill o-every" aria-expanded=${String(open === x.name)} title=${tp(`Every tag of ${x.name}`, `${x.name} 所有標籤`)} @click=${() => { open = open === x.name ? '' : x.name; findTag.text = ''; tags = 20; redraw(); }}>${icon(open === x.name ? 'expand_less' : 'expand_more')}${tp('Every tag', '所有標籤')}</button></div>
+        ${open === x.name ? tagList(x, here, c, pick) : nothing}</li>`)}</ul>
+      ${l.length > more ? html`<div class="row">${btn(tp('Show more', '顯示多啲'), () => { more += 24; redraw(); }, { kind: 'text', icon: 'expand_more' })}</div>` : nothing}${dated(r, () => { anew = key; again(key, true); })}`;
   })}</section>`;
 }
 

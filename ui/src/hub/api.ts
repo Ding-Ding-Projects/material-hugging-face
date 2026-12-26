@@ -1,5 +1,6 @@
 // The door from the page to Hugging Face. Every request is made by the desktop app's main process,
 // which holds the tokens; the page only ever sees answers.
+import { zh } from '../cantonese';
 import { answered } from './speed';
 import { ApiError } from '../api';
 import { jobs } from '../jobs';
@@ -80,7 +81,7 @@ export interface HubBridge {
 export const WHY_NO_HUB = 'This works in the desktop app. A browser page cannot reach Hugging Face with your account.';
 export const hub = (): HubBridge | undefined => (globalThis as any).materialHuggingFace?.hub;
 
-const toError = (r: Answer | Result): ApiError => new ApiError(r.error ?? 'Hugging Face sent no reason.', (r as Answer).status ?? 0, { code: (r as Answer).code, requestId: (r as Answer).requestId, retryAfter: (r as Answer).retryAfter, needs: (r as Answer).needs });
+const toError = (r: Answer | Result): ApiError => new ApiError(zh(r.error ?? 'Hugging Face sent no reason.'), (r as Answer).status ?? 0, { code: (r as Answer).code, requestId: (r as Answer).requestId, retryAfter: (r as Answer).retryAfter, needs: (r as Answer).needs });
 
 /** Asks something. A failure is thrown, so a page can show it where the answer would have been. */
 export async function ask<T = any>(op: string, values: Record<string, unknown> = {}): Promise<Answer<T>> {

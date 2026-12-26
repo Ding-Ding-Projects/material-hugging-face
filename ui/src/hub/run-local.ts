@@ -1,4 +1,5 @@
 // A model file run on this computer with llama.cpp: choose the file, set how it runs, and chat.
+import { zh } from '../cantonese';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { tp } from '../i18n';
@@ -63,7 +64,7 @@ function start(): void {
 function runner(r: Runner): TemplateResult {
   const lit = r.state === 'running', stop = async () => { await op('stop', { id: r.id }); setTimeout(() => void look(), 400); };
   return html`<li class="card ${lit ? 'h-live' : ''}" data-key=${r.id}><div class="row"><span class="h-shape">${icon('memory')}</span><span class="f1"><strong>${r.name}</strong><small>${r.url}</small></span><span class="badge state-${r.state}">${({ starting: say('Starting'), running: say('Running'), failed: say('Failed'), stopped: say('Stopped') })[r.state]}</span></div>
-    ${r.state === 'starting' ? progress() : nothing}${r.error ? html`<p class="h-error" role="alert">${r.error}</p>` : nothing}
+    ${r.state === 'starting' ? progress() : nothing}${r.error ? html`<p class="h-error" role="alert">${zh(r.error)}</p>` : nothing}
     ${r.speed ? html`<p><strong class="h-big">${r.speed.answer.toFixed(1)}</strong> ${tp('tokens a second, measured just now', '個 token 一秒，啱啱量嘅')}</p>` : nothing}
     ${r.open && r.key ? html`<p>${tp('Other devices need this key', '其他裝置要用呢條匙')}: ${btn(tp('Copy the key', '抄條匙'), () => void copy(r.key!, 'Key'), { kind: 'text', icon: 'key' })}</p>` : nothing}
     <div class="row wrap">${lit ? html`${btn(say('Chat with it'), () => { location.hash = at('chat', 'local', r.url, r.name); }, { kind: 'tonal', icon: 'forum' })}${btn(measuring === r.id ? tp('Measuring', '量緊') : tp('Measure it', '量吓幾快'), async () => { measuring = r.id; redraw(); await op('measure', { id: r.id }); measuring = ''; void look(); }, { kind: 'text', icon: 'speed', disabled: !!measuring })}${btn(tp('Copy the address', '抄個地址'), () => void copy(`${r.url}/v1`, 'Address'), { kind: 'text' })}` : nothing}
@@ -81,7 +82,7 @@ export function runLocalPart(): TemplateResult {
   const names: Record<string, string> = { card: tp('Graphics card, or the processor when there is none', '顯示卡，冇就用處理器'), processor: tp('Processor only', '淨係用處理器') };
   if (!s.own || j?.state === 'running') return html`<section class="card h-warm"><h2>${icon('memory')}${tp('Run a model file here', '喺度行模型檔')}</h2><p>${tp('This uses llama.cpp, a free program. The app fetches it from its publisher, checks it, and keeps it in its own folder.', '會用 llama.cpp，免費程式。個 app 會同發佈者攞、核對，然後放喺自己個資料夾。')}</p>
     ${j?.state === 'running' ? html`<div class="row">${ring(j.total ? j.done / j.total : undefined)}<span class="f1"><strong>${j.step === 'Downloading' ? tp('Downloading', '下載緊') : j.step === 'Unpacking' ? tp('Unpacking', '解壓緊') : say('Starting')}</strong><small>${j.total ? `${bytes(j.done)} / ${bytes(j.total)}` : ''}</small></span>${btn(say('Stop'), () => void op('cancel').then(look), { kind: 'text' })}</div>`
-      : html`${s.kinds.length > 1 ? select(tp('Made for', '用邊樣行'), kind, s.kinds.map((k): [string, string] => [k, names[k]]), (v) => set({ kind: v }), 'llama-kind') : nothing}${j?.error ? html`<p class="h-error" role="alert">${j.error}</p>` : nothing}<div class="row">${btn(tp('Fetch llama.cpp', '攞 llama.cpp'), async () => { await op('get', { kind }); void look(); }, { icon: 'download', important: true })}</div>`}</section>`;
+      : html`${s.kinds.length > 1 ? select(tp('Made for', '用邊樣行'), kind, s.kinds.map((k): [string, string] => [k, names[k]]), (v) => set({ kind: v }), 'llama-kind') : nothing}${j?.error ? html`<p class="h-error" role="alert">${zh(j.error)}</p>` : nothing}<div class="row">${btn(tp('Fetch llama.cpp', '攞 llama.cpp'), async () => { await op('get', { kind }); void look(); }, { icon: 'download', important: true })}</div>`}</section>`;
   return html`${s.list.length ? html`<ul class="h-stack">${s.list.map(runner)}</ul>` : nothing}
     <div class="h-look"><section class="card"><h2>${icon('deployed_code')}${say('Model')}</h2>${files()}
         ${pathField({ id: 'llama-adapter', label: tp('Adapter, if you have one', '配件檔，有先要'), value: setup.adapter, kind: 'file', extensions: ['.gguf'], onChange: (v) => set({ adapter: v }), update: redraw })}

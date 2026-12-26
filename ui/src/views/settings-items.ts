@@ -1,5 +1,6 @@
 // Every setting, grouped by the task it helps with. The settings page, its search, per-setting reset
 // and the command palette all read this one list.
+import { zh } from '../cantonese';
 import { editorSetting } from '../editor';
 import { nothing, TemplateResult } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
@@ -149,7 +150,7 @@ export const validAddress = (v: string) => v === '' || /^https?:\/\/[^\s/]+(\/\S
 
 export async function importSettingsFile(file: File, update: () => void): Promise<void> {
   const r = parseSettingsImport(await file.text());
-  if (!r.ok) { sound('invalid'); toast(`${t('set.import.failed')} ${r.error}`, { tone: 'error' }); return; }
+  if (!r.ok) { sound('invalid'); toast(`${t('set.import.failed')} ${zh(r.error)}`, { tone: 'error' }); return; }
   const notes = [tf('set.import.count', { count: Object.keys(r.patch).length })];
   if (r.rejected.length) notes.push(`${t('set.import.rejected')} ${r.rejected.join(', ')}`);
   if (r.unknown.length) notes.push(`${t('set.import.unknown')} ${r.unknown.join(', ')}`);
@@ -235,7 +236,7 @@ export const ITEMS: SettingItem[] = [
           if (!f) return;
           const r = saveVocabulary(await f.text());
           if (r.ok) { celebrate(r.vocabulary.name); record('wording', 'loaded'); update(); }
-          else { sound('invalid'); toast(`${t('set.import.failed')} ${r.error}`, { tone: 'error' }); }
+          else { sound('invalid'); toast(`${t('set.import.failed')} ${zh(r.error)}`, { tone: 'error' }); }
         }}></label>${v ? btn(t('set.wording.clear'), () => { clearVocabulary(); record('wording', 'cleared'); update(); }, { kind: 'text', icon: 'delete' }) : nothing}</div>`;
     },
   },

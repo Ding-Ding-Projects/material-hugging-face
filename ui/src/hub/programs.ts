@@ -1,5 +1,6 @@
 // Programs that run on this computer for you: hf and uv. Each keeps going while you do something
 // else, and its last lines stay here until you clear them.
+import { zh } from '../cantonese';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, progress } from '../c';
@@ -64,7 +65,7 @@ export function runList(place: string): TemplateResult {
   const l = runsAt(place);
   return l.length ? html`<ul class="h-stack">${l.map((r) => html`<li class="card" data-key=${r.key}><div class="row sb wrap"><strong class="f1">${r.title}</strong><span class="badge state-${r.state}">${STATE[r.state]()}</span>${r.ended ? html`<small class="muted">${duration(r.ended - r.began)}</small>` : nothing}</div>
     ${r.got !== undefined ? html`<p class="muted" role="status">${say`Fetching uv first: ${bytes(r.got)} of ${bytes(r.all || undefined) || '…'}`}</p>` : nothing}${r.state === 'starting' ? progress() : nothing}
-    ${r.text ? html`<pre class="h-log short" tabindex="0" role="log" aria-label=${say('What the program says')}>${r.text}</pre>` : nothing}${r.error ? html`<p class="h-error" role="alert">${r.error}</p>` : nothing}
+    ${r.text ? html`<pre class="h-log short" tabindex="0" role="log" aria-label=${say('What the program says')}>${r.text}</pre>` : nothing}${r.error ? html`<p class="h-error" role="alert">${zh(r.error)}</p>` : nothing}
     <div class="row wrap">${r.ended ? btn(say('Clear'), () => { runs.splice(runs.indexOf(r), 1); redraw(); }, { kind: 'text' }) : btn(say('Stop'), () => void hub()!.stopProgram(r.key), { kind: 'tonal', icon: 'stop' })}${r.text ? btn(t('action.copy'), () => void copy(r.text, 'Text'), { kind: 'text', icon: 'content_copy' }) : nothing}</div></li>`)}</ul>` : html``;
 }
 /** A button beside a command: runs it on this computer and says what that needs. */

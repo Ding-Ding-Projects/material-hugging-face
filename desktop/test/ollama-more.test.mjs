@@ -5,11 +5,13 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { readCards } from '../src/local/graphics.mjs';
 import { createOllama } from '../src/local/ollama.mjs';
-import { cleanSettings, createCoders, readLibrary, serverEnv } from '../src/local/ollama-more.mjs';
+import { cleanSettings, createCoders, readLibrary, readTags, serverEnv } from '../src/local/ollama-more.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'mhf-make-')), file = join(dir, 'mine.gguf'), data = Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(3_000_000, 7)]);
 writeFileSync(file, data); writeFileSync(join(dir, 'not.gguf'), 'hello');
@@ -63,4 +65,25 @@ test('a coding agent opens in its own window, told to use the model here', async
   assert.equal(began[0][1].at(-1), '^"^"C:\\a^&b\\claude.cmd^" --model qwen3:8b^"'); assert.equal(began[0][2].cwd, dir); assert.equal(began[0][2].env.ANTHROPIC_BASE_URL, 'http://127.0.0.1:11434');
   await assert.rejects(c.open({ id: 'codex', model: 'a', folder: dir }), /not on this computer/);
   await assert.rejects(c.open({ id: 'claude', model: 'a', folder: 'x' }), /Choose the folder/);
+});
+
+test('every tag of a model is read once, with its size, and the last list opens without a connection', async () => {
+  const row = (tag, size, ctx) => `<a href="/library/qwen3:${tag}" class="md:hidden"><span>qwen3:${tag}</span><span class="font-mono">500a1f067a9f</span> • ${size ? `${size} • ` : ''}${ctx} context window • Text input • 6 months ago</a><div><a href="/library/qwen3:${tag}">qwen3:${tag}</a><p>${size || '-'}</p><p>${ctx}</p><p>Text</p></div>`;
+  const page = `<nav><a href="/library/qwen3">qwen3</a></nav>${row('8b-q4_K_M', '5.2GB', '40K')}${row('0.6b', '523MB', '40K')}${row('480b-cloud', '', '256K')}<a href="/library/other:1b">other:1b 1.0GB</a>`;
+  const want = [{ tag: '8b-q4_K_M', size: 5.2e9, context: '40K', input: 'Text', id: '500a1f067a9f', updated: '6 months ago' }, { tag: '0.6b', size: 5.23e8, context: '40K', input: 'Text', id: '500a1f067a9f', updated: '6 months ago' }, { tag: '480b-cloud', size: 0, context: '256K', input: 'Text', id: '500a1f067a9f', updated: '6 months ago' }];
+  assert.deepEqual(readTags(page, 'qwen3'), want);
+  const box = await mkdtemp(join(tmpdir(), 'tags-')); let up = true, at;
+  const make = () => createOllama({ url: 'http://127.0.0.1:1', root: () => box, fetcher: async (u) => { at = u; if (!up) throw new Error('no'); return new Response(page); } });
+  const first = answer(await make().run({ op: 'ollama-tags', name: 'qwen3' })); assert.deepEqual(first.list, want); assert.equal(first.old, undefined); assert.equal(at, 'https://ollama.com/library/qwen3/tags');
+  up = false; const later = answer(await make().run({ op: 'ollama-tags', name: 'qwen3', again: true })); assert.deepEqual(later.list, want); assert.match(later.old, /could not be reached/);
+  assert.equal((await make().run({ op: 'ollama-tags', name: 'gemma3' })).ok, false); assert.equal((await make().run({ op: 'ollama-tags', name: '../x' })).ok, false);
+});
+
+test('graphics cards are read from what the computer says, and not guessed', async () => {
+  const GB = 1024 ** 3;
+  assert.deepEqual(await readCards({ platform: 'win32', run: async (f) => (/nvidia/.test(f) ? 'NVIDIA GeForce RTX 4070, 12282, 11000, 566.36\r\n' : `NVIDIA GeForce RTX 4070|${12 * GB}|32.0\r\nIntel(R) Arc(TM) A380|${6 * GB}|31.0\r\nIntel(R) UHD|${128 * 1024 ** 2}|31.0\r\n`) }), [{ name: 'NVIDIA GeForce RTX 4070', memory: 12282 * 1024 ** 2, free: 11000 * 1024 ** 2, driver: '566.36' }, { name: 'Intel(R) Arc(TM) A380', memory: 6 * GB, driver: '31.0' }]);
+  const drm = await mkdtemp(join(tmpdir(), 'drm-')); await mkdir(join(drm, 'card1', 'device'), { recursive: true }); await writeFile(join(drm, 'card1', 'device', 'mem_info_vram_total'), `${16 * GB}\n`); await mkdir(join(drm, 'card1-DP-1'));
+  assert.deepEqual(await readCards({ platform: 'linux', run: async () => '', drm }), [{ name: 'AMD', memory: 16 * GB }]);
+  assert.deepEqual(await readCards({ platform: 'linux', run: async () => '', drm: join(drm, 'none') }), []);
+  assert.equal((await readCards({ platform: 'darwin', arch: 'arm64', total: 24 * GB }))[0].memory, 16 * GB);
 });

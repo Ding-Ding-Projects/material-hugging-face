@@ -1,4 +1,5 @@
 // Local models with Ollama: what is there, getting more, and a chat that is not saved.
+import { zh } from '../../../cantonese';
 import { nothing, TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { html, say } from '../../../words';
@@ -14,11 +15,12 @@ import { provide } from '../../../workbar';
 import { redraw } from '../../../load';
 import { get as askHub } from '../../../hub/api';
 import { size } from '../api/view';
+import { computerLine, type Computer, fitPill, verdict } from './fit';
 import { coders, level, levels, library, log, makeOwn, server } from './more';
 
 const SECTIONS = [['runtime', 'memory'], ['get', 'download'], ['chat', 'chat'], ['code', 'terminal']] as const;
 interface Model { name: string; size: number; params: string }
-interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number; disk?: number }; models: Model[]; loaded: { name: string; size: number; graphics?: number; until?: string }[] }
+interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: Computer; models: Model[]; loaded: { name: string; size: number; graphics?: number; until?: string }[] }
 interface Download { name: string; state: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; error: string }
 interface Turn { role: 'user' | 'assistant'; content: string; tokens?: number; ms?: number; error?: string }
 
@@ -58,11 +60,7 @@ async function watchDownloads(): Promise<void> {
   if (next.some((d) => d.state === 'running' || d.state === 'waiting')) timer = window.setTimeout(() => void watchDownloads(), location.hash.startsWith('#/tools/models') ? 1000 : 2500);
 }
 
-const fit = (m: Model) => {
-  const share = m.size / (status?.computer.memory || 1);
-  const [cls, key] = share < 0.5 ? ['ok', 'well'] : share < 0.9 ? ['warn', 'tight'] : ['bad', 'no'];
-  return html`<span class="status-pill ${cls}">${t(`models.fit.${key}`)}</span>`;
-};
+const fit = (m: Model, here = false) => fitPill(m.size, status?.computer, { here });
 
 async function remove(name: string): Promise<void> {
   if (!(await confirm(tf('models.remove.title', { name }), t('models.remove.body'), t('api.delete')))) return;
@@ -79,7 +77,7 @@ async function fetchIt(): Promise<void> {
 function own(s: Status): TemplateResult | typeof nothing {
   const j = s.job; clearTimeout(looking);
   if (!j || j.state === 'done' || j.state === 'stopped') return nothing;
-  if (j.state === 'failed') return html`<p role="alert">${j.error}</p>`;
+  if (j.state === 'failed') return html`<p role="alert">${zh(j.error)}</p>`;
   if (location.hash.startsWith('#/tools/models')) looking = window.setTimeout(() => void refresh(), 1000);
   const words: Record<string, string> = { Starting: tp('Starting', '開始緊'), Downloading: tp('Downloading', '下載緊'), Unpacking: tp('Unpacking', '解壓緊'), 'Starting it': tp('Starting it', '開緊') };
   return html`<p role="status">${words[j.step] ?? j.step}${j.total ? ` ${size(j.done)} / ${size(j.total)}` : ''}</p><progress max=${j.total || 1} value=${j.total ? j.done : nothing} aria-label="Ollama"></progress>
@@ -108,7 +106,7 @@ function runtime(s: Status): TemplateResult {
   return html`<div class="o-board"><div class="t-col">${state(s)}
     ${s.running ? html`<section class="card"><h2>${icon('deployed_code')}${t('models.here')}</h2>
       ${s.models.length ? html`${s.models.length > 6 ? searchBox({ label: t('models.pick'), state: search, onChange: draw, id: 'ollama-search' }) : nothing}<ul class="model-list">${filterBy(search, s.models, (x) => x.name, draw).items.map((x) => html`<li>
-          <span class="model-name" data-user-text><strong>${x.name}</strong> <small>${x.params}</small></span><span>${size(x.size)}</span>${awake.has(x.name) ? html`<span class="status-pill ok">${tp('Loaded', '載入咗')}</span>` : fit(x)}
+          <span class="model-name" data-user-text><strong>${x.name}</strong> <small>${x.params}</small></span><span>${size(x.size)}</span>${awake.has(x.name) ? html`<span class="status-pill ok">${tp('Loaded', '載入咗')}</span>` : fit(x, true)}
           <span class="row">${iconBtn('chat', tf('models.chat', { name: x.name }), () => { chatModel = x.name; turns = []; go('tools', 'models', 'chat'); })}${iconBtn('delete', tf('models.remove', { name: x.name }), () => void remove(x.name))}</span></li>`)}</ul>`
         : empty(t('models.none'), 'download', btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal' }))}
       <div class="row wrap">${s.models.length ? btn(tp('Update all', '全部更新'), () => void updateAll(s), { kind: 'tonal', icon: 'refresh' }) : nothing}${btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal', icon: 'download' })}</div></section>
@@ -160,7 +158,7 @@ function fromHub(): TemplateResult {
   const h = hubSearch;
   return html`<section class="card"><h2>${tp('From Hugging Face', '喺 Hugging Face 攞')}</h2><p class="muted">${tp('Every model there with GGUF files runs in Ollama.', '嗰度凡係有 GGUF 檔嘅模型，Ollama 都行到。')}</p>
     <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); void lookOnHub(); }}>${textField(tp('Search', '搵'), h.text, (v) => { h.text = v; }, { id: 'ollama-hub' })}${btn(tp('Search', '搵'), () => void lookOnHub(), { kind: 'tonal', icon: 'search', disabled: h.busy })}</form>
-    ${h.error ? html`<p role="alert">${h.error}</p>` : nothing}
+    ${h.error ? html`<p role="alert">${zh(h.error)}</p>` : nothing}
     ${h.found ? (h.found.length ? html`<ul class="model-list">${h.found.map((m) => { const s = h.sizes[m.id]; return html`<li>
         <span class="model-name" data-user-text><a href="#/repo/model/${encodeURIComponent(m.id)}"><strong>${m.id}</strong></a></span><span></span>${m.gated ? html`<span class="status-pill warn">${tp('Terms first', '要先接受條款')}</span>` : html`<span></span>`}
         ${btn(h.open === m.id ? tp('Hide sizes', '收埋大細') : tp('Sizes', '大細'), () => void openSizes(m.id), { kind: 'text' })}
@@ -175,21 +173,21 @@ function get(s: Status): TemplateResult {
     picks = []; await watchDownloads();
   };
   const add = () => { const names = wanted.split(/[\s,]+/).filter(Boolean); wanted = ''; draw(); names.forEach((n) => void addPick(n)); };
-  return html`${library(s.models, (n) => void addPick(n))}
+  return html`${library(s.models, s.computer, (n, z) => void addPick(n, z))}
     <section class="card"><h2>${icon('edit')}${tp('By name', '打名攞')}</h2>
       <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); add(); }}>
         ${textField(t('models.get.name'), wanted, (v) => { wanted = v; }, { supporting: tp('Such as name:tag. Several with spaces between them.', '例如 name:tag，幾個就用空格隔開。') })}
         ${btn(tp('Pick', '揀'), add, { icon: 'add', kind: 'tonal' })}</form>
       <p><a href="https://ollama.com/library" target="_blank" rel="noreferrer">${t('models.get.library')}</a></p></section>
     ${fromHub()}
-    ${picks.length ? html`<section class="card"><h2>${tp('To download', '準備下載')}</h2><ul class="model-list">${picks.map((p) => html`<li><span class="model-name" data-user-text><strong>${p.name}</strong></span><span>${p.size ? size(p.size) : p.error ? html`<small role="alert">${p.error}</small>` : tp('Asking', '問緊')}</span>${p.size ? fit({ size: p.size } as Model) : html`<span class="status-pill">${tp('Unknown', '未知')}</span>`}<span class="row">${iconBtn('close', tp(`Leave out ${p.name}`, `唔要 ${p.name}`), () => { picks = picks.filter((x) => x !== p); draw(); })}</span></li>`)}</ul>
+    ${picks.length ? html`<section class="card"><h2>${tp('To download', '準備下載')}</h2><ul class="model-list">${picks.map((p) => html`<li><span class="model-name" data-user-text><strong>${p.name}</strong></span><span>${p.size ? size(p.size) : p.error ? html`<small role="alert">${zh(p.error)}</small>` : tp('Asking', '問緊')}</span>${fit({ size: p.size ?? 0 } as Model)}<span class="row">${iconBtn('close', tp(`Leave out ${p.name}`, `唔要 ${p.name}`), () => { picks = picks.filter((x) => x !== p); draw(); })}</span></li>`)}</ul>
       <p class=${disk !== undefined && total > disk ? 'bad' : 'muted'} role=${disk !== undefined && total > disk ? 'alert' : nothing}>${tp(`${size(total)} in all${unknown ? ', and some of unknown size' : ''}.${disk === undefined ? '' : ` ${size(disk)} is free on the disk.`}`, `一共 ${size(total)}${unknown ? '，有啲未知大細' : ''}。${disk === undefined ? '' : `磁碟仲有 ${size(disk)}。`}`)}</p>
       ${btn(tp('Download all', '全部下載'), () => void start(), { icon: 'download', disabled: !s.running || (disk !== undefined && total > disk), why: !s.running ? t(s.installed ? 'models.stopped' : 'models.missing') : tp('There is not enough room on the disk.', '磁碟唔夠位。') })}</section>` : nothing}
     <section class="card"><h2>${t('models.downloads')}</h2>
       ${downloads.length ? html`<ul class="download-list">${downloads.map((d) => html`<li>
           <span data-user-text><strong>${d.name}</strong></span><span class="status-pill ${d.state === 'done' ? 'ok' : d.state === 'failed' ? 'bad' : ''}">${t(`models.state.${d.state}`)}</span>
           ${d.state === 'running' || d.state === 'waiting' ? btn(t('models.stop'), () => void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads), { kind: 'text', icon: 'stop' }) : iconBtn('close', t('models.dismiss'), () => void ask({ op: 'ollama-clear', name: d.name }).then(watchDownloads))}
-          ${d.state === 'running' ? html`<progress max=${d.total || 1} value=${d.total ? d.done : nothing} aria-label=${d.name}></progress><small>${d.total ? `${size(d.done)} / ${size(d.total)}` : d.step}</small>` : d.error ? html`<small role="alert">${d.error}</small>` : nothing}</li>`)}</ul>`
+          ${d.state === 'running' ? html`<progress max=${d.total || 1} value=${d.total ? d.done : nothing} aria-label=${d.name}></progress><small>${d.total ? `${size(d.done)} / ${size(d.total)}` : d.step}</small>` : d.error ? html`<small role="alert">${zh(d.error)}</small>` : nothing}</li>`)}</ul>`
         : html`<p class="muted">${t('models.downloads.none')}</p>`}</section>`;
 }
 
@@ -245,7 +243,7 @@ function chat(s: Status): TemplateResult {
   return html`<section class="card chat">
     <div class="api-add">${select(t('models.pick'), chatModel, s.models.map((m) => [m.name, m.name]), (v) => { chatModel = v; draw(); })}
       ${btn(t('models.newChat'), () => { stopChat(); conversation++; writing = null; turns = []; draw(); }, { kind: 'text', icon: 'add_comment' })}</div>
-    <ol class="chat-log" aria-live="polite">${turns.map((x) => html`<li class=${x.role}><strong data-user-text>${x.role === 'user' ? t('models.you') : chatModel}</strong><p data-user-text>${x.content || (writing !== null ? t('models.writing') : '')}</p>${x.error ? html`<small role="alert">${x.error}</small>` : x.tokens && x.ms ? html`<small>${tf('models.speed', { tokens: x.tokens, seconds: (x.ms / 1000).toFixed(1) })}</small>` : nothing}</li>`)}</ol>
+    <ol class="chat-log" aria-live="polite">${turns.map((x) => html`<li class=${x.role}><strong data-user-text>${x.role === 'user' ? t('models.you') : chatModel}</strong><p data-user-text>${x.content || (writing !== null ? t('models.writing') : '')}</p>${x.error ? html`<small role="alert">${zh(x.error)}</small>` : x.tokens && x.ms ? html`<small>${tf('models.speed', { tokens: x.tokens, seconds: (x.ms / 1000).toFixed(1) })}</small>` : nothing}</li>`)}</ol>
     ${turns.length ? nothing : html`<p class="muted">${t('models.chat.none')}</p>`}
     <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); void say_(); }}>
       <input class="api-address" aria-label=${t('models.message')} placeholder=${t('models.message')} .value=${live(message)} @input=${(e: Event) => { message = (e.target as HTMLInputElement).value; }}>

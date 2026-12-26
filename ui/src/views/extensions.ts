@@ -47,7 +47,7 @@ const search = newSearch();
 let folder = '';
 
 function card(x: Extension): TemplateResult {
-  if (x.error) return html`<li class="ext-card bad"><h3>${x.id}</h3><p role="alert">${x.error}</p>
+  if (x.error) return html`<li class="ext-card bad"><h3>${x.id}</h3><p role="alert">${zh(x.error)}</p>
     ${btn(t('ext.remove'), () => void remove(x), { kind: 'text', icon: 'delete' })}</li>`;
   return html`<li class="ext-card">
     <h3>${x.builtin ? zh(x.name) : x.name} <small>${x.version}${x.builtin ? ` · ${t('ext.builtin')}` : ''}</small></h3>
@@ -65,7 +65,7 @@ async function remove(x: Extension): Promise<void> {
 
 async function add(listing: Listing, update: () => void): Promise<void> {
   const r = await runBridge({ op: 'ext-add', folder });
-  if (!r.ok && /already there/.test(r.error ?? '') && (await confirm(t('ext.replaceAsk'), r.error!, t('ext.replace')))) {
+  if (!r.ok && /already there|已經有/.test(r.error ?? '') && (await confirm(t('ext.replaceAsk'), r.error!, t('ext.replace')))) {
     await change({ op: 'ext-add', folder, replace: true }, `${folder} replaced`);
   } else if (!r.ok) toast(r.error ?? t('ext.failed'), { tone: 'error' });
   else { record('extension', `${folder} added`); folder = ''; refresh('ext:'); }
@@ -79,7 +79,7 @@ export function extensionsView(update: () => void): TemplateResult {
     const r = await runBridge({ op: 'ext-list' });
     return r.ok ? (JSON.parse(r.output) as Listing) : { error: r.error ?? t('ext.failed') };
   }, (a: Listing | { error: string }) => {
-    if ('error' in a) return html`<p role="alert">${a.error}</p>${btn(t('ext.reload'), () => refresh('ext:'), { kind: 'tonal', icon: 'refresh' })}`;
+    if ('error' in a) return html`<p role="alert">${zh(a.error)}</p>${btn(t('ext.reload'), () => refresh('ext:'), { kind: 'tonal', icon: 'refresh' })}`;
     const found = filterBy(search, a.extensions, (x) => `${x.id} ${x.name} ${x.description} ${x.hooks?.join(' ')} ${x.permissions?.join(' ')}`, update);
     return html`
       ${toggle(t('ext.master'), a.master, (on) => void change({ op: 'ext-master', on }, `all ${on ? 'on' : 'off'}`), t('ext.master.help'))}

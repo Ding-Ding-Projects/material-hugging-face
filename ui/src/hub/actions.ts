@@ -1,5 +1,6 @@
 // Every action Hugging Face offers, as a form: the ones the official library documents, and the
 // live list the Hub publishes about itself. Nothing here is hidden behind another page.
+import { zh } from '../cantonese';
 import { nothing, TemplateResult } from 'lit';
 import { GROUPS } from '../../../desktop/src/hf/ops.mjs';
 import { html, say } from '../words';
@@ -55,7 +56,7 @@ function form(op: Op): TemplateResult {
     <div class="row wrap">${btn(say('Run'), () => void run(op, run0), { icon: 'play_arrow', important: true, disabled: r.busy || !!need.length || !hub(), why: !hub() ? WHY_NO_HUB : need.length ? say`Still needed: ${need.join(', ')}` : undefined })}
       ${op.id.startsWith('live:') ? nothing : btn(say('Copy as a command'), async () => { const c = await hub()?.curl(op.id, run0.values); if (c?.ok) void copy(c.text, 'Command'); else toast(c?.error ?? WHY_NO_HUB, { tone: 'error' }); }, { kind: 'tonal', icon: 'terminal' })}</div>
     ${r.busy ? progress() : nothing}
-    ${r.error ? html`<p class="h-error" role="alert">${r.error}</p>` : nothing}
+    ${r.error ? html`<p class="h-error" role="alert">${zh(r.error)}</p>` : nothing}
     ${r.result ? html`<div class="h-result"><div class="row wrap sb"><span class="muted">${say`Answered ${r.result.status} in ${duration(r.result.ms)}`}</span><span class="row">${chip(tp('Table', '表格'), r.as === 'table', () => { run0.as = 'table'; redraw(); })}${chip(tp('Text', '文字'), r.as === 'text', () => { run0.as = 'text'; redraw(); })}${btn(say('Export'), () => exportData(op.id, Array.isArray(run0.result!.data) ? run0.result!.data : [run0.result!.data]), { kind: 'text', icon: 'download' })}</span></div>
       ${r.result.data === null || r.result.data === '' ? html`<p>${say('It is done. Hugging Face sent nothing else back.')}</p>` : answer(r.result.data, r.as)}
       ${r.result.next ? btn(say('Load more'), () => void nextPage(), { kind: 'tonal' }) : nothing}</div>` : nothing}

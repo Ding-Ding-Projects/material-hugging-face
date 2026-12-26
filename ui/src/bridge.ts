@@ -1,6 +1,7 @@
 // The app's own local tools (web requests, Ollama, extensions, game servers) run in the main
 // process of the desktop app. This is the one door to them. In a plain browser there is no door,
 // and the controls say so.
+import { zh } from './cantonese';
 import { reported } from './motion/events';
 import { reportAnswer } from './personal/drumroll';
 import { jobs } from './jobs';
@@ -19,7 +20,9 @@ export const WHY_NO_BRIDGE = 'This works in the desktop app. A browser page cann
 /** For questions asked again and again: no job is listed. */
 export async function askBridge(op: BridgeOp): Promise<BridgeResult> {
   const d = desktop();
-  return d ? d.run(op) : { ok: false, output: '', error: WHY_NO_BRIDGE };
+  if (!d) return { ok: false, output: '', error: WHY_NO_BRIDGE };
+  const r = await d.run(op);
+  return r.error ? { ...r, error: zh(r.error) } : r; // The desktop side writes its reasons in English.
 }
 
 // Ollama, llama.cpp and sites tell the bar themselves, with their progress.

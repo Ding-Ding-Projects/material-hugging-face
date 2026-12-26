@@ -193,7 +193,7 @@ function answerPanel(d: Data): TemplateResult {
   if (open!.busy) return html`<section class="card" aria-busy="true"><p role="status">${t('api.sending')}</p></section>`;
   if (!o) return html`<section class="card">${empty(t('api.answer.none'), 'mark_email_unread')}</section>`;
   if (!o.answer) {
-    return html`<section class="card api-answer" role="alert"><p>${o.error}</p>${o.refused ? btn(tf('api.allow', { address: o.refused }), () => void allowAndSend(o.refused!), { kind: 'tonal', icon: 'shield' }) : nothing}</section>`;
+    return html`<section class="card api-answer" role="alert"><p>${zh(o.error)}</p>${o.refused ? btn(tf('api.allow', { address: o.refused }), () => void allowAndSend(o.refused!), { kind: 'tonal', icon: 'shield' }) : nothing}</section>`;
   }
   const a = o.answer;
   const checks = checksOf(itemAt(collectionAt(d, open!.c), open!.path));
@@ -280,7 +280,7 @@ function allowedPage(): TemplateResult {
   return html`<section class="card"><p class="muted">${t('api.allowed.about')}</p>
     <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); void add(); }}>
       ${textField(t('api.address'), address, (v) => { address = v; }, { supporting: t('api.allowed.hint') })}${btn(t('api.allowed.add'), () => void add(), { icon: 'add' })}</form>
-    ${s?.error ? html`<p role="alert">${s.error}</p>` : nothing}
+    ${s?.error ? html`<p role="alert">${zh(s.error)}</p>` : nothing}
     ${!s ? nothing : s.allowed.length ? html`<ul class="plain-list">${s.allowed.map((o) => html`<li><code>${o}</code>${iconBtn('delete', tf('api.allowed.remove', { address: o }), () => void askAllowed({ op: 'api-disallow', address: o }))}</li>`)}</ul>` : html`<p>${t('api.allowed.none')}</p>`}</section>`;
 }
 
@@ -359,7 +359,7 @@ function runsPage(d: Data): TemplateResult {
       ${results.length && !running ? btn(t('api.runs.save'), () => download('api-run.json', `${JSON.stringify(results, null, 2)}\n`, 'application/json'), { kind: 'text', icon: 'download' }) : nothing}</div>
     ${results.length ? html`<p role="status">${tf('api.runs.summary', { passed, failed: results.length - passed - unsent, total: requestsUnder(d, target).length })}</p>${unsent ? html`<p class="muted">${tf('api.runs.unsent', { n: unsent })}</p>` : nothing}
       <ul class="run-list">${results.map((r) => html`<li class=${r.passed ? 'ok' : r.unsent ? 'unsent' : 'bad'}>${icon(r.passed ? 'check_circle' : r.unsent ? 'do_not_disturb_on' : 'cancel')}${methodTag(r.method)}<span data-user-text>${r.name}</span>${r.unsent ? html`<span class="status-pill">${t('api.runs.notSent')}</span>` : html`<span class="status-pill">${r.status || '—'}</span><small>${r.ms} ms</small>`}
-        ${r.error ? html`<p>${r.error}</p>` : nothing}${r.checks.length ? html`<ul class="results">${r.checks.map((c) => verdict(c.passed, c.what))}</ul>` : nothing}</li>`)}</ul>`
+        ${r.error ? html`<p>${zh(r.error)}</p>` : nothing}${r.checks.length ? html`<ul class="results">${r.checks.map((c) => verdict(c.passed, c.what))}</ul>` : nothing}</li>`)}</ul>`
       : html`<p class="muted">${t('api.runs.none')}</p>`}</section>`;
 }
 
@@ -430,7 +430,7 @@ function docsPage(d: Data): TemplateResult {
 function historyPage(d: Data): TemplateResult {
   if (!d.history.length) return html`<section class="card">${empty(t('api.history.none'), 'history')}</section>`;
   return html`<section class="card">${btn(t('api.history.clear'), () => change((x) => { x.history = []; }), { kind: 'text', icon: 'delete_sweep' })}
-    <ul class="run-list">${d.history.map((h) => html`<li class=${h.status && h.status < 400 ? 'ok' : 'bad'}>${methodTag(h.method)}<span data-user-text>${h.url || h.name}</span><span class="status-pill">${h.status || '—'}</span><small>${formatTime(h.at, { seconds: true })}</small>${h.error ? html`<p>${h.error}</p>` : nothing}</li>`)}</ul></section>`;
+    <ul class="run-list">${d.history.map((h) => html`<li class=${h.status && h.status < 400 ? 'ok' : 'bad'}>${methodTag(h.method)}<span data-user-text>${h.url || h.name}</span><span class="status-pill">${h.status || '—'}</span><small>${formatTime(h.at, { seconds: true })}</small>${h.error ? html`<p>${zh(h.error)}</p>` : nothing}</li>`)}</ul></section>`;
 }
 
 export function view(params: string[], redraw: () => void): TemplateResult {

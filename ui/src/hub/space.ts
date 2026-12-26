@@ -1,4 +1,5 @@
 // A running Space: the app itself, its hardware, variables, secrets, logs and the switches.
+import { zh } from '../cantonese';
 import { shareSpace } from './share-space';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
@@ -48,7 +49,7 @@ export function logView(key: string): TemplateResult | typeof nothing {
   const find = finds.get(key)!, text = (x: Log['lines'][number]) => x.data ?? JSON.stringify(x), found = filterBy(find, l.lines, text, redraw);
   return html`<div class="row sb"><span class="muted" role="status">${l.ended ? say('The output has ended') : say('Following the output')}</span>${l.ended ? nothing : btn(say('Stop following'), () => { if (l.id) void hub()!.stopStream(l.id); }, { kind: 'text' })}</div>
     ${l.lines.length > 5 ? html`<div class="row wrap h-find">${searchBox({ label: tp('Search the output', '喺輸出度搵'), state: find, onChange: redraw, id: 'log-search' })}${btn(say('Save'), () => download(`${key.replace(/[^\w.-]+/g, '-')}.txt`, l.lines.map(text).join('\n'), 'text/plain'), { kind: 'tonal', icon: 'download' })}</div>` : nothing}
-    ${l.error ? html`<p class="h-error">${l.error}</p>` : nothing}<pre class="h-log ${find.text ? '' : 'follow'}" tabindex="0" aria-label=${say('Output')}>${l.lines.length ? (found.items.length ? found.items.map((x) => `${text(x)}\n`) : say('Nothing matches.')) : l.ended ? say('Nothing was written.') : '…'}</pre>`;
+    ${l.error ? html`<p class="h-error">${zh(l.error)}</p>` : nothing}<pre class="h-log ${find.text ? '' : 'follow'}" tabindex="0" aria-label=${say('Output')}>${l.lines.length ? (found.items.length ? found.items.map((x) => `${text(x)}\n`) : say('Nothing matches.')) : l.ended ? say('Nothing was written.') : '…'}</pre>`;
 }
 
 const HOST = (id: string) => `https://${id.toLowerCase().replace(/[/._]/g, '-').replace(/-+/g, '-')}.hf.space`;

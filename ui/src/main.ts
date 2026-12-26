@@ -1,3 +1,4 @@
+import { zh } from './cantonese';
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/jetbrains-mono';
@@ -53,7 +54,7 @@ addEventListener('drop', async (e) => {
   e.preventDefault();
   const r = saveVocabulary(await f.text());
   if (r.ok) celebrate(r.vocabulary.name);
-  else { sound('invalid'); toast(`The dropped file was not used: ${r.error}`, { tone: 'error' }); }
+  else { sound('invalid'); toast(`The dropped file was not used: ${zh(r.error)}`, { tone: 'error' }); }
 });
 
 startHub();
