@@ -4,7 +4,7 @@ import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { tp } from '../i18n';
 import { btn, icon, select } from '../c';
-import { load, redraw } from '../load';
+import { load, redraw, refresh } from '../load';
 import { card, empty, idChip, labels, when } from '../views/parts';
 import { rendered } from '../records/rendered';
 import { contextMenu, copy, toast } from '../ui';
@@ -23,6 +23,7 @@ import { editFile, uploadPanel } from './upload';
 import { openDownload } from './local';
 import { me, namespaces } from './state';
 import { repoSettings } from './repo-settings';
+import { whoSees } from './see';
 import { recent } from './recent';
 import { openWith } from './browse';
 import { resultsCard } from './results';
@@ -111,7 +112,7 @@ export function repoView(params: string[]): TemplateResult {
     const tags = (i.tags ?? []).filter((x: string) => !/^(region:|endpoints_compatible|autotrain_compatible|model-index|dataset:|base_model:|deploy:)/.test(x));
     return html`<header class="h-repo"><span class="h-shape big type-${type}">${type === 'space' && i.cardData?.emoji ? i.cardData.emoji : icon(TYPE_ICON[type])}</span><div class="f1">
         <p class="muted">${typeName(type)}${owner ? html` · <a href=${at('user', owner)}>${owner}</a>` : nothing}</p><h1 data-hero>${name}</h1>
-        <p class="row wrap h-stats">${i.private ? html`<span class="badge">${say('Private')}</span>` : nothing}${i.gated ? html`<span class="badge">${say('Asks for permission')}</span>` : nothing}${stat('favorite', count(i.likes), say('Likes'))}${stat('download', count(i.downloads), say('Downloads in the last 30 days'))}${i.pipeline_tag ? html`<button class="h-pill" @click=${() => openWith(`${type}s` as any, { task: i.pipeline_tag })}>${i.pipeline_tag}</button>` : nothing}</p></div>
+        <p class="row wrap h-stats">${whoSees(type, { id, private: i.private }, () => refresh(`repo:${type}:${id}`))}${i.gated ? html`<span class="badge">${say('Asks for permission')}</span>` : nothing}${stat('favorite', count(i.likes), say('Likes'))}${stat('download', count(i.downloads), say('Downloads in the last 30 days'))}${i.pipeline_tag ? html`<button class="h-pill" @click=${() => openWith(`${type}s` as any, { task: i.pipeline_tag })}>${i.pipeline_tag}</button>` : nothing}</p></div>
       <div class="actions row wrap">${chat ? btn(say('Chat with it'), () => { location.hash = at('chat', 'new', id); }, { icon: 'forum', important: true }) : type === 'model' && i.pipeline_tag ? btn(say('Try it'), () => { location.hash = at('inference', i.pipeline_tag, id); }, { icon: 'play_arrow', important: true }) : nothing}
         ${btn(say('Download'), () => openDownload(type, id), { icon: 'download', kind: 'tonal' })}${openWeb(`${type === 'model' ? '' : `${type}s/`}${id}`, say('Like or open on the website'))}<button class="h-round" aria-label=${say('More')} title=${say('More')} aria-haspopup="menu" @click=${more}>${icon('more_vert')}</button></div></header>
       <nav class="h-tabs" aria-label=${say('Parts of the repository')}>${tabs.map(([k, l, ic]) => html`<a href=${k === 'card' ? repoHref(type, id) : repoHref(type, id, k)} class=${k === section ? 'on' : ''} aria-current=${k === section ? 'page' : nothing}>${icon(ic)}<span>${l}</span></a>`)}</nav>

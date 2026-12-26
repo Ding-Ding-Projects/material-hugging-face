@@ -151,6 +151,13 @@ Unicode true
 !include "WinMessages.nsh"
 Name ${q(p.name)}
 OutFile "setup.exe"
+VIProductVersion "${[...p.version.split('.'), 0, 0, 0].slice(0, 4).map((n) => Math.min(Number(n), 65535)).join('.')}"
+VIAddVersionKey "ProductName" ${q(p.name)}
+VIAddVersionKey "ProductVersion" "${p.version}"
+VIAddVersionKey "FileVersion" "${p.version}"
+VIAddVersionKey "FileDescription" ${q(p.name)}
+VIAddVersionKey "LegalCopyright" ""
+VIAddVersionKey "CompanyName" ${q(p.publisher)}
 RequestExecutionLevel ${p.everyone ? 'admin' : 'user'}
 InstallDir "${p.everyone ? '$PROGRAMFILES64' : '$LOCALAPPDATA\\Programs'}\\${p.name}"
 SetCompressor /SOLID lzma
@@ -264,7 +271,7 @@ export async function squirrelPack(p, work) {
   await writeFile(at('own.nuspec'), `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd"><metadata><id>${id}</id><version>${version}</version><title>${x(p.name)}</title><authors>${x(p.publisher || p.name)}</authors><description>${x(p.name)}</description></metadata></package>\n`);
   await writeFile(at('own.rels'), `<?xml version="1.0" encoding="utf-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="http://schemas.microsoft.com/packaging/2010/07/manifest" Target="/${id}.nuspec" Id="R1" /></Relationships>\n`);
   const ends = new Set(['rels', 'nuspec', ...p.files.map((f) => /\.([A-Za-z0-9]+)$/.exec(f.name)?.[1]?.toLowerCase()).filter(Boolean)]), whole = (n) => `lib/net45/${n.split('/').map(encodeURIComponent).join('/')}`;
-  await writeFile(at('own.types'), `<?xml version="1.0" encoding="utf-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${[...ends].map((e) => `<Default Extension="${e}" ContentType="application/octet" />`).join('')}${p.files.filter((f) => !/\.[A-Za-z0-9]+$/.test(f.name)).map((f) => `<Override PartName="/${x(whole(f.name))}" ContentType="application/octet" />`).join('')}</Types>\n`);
+  await writeFile(at('own.types'), `<?xml version="1.0" encoding="utf-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${[...ends].map((e) => `<Default Extension="${e}" ContentType="${e === 'rels' ? 'application/vnd.openxmlformats-package.relationships+xml' : 'application/octet'}" />`).join('')}${p.files.filter((f) => !/\.[A-Za-z0-9]+$/.test(f.name)).map((f) => `<Override PartName="/${x(whole(f.name))}" ContentType="application/octet" />`).join('')}</Types>\n`);
   const now = new Date(), file = at(`${id}.${version}.nupkg`);
   await writeZip(file, [{ from: at('own.types'), name: '[Content_Types].xml', modified: now }, { from: at('own.rels'), name: '_rels/.rels', modified: now }, { from: at('own.nuspec'), name: `${id}.nuspec`, modified: now }, ...p.files.map((f) => ({ ...f, name: whole(f.name) }))]);
   return file;

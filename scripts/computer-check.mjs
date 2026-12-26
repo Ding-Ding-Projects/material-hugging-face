@@ -83,7 +83,7 @@ async function installers() {
       else go(join(into, kind === 'inno' ? 'unins000.exe' : 'uninstall.exe'), quiet[kind]);
       await until(() => !there(join(into, 'demo.exe')) && !links.some(there), 'something is left'); await until(() => !listed(name), 'it is still listed');
       must(readFileSync(join(into, 'mine.txt'), 'utf8') === 'keep' && !there(join(into, 'data')), 'the wrong things are left');
-      if (kind !== 'exe') { must(searchPath(everyone) === before, `the search path was ${before.slice(-120)} and is ${searchPath(everyone).slice(-120)}`); must(!reg(everyone, `Demo ${kind}\\Own`, 'Level') && !reg(everyone, `Classes\\Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, ''), 'values are left'); }
+      if (kind !== 'exe') { const end = (x) => (kind === 'msi' ? x.replace(/;+$/, '') : x); /* Windows Installer itself leaves out a ; at the very end. */ must(end(searchPath(everyone)) === end(before), `the search path was ${before.slice(-120)} and is ${searchPath(everyone).slice(-120)}`); must(!reg(everyone, `Demo ${kind}\\Own`, 'Level') && !reg(everyone, `Classes\\Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, ''), 'values are left'); }
     });
   }
   const ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
@@ -97,13 +97,13 @@ async function installers() {
   }
   const more = { ...one, path: true, types: [{ ext: '.demox', name: 'A demo' }] };
   await step('an MSI opens again as a project, with its search path and kind of file', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo again', kind: 'msi' })).target }); same(r.folder); must(r.name === 'Demo again' && r.version === '1.0.0' && r.publisher === 'Us & "them"' && r.main === 'demo.exe' && r.path && r.types[0]?.ext === '.demox' && r.types[0].name === 'A demo', JSON.stringify(r)); return r.missed.join(', ') || 'nothing left out'; });
-  await step('an NSIS setup opens again as a folder', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo nsis again', kind: 'nsis' })).target }); same(r.folder); return JSON.stringify(r).slice(0, 200); });
+  await step('an NSIS setup opens again as a folder', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo nsis again', kind: 'nsis' })).target }); same(r.folder); must(r.name === 'Demo nsis again' && r.version === '1.0.0' && r.publisher === 'Us & "them"', JSON.stringify(r)); });
   await step('an Inno setup is refused in words, since it cannot be read without running it', async () => { const r = await machines({ op: 'setup-open', file: (await ask('setup-build', { ...more, name: 'Demo inno again', kind: 'inno' })).target }); must(!r.ok && /without running it/.test(r.error), JSON.stringify(r)); });
   // A certificate made for this throwaway computer and trusted by nobody.
-  ps("New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Demo check' -CertStoreLocation Cert:\\CurrentUser\\My | Out-Null");
+  ps("$env:PSModulePath = \"$PSHOME\\Modules\"; Import-Module Microsoft.PowerShell.Security, PKI; New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Demo check' -CertStoreLocation Cert:\\CurrentUser\\My | Out-Null");
   await step('setups are signed with a certificate of the computer, and Windows says by whom', async () => {
     const c = (await ask('setup-certs')).find((x) => x.name === 'Demo check'); must(c, 'the certificate is not in the list');
-    for (const kind of ['exe', 'inno', 'msi']) { const r = await ask('setup-build', { ...one, name: `Demo signed ${kind}`, kind, sign: { id: c.id } }); must(r.signed === 'untrusted', `${kind}: ${r.signed}`); must(ps(`(Get-AuthenticodeSignature -LiteralPath '${r.target.replaceAll("'", "''")}').SignerCertificate.Thumbprint`) === c.id, `${kind}: signed by another`); }
+    for (const kind of ['exe', 'inno', 'msi']) { const r = await ask('setup-build', { ...one, name: `Demo signed ${kind}`, kind, sign: { id: c.id } }); must(r.signed === 'untrusted', `${kind}: ${r.signed}`); must(ps(`$env:PSModulePath = "$PSHOME\\Modules"; (Get-AuthenticodeSignature -LiteralPath '${r.target.replaceAll("'", "''")}').SignerCertificate.Thumbprint`) === c.id, `${kind}: signed by another`); }
   });
 }
 

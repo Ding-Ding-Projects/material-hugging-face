@@ -56,7 +56,7 @@ const steps = (w: Work): TemplateResult | typeof nothing => {
   const j = w.id.startsWith('j:') ? jobs.all().find((x) => `j:${x.id}` === w.id) : undefined;
   return j && j.steps.length > 1 ? html`<ol class="h-did">${j.steps.map((s, i) => html`<li>${icon(i < j.steps.length - 1 ? 'check' : 'schedule')}${stepWords(s.label)}</li>`)}</ol>` : nothing;
 };
-const runningRow = (w: Work): TemplateResult => html`<li class="h-run" data-key=${w.id}><div class="row"><span class="h-shape tone">${icon(w.icon)}</span><span class="f1"><strong data-user-text>${w.title}</strong><small class="muted" data-user-text>${w.detail ?? tp('Working', '做緊')}</small></span><b>${percent(w)}</b>${goTo(w.href)}
+const runningRow = (w: Work): TemplateResult => html`<li class="h-going" data-key=${w.id}><div class="row"><span class="h-shape tone">${icon(w.icon)}</span><span class="f1"><strong data-user-text>${w.title}</strong><small class="muted" data-user-text>${w.detail ?? tp('Working', '做緊')}</small></span><b>${percent(w)}</b>${goTo(w.href)}
   ${w.pause ? iconBtn('pause', `${tp('Pause', '暫停')}: ${w.title}`, w.pause) : nothing}${w.stop ? iconBtn('stop', `${tp('Stop', '停')}: ${w.title}`, w.stop) : nothing}</div>${meter(w)}${steps(w)}</li>`;
 
 interface Broken { key: string; title: string; why: string; href?: string; again?: () => void; forget: () => void }

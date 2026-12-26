@@ -3,7 +3,8 @@
 import { quoted } from './disks.mjs';
 import { problem } from './problem.mjs';
 
-const ask = (run, script, timeoutMs = 60_000) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(`$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; ${script}`, 'utf16le').toString('base64')], { timeoutMs });
+// Started from a newer PowerShell, the one of Windows would look for its modules in the wrong place and have no certificates.
+const ask = (run, script, timeoutMs = 60_000) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(`$ErrorActionPreference='Stop'; $env:PSModulePath="$PSHOME\\Modules"; Import-Module Microsoft.PowerShell.Security; [Console]::OutputEncoding=[Text.Encoding]::UTF8; ${script}`, 'utf16le').toString('base64')], { timeoutMs });
 const THUMB = /^[0-9A-F]{40}$/;
 export const STAMP = 'http://timestamp.digicert.com';
 

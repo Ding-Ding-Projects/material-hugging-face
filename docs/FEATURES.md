@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-88 done, 10 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+89 done, 9 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -39,7 +39,7 @@
 | Ctrl+Shift+F command palette | Done |  |
 | A context menu on every element | Done |  |
 | Context menus show working shortcuts | Done |  |
-| Rich controls wherever a value is shown | Partly | Most values |
+| Rich controls wherever a value is shown | Done | Settings in the search, who sees a repository, copies of an endpoint, schedules, history and more change where they stand; a card that is one whole link shows its values only, since a control cannot sit inside a link |
 | Guided forms | Done |  |
 | Per-control info icon buttons | Done |  |
 | Settings that explain themselves | Done |  |
@@ -72,7 +72,7 @@
 | Full Microsoft Windows virtual disk manager | Done | Making, attaching, growing, shrinking, converting, compacting, preparing with a file system and a letter, chains and merging, disk sets with points to go back to, new identifiers and attaching at sign-in all ran for real on Windows in GitHub Actions |
 | Quick pack on a public GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
-| Universal visual installer builder | Partly | Setup.exe, Inno Setup, NSIS, MSI and a portable zip from one project, with the script to read; each is built, installed, updated and removed on Windows in GitHub Actions; Squirrel, converting an installer into another kind and signing are missing |
+| Universal visual installer builder | Partly | Setup.exe, Inno Setup, NSIS, MSI, Squirrel and a portable zip from one project, with the search path, kinds of file and registry values, optional signing, and an MSI, package, zip or NSIS setup opened as a project; each is built, installed, updated and removed on Windows in GitHub Actions; Windows services, own steps while installing, a canvas of its pages and MSIX are missing |
 | Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, pages only for people who sign in, and real hosting in Docker on this computer or on another one over SSH; putting a site in a Space is not tried with an account; hosting at Amazon is missing |
 | Full Minecraft server creator and manager | Partly | On this computer or in its Docker; the container part is tried on GitHub Actions with a small server of our own; Minecraft itself was never started by us, because its licence is the player’s to accept; other computers over SSH are missing |
 | Minecraft whitelist-player Docker-hosted web app | Done | The approval page and its door run in the app or in a container of their own; the container is tried on GitHub Actions, and a whole visit with a stand-in player and stand-in Mojang |
