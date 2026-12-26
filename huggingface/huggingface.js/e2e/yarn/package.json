@@ -1,0 +1,10 @@
+{
+	"name": "yarn",
+	"version": "1.0.0",
+	"license": "MIT",
+	"main": "index.js",
+	"dependencies": {
+		"@huggingface/hub": "*",
+		"@huggingface/inference": "*"
+	}
+}
