@@ -1,0 +1,171 @@
+// A stand-in for Hugging Face on this computer, for tests: a few made-up repositories, a chat model
+// that answers word by word, storage for large files and the odd failure.
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+
+const git = (b) => createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex');
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+export const SHA = 'a'.repeat(40);
+const TOKEN = 'hf_testtokentesttokentest';
+
+const README = `---\nlicense: apache-2.0\nlanguage: [en]\ntags: [demo]\npipeline_tag: text-generation\n---\n# Tiny model\n\nA **made-up** model for tests. It has a table:\n\n| Task | Score |\n| --- | --- |\n| One | 0.9 |\n\n## Limitations\n\nNone of it is real.\n`;
+const files = {
+  'README.md': Buffer.from(README), 'config.json': Buffer.from(JSON.stringify({ architectures: ['TinyForCausalLM'], hidden_size: 16, vocab_size: 100, rope_scaling: null, model_type: 'tiny' }, null, 2)),
+  'generation_config.json': Buffer.from('{"temperature":0.7,"top_p":0.9,"max_new_tokens":256}'), 'model.safetensors': Buffer.alloc(300_000, 7), 'sub/notes.txt': Buffer.from('hello'),
+};
+const LARGE = new Set(['model.safetensors']);
+const entry = (p) => ({ type: 'file', path: p, size: files[p].length, oid: git(files[p]), ...(LARGE.has(p) ? { lfs: { oid: sha(files[p]), size: files[p].length, pointerSize: 130 } } : {}), lastCommit: { id: SHA, title: 'First files', date: '2026-12-01T10:00:00.000Z' }, securityFileStatus: { status: 'safe' } });
+
+const model = (id, o = {}) => ({ _id: id, id, modelId: id, author: id.split('/')[0], likes: 1200, downloads: 345678, trendingScore: 55, private: false, gated: false, tags: ['transformers', 'safetensors', 'text-generation', 'license:apache-2.0', 'en', 'arxiv:2401.00001'], pipeline_tag: 'text-generation', library_name: 'transformers', createdAt: '2026-10-01T10:00:00.000Z', lastModified: '2026-12-20T10:00:00.000Z', sha: SHA, safetensors: { parameters: { BF16: 7_000_000_000 }, total: 7_000_000_000 }, ...o });
+const MODELS = [model('tiny/chat-7b'), model('tiny/painter', { pipeline_tag: 'text-to-image', library_name: 'diffusers', tags: ['diffusers', 'text-to-image'], safetensors: undefined, likes: 900 }), model('tiny/gated-13b', { gated: 'manual', likes: 4100 }), model('tiny/chat-7b-GGUF', { library_name: 'gguf', tags: ['gguf', 'base_model:tiny/chat-7b', 'base_model:quantized:tiny/chat-7b'], likes: 87 }), ...Array.from({ length: 40 }, (_x, i) => model(`many/model-${i + 1}`, { likes: 100 - i, downloads: 1000 * (40 - i) }))];
+const DATASETS = [{ _id: 'd1', id: 'tiny/questions', author: 'tiny', likes: 321, downloads: 9876, private: false, gated: false, tags: ['task_categories:question-answering', 'size_categories:1K<n<10K', 'format:parquet', 'modality:text', 'license:mit'], createdAt: '2026-09-01T10:00:00.000Z', lastModified: '2026-12-10T10:00:00.000Z', sha: SHA, description: 'Made-up questions with made-up answers.' }];
+const SPACES = [{ _id: 's1', id: 'tiny/demo-space', author: 'tiny', likes: 77, private: false, sdk: 'gradio', tags: ['gradio', 'region:us'], createdAt: '2026-11-01T10:00:00.000Z', lastModified: '2026-12-21T10:00:00.000Z', sha: SHA, cardData: { title: 'Demo Space', emoji: '🧪', colorFrom: 'yellow', colorTo: 'pink', short_description: 'Tries a made-up model' }, runtime: { stage: 'RUNNING', hardware: { current: 'cpu-basic', requested: 'cpu-basic' }, storage: null, gcTimeout: 172800, replicas: { current: 1, requested: 1 } } }];
+
+export function createFakeHub() {
+  const state = { requests: [], commits: [], stored: new Map(), secrets: {}, variables: { MODE: { value: 'demo' } }, collections: [], discussions: [{ num: 1, title: 'Does it work?', status: 'open', isPullRequest: false, author: { name: 'ana' }, createdAt: '2026-12-18T10:00:00.000Z', numComments: 2 }, { num: 2, title: 'Fix a typo', status: 'open', isPullRequest: true, author: { name: 'bo' }, createdAt: '2026-12-19T10:00:00.000Z', numComments: 1 }], jobs: [], slow: 0, cut: 0, reply: null, chatError: null, private: false };
+  let base = '';
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const path = decodeURIComponent(url.pathname);
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const raw = Buffer.concat(chunks);
+    const auth = req.headers.authorization === `Bearer ${TOKEN}`;
+    state.requests.push({ method: req.method, path, query: url.search, auth: req.headers.authorization, headers: req.headers, body: raw.length < 2_000_000 ? raw.toString('utf8') : `<${raw.length}>` });
+    const json = (value, status = 200, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': 'req-1', ...headers }); res.end(JSON.stringify(value)); };
+    const no = (status, error, code) => json({ error }, status, { ...(code ? { 'x-error-code': code } : {}), 'x-error-message': error });
+    const body = () => { try { return JSON.parse(raw.toString('utf8')); } catch { return {}; } };
+    const list = (all) => {
+      const q = (url.searchParams.get('search') ?? '').toLowerCase(), limit = Number(url.searchParams.get('limit') ?? 30), from = Number(url.searchParams.get('cursor') ?? 0);
+      const author = url.searchParams.get('author'), tag = url.searchParams.get('pipeline_tag'), filters = url.searchParams.getAll('filter');
+      let found = all.filter((x) => x.id.toLowerCase().includes(q) && (!author || x.author === author) && (!tag || x.pipeline_tag === tag) && filters.every((f) => x.tags.includes(f)));
+      const sort = url.searchParams.get('sort');
+      if (sort) found = [...found].sort((a, b) => (b[sort] > a[sort] ? 1 : b[sort] < a[sort] ? -1 : 0));
+      const next = from + limit < found.length ? new URL(req.url, base) : null;
+      if (next) next.searchParams.set('cursor', String(from + limit));
+      json(found.slice(from, from + limit), 200, next ? { link: `<${next}>; rel="next"` } : {});
+    };
+
+    if (path === '/api/whoami-v2') return auth ? json({ type: 'user', id: 'u1', name: 'tester', fullname: 'Test Person', email: 'x', isPro: true, avatarUrl: '', orgs: [{ type: 'org', name: 'tiny', fullname: 'Tiny', roleInOrg: 'admin' }], auth: { type: 'access_token', accessToken: { displayName: 'laptop', role: 'write', createdAt: '2026-12-01' } } }) : no(401, 'Invalid username or password.');
+    if (path === '/api/models') return list(MODELS);
+    if (path === '/api/datasets') return list(DATASETS);
+    if (path === '/api/spaces') return list(SPACES);
+    if (path === '/api/spaces/semantic-search') return json(SPACES.map((s) => ({ ...s, title: 'Demo Space', ai_short_description: 'Tries a made-up model', semanticRelevancyScore: 0.8 })));
+    if (path === '/api/models-tags-by-type') return json({ library: [{ id: 'transformers', label: 'Transformers', type: 'library' }, { id: 'diffusers', label: 'Diffusers', type: 'library' }, { id: 'gguf', label: 'GGUF', type: 'library' }], language: [{ id: 'en', label: 'English', type: 'language' }, { id: 'yue', label: 'Cantonese', type: 'language' }], license: [{ id: 'license:apache-2.0', label: 'apache-2.0', type: 'license' }], pipeline_tag: [{ id: 'text-generation', label: 'Text Generation', type: 'pipeline_tag', subType: 'nlp' }, { id: 'text-to-image', label: 'Text-to-Image', type: 'pipeline_tag', subType: 'cv' }] });
+    if (path === '/api/datasets-tags-by-type') return json({ task_categories: [{ id: 'task_categories:question-answering', label: 'question-answering', type: 'task_categories' }], license: [{ id: 'license:mit', label: 'mit', type: 'license' }] });
+    if (path === '/api/daily_papers' || path === '/api/papers/search') return json([{ paper: { id: '2401.00001', title: 'A made-up paper about tiny models', summary: 'Nothing in it is real.', upvotes: 42, publishedAt: '2026-12-24T00:00:00.000Z', authors: [{ name: 'A. Person' }] }, title: 'A made-up paper about tiny models', numComments: 3, publishedAt: '2026-12-24T00:00:00.000Z' }]);
+    if (path.startsWith('/api/papers/')) return json({ id: '2401.00001', title: 'A made-up paper about tiny models', summary: 'Nothing in it is real.', upvotes: 42, publishedAt: '2026-12-24T00:00:00.000Z', authors: [{ name: 'A. Person' }] });
+    if (path.startsWith('/papers/')) { res.writeHead(200, { 'content-type': 'text/markdown' }); return res.end('# A made-up paper\n\nNothing in it is real.'); }
+    if (path === '/api/collections' && req.method === 'GET') return json([{ slug: 'tiny/favourites-1', title: 'Favourites', description: 'Made-up picks', owner: { name: 'tiny' }, items: [{ _id: 'i1', type: 'model', id: 'tiny/chat-7b', likes: 1200, position: 0 }], upvotes: 5, private: false, theme: 'orange', lastUpdated: '2026-12-20T10:00:00.000Z' }, ...state.collections]);
+    if (path === '/api/collections') { if (!auth) return no(401, 'Sign in'); const c = { slug: `tester/${body().title}-1`, items: [], owner: { name: 'tester' }, upvotes: 0, lastUpdated: new Date().toISOString(), ...body() }; state.collections.push(c); return json(c); }
+    if (path.startsWith('/api/collections/')) return json({ slug: path.slice(17), title: 'Favourites', description: 'Made-up picks', owner: { name: 'tiny' }, items: [{ _id: 'i1', type: 'model', id: 'tiny/chat-7b', likes: 1200, position: 0 }], upvotes: 5, private: false, theme: 'orange' });
+    if (/^\/api\/users\/[^/]+\/overview$/.test(path)) return json({ user: path.split('/')[3], fullname: 'Test Person', numModels: 3, numDatasets: 1, numSpaces: 2, numFollowers: 10, numFollowing: 4, numLikes: 6, details: 'Makes made-up models', isPro: true, orgs: [{ name: 'tiny', fullname: 'Tiny' }] });
+    if (/^\/api\/organizations\/[^/]+\/overview$/.test(path)) return json({ name: path.split('/')[3], fullname: 'Tiny', numModels: 4, numDatasets: 1, numSpaces: 1, numFollowers: 99, numUsers: 2, details: 'A made-up organization', isVerified: true });
+    if (/^\/api\/(users|organizations)\/[^/]+\/(followers|following|members)$/.test(path)) return json([{ user: 'ana', fullname: 'Ana' }, { user: 'bo', fullname: 'Bo' }]);
+    if (path === '/api/settings/billing/credits') return auth ? json({ balanceUsd: 12.5, credits: [{ type: 'included', amountUsd: 12.5 }] }) : no(401, 'Sign in');
+    if (path === '/api/settings/webhooks') return auth ? json([{ id: 'w1', url: 'https://example.com/hook', watched: [{ type: 'user', name: 'tester' }], domains: ['repo'], disabled: false }]) : no(401, 'Sign in');
+    if (path === '/api/repos/create') return auth ? json({ url: `${base}/tester/${body().name}`, name: `tester/${body().name}` }) : no(401, 'Sign in');
+    if (path === '/api/repos/delete') return auth ? json({}) : no(401, 'Sign in');
+    if (path === '/api/jobs/hardware' || path === '/api/spaces/hardware') return json([{ name: 'cpu-basic', prettyName: 'CPU Basic', cpu: '2 vCPU', ram: '16 GB', accelerator: null, unitCostUSD: 0, unitLabel: 'minute' }, { name: 'a10g-small', prettyName: 'Nvidia A10G small', cpu: '4 vCPU', ram: '15 GB', accelerator: { type: 'gpu', model: 'A10G', quantity: '1', vram: '24 GB' }, unitCostUSD: 0.0167, unitLabel: 'minute' }]);
+    if (/^\/api\/jobs\/[^/]+$/.test(path)) {
+      if (!auth) return no(401, 'Sign in');
+      if (req.method === 'POST') { const j = { id: `job${state.jobs.length + 1}`, createdAt: new Date().toISOString(), owner: { name: 'tester' }, status: { stage: 'RUNNING', message: null }, ...body() }; state.jobs.unshift(j); return json(j); }
+      return json(state.jobs);
+    }
+    if (/^\/api\/jobs\/[^/]+\/[^/]+\/logs$/.test(path)) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('data: {"data":"===== Job started","timestamp":"2026-12-26T00:00:00Z"}\n\n'); res.write('data: {"data":"Hello from a made-up job","timestamp":"2026-12-26T00:00:01Z"}\n\n'); return res.end(); }
+    if (/^\/api\/jobs\/[^/]+\/[^/]+(\/cancel)?$/.test(path)) return json(state.jobs[0] ?? {});
+    if (/^\/api\/scheduled-jobs\/[^/]+$/.test(path)) return json([]);
+    if (/^\/api\/buckets\/[^/]+$/.test(path)) return auth ? json([{ id: 'tester/store', private: true, createdAt: '2026-12-01T00:00:00.000Z', size: 123456, totalFiles: 3 }]) : no(401, 'Sign in');
+    if (path === '/.well-known/openapi.json') return json({ openapi: '3.1.0', paths: { '/api/trending': { get: { summary: 'Get trending repositories', tags: ['repos'], parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'type', in: 'query', schema: { type: 'string', enum: ['all', 'model'] } }] } }, '/api/things/{id}': { delete: { summary: 'Delete a thing', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] } } } });
+    if (path === '/api/trending') return json({ recentlyTrending: [{ repoType: 'model', repoData: MODELS[0] }] });
+
+    // Repositories
+    const repo = /^\/api\/(models|datasets|spaces)\/([^/]+\/[^/]+)(?:\/(.*))?$/.exec(path);
+    if (repo) {
+      const [, kind, id, rest = ''] = repo;
+      const info = [...MODELS, ...DATASETS, ...SPACES].find((x) => x.id === id);
+      if (!info) return no(404, 'Repository not found', 'RepoNotFound');
+      if (rest === '' || rest.startsWith('revision/')) return json({ ...info, cardData: info.cardData ?? { license: 'apache-2.0', language: ['en'], tags: ['demo'] }, siblings: Object.keys(files).map((f) => ({ rfilename: f })), config: { architectures: ['TinyForCausalLM'] }, inferenceProviderMapping: { together: { status: 'live', providerId: id, task: 'conversational' } } });
+      if (rest.startsWith('tree/')) {
+        const folder = rest.split('/').slice(2).join('/');
+        const all = Object.keys(files).filter((p) => !folder || p.startsWith(`${folder}/`));
+        if (url.searchParams.get('recursive') === 'true') return json(all.map(entry));
+        const out = [], seen = new Set();
+        for (const p of all) { const r = folder ? p.slice(folder.length + 1) : p; if (r.includes('/')) { const d = [folder, r.split('/')[0]].filter(Boolean).join('/'); if (!seen.has(d)) { seen.add(d); out.push({ type: 'directory', path: d, oid: SHA, size: 0 }); } } else out.push(entry(p)); }
+        return json(out);
+      }
+      if (rest.startsWith('commits/')) return json([{ id: SHA, title: 'First files', message: '', authors: [{ user: 'ana', avatar: '' }], date: '2026-12-01T10:00:00.000Z' }]);
+      if (rest === 'refs') return json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: SHA }], tags: [{ name: 'v1', ref: 'refs/tags/v1', targetCommit: SHA }], converts: [], pullRequests: [] });
+      if (rest === 'discussions' && req.method === 'GET') return json({ discussions: state.discussions, count: state.discussions.length, start: 0 });
+      if (rest === 'discussions') { if (!auth) return no(401, 'Sign in'); const d = { num: state.discussions.length + 1, title: body().title, status: 'open', isPullRequest: !!body().pullRequest, author: { name: 'tester' }, createdAt: new Date().toISOString() }; state.discussions.push(d); return json(d); }
+      if (/^discussions\/\d+$/.test(rest)) { const d = state.discussions.find((x) => x.num === Number(rest.split('/')[1])); return json({ ...d, repo: { name: id, type: kind.slice(0, -1) }, events: [{ id: 'e1', type: 'comment', author: d.author, createdAt: d.createdAt, data: { latest: { raw: 'Has anyone **run** this?', html: '' }, hidden: false } }, { id: 'e2', type: 'status-change', author: { name: 'bo' }, createdAt: d.createdAt, data: { status: 'open' } }], filesWithConflicts: [], changes: { base: 'refs/heads/main' }, diffUrl: null }); }
+      if (/^discussions\/\d+\/comment$/.test(rest)) return auth ? json({ newMessage: { id: 'e9' } }) : no(401, 'Sign in');
+      if (rest === 'likers') return json([{ user: 'ana', fullname: 'Ana' }]);
+      if (rest === 'runtime') return json(SPACES[0].runtime);
+      if (rest === 'variables') { if (req.method === 'POST') state.variables[body().key] = { value: body().value }; return json(state.variables); }
+      if (rest === 'secrets') { if (req.method === 'POST') state.secrets[body().key] = {}; return json(state.secrets); }
+      if (rest === 'settings') return auth ? json(body()) : no(401, 'Sign in');
+      if (rest.startsWith('preupload/')) return json({ files: body().files.map((f) => ({ path: f.path, uploadMode: f.size > 1000 || f.path.endsWith('.bin') ? 'lfs' : 'regular', shouldIgnore: f.path === 'ignored.txt' })) });
+      if (rest.startsWith('commit/')) { if (!auth) return no(401, 'Sign in'); state.commits.push(raw.toString('utf8').split('\n').map((l) => JSON.parse(l))); return json({ success: true, commitOid: 'b'.repeat(40), commitUrl: `${base}/${id}/commit/${'b'.repeat(40)}`, ...(url.searchParams.get('create_pr') ? { pullRequestUrl: `${base}/${id}/discussions/9` } : {}) }); }
+      return no(404, 'Not found');
+    }
+    if (path.endsWith('.git/info/lfs/objects/batch')) return json({ transfer: 'basic', objects: body().objects.map((o) => (state.stored.has(o.oid) ? { oid: o.oid, size: o.size } : o.size > 2_000_000 ? { oid: o.oid, size: o.size, actions: { upload: { href: `${base}/store-done/${o.oid}`, header: Object.fromEntries([['chunk_size', '1000000'], ...Array.from({ length: Math.ceil(o.size / 1_000_000) }, (_x, i) => [String(i + 1), `${base}/store/${o.oid}/${i + 1}`])]) } } } : { oid: o.oid, size: o.size, actions: { upload: { href: `${base}/store/${o.oid}` }, verify: { href: `${base}/verify`, header: {} } } })) });
+    if (path.startsWith('/store/')) { const [, , oid, part] = path.split('/'); if (part) state.stored.set(`${oid}/${part}`, raw); else state.stored.set(oid, raw); res.writeHead(200, { etag: `"p${part ?? 0}"` }); return res.end(); }
+    if (path.startsWith('/store-done/')) { const oid = path.split('/')[2]; state.stored.set(oid, Buffer.concat(body().parts.map((p) => state.stored.get(`${oid}/${p.partNumber}`)))); return json({}); }
+    if (path === '/verify') return json({});
+    const file = /^\/(?:datasets\/|spaces\/)?([^/]+\/[^/]+)\/(resolve|raw)\/([^/]+)\/(.+)$/.exec(path);
+    if (file) {
+      if (file[1] === 'tiny/gated-13b') return no(403, 'Access to model tiny/gated-13b is restricted.', 'GatedRepo');
+      const data = files[file[4]];
+      if (!data) return no(404, 'Entry not found', 'EntryNotFound');
+      const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+      const from = m ? Number(m[1]) : 0, to = m?.[2] ? Math.min(data.length, Number(m[2]) + 1) : data.length;
+      res.writeHead(m ? 206 : 200, { 'content-type': 'application/octet-stream', 'content-length': to - from, ...(m ? { 'content-range': `bytes ${from}-${to - 1}/${data.length}` } : {}) });
+      if (state.cut > 0 && data.length > 100_000) { state.cut--; res.write(data.subarray(from, from + 100_000)); setTimeout(() => res.destroy(), 20); return; }
+      if (state.slow && data.length > 100_000) { for (let i = from; i < to; i += 20_000) { if (res.destroyed) return; res.write(data.subarray(i, Math.min(to, i + 20_000))); await new Promise((r) => setTimeout(r, state.slow)); } return res.end(); }
+      return res.end(data.subarray(from, to));
+    }
+
+    // Chat
+    if (path === '/router/v1/models') return json({ object: 'list', data: [{ id: 'tiny/chat-7b', object: 'model', owned_by: 'tiny', architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] }, reasoning: { supported_efforts: ['high', 'low', 'none'] }, providers: [{ provider: 'together', provider_name: 'Together', status: 'live', context_length: 131072, pricing: { input: 0.3, output: 1.2 }, supports_tools: true, supports_structured_output: true, first_token_latency_ms: 240, throughput: 210 }, { provider: 'groq', provider_name: 'Groq', status: 'live', context_length: 65536, pricing: { input: 0.5, output: 0.9 }, supports_tools: false, throughput: 800 }] }, { id: 'tiny/quick-1b', object: 'model', owned_by: 'tiny', architecture: { input_modalities: ['text'], output_modalities: ['text'] }, providers: [{ provider: 'groq', status: 'live', context_length: 8192, pricing: { input: 0, output: 0 }, is_free: true }] }] });
+    if (path === '/router/v1/chat/completions' || path === '/v1/chat/completions') {
+      if (path.startsWith('/router') && !auth) return no(401, 'Invalid token');
+      if (state.chatError) return json({ error: { message: state.chatError } }, 422);
+      const b = body();
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'x-inference-provider': 'together' });
+      const say = (delta, o = {}) => res.write(`data: ${JSON.stringify({ id: 'c1', model: b.model, choices: [{ index: 0, delta, finish_reason: null, ...o }] })}\n\n`);
+      const last = b.messages.at(-1);
+      const asked = typeof last.content === 'string' ? last.content : (last.content ?? []).map((p) => p.text ?? '[picture]').join(' ');
+      say({ role: 'assistant', content: '' });
+      if (/think/i.test(asked)) say({ reasoning_content: 'Let me see. ' });
+      if (/weather/i.test(asked) && b.tools) { say({ tool_calls: [{ index: 0, id: 't1', type: 'function', function: { name: 'get_weather', arguments: '{"city":' } }] }); say({ tool_calls: [{ index: 0, function: { arguments: '"Hong Kong"}' } }] }); }
+      const text = state.reply ?? `You said: "${asked}". This is a **stand-in** answer from a test server, with a list:\n\n- one\n- two\n\n\`\`\`python\nprint("hello")\n\`\`\`\n`;
+      for (const word of text.split(/(?<= )/)) { if (res.destroyed) return; say({ content: word }); await new Promise((r) => setTimeout(r, state.slow || 2)); }
+      say({}, { finish_reason: 'stop' });
+      res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 34, total_tokens: 46 } })}\n\n`);
+      res.write('data: [DONE]\n\n');
+      return res.end();
+    }
+    if (path === '/v1/models') return json({ data: [{ id: 'local-model' }] });
+
+    // Dataset viewer
+    if (path === '/viewer/splits') return json({ splits: [{ dataset: 'tiny/questions', config: 'default', split: 'train' }, { dataset: 'tiny/questions', config: 'default', split: 'test' }] });
+    if (path === '/viewer/is-valid') return json({ preview: true, viewer: true, search: true, filter: true, statistics: true });
+    if (['/viewer/rows', '/viewer/search', '/viewer/filter', '/viewer/first-rows'].includes(path)) { const from = Number(url.searchParams.get('offset') ?? 0), n = Number(url.searchParams.get('length') ?? 100); return json({ features: [{ feature_idx: 0, name: 'question', type: { dtype: 'string', _type: 'Value' } }, { feature_idx: 1, name: 'answer', type: { dtype: 'string', _type: 'Value' } }, { feature_idx: 2, name: 'score', type: { dtype: 'float32', _type: 'Value' } }], rows: Array.from({ length: Math.min(n, 250 - from) }, (_x, i) => ({ row_idx: from + i, row: { question: `Made-up question ${from + i + 1}?`, answer: `Answer ${from + i + 1}`, score: ((from + i) % 10) / 10 }, truncated_cells: [] })), num_rows_total: 250, num_rows_per_page: 100, partial: false }); }
+    if (path === '/viewer/size') return json({ size: { dataset: { num_rows: 250, num_bytes_original_files: 4096, num_bytes_parquet_files: 2048 }, splits: [] } });
+    if (path === '/viewer/statistics') return json({ num_examples: 250, statistics: [{ column_name: 'score', column_type: 'float', column_statistics: { nan_count: 0, min: 0, max: 0.9, mean: 0.45, median: 0.45, std: 0.28, histogram: { hist: [50, 50, 50, 50, 50], bin_edges: [0, 0.2, 0.4, 0.6, 0.8, 0.9] } } }, { column_name: 'question', column_type: 'string_text', column_statistics: { nan_count: 0, min: 19, max: 22, mean: 21, histogram: { hist: [10, 90, 150], bin_edges: [19, 20, 21, 22] } } }] });
+    if (path === '/viewer/parquet') return json({ parquet_files: [{ dataset: 'tiny/questions', config: 'default', split: 'train', url: `${base}/x.parquet`, filename: '0000.parquet', size: 2048 }] });
+
+    // Endpoints
+    if (/^\/endpoints\/endpoint\/[^/]+$/.test(path)) return auth ? json({ items: [{ name: 'my-endpoint', type: 'authenticated', status: { state: 'paused', url: null, message: '' }, model: { repository: 'tiny/chat-7b', task: 'text-generation' }, compute: { accelerator: 'gpu', instanceType: 'nvidia-a10g', instanceSize: 'x1', scaling: { minReplica: 0, maxReplica: 1 } }, provider: { vendor: 'aws', region: 'us-east-1' } }] }) : no(401, 'Sign in');
+    return no(404, `The stand-in does not know ${req.method} ${path}`);
+  });
+  return {
+    state, files, TOKEN,
+    listen: (port = 0) => new Promise((ok) => server.listen(port, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; ok(base); })),
+    close: () => { server.closeAllConnections(); return new Promise((ok) => server.close(ok)); },
+  };
+}
+
+if (process.argv[1]?.endsWith('fake-hub.mjs')) { const hub = createFakeHub(); console.log(await hub.listen(Number(process.env.PORT ?? 0))); }

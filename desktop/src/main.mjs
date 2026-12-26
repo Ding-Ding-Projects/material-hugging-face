@@ -1,0 +1,105 @@
+// Material Hugging Face desktop: a frameless Material 3 window. Everything that needs the network
+// with an account, the disk or another program happens here; the page only asks for it.
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, session, shell } from 'electron';
+import { homedir } from 'node:os';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
+import { POLICIES, resolveInside } from './app-protocol.mjs';
+import { runSetupStep, setupStep } from './squirrel.mjs';
+import { registerHandlers } from './ipc.mjs';
+import { createEditors } from './editors.mjs';
+import { pathInfo } from './paths.mjs';
+import { createVault } from './vault.mjs';
+import { createMachines } from './machines/index.mjs';
+import { setUpDataFolders, registerRecords } from './records/register.mjs';
+import { createHub } from './hf/hub.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const roots = { ui: join(here, '..', 'app-ui'), prompt: join(here, 'prompt') };
+const step = setupStep(process.argv);
+if (process.env.MHF_PROFILE) app.setPath('userData', resolve(process.env.MHF_PROFILE)); // the app's own tests use a throwaway profile
+// Before the app is ready, so the chosen profile folder is the one that is opened.
+const folders = step ? null : setUpDataFolders();
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+
+const isInside = (root, path, same = false) => { const r = resolve(root), p = resolve(path); return p === r ? same : p.startsWith(r + sep); };
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1400, height: 900, minWidth: 420, minHeight: 560, frame: false, titleBarStyle: 'hidden', backgroundColor: '#fffbf5', show: false, title: 'Material Hugging Face',
+    webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
+  });
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
+  // The window keeps the preload bridge, so it never leaves the app's own pages.
+  win.webContents.on('will-navigate', (event, url) => { if (!url.startsWith('app://ui/')) event.preventDefault(); });
+  void win.loadURL('app://ui/index.html');
+  return win;
+}
+
+const main = () => BrowserWindow.getAllWindows().find((w) => !w.getParentWindow());
+
+async function start() {
+  protocol.handle('app', async (req) => {
+    const u = new URL(req.url);
+    const root = roots[u.hostname];
+    if (!root) return new Response('Not found', { status: 404 });
+    let file = resolveInside(root, u.pathname);
+    if (!file || !existsSync(file)) file = join(root, 'index.html'); // the page routes by itself
+    const res = await net.fetch(pathToFileURL(file).toString());
+    const headers = new Headers(res.headers);
+    headers.set('content-security-policy', POLICIES[u.hostname]);
+    headers.set('x-content-type-options', 'nosniff');
+    return new Response(res.body, { status: res.status, headers });
+  });
+  // The microphone is for speech models, and only for the app's own page.
+  session.defaultSession.setPermissionRequestHandler((contents, permission, allow, details) => allow(permission === 'clipboard-sanitized-write' || (permission === 'media' && contents.getURL().startsWith('app://ui/') && !(details.mediaTypes ?? []).includes('video'))));
+
+  const profile = app.getPath('userData');
+  process.env.MHF_DATA = profile;
+  const local = await import('./local/actions.mjs'); // after MHF_DATA is known
+  local.startGameSchedules();
+  const hub = await createHub({
+    dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
+    emit: (channel, value) => { const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
+  });
+  let stopped = false;
+  app.on('before-quit', (event) => {
+    if (stopped) return;
+    hub.close();
+    if (!local.gameServersRunning()) return;
+    event.preventDefault();
+    local.stopGameServers().finally(() => { stopped = true; app.quit(); });
+  });
+
+  const workspace = join(app.getPath('documents'), 'Hugging Face');
+  registerHandlers({
+    hub, workspace,
+    machines: createMachines({ appData: app.getPath('appData'), documents: app.getPath('documents') }),
+    editors: createEditors({ file: join(profile, 'editors.json'), exportDir: join(profile, 'exports'), workspace, isInside }),
+    pathInfo: (path) => pathInfo(path, { workspace, isInside }),
+    localRun: local.runAction,
+    vault: { vault: createVault({ file: join(profile, 'vault.json'), safeStorage }), dataDir: profile, shell },
+    promptPreload: join(here, 'preload-prompt.cjs'),
+  });
+  registerRecords(folders);
+  ipcMain.on('window', (e, what) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (!w) return;
+    if (what === 'minimize') w.minimize();
+    if (what === 'maximize') (w.isMaximized() ? w.unmaximize() : w.maximize());
+    if (what === 'close') w.close();
+  });
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+}
+
+if (step) runSetupStep(step, { app, shell });
+else if (!process.env.MHF_PROFILE && !app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { const w = main(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  app.whenReady().then(start).catch((e) => { dialog.showErrorBox('Material Hugging Face could not start', String(e?.stack ?? e)); app.exit(1); });
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+}

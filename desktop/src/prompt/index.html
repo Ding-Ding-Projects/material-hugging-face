@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add a Hugging Face account</title>
+  <link rel="stylesheet" href="./prompt.css">
+</head>
+<body>
+  <main>
+    <span class="mark" aria-hidden="true"></span>
+    <h1>Add a Hugging Face account</h1>
+    <p>Paste an access token. It is checked with <strong id="where"></strong>, then encrypted by this computer. It is never shown again, not even to the rest of the app.</p>
+    <p id="warning" role="note" hidden>This computer has no safe place for secrets, so the token is kept only until the app closes.</p>
+    <form id="form">
+      <label for="token">Access token</label>
+      <span class="field"><input id="token" name="token" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="2000" placeholder="hf_…" required></span>
+      <p class="hint">A token with <em>read</em> access is enough to browse and download. Chat needs “Make calls to Inference Providers”. Changing things needs <em>write</em>.</p>
+      <p id="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="get" class="text">Get a token</button>
+        <button type="button" id="found" class="text" hidden>Use the one on this computer</button>
+        <span class="gap"></span>
+        <button type="button" id="cancel" class="text">Cancel</button>
+        <button type="submit" id="submit" class="primary">Add account</button>
+      </div>
+    </form>
+  </main>
+  <script src="./prompt.js"></script>
+</body>
+</html>

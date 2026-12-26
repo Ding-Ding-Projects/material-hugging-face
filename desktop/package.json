@@ -1,0 +1,103 @@
+{
+  "name": "material-hugging-face-desktop",
+  "productName": "Material Hugging Face",
+  "version": "0.1.0",
+  "description": "Material Design 3 desktop app for Hugging Face.",
+  "author": "Ding-Ding-Projects",
+  "license": "MIT",
+  "main": "src/main.mjs",
+  "type": "module",
+  "scripts": {
+    "prepare-ui": "node scripts/copy-ui.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "start": "npm run prepare-ui && electron .",
+    "test": "node --test test/*.test.mjs",
+    "dist:win": "npm run vendor && npm run prepare-ui && electron-builder --win squirrel portable --publish never",
+    "dist:dir": "npm run vendor && npm run prepare-ui && electron-builder --dir --publish never",
+    "dist:linux": "npm run vendor && npm run prepare-ui && electron-builder --linux deb AppImage tar.gz --publish never"
+  },
+  "devDependencies": {
+    "@huggingface/inference": "4.14.3",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-builder-squirrel-windows": "26.18.0",
+    "esbuild": "0.27.2",
+    "resedit": "1.7.2"
+  },
+  "build": {
+    "appId": "dev.dingding.materialhuggingface",
+    "productName": "Material Hugging Face",
+    "artifactName": "Material-Hugging-Face-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**",
+      "app-ui/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "squirrel",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "squirrelWindows": {
+      "name": "MaterialHuggingFace",
+      "iconUrl": "https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/main/desktop/build/icon.ico",
+      "artifactName": "Material-Hugging-Face-${version}-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Material-Hugging-Face-${version}-portable.exe"
+    },
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "maintainer": "Ding-Ding-Projects <noreply@github.com>",
+      "executableName": "material-hugging-face",
+      "artifactName": "Material-Hugging-Face-${version}-linux-${arch}-portable.${ext}",
+      "synopsis": "Material Design 3 desktop app for Hugging Face",
+      "description": "Material Design 3 desktop app for Hugging Face: models, datasets, Spaces, chat, jobs and every setting."
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools",
+      "identity": null
+    },
+    "afterPack": "./scripts/brand-exe.mjs",
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "buildDependenciesFromSource": false,
+    "deb": {
+      "artifactName": "Material-Hugging-Face-${version}-linux-${arch}.deb",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ]
+    },
+    "appImage": {
+      "artifactName": "Material-Hugging-Face-${version}-linux-${arch}.AppImage"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ding-Ding-Projects/material-hugging-face"
+  }
+}
