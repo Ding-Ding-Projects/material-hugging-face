@@ -67,6 +67,8 @@ export interface HubBridge {
   mcpStop(name: string): Promise<Result>;
   save(name: string, data: string | Uint8Array): Promise<Result<{ path?: string }>>;
   tracker(r: { at: string; name: string; body?: object }): Promise<Result<{ data: any }>>;
+  /** Answers of the one-command setup, handed over once. */
+  first?(): Promise<{ look?: 'modern' | 'plain'; language?: 'en' | 'yue' | 'both'; wrong?: string[] }>;
   limits(): Promise<{ kind: string; left: number; total?: number; window?: number; until: number }[]>;
   programs(): Promise<{ uv: string; own: boolean; hf: string; can: boolean; uvVersion: string; hfVersion: string; running: string[] }>;
   runProgram(r: { key: string; kind: 'hf' | 'uv'; args: string[]; command?: string; cwd?: string }): Promise<Result>;

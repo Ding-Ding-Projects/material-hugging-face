@@ -15,6 +15,7 @@ import { createVault } from './vault.mjs';
 import { createMachines } from './machines/index.mjs';
 import { setUpDataFolders, registerRecords } from './records/register.mjs';
 import { createHub } from './hf/hub.mjs';
+import { takeFirstValues } from './first-values.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const roots = { ui: join(here, '..', 'app-ui'), prompt: join(here, 'prompt') };
@@ -67,6 +68,7 @@ async function start() {
     dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
     emit: (channel, value) => { const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
   });
+  const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
   let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) return;
@@ -78,7 +80,7 @@ async function start() {
 
   const workspace = join(app.getPath('documents'), 'Hugging Face');
   registerHandlers({
-    hub, workspace,
+    hub, workspace, first,
     machines: createMachines({ appData: app.getPath('appData'), documents: app.getPath('documents') }),
     editors: createEditors({ file: join(profile, 'editors.json'), exportDir: join(profile, 'exports'), workspace, isInside }),
     pathInfo: (path) => pathInfo(path, { workspace, isInside }),

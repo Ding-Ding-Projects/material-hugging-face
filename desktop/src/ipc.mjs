@@ -8,7 +8,7 @@ import { scheduleFetch } from './schedule-fetch.mjs';
 import { askToken } from './token-window.mjs';
 import { folderName } from './hf/cache.mjs';
 
-export function registerHandlers({ hub, workspace, localRun, editors, pathInfo, vault, machines, promptPreload }) {
+export function registerHandlers({ hub, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload }) {
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
     if (!event.senderFrame?.url.startsWith('app://ui/')) throw new Error('Refused.');
     return fn(event, ...args);
@@ -79,6 +79,8 @@ export function registerHandlers({ hub, workspace, localRun, editors, pathInfo, 
     const r = await dialog.showMessageBox(windowOf(event), { type: 'question', title: 'Run this on your computer?', message: 'Run this on your computer?', detail: `${line.length > 1500 ? `${line.slice(0, 1500)}…` : line}\n\nIn: ${folder}${fetches ? '\n\nuv is needed for this. It is fetched first and kept in the app\'s own folder.' : ''}`, buttons: ['Run it', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true });
     return r.response === 0;
   }));
+  let given = first ?? {};
+  handle('hub:first', () => { const v = given; given = {}; return v; });
   handle('hub:limits', () => hub.limits());
   handle('hub:tracker', (_e, request) => hub.tracker(request ?? {}));
   handle('hub:program-stop', (_e, key) => hub.programs.stop(key));

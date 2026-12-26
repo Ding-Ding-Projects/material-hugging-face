@@ -22,6 +22,7 @@ import { maybeDimSum } from './dimsum';
 import { startOnboarding } from './onboarding';
 import { t } from './i18n';
 import { startHub } from './hub/start';
+import { hub } from './hub/api';
 import hubCss from './styles/hub.css?inline';
 import chatCss from './styles/chat.css?inline';
 import apiCss from './styles/api.css?inline';
@@ -51,5 +52,10 @@ addEventListener('drop', async (e) => {
 });
 
 startHub();
-if (!settings.get().onboarded) startOnboarding();
-else maybeDimSum();
+void (async () => {
+  const { wrong, ...first } = (await hub()?.first?.().catch(() => undefined)) ?? {};
+  if (Object.keys(first).length) settings.set(first);
+  if (wrong) toast(wrong.join(' '), { tone: 'error', timeout: 12_000 });
+  if (!settings.get().onboarded) startOnboarding();
+  else maybeDimSum();
+})();

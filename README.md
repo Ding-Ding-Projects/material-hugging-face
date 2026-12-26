@@ -16,7 +16,23 @@
 
 ## Get it
 
-Take the newest release from the [Releases page](https://github.com/Ding-Ding-Projects/material-hugging-face/releases).
+One command asks a few questions with the arrow keys, fetches the newest version, checks it, installs it and starts it.
+
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/main/setup.ps1 | iex
+```
+
+Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/main/setup.sh | bash
+```
+
+Running it again keeps your answers. Without questions, add `-Yes` on Windows or `-s -- --yes` after `bash` on Linux, with options such as the language and the folder.
+
+Or take the newest release from the [Releases page](https://github.com/Ding-Ding-Projects/material-hugging-face/releases) yourself:
 
 - **Installer for Windows:** the file whose name ends in `Setup.exe`.
 - **Portable for Windows:** the file whose name ends in `portable.exe`. It installs nothing.
