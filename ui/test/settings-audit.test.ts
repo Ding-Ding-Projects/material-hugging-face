@@ -135,7 +135,7 @@ describe('plain look', () => {
   it('still hides screen reader text and gives sheets a background', () => {
     const plain = readFileSync(join(__dirname, '..', 'public', 'plain.css'), 'utf8');
     expect(plain).toContain('.sr-only');
-    expect(plain).toContain('.sheet, .result-screen { background: Canvas');
+    expect(plain).toContain('.sheet, .result-screen { background: var(--pane)');
   });
 });
 

@@ -30,9 +30,13 @@ import toolsCss from './styles/tools.css?inline';
 import webCss from './styles/web.css?inline';
 import machinesCss from './styles/machines.css?inline';
 
+// The docked panels are placed by their own rules in both looks.
+const dock = document.createElement('style');
+dock.textContent = dockviewCss;
+document.head.prepend(dock);
 const modern = document.createElement('style');
 modern.id = 'modern-look';
-modern.textContent = [modernCss, shellCss, recordsCss, lookCss, personalCss, dockviewCss, workspaceCss, toolsCss, apiCss, machinesCss, webCss, hubCss, chatCss].join('\n');
+modern.textContent = [modernCss, shellCss, recordsCss, lookCss, personalCss, workspaceCss, toolsCss, apiCss, machinesCss, webCss, hubCss, chatCss].join('\n');
 document.head.append(modern);
 applyTheme();
 watchSystem();

@@ -49,7 +49,7 @@ test('the server gets the settings a person made, and odd ones are put right', a
 });
 
 test('the library page is read into names, sizes and uses', async () => {
-  const page = `<ul><li x-test-model><a href="/library/qwen3" class="group"><h2><span x-test-search-response-title>qwen3</span></h2><p class="max-w-lg">Qwen3 is the newest &amp; largest family of models.</p><span x-test-capability class="a">tools</span><span x-test-capability>thinking</span><span x-test-size class="b">0.6b</span><span x-test-size>8b</span><p><span x-test-pull-count>12M</span> Pulls</p><span x-test-updated>2 months ago</span></a></li><li><a href="/library/all-minilm"><p>Embedding models on very large sentence sets.</p></a></li></ul><a href="/library/qwen3">again</a>`;
+  const page = `<ul><li x-test-model><a href="/library/qwen3" class="group"><h2><span x-test-search-response-title>qwen3</span></h2><p class="max-w-lg">Qwen3 is the newest &amp; largest family of models.</p><span x-test-capability class="a">tools</span><span x-test-capability>thinking</span><span x-test-size class="b">0.6b</span><span x-test-size>8b</span><p><span x-test-pull-count>12M</span> Pulls</p>Updated <span x-test-updated>2 months ago</span></a></li><li><a href="/library/all-minilm"><p>Embedding models on very large sentence sets.</p></a></li></ul><a href="/library/qwen3">again</a>`;
   assert.deepEqual(readLibrary(page), [{ name: 'qwen3', about: 'Qwen3 is the newest & largest family of models.', sizes: ['0.6b', '8b'], can: ['tools', 'thinking'], pulls: '12M', updated: '2 months ago' }, { name: 'all-minilm', about: 'Embedding models on very large sentence sets.', sizes: [], can: [], pulls: '', updated: '' }]);
   let asked = 0; const o = createOllama({ url: 'http://127.0.0.1:1', root: () => dir, fetcher: async () => { asked++; return new Response(page); } });
   assert.equal(answer(await o.run({ op: 'ollama-library' })).list.length, 2); await o.run({ op: 'ollama-library' }); assert.equal(asked, 1);
@@ -57,10 +57,10 @@ test('the library page is read into names, sizes and uses', async () => {
 
 test('a coding agent opens in its own window, told to use the model here', async () => {
   const began = [], start = (c, a, o) => { began.push([c, a, o]); const e = new EventEmitter(); e.unref = () => {}; setImmediate(() => e.emit('spawn')); return e; };
-  const c = createCoders({ url: 'http://127.0.0.1:11434', platform: 'win32', find: async (n) => (n === 'claude' ? 'C:\\claude.cmd' : undefined), start });
+  const c = createCoders({ url: 'http://127.0.0.1:11434', platform: 'win32', find: async (n) => (n === 'claude' ? 'C:\\a&b\\claude.cmd' : undefined), start });
   assert.deepEqual((await c.list()).map((x) => [x.id, x.here]), [['claude', true], ['codex', false], ['opencode', false]]);
   await c.open({ id: 'claude', model: 'qwen3:8b', folder: dir });
-  assert.equal(began[0][1].at(-1), '""C:\\claude.cmd" --model qwen3:8b"'); assert.equal(began[0][2].cwd, dir); assert.equal(began[0][2].env.ANTHROPIC_BASE_URL, 'http://127.0.0.1:11434');
+  assert.equal(began[0][1].at(-1), '^"^"C:\\a^&b\\claude.cmd^" --model qwen3:8b^"'); assert.equal(began[0][2].cwd, dir); assert.equal(began[0][2].env.ANTHROPIC_BASE_URL, 'http://127.0.0.1:11434');
   await assert.rejects(c.open({ id: 'codex', model: 'a', folder: dir }), /not on this computer/);
   await assert.rejects(c.open({ id: 'claude', model: 'a', folder: 'x' }), /Choose the folder/);
 });

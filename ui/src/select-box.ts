@@ -48,7 +48,8 @@ mark { background: color-mix(in srgb, var(--md-sys-color-tertiary, #7b5367) 28%,
 .empty { padding: 14px 12px; color: var(--md-sys-color-on-surface-variant, #46464f); font-size: 14px; }
 .count { margin-left: auto; font-size: 12px; color: var(--md-sys-color-on-surface-variant, #46464f); font-variant-numeric: tabular-nums; }
 @keyframes drop { from { opacity: 0; transform: scaleY(.85) translateY(-6px); } }
-:host([plain]) button.trigger, :host([plain]) .pop, :host([plain]) .bar input, :host([plain]) .rx, :host([plain]) [role="option"] { border-radius: 2px; box-shadow: none; animation: none; transition: none; }
+:host([plain]) button.trigger, :host([plain]) .pop, :host([plain]) .bar input, :host([plain]) .rx, :host([plain]) [role="option"] { border-radius: 0; box-shadow: none; animation: none; transition: none; }
+:host([plain]) button.trigger { min-height: 28px; height: auto; padding: 3px 8px; font: inherit; } :host([plain]) [role="option"] { padding: 4px 8px; } :host([plain]) [role="listbox"] { padding: 2px; } :host([plain]) [role="option"][aria-selected="true"] { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 @media (prefers-reduced-motion: reduce) { .pop, .chev, button.trigger { animation: none; transition: none; } }
 `;
 
@@ -159,7 +160,8 @@ export class MrSelect extends HTMLElement {
         <button class="rx" type="button" aria-pressed="${this.regex}" title="${words('Regex', '規則表達式')} (Alt+R)" aria-label="${esc(this.text.regex)}">.*</button></div>
       <div class="msg" aria-live="polite"></div>
       <ul role="listbox" id="${this.uidKey}-list" aria-label="${esc(this.naming || words('Options', '選項'))}" tabindex="-1"></ul></div>`;
-    if (plain) pop.shadowRoot!.querySelector('.pop')!.setAttribute('style', 'border-radius:2px;box-shadow:none;animation:none');
+    pop.toggleAttribute('plain', plain);
+    if (plain) pop.shadowRoot!.querySelector('.pop')!.setAttribute('style', 'border-radius:0;box-shadow:none;animation:none');
     document.body.append(pop);
     // In the top layer the list is placed against the window, also when the page or an ancestor is a
     // size container, which would otherwise become the box that `position: fixed` counts from.

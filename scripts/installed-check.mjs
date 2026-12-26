@@ -2,7 +2,7 @@
 // version before the newest one, looks at what Setup did, lets the app update itself to the newest
 // one, starts the portable version, and removes everything again.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -54,8 +54,9 @@ if (seen) {
   const status = await ask('materialHuggingFace.updates.status()'); say(status?.version === version(before.tag_name) && status.canInstall, 'it knows that it can update itself', JSON.stringify(status));
   const got = await ask(`materialHuggingFace.updates.download(${JSON.stringify(next.tag_name)})`); say(got?.ok === true, 'it fetches and checks the newest version', JSON.stringify(got));
   if (got?.ok) {
-    await ask('materialHuggingFace.updates.restart()', 180);
-    say(!!(await until(async () => folders().includes(`app-${version(next.tag_name)}`), 120)), 'the newest version is installed by the app itself', folders().join(', '));
+    const began = await ask('materialHuggingFace.updates.restart()', 180); console.log(`     asked to install it: ${JSON.stringify(began)}`);
+    const there = say(!!(await until(async () => folders().includes(`app-${version(next.tag_name)}`), 120)), 'the newest version is installed by the app itself', folders().join(', '));
+    if (!there) for (const f of [join(home, 'SquirrelSetup.log'), join(home, 'SquirrelUpdate.log'), join(home, 'Squirrel-Update.log'), join(process.env.LOCALAPPDATA, 'SquirrelTemp', 'SquirrelSetup.log'), join(process.env.LOCALAPPDATA, 'SquirrelTemp', 'Squirrel-Update.log')]) if (existsSync(f)) console.log(`--- ${f}\n${readFileSync(f, 'utf8').split('\n').slice(-40).join('\n')}`);
     await wait(8000); await endApp();
     start('material-hugging-face', [], true); const now = await drawn(); say(!!now, 'the command opens the newest version', JSON.stringify(now));
     const s = now && await ask('materialHuggingFace.updates.status()'); say(s?.version === version(next.tag_name), 'it says the newest version', s?.version);

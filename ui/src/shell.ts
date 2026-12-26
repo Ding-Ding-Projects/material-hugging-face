@@ -1,17 +1,18 @@
 // The app frame: title bar, navigation rail or bottom bar, tabs, content and keyboard shortcuts.
 import { extensionsView } from './views/extensions';
 import { toolsView } from './views/tools';
+import { TOOLS } from './views/tools/registry';
 import { openInEditor } from './editor';
 import { render, nothing, TemplateResult } from 'lit';
 import { settings, SHIPPED_NAME } from './settings';
-import { t, tf, tParts } from './i18n';
+import { t, tf, tp, tParts } from './i18n';
 import { parse, Location } from './router';
 import { icon, plain } from './c';
 import { setRerender } from './load';
 import { jobs } from './jobs';
-import { contextMenu, copy, toast, sound, formatTime } from './ui';
-import { PAGES, BOTTOM_BAR, RAIL_FOOT, railFor, Page } from './pages';
-import { tabKey, ensureTab, closeTab, reopenTab, openEveryTab } from './tabs';
+import { contextMenu, copy, toast, sound, formatTime, MenuItem } from './ui';
+import { PAGES, BOTTOM_BAR, RAIL, RAIL_FOOT, railFor, Page } from './pages';
+import { tabKey, tabTitle, ensureTab, closeTab, reopenTab, openEveryTab } from './tabs';
 import { drawView } from './views/draw';
 import { syncDock, dockMenu, openLayouts, openTabSearch, resetLayout, scrollTop } from './dock';
 import { openCatalog } from './catalog';
@@ -100,7 +101,8 @@ const byId = (id: string) => PAGES.find((p) => p.id === id)!;
 const moreButton = (shown: string[]) => html`<button class="more-btn ${shown.some((id) => isActive(byId(id))) ? '' : 'active'}" aria-haspopup="dialog" @click=${openCatalog}>${icon('more_horiz')}<span class="nav-label">${t('shell.more')}</span></button>`;
 
 function rail(): TemplateResult {
-  const top = railFor(innerHeight), shown = [...top, ...RAIL_FOOT];
+  // The plain list scrolls, so it holds every everyday page at any height.
+  const top = plain() ? RAIL : railFor(innerHeight), shown = [...top, ...RAIL_FOOT];
   return html`<nav class="rail" aria-label=${t('shell.nav')}>${top.map((id) => navLink(byId(id)))}${moreButton(shown)}<span class="rail-gap"></span>${RAIL_FOOT.map((id) => navLink(byId(id)))}</nav>`;
 }
 
@@ -114,7 +116,7 @@ function titleBar(): TemplateResult {
   const s = settings.effective();
   const unread = notifications.unread();
   return html`<header class="title-bar" style="-webkit-app-region: drag">
-    <span class="brand">${plain() ? nothing : html`<img src=${logoSrc()} alt="" width="24" height="24">`}<strong>${s.displayName || SHIPPED_NAME}</strong></span>
+    <span class="brand">${plain() ? nothing : html`<img src=${logoSrc()} alt="" width="24" height="24">`}<strong>${plain() ? `${tabTitle(tabKey(current))} - ` : nothing}${s.displayName || SHIPPED_NAME}</strong></span>
     ${s.adhd.timeAwareness ? html`<span class="clock">${formatTime(Date.now(), { date: false })}</span>` : nothing}
     <button class="palette-btn" style="-webkit-app-region: no-drag" @click=${openPalette} title="${t('palette.placeholder')} (Ctrl+Shift+F)" aria-label=${t('palette.placeholder')}>${icon('search')}<span>${t('palette.placeholder')}</span><kbd>Ctrl+Shift+F</kbd></button>
     <span class="busy" aria-live="polite"></span>
@@ -125,6 +127,20 @@ function titleBar(): TemplateResult {
       <button aria-label=${t('window.maximise')} @click=${() => desktop.maximize()}>${icon('crop_square')}</button>
       <button aria-label=${t('action.close')} class="close" @click=${() => desktop.close()}>${icon('close')}</button></span>` : nothing}
   </header>`;
+}
+
+/** The menus of the plain look, as every classic desktop program has them. */
+function menuBar(): TemplateResult {
+  const to = (id: string, hash = id) => ({ label: t(byId(id).key), run: () => { location.hash = `#/${hash}`; } }), key = () => tabKey(current);
+  const menus: [string, MenuItem[]][] = [
+    [tp('File', '檔案'), [{ label: tp('New chat', '新對話'), run: () => { location.hash = '#/chat/new'; } }, to('publish'), { label: t('tabs.new'), run: openCatalog }, { label: t('tabs.close'), shortcut: shortcut('closeTab'), run: () => closeTab(key()) }, { label: tp('Open the closed tab again', '開返啱啱閂咗嗰個分頁'), shortcut: shortcut('reopenTab'), run: reopenTab }, ...(desktop ? [{ label: tp('Exit', '離開'), run: () => desktop!.close() }] : [])]],
+    [tp('Edit', '編輯'), [{ label: tp('Find anything', '搵嘢'), shortcut: shortcut('palette'), run: openPalette }, { label: t('dock.find'), run: openTabSearch }, to('history'), to('settings')]],
+    [tp('View', '檢視'), [{ label: t('command.reload'), shortcut: 'F5', run: () => location.reload() }, { label: t('dock.layouts'), run: openLayouts }, { label: t('dock.reset'), run: resetLayout }, { label: t('a11y.button'), run: openAccess }, { label: tp('Light', '光'), run: () => settings.set({ theme: 'light' }) }, { label: tp('Dark', '暗'), run: () => settings.set({ theme: 'dark' }) }, { label: tp('Go back to the modern look', '用返現代外觀'), run: () => settings.set({ look: 'modern' }) }]],
+    [tp('Go', '去'), PAGES.map((p) => to(p.id))],
+    [tp('Tools', '工具'), [to('tools'), ...TOOLS.map((x) => ({ label: t(x.titleKey), run: () => { location.hash = `#/tools/${x.id}`; } })), to('draw'), to('authenticator')]],
+    [tp('Help', '幫手'), [to('help'), to('questions'), to('confusion'), to('problems'), to('changelog'), to('updates')]],
+  ];
+  return html`<nav class="menu-bar" aria-label=${tp('Menus', '選單')}>${menus.map(([name, items]) => html`<button aria-haspopup="menu" @click=${(e: Event) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); contextMenu(r.left, r.bottom, items); }}>${name}</button>`)}</nav>`;
 }
 
 /** The workspace actions, at the end of the tab row. A narrow window keeps two and folds the rest. */
@@ -151,7 +167,7 @@ function drawNow(): void {
   document.documentElement.lang = s.language === 'yue' && !s.schoolMode ? 'zh-HK' : 'en';
   render(html`<div class="app ${s.adhd.focus ? 'focus-mode' : ''}">
     <a class="skip-link" href="#content" @click=${(e: Event) => { e.preventDefault(); document.getElementById('content')?.focus(); }}>${t('shell.skip')}</a>
-    ${titleBar()}
+    ${titleBar()}${plain() ? menuBar() : nothing}
     <div class="body">
       ${narrow ? nothing : rail()}
       <div class="main">

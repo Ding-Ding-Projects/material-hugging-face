@@ -21,9 +21,10 @@ export function parseReleases(text) {
   return text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => /^([0-9A-F]{40}) ([A-Za-z0-9._-]+-full\.nupkg) (\d+)$/i.exec(l.trim())).filter(Boolean).map((m) => ({ sha1: m[1].toLowerCase(), name: m[2], size: Number(m[3]), line: m[0] }));
 }
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const hashFile = async (file, kind) => createHash(kind).update(await readFile(file)).digest('hex');
 
-export function createUpdater({ version, execPath, stagingDir, fetchFn = fetch, spawnFn, quit }) {
+export function createUpdater({ version, execPath, stagingDir, fetchFn = fetch, spawnFn, quit, pause = 4000 }) {
   const updateExe = join(dirname(execPath), '..', 'Update.exe');
   let controller = null, ready = null;
 
@@ -83,11 +84,19 @@ export function createUpdater({ version, execPath, stagingDir, fetchFn = fetch, 
     /** Installs the staged update and starts the new version. The running version stays if it fails. */
     async restart() {
       if (!ready) return { ok: false, error: 'No update is ready.' };
-      const code = await new Promise((resolve) => {
-        const child = spawnFn(updateExe, ['--update', ready], { windowsHide: true });
-        child.on('error', () => resolve(-1));
-        child.on('close', resolve);
-      });
+      // The updater allows only one of itself at a time, and one from the last start or Setup may still
+      // be finishing. It then stops at once, so it is asked again a few times.
+      let code = -1;
+      for (let i = 0; i < 6; i++) {
+        const began = Date.now();
+        code = await new Promise((resolve) => {
+          const child = spawnFn(updateExe, ['--update', ready], { windowsHide: true });
+          child.on('error', () => resolve(-1));
+          child.on('close', resolve);
+        });
+        if (code === 0 || code === -1 || Date.now() - began > 30_000) break;
+        await wait(pause);
+      }
       if (code !== 0) return { ok: false, error: `The installer stopped with code ${code}. This version is unchanged.` };
       spawnFn(updateExe, ['--processStartAndWait', basename(execPath)], { detached: true, stdio: 'ignore' }).unref();
       quit();

@@ -30,7 +30,7 @@ export function btn(label: string, onClick: (e: Event) => void, o: BtnOpts = {})
   const title = o.disabled && o.why ? say(o.why) : zh(o.title) ?? (o.shortcut ? `${label} (${o.shortcut})` : nothing);
   const cls = o.important ? 'shine' : '';
   if (plain()) {
-    return html`<button id=${o.id ?? nothing} class="plain-btn" ?disabled=${o.disabled} title=${title} @click=${onClick}>${label}</button>${o.disabled && o.why ? disabledWhy(o.why) : nothing}`;
+    return html`<button id=${o.id ?? nothing} class="plain-btn ${kind === 'filled' ? 'primary' : ''}" ?disabled=${o.disabled} title=${title} @click=${onClick}>${label}</button>${o.disabled && o.why ? disabledWhy(o.why) : nothing}`;
   }
   const content = html`${o.icon ? html`<md-icon slot="icon">${glyph(o.icon)}</md-icon>` : nothing}${label}`;
   const wrap = (t: TemplateResult) => html`${t}${o.disabled && o.why ? disabledWhy(o.why) : nothing}`;
@@ -53,7 +53,7 @@ export function setWayOut(fn: typeof wayOut): void { wayOut = fn; }
 
 export function iconBtn(iconName: string, label: string, onClick: (e: Event) => void, disabled = false): TemplateResult {
   label = zh(label);
-  if (plain()) return html`<button class="plain-btn" aria-label=${label} title=${label} ?disabled=${disabled} @click=${onClick}>${label}</button>`;
+  if (plain()) return html`<button class="plain-btn" aria-label=${label} title=${label} ?disabled=${disabled} @click=${onClick}>${label.split(/: |：/)[0]}</button>`;
   return html`<md-icon-button aria-label=${label} title=${label} ?disabled=${disabled} @click=${onClick}><md-icon>${glyph(iconName)}</md-icon></md-icon-button>`;
 }
 
@@ -95,7 +95,7 @@ export function select(label: string, value: string, options: [string, string][]
 export function slider(label: string, value: number, min: number, max: number, step: number, onChange: (v: number) => void, id?: string): TemplateResult {
   label = zh(label);
   const handler = (e: Event) => onChange(Number((e.target as HTMLInputElement).value));
-  if (plain()) return html`<label class="plain-field"><span>${label}: ${value}</span><input id=${id ?? nothing} type="range" min=${min} max=${max} step=${step} .value=${String(value)} @change=${handler}></label>`;
+  if (plain()) return html`<label class="plain-field"><span>${label.endsWith(String(value)) ? label : `${label}: ${value}`}</span><input id=${id ?? nothing} type="range" min=${min} max=${max} step=${step} .value=${String(value)} @change=${handler}></label>`;
   return html`<label class="slider-field"><span class="label">${label}</span><md-slider id=${id ?? nothing} labeled ticks min=${min} max=${max} step=${step} .value=${value} @change=${handler} aria-label=${label}></md-slider></label>`;
 }
 

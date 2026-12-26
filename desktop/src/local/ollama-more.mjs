@@ -65,15 +65,20 @@ export async function handOver({ url, path, fetcher = fetch, signal, tell = () =
 }
 
 const text = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const USES = ['tools', 'vision', 'thinking', 'embedding', 'audio', 'cloud', 'image', 'code', 'insert'];
 /** Reads the names, sizes and uses from the page Ollama publishes its library on. */
 export function readLibrary(page) {
   const out = new Map();
   for (const part of String(page).split(/(?=<a\b[^>]*href="\/library\/)/i).slice(1)) {
     const name = /^<a\b[^>]*href="\/library\/([a-z0-9][a-z0-9._-]*)"/i.exec(part)?.[1];
     if (!name || out.has(name)) continue;
-    const body = part.slice(0, part.search(/<\/a>/i) < 0 ? 6000 : part.search(/<\/a>/i)), marks = (k) => [...body.matchAll(new RegExp(`<[^>]*\\bx-test-${k}\\b[^>]*>([\\s\\S]*?)<\\/`, 'gi'))].map((m) => text(m[1])).filter(Boolean);
-    const about = [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => text(m[1])).find((x) => x.length > 20 && !/\b(pulls|updated)\b/i.test(x)) ?? '';
-    out.set(name, { name, about: about.slice(0, 400), sizes: marks('size'), can: marks('capability'), pulls: marks('pull-count')[0] ?? '', updated: marks('updated')[0] ?? '' });
+    // What stands between two names, piece by piece: how the page is built changes more often than its words.
+    const bits = part.slice(0, 12_000).replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, ' ').split(/<[^>]+>/).map(text).filter(Boolean), all = bits.join(' ');
+    out.set(name, {
+      name, about: (bits.find((x) => x.length > 24 && /\s\S+\s/.test(x)) ?? '').slice(0, 400),
+      sizes: [...new Set(bits.filter((x) => /^(e?\d+(\.\d+)?x?)*\d+(\.\d+)?[bm]$|^e\d+b$/.test(x)))], can: [...new Set(bits.map((x) => x.toLowerCase()).filter((x) => USES.includes(x)))],
+      pulls: /([\d.,]+\s?[KMB]?)\s+(?:Pulls|Downloads)\b/i.exec(all)?.[1] ?? '', updated: /Updated\s+(.{1,30}?\bago|yesterday|today)/i.exec(all)?.[1] ?? '',
+    });
   }
   return [...out.values()];
 }
@@ -89,6 +94,7 @@ export async function findProgram(name, { path = process.env.PATH ?? '', platfor
   for (const d of path.split(delimiter).filter(isAbsolute)) for (const e of ends) { const p = join(d, name + e); if (await access(p).then(() => true, () => false)) return p; }
   return undefined;
 }
+const marked = (s) => s.replace(/[()\][%!^"`<>&|;,*?]/g, '^$&');
 const TERMINALS = [['x-terminal-emulator', ['-e']], ['gnome-terminal', ['--']], ['konsole', ['-e']], ['xterm', ['-e']]];
 export function createCoders({ url, find = findProgram, start = spawn, platform = process.platform } = {}) {
   return {
@@ -102,7 +108,8 @@ export function createCoders({ url, find = findProgram, start = spawn, platform 
       // The model's name was checked before: letters, digits and . _ - / : only, so it needs no quotes.
       if (platform === 'win32') { // Whole paths, so that nothing lying in the chosen folder is run in place of the agent.
         const cmd = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'); env.NoDefaultCurrentDirectoryInExePath = '1';
-        command = cmd; args = ['/d', '/c', 'start', '""', `"${cmd}"`, '/d', '/k', `""${program}" ${c.args(model).join(' ')}"`]; } else {
+        command = cmd; // The first cmd must see the second one's words as plain text, so each sign it knows is marked.
+        args = ['/d', '/c', 'start', '""', `"${cmd}"`, '/d', '/k', marked(`""${program}" ${c.args(model).join(' ')}"`)]; } else {
         for (const [t, a] of TERMINALS) if (!command && await find(t)) { command = t; args = [...a, program, ...c.args(model)]; }
         if (!command) throw new Error('No terminal program was found on this computer.');
       }
