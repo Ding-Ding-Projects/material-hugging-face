@@ -7,7 +7,7 @@ import { Selection, bulkBar, rowCheck, BulkAction } from '../records/selection';
 import { Range, inRange, rangeFields } from '../records/filters';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { pageHeader, card, empty } from './parts';
-import { btn, chip } from '../c';
+import { btn, chip, iconBtn } from '../c';
 import { t, tf, hasKey } from '../i18n';
 import { formatTime, toast, confirm, promptText } from '../ui';
 import { exportData } from '../exports';
@@ -82,7 +82,7 @@ export function historyView(update: () => void) {
           lastDay = d;
           return html`${head}<li data-m="history:${e.id}" class=${open === e.id ? 'sel' : ''}>${rowCheck(sel, e.id, order, lineText(e), update)}
             <time datetime=${new Date(e.at).toISOString()}>${formatTime(e.at, { date: false, zone: false })}</time>
-            <button class="history-line" aria-expanded=${String(open === e.id)} @click=${() => { open = open === e.id ? '' : e.id; update(); }}>${lineText(e)}${e.label ? html` <span class="badge">${e.label}</span>` : nothing}</button></li>`;
+            <button class="history-line" aria-expanded=${String(open === e.id)} @click=${() => { open = open === e.id ? '' : e.id; update(); }}>${lineText(e)}${e.label ? html` <span class="badge">${e.label}</span>` : nothing}</button>${canRestore(e) ? iconBtn('restore', `${t('history.restore')}: ${lineText(e)}`, () => { if (restore(e)) toast(t('history.restored')); update(); }) : nothing}</li>`;
         })}</ol>
         ${found.items.length > shown ? btn(t('history.more'), () => { shown += 100; update(); }, { kind: 'text' }) : nothing}`
         : empty(all.length ? t('history.noMatch') : t('history.nothing'), 'history')}`)}

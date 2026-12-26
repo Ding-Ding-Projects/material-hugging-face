@@ -16,7 +16,13 @@ const work = mkdtempSync(join(tmpdir(), 'mhf-pictures-'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SETTINGS = 'material-hugging-face.settings.v1';
 const hub = createFakeHub(), base = await hub.listen(), port = 9300 + Math.floor(Math.random() * 500);
-const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
+// A made-up session of a coding agent, where the app looks for them.
+const home = join(work, 'home'), agent = join(home, '.claude', 'projects', 'menu');
+mkdirSync(agent, { recursive: true });
+const line = (type, minute, content) => JSON.stringify({ type, timestamp: `2026-12-26T10:0${minute}:00Z`, message: { role: type, ...(type === 'assistant' ? { model: 'demo-model' } : {}), content } });
+writeFileSync(join(agent, 'one.jsonl'), [line('user', 2, 'The caption script skips every fourth picture. Find out why.'), line('assistant', 2, [{ type: 'thinking', thinking: 'The batch size is 4 and the last item may be dropped.' }, { type: 'tool_use', id: '1', name: 'Read', input: { file_path: 'captions/caption.py' } }]), line('user', 3, [{ type: 'tool_result', tool_use_id: '1', content: 'for i in range(0, len(rows), 4):\n    batch = rows[i:i + 3]' }]), line('assistant', 3, [{ type: 'tool_use', id: '2', name: 'Edit', input: { old: 'i + 3', new: 'i + 4' } }]), line('user', 4, [{ type: 'tool_result', tool_use_id: '2', content: 'Done' }]), line('assistant', 5, [{ type: 'text', text: 'Each slice ended one row early. It is **fixed**, and 12 tests pass.' }])].join('\n'));
+writeFileSync(join(agent, 'two.jsonl'), [line('user', 1, 'Trim the training data'), line('assistant', 2, [{ type: 'text', text: 'Done.' }])].join('\n'));
+const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
 
 async function connect(address) {
   for (let i = 0; i < 80; i++) {
@@ -75,10 +81,13 @@ try {
   await (await connect('app://prompt')).js(`setTimeout(()=>{const i=document.querySelector('input');i.value='${hub.TOKEN}';document.querySelector('form').requestSubmit()},300); 1`);
   await wait(1800);
   for (const [name, address] of [['home', 'home'], ['models', 'hub/models'], ['model', 'repo/model/tiny%2Fchat-7b'], ['files', 'repo/model/tiny%2Fchat-7b/files'], ['rows', 'repo/dataset/tiny%2Fquestions/viewer'], ['jobs', 'compute/jobs'], ['training', 'train'], ['actions', 'actions/repo.create'], ['configuration', 'config'], ['settings', 'settings/appearance'], ['converter', 'tools/converter'],
-    ['agents', 'agents'], ['commands', 'commands/upload'], ['evaluation', 'evaluate/own'], ['organization', 'org/tiny'], ['publish', 'publish'], ['sessions', 'agents/sessions']]) { await go(address, 2000); await picture(name); }
+    ['agents', 'agents'], ['commands', 'commands/upload'], ['evaluation', 'evaluate/own'], ['organization', 'org/tiny'], ['publish', 'publish'], ['training-guide', 'train/guide/where'], ['locks', 'locks'], ['help', 'help']]) { await go(address, 2000); await picture(name); }
   await go('repo/model/tiny%2Fchat-7b/community/1', 3500); await js(`document.querySelector('rich-text').value='## It works\\n\\nTried it with **long texts** on a small card:\\n\\n- 4-bit, about 5 GB\\n- see [the notes](https://huggingface.co/docs)\\n\\n| Text | Time |\\n| --- | --- |\\n| short | 1 s |\\n| long | 9 s |'`); await wait(900); await js(`document.querySelector('rich-text').scrollIntoView({ block: 'end' })`); await wait(500); await picture('formatted-text');
+  const press = (words) => js(`[...document.querySelectorAll('button,a,md-filled-button,md-filled-tonal-button')].find((b) => b.checkVisibility() && b.textContent.includes(${JSON.stringify(words)}))?.click()`);
+  await go('agents/sessions', 1500); await press('Look on this computer'); await wait(1200); await press('The caption script'); await wait(900); await picture('sessions');
   // A download that is under way is worth more than an empty list.
   await js(`materialHuggingFace.hub.download({ repo: 'tiny/chat-7b' }); 1`).catch(() => {}); await go('local/downloads', 2600); await picture('downloads');
+  hub.state.slow = 700; await js(`materialHuggingFace.hub.download({ repo: 'tiny/painter' }); 1`).catch(() => {}); await go('activity', 7500); await picture('right-now'); hub.state.slow = 0;
   await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
   await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder');
   await go('chat/new'); await say('Hello there, who are you?'); await wait(3000); await say('Show me a short Python loop'); await wait(4000); await picture('chat');

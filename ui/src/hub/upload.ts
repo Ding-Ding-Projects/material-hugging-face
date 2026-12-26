@@ -48,7 +48,7 @@ async function take(p: Plan, r: Promise<{ ok: boolean; error?: string; cancelled
 
 /** Sends a set of changes and says how it went. */
 export async function send(type: RepoType, repo: string, o: { title: string; description?: string; pr?: boolean; revision?: string; key?: string; ops: object[] }): Promise<boolean> {
-  const job = jobs.start('Action', `Upload to ${repo}`, ['Sending the files']);
+  const job = jobs.start('Action', `Upload to ${repo}`, ['Sending the files'], { listed: true });
   const { revision, ...rest } = o;
   const r = await inTurn(`${type}/${repo}`, () => hub()!.commit({ type, repo, branch: revision ?? 'main', ...rest }));
   if (!r.ok) { jobs.fail(job, r.error ?? ''); fail(new Error(r.error)); return false; }

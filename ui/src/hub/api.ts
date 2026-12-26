@@ -69,6 +69,7 @@ export interface HubBridge {
   tracker(r: { at: string; name: string; body?: object }): Promise<Result<{ data: any }>>;
   /** Answers of the one-command setup, handed over once. */
   first?(): Promise<{ look?: 'modern' | 'plain'; language?: 'en' | 'yue' | 'both'; wrong?: string[] }>;
+  computer(): Promise<{ busy: number; all: number; memory: number; free: number }>;
   limits(): Promise<{ kind: string; left: number; total?: number; window?: number; until: number }[]>;
   programs(): Promise<{ uv: string; own: boolean; hf: string; can: boolean; uvVersion: string; hfVersion: string; running: string[] }>;
   runProgram(r: { key: string; kind: 'hf' | 'uv'; args: string[]; command?: string; cwd?: string }): Promise<Result>;
@@ -101,7 +102,7 @@ export async function more<T = any>(url: string): Promise<Answer<T>> {
 
 /** Changes something: listed as a job, so it shows on the activity page and in the notifications. */
 export async function change<T = any>(title: string, op: string, values: Record<string, unknown> = {}): Promise<Answer<T>> {
-  const job = jobs.start('Action', title, ['Asked Hugging Face']);
+  const job = jobs.start('Action', title, ['Asked Hugging Face'], { icon: 'cloud_sync' });
   try { const r = await ask<T>(op, values); jobs.finish(job); reported(op, true); offerNext({ op, type: values.repo_type, repo: values.repo_id }); return r; }
   catch (e) { jobs.fail(job, e instanceof Error ? e.message : String(e)); reported(op, false); throw e; }
 }

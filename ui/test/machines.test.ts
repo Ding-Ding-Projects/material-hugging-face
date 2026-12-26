@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'lit';
 import { TOOLS } from '../src/views/tools/registry';
-import { view } from '../src/views/tools/machines';
+import { act, view } from '../src/views/tools/machines';
+
+import { allWork } from '../src/workbar';
+import { activityView } from '../src/views/activity';
 
 const draw = (params: string[] = []) => { const box = document.createElement('div'); render(view(params), box); return box; };
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -26,6 +29,24 @@ describe('machine tools', () => {
     expect(asked).toEqual(['vm-list']);
     expect(page.textContent).toContain('demo-one');
     expect(page.textContent).toContain('4 GB');
+  });
+
+  it('takes the next action while one runs, once each, and lets a waiting one go', async () => {
+    const asked: string[] = [], ends: (() => void)[] = [];
+    (globalThis as any).materialHuggingFace = { machines: { run: (r: { op: string }) => { asked.push(r.op); return new Promise((ok) => ends.push(() => ok(r.op === 'three' ? { ok: false, error: 'No room' } : { ok: true, value: 1 }))); } } };
+    const all = [act('First', { op: 'one' }, () => 'Done one'), act('Second', { op: 'two' }, () => 'Done two'), act('Second', { op: 'two' }, () => 'Twice'), act('Third', { op: 'three' }, () => '')];
+    await tick();
+    expect(asked).toEqual(['one']);
+    expect(allWork().filter((w) => w.waiting).map((w) => w.title).sort()).toEqual(['Second', 'Third']);
+    allWork().find((w) => w.title === 'Second')!.stop!();
+    ends.shift()!(); await tick(); await tick();
+    expect(asked).toEqual(['one', 'three']);
+    ends.shift()!(); await Promise.all(all);
+    const page = document.createElement('div'); render(activityView(), page);
+    expect(page.querySelector('.h-broke')?.textContent).toContain('No room');
+    page.querySelector<HTMLElement>('.h-broke .btn-tonal, .h-broke md-filled-tonal-button, .h-broke button')!.click(); await tick(); await tick();
+    expect(asked).toEqual(['one', 'three', 'three']);
+    ends.shift()!(); await tick();
   });
 
   it('shows the disks of a folder, checks a new size, and makes a disk ready in one go', async () => {

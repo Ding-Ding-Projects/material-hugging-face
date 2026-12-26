@@ -1,5 +1,9 @@
 # Train a model
 
+New to this? Press **Step by step**. It asks one thing at a time: what to learn, the starting model, your data, where to run and what it can cost at most. Every choice is in the full settings too.
+
+![The step that asks where to run, with the price of the hardware and the most it can cost](../pictures/training-guide.webp)
+
 ![The start of a training run, with the kinds of training to choose from](../pictures/training.webp)
 
 **Train** writes a command for the TRL library and runs it as a job at Hugging Face, or gives it to you for a computer of your own.

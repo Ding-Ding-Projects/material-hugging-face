@@ -13,7 +13,7 @@ type Act = <T>(what: string, request: object, done: (value: T) => string) => Pro
 const form = { name: 'test-windows', system: 'win11', account: 'tester', cores: '4', memoryGb: '8', diskGb: '80', from: 'link', link: '', path: '', sha256: '' };
 const set = (key: keyof typeof form) => (v: string) => { form[key] = v; redraw(); };
 
-export function newTestMachine(act: Act, busy: boolean): TemplateResult {
+export function newTestMachine(act: Act): TemplateResult {
   const source = form.from === 'link' ? form.link.trim() : form.path.trim();
   const ready = !!form.name.trim() && !!source && /^[0-9a-f]{64}$/i.test(form.sha256.trim()) && (form.system !== 'win11' || !!form.account.trim());
   const make = () => void act<{ path: string }>(tp('Checking the media and making the machine. A download takes a long time.', '驗緊安裝檔同整緊部機。下載要好耐。'),
@@ -32,5 +32,5 @@ export function newTestMachine(act: Act, busy: boolean): TemplateResult {
       : pathField({ id: 'vm-media', label: tp('ISO file', 'ISO 檔'), value: form.path, kind: 'file', extensions: ['.iso'], onChange: set('path'), update: redraw })}
     ${textField(tp('SHA-256 from Microsoft’s page', 'Microsoft 頁面嘅 SHA-256'), form.sha256, set('sha256'), { supporting: tp('The file is used only when it matches.', '啱晒先會用個檔案。') })}
     ${note('plain', tp('Setup erases the new virtual disk only. You read and accept the Windows licence yourself inside the machine. Windows 11 is told not to require a security chip, because this test machine has none. Nothing is started until you press.', '安裝程式淨係清新嘅虛擬磁碟。Windows 授權條款要你喺部機入面自己睇、自己接受。部測試機冇安全晶片，所以叫 Windows 11 唔好要求。你唔撳就乜都唔會開。'))}
-    <div class="row">${btn(tp('Make the machine', '整部機'), make, { kind: 'filled', icon: 'add', disabled: busy || !ready })}</div></div>`);
+    <div class="row">${btn(tp('Make the machine', '整部機'), make, { kind: 'filled', icon: 'add', disabled: !ready })}</div></div>`);
 }

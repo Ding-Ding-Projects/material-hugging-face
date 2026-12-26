@@ -14,7 +14,7 @@ import { me, namespaces, onUpload } from './state';
 
 let n = 0;
 export function copySheet(type: RepoType, from: string, sdk?: string): void {
-  let owner = me()?.name ?? '', name = from.split('/').pop()!, visibility = 'private', way: 'hub' | 'here' = 'hub', busy = false, error = '', step: { step: string; sent: number; total: number; file?: string } | undefined;
+  let owner = me()?.name ?? '', name = from.split('/').pop()!, visibility = 'private', way: 'hub' | 'here' = 'hub', busy = false, error = '', at = 0, step: { step: string; sent: number; total: number; file?: string } | undefined;
   const key = `copy-${Date.now()}-${++n}`;
   const m = openModal((x) => {
     if (!namespaces().includes(owner)) owner = me()?.name ?? '';
@@ -26,7 +26,7 @@ export function copySheet(type: RepoType, from: string, sdk?: string): void {
         try { await change(`Copy ${from}`, 'repo.duplicate', { repo_type: type, repo_id: from, repository: to, visibility }); done(say`Hugging Face copied it to ${to}.`); return; }
         catch (e) { error = (e as Error).message; way = 'here'; }
       } else {
-        const job = jobs.start('Action', `Copy ${from}`, ['Fetching the files']);
+        const job = jobs.start('Action', `Copy ${from}`, ['Fetching the files'], { icon: 'content_copy', href: repoHref(type, from), stop: () => void hub()!.stopCommit(key) }); at = job;
         const r = await hub()!.copyRepo({ key, type, from, to, owner: me()!.name, visibility, sdk });
         if (r.ok) { jobs.finish(job); done(say`${r.files} files went by way of this computer to ${to}.`); return; }
         jobs.fail(job, r.error ?? ''); error = r.error ?? '';
@@ -43,5 +43,5 @@ export function copySheet(type: RepoType, from: string, sdk?: string): void {
       ${busy ? html`${step?.total ? html`<div class="h-bar" role="progressbar" aria-label=${say('Copied')} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round((step.sent / step.total) * 100)}><i style=${`width:${Math.min(100, (step.sent / step.total) * 100)}%`}></i></div><p class="muted" role="status">${step.step === 'fetching' ? say`Fetched ${bytes(step.sent)} of ${bytes(step.total)}` : say`Sent ${bytes(step.sent)} of ${bytes(step.total)}`} ${step.file ? html`<code>${step.file}</code>` : nothing}</p>` : progress()}` : nothing}
       <div class="row end">${busy && way === 'here' ? btn(say('Stop'), () => void hub()!.stopCommit(key), { kind: 'text', icon: 'stop' }) : btn(t('action.cancel'), () => x.close(), { kind: 'text' })}${btn(say('Copy it'), () => void go(), { important: true, disabled: busy || !good || !me(), why: me() ? say('Choose another name or owner') : say('Add an account first') })}</div>`;
   }, { label: say`Copy ${from}`, className: 'sheet', onClose: () => off() });
-  const off = onUpload((e) => { if (e.key === key) { step = e; m.redraw(); } });
+  const off = onUpload((e) => { if (e.key === key) { step = e; if (at && e.total) jobs.tell(at, { share: e.sent / e.total, detail: `${bytes(e.sent)} / ${bytes(e.total)}` }); m.redraw(); } });
 }

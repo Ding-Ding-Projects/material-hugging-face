@@ -2,6 +2,7 @@
 import { TemplateResult, nothing } from 'lit';
 import { html } from '../../words';
 import { tp } from '../../i18n';
+import { jobs } from '../../jobs';
 import { btn, icon, iconBtn, select, textField } from '../../c';
 import { redraw } from '../../load';
 import { go } from '../../router';
@@ -74,8 +75,9 @@ export async function add(files: File[]): Promise<void> {
 export async function convertAll(): Promise<void> {
   if (busy) return;
   busy = true; stopping = false;
+  const job = jobs.start('Convert', tp('Converting files', '轉緊檔案'), ['Started with the first file'], { icon: 'sync_alt', href: '#/tools/converter', stop: cancel }); let good = 0, bad = '';
   for (let item: Item | undefined; !stopping && (item = items.find((i) => i.state === 'ready' && i.file));) {
-    item.state = 'working'; redraw();
+    item.state = 'working'; { const all = items.filter((i) => i.file && i.state !== 'pick'); jobs.tell(job, { detail: item.name, share: all.filter((i) => i.state === 'done' || i.state === 'failed').length / all.length }); } redraw();
     try {
       const bytes = new Uint8Array(await item.file!.arrayBuffer());
       if (stopping) throw new Cancelled('Stopped.');
@@ -92,17 +94,20 @@ export async function convertAll(): Promise<void> {
       // Pictures and sound run on the page and cannot be stopped part way, so their result is dropped.
       if (stopping) throw new Cancelled('Stopped.');
       out.name = freeName(out.name, taken);
-      Object.assign(item, { out, state: 'done' });
+      Object.assign(item, { out, state: 'done' }); good++;
       record.add({ tool: 'converter', what: `Converted to ${TARGETS[item.to].name}`, name: out.name, before: item.size, after: out.bytes.length, kind: item.from, sha: out.sha ?? sha256(out.bytes) });
     } catch (e) {
       // A cancelled file starts over: half a result is never kept.
       if (e instanceof Cancelled) item.state = 'ready';
-      else { item.state = 'failed'; item.error = e instanceof Error ? e.message : String(e); }
+      else { item.state = 'failed'; item.error = e instanceof Error ? e.message : String(e); bad = `${item.name}: ${item.error}`; }
     }
     current = undefined;
     redraw();
   }
-  busy = false; redraw();
+  busy = false; jobs.tell(job, { detail: undefined, stop: undefined, again: () => { for (const i of items) if (i.state === 'failed' && i.file) { i.state = 'ready'; i.error = undefined; } void convertAll(); } });
+  if (bad) jobs.fail(job, bad); else jobs.finish(job);
+  if (stopping && !good && !bad) jobs.forget(job);
+  redraw();
 }
 const cancel = () => { stopping = true; current?.cancel(); };
 

@@ -114,3 +114,30 @@ jobs:
       # The published attacks on the text editor, tried on it in the running app
       - if: matrix.look == 'English'
         run: xvfb-run -a -s "-screen 0 1600x1000x24" node scripts/editor-check.mjs
+  # Every design beside the screen that follows it, kept as a page to look through.
+  designs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            browser-extension
+            design
+            desktop
+            docs
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node desktop/scripts/copy-ui.mjs
+      - run: xvfb-run -a -s "-screen 0 1700x1600x24" node scripts/compare-designs.mjs comparison
+      - uses: actions/upload-artifact@v4
+        with:
+          name: designs-and-screens
+          path: comparison
+          retention-days: 30

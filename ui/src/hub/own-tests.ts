@@ -77,10 +77,11 @@ export function verdict(text: string): { right?: boolean; why: string } {
 
 let now: Exam | undefined, busy = false, job = 0;
 const halts = new Set<() => void>();
+const halt = () => { if (now) now.stopped = true; for (const h of [...halts]) h(); redraw(); };
 async function begin(): Promise<void> {
   const e: Exam = { id: id(), at: Date.now(), takers: setup.takers.map((x) => ({ ...x })), questions: setup.questions.map((q) => ({ ...q })), marks: setup.takers.map(() => []) };
   const messages = (q: Question) => [...(setup.system.trim() ? [{ role: 'system', content: setup.system }] : []), { role: 'user', content: q.ask }], params = { temperature: Number(setup.temperature) || 0, max_tokens: Number(setup.max) || 1024 }, judge = { model: setup.judge };
-  now = e; busy = true; job = jobs.start('Test', say`${e.questions.length} questions for ${e.takers.length} models`, ['Asked the first questions']); redraw();
+  now = e; busy = true; job = jobs.start('Test', say`${e.questions.length} questions for ${e.takers.length} models`, ['Asked the first questions'], { icon: 'quiz', href: '#/evaluate/own', stop: halt }); redraw();
   // Each model has its own line of three at a time, so a slow one holds back nobody else.
   await Promise.all(e.takers.map(async (x, i) => {
     let next = 0, bad = 0;
@@ -93,7 +94,7 @@ async function begin(): Promise<void> {
           bad = 0;
           if (q.how === 'judge') { const j = await askOnce(judge, judgeWords(q, r.text), { temperature: 0, max_tokens: 1024 }, halts); if (j.error) m.why = j.error; else Object.assign(m, verdict(j.text)); } else m.right = await mark(q, r.text);
         } catch (x2) { m.why = (x2 as Error).message; }
-        e.marks[i][n] = m; redraw();
+        e.marks[i][n] = m; jobs.tell(job, { share: e.marks.flat().filter(Boolean).length / (e.questions.length * e.takers.length) }); redraw();
       }
     }));
   }));
@@ -186,6 +187,6 @@ export function ownTestsPart(): TemplateResult {
         <details class="h-more"><summary>${say('A model on this computer')}</summary><div class="h-fields">${load('servers', () => hub()!.servers(), (l) => (l.length ? html`<div class="row wrap h-chips">${l.flatMap((s) => s.models.map((m) => chip(`${m} (${s.name})`, false, () => set({ takers: [...setup.takers, { model: m, server: s.url }] }))))}</div>` : html``))}${textField(say('Address'), address, (v) => { address = v; redraw(); }, { placeholder: 'http://127.0.0.1:8080', id: 'own-address' })}${textField(say('Model'), far, (v) => { far = v; redraw(); }, { id: 'own-far' })}${btn(say('Add it'), () => { set({ takers: [...setup.takers, { model: far.trim(), server: address.trim() }] }); far = ''; }, { kind: 'tonal', disabled: !/^https?:\/\/[^\s/]+/.test(address.trim()) || !far.trim() })}</div></details>`)}
       ${card(html`<details class="h-more"><summary>${say('How they are asked')}</summary><div class="h-fields">${textField(say('Instructions before each question'), setup.system, (v) => set({ system: v }), { multiline: true, rows: 3, id: 'own-system' })}<div class="h-two">${textField(say('Temperature'), setup.temperature, (v) => set({ temperature: v }), { type: 'number', id: 'own-temperature' })}${textField(say('Longest answer, in tokens'), setup.max, (v) => set({ max: v }), { type: 'number', id: 'own-max' })}</div></div></details>
         ${asks ? html`<p class="muted">${away ? say`This asks ${asks} times. After your free use of the month it can cost money.` : say`This asks ${asks} times.`}</p>` : nothing}
-        ${busy ? btn(say('Stop'), () => { now!.stopped = true; for (const h of [...halts]) h(); redraw(); }, { icon: 'stop', kind: 'tonal' }) : btn(say('Start the test'), () => void begin(), { icon: 'play_arrow', important: true, disabled: !!why, why })}`)}
+        ${busy ? btn(say('Stop'), halt, { icon: 'stop', kind: 'tonal' }) : btn(say('Start the test'), () => void begin(), { icon: 'play_arrow', important: true, disabled: !!why, why })}`)}
     </div></div>`;
 }

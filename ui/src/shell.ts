@@ -27,6 +27,7 @@ import { questionsView } from './views/questions';
 import { problemsView } from './views/problems';
 import { dataFolderView } from './views/data-folder';
 import { changelogView } from './views/changelog';
+import { activityView } from './views/activity';
 import { historyView } from './views/history';
 import { helpView } from './views/help';
 import { pressed, shortcut } from './records/shortcuts';
@@ -75,6 +76,7 @@ export function viewFor(l: Location): TemplateResult {
     case 'questions': return questionsView(current.params, draw);
     case 'problems': return problemsView();
     case 'data': return dataFolderView();
+    case 'activity': return activityView();
     case 'history': return historyView(draw);
     case 'changelog': return changelogView(draw);
     case 'help': return helpView(current.params, draw);

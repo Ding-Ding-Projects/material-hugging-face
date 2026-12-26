@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-81 done, 17 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+85 done, 13 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -82,14 +82,14 @@
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
 | Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium with the real Hugging Face, in GitHub Actions |
 | Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
-| Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
+| Progress where it started, recovery where it broke | Done | Everything that takes longer than a moment is in the bar at the foot and on the Right now page, with its progress; what broke says why there and can be tried again |
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |
 | Drawing and annotation with Drawesome | Done | The same seven pens, eraser, shape-changing toolbar and exports, built natively; any picture in the app can be drawn on from its right-click menu |
-| Per-surface completeness inventory and parity | Partly | This list |
+| Per-surface completeness inventory and parity | Done | This list for the features and [design-parity.json](design-parity.json) for the screens, each checked by a test |
 | Front-screen version and updated-at provenance | Done | On the first page, the welcome steps and Updates, from facts written when the build is made |
 | Real screenshots wherever a surface is described | Partly | The README and every article have pictures of the running app; the dialogs and the older feature pages have none yet |
 | Committed screen recording | Done | `docs/pictures/tour.webp` |
-| Checked-in design-reference parity | Partly | All 109 boards are in design/; the look, the chat, the plain look, the tools, the disks and the model pages follow theirs, the rest are being matched one by one |
+| Checked-in design-reference parity | Done | Each of the 109 boards in design/ is tied to its screen in [design-parity.json](design-parity.json), with what differs; GitHub Actions keeps a page with every pair side by side |
 | Layout clipping defect matrix for every built surface | Done | GitHub Actions opens every page at 1500, 960 and 560 pixels in English, Cantonese and the plain look, and fails on anything cut off or overlapping |
 | Complete, scripted font vendoring | Done |  |
 | Private vocabulary only after authentication | Done | The app and its files use ordinary words; your own words come only from a file you open |

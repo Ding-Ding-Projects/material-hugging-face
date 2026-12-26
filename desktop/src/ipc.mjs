@@ -1,6 +1,6 @@
 // The requests the page may make of the main process. Every one checks that it comes from the
 // app's own page.
-import { totalmem } from 'node:os';
+import { cpus, freemem, totalmem } from 'node:os';
 import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -93,6 +93,7 @@ export function registerHandlers({ hub, first, workspace, localRun, editors, pat
   }));
   let given = first ?? {};
   handle('hub:first', () => { const v = given; given = {}; return v; });
+  handle('hub:computer', () => { const t = cpus().map((c) => c.times); const all = t.reduce((n, x) => n + x.user + x.nice + x.sys + x.idle + x.irq, 0); return { all, busy: all - t.reduce((n, x) => n + x.idle, 0), memory: totalmem(), free: freemem() }; });
   handle('hub:limits', () => hub.limits());
   handle('hub:tracker', (_e, request) => hub.tracker(request ?? {}));
   handle('hub:program-stop', (_e, key) => hub.programs.stop(key));

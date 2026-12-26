@@ -6,6 +6,7 @@ import { icon, iconBtn, plain } from './c';
 import { tp } from './i18n';
 import { redraw } from './load';
 import { workChanged } from './work-news';
+import { jobs } from './jobs';
 import { state, me } from './hub/state';
 import { hub } from './hub/api';
 import { bytes } from './hub/format';
@@ -25,9 +26,16 @@ provide('downloads', () => state.downloads.filter((d) => d.state === 'running' |
   detail: d.state === 'waiting' ? undefined : `${bytes(d.done)} / ${bytes(d.total)}${d.speed ? `, ${bytes(d.speed)}/s` : ''}`, pause: () => act(hub()?.pauseDownload(d.id)),
 })));
 
+// Everything else that takes longer than a moment. Short ones would only flicker.
+const MOMENT = 700;
+provide('jobs', () => jobs.all().filter((j) => !j.more?.listed && (j.state === 'queued' || (j.state === 'running' && Date.now() - j.started >= MOMENT))).map((j): Work => ({
+  id: `j:${j.id}`, icon: j.more?.icon ?? 'settings', title: j.more?.name ?? j.title, waiting: j.state === 'queued', share: j.more?.share, detail: j.more?.detail, href: j.more?.href, stop: j.more?.stop,
+})));
+jobs.subscribe(() => { workChanged(); if (jobs.running().some((j) => !j.more?.listed && Date.now() - j.started < MOMENT)) setTimeout(workChanged, MOMENT + 20); });
+
 let open = false;
-const meter = (w: Work): TemplateResult => html`<span class="work-meter ${w.share === undefined ? 'unsure' : ''}" role="progressbar" aria-label=${w.title} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${w.share === undefined ? nothing : Math.round(w.share * 100)}><i style=${w.share === undefined ? '' : `width:${Math.max(2, Math.min(100, w.share * 100))}%`}></i></span>`;
-const percent = (w: Work) => (w.share === undefined ? '' : `${Math.round(w.share * 100)}%`);
+export const meter = (w: Work): TemplateResult => html`<span class="work-meter ${w.share === undefined ? 'unsure' : ''}" role="progressbar" aria-label=${w.title} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${w.share === undefined ? nothing : Math.round(w.share * 100)}><i style=${w.share === undefined ? '' : `width:${Math.max(2, Math.min(100, w.share * 100))}%`}></i></span>`;
+export const percent = (w: Work) => (w.share === undefined ? '' : `${Math.round(w.share * 100)}%`);
 const buttons = (w: Work): TemplateResult => html`${w.pause ? iconBtn('pause', `${tp('Pause', '暫停')}: ${w.title}`, w.pause) : nothing}${w.stop ? iconBtn('stop', `${tp('Stop', '停')}: ${w.title}`, w.stop) : nothing}`;
 const name = (w: Work): TemplateResult => (w.href ? html`<a href=${w.href} data-user-text>${w.title}</a>` : html`<span data-user-text>${w.title}</span>`);
 const row = (w: Work): TemplateResult => html`<li data-key=${w.id}>${plain() ? nothing : icon(w.icon)}<div class="work-text">${name(w)}<small>${w.waiting ? tp('Waits for its turn', '等緊輪到佢') : w.detail ?? tp('Working', '做緊')}</small>${w.waiting ? nothing : meter(w)}</div><b>${percent(w)}</b>${buttons(w)}</li>`;
@@ -39,7 +47,7 @@ export function workBar(narrow: boolean): TemplateResult | typeof nothing {
   const few = narrow ? [] : on.slice(0, 4);
   return html`<section class="work" aria-label=${tp('Work going on', '做緊嘅嘢')}>
     ${open ? html`<div class="work-panel"><div><h2>${tp('Running now, you can keep working', '做緊，你可以繼續做其他嘢')}</h2>${on.length ? html`<ul>${on.map(row)}</ul>` : html`<p class="muted">${tp('Nothing runs right now.', '而家冇嘢行緊。')}</p>`}</div>
-      <div><h2>${tp('Next in line', '排緊隊')}</h2>${next.length ? html`<ul>${next.map(row)}</ul>` : html`<p class="muted">${tp('Nothing waits. Start the next thing whenever you like.', '冇嘢等緊，隨時可以開始下一樣。')}</p>`}</div></div>` : nothing}
+      <div><h2>${tp('Next in line', '排緊隊')}</h2>${next.length ? html`<ul>${next.map(row)}</ul>` : html`<p class="muted">${tp('Nothing waits. Start the next thing whenever you like.', '冇嘢等緊，隨時可以開始下一樣。')}</p>`}<p><a href="#/activity">${tp('Open the whole page', '打開成頁')}</a></p></div></div>` : nothing}
     <div class="work-row"><button class="work-more" aria-expanded=${String(open)} @click=${() => { open = !open; workChanged(); }}>${plain() ? nothing : icon('swap_horiz')}<span>${words}</span>${plain() ? nothing : icon(open ? 'keyboard_arrow_down' : 'keyboard_arrow_up')}</button>
       ${few.map((w) => html`<div class="work-one" data-key=${w.id}>${plain() ? nothing : icon(w.icon)}<div class="work-text"><span class="work-name">${name(w)}<b>${percent(w)}</b></span>${meter(w)}</div>${buttons(w)}</div>`)}</div></section>`;
 }

@@ -10,6 +10,8 @@ import { exportData } from '../exports';
 import { card, empty } from '../views/parts';
 import { get, hub, WHY_NO_HUB } from './api';
 import { bytes } from './format';
+import { jobs } from '../jobs';
+import { tp } from '../i18n';
 
 export interface Piece { config: string; split: string; url: string; size: number }
 const MOST = 1000;
@@ -95,11 +97,12 @@ export function sqlView(id: string): TemplateResult {
     const run = async () => {
       const stop = new AbortController(), from = performance.now();
       Object.assign(st, { busy: stop, read: 0, error: '', ran: true }); redraw();
+      const job = jobs.start('Query', tp(`A question about ${id}`, `問 ${id} 嘅嘢`), ['Reading the data'], { icon: 'database', stop: () => stop.abort(), again: run });
       try {
-        const r = await ask(id, all, st, (n) => { st.read += n; redraw(); }, stop.signal);
-        Object.assign(st, r);
+        const r = await ask(id, all, st, (n) => { st.read += n; jobs.tell(job, { detail: bytes(st.read) }); redraw(); }, stop.signal);
+        Object.assign(st, r); jobs.finish(job);
         localStorage.setItem(HISTORY, JSON.stringify([st.text, ...past().filter((x) => x !== st.text)].slice(0, 20)));
-      } catch (e) { Object.assign(st, { rows: [], columns: [], more: false, error: stop.signal.aborted ? say('It was stopped.') : (e as Error).message }); }
+      } catch (e) { Object.assign(st, { rows: [], columns: [], more: false, error: stop.signal.aborted ? say('It was stopped.') : (e as Error).message }); if (stop.signal.aborted) jobs.forget((jobs.finish(job), job)); else jobs.fail(job, st.error); }
       st.busy = undefined; st.ms = performance.now() - from; redraw();
     };
     const first = load(`sql:${id}:${st.config}:${st.split}:columns`, () => get('viewer.first', { dataset: id, config: st.config, split: st.split }).then((r: any) => (r.features ?? []).map((f: any) => f.name as string)).catch(() => [] as string[]), (cols: string[]) => {

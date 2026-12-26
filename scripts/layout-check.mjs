@@ -45,7 +45,7 @@ const LOOK = `(() => {
 const found = {}; let count = 0;
 async function walk([look, o], at) {
   const work = mkdtempSync(join(tmpdir(), 'mhf-layout-')), hub = createFakeHub(), base = await hub.listen(), port = 9800 + at * 50 + Math.floor(Math.random() * 45);
-  const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_ENDPOINT: base, HF_HOME: join(work, 'hf'), HF_TOKEN: '', NO_PROXY: '127.0.0.1,localhost' } });
+  const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_ENDPOINT: base, HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: '', NO_PROXY: '127.0.0.1,localhost' } });
   try {
     let page;
     for (let i = 0; i < 120 && !page; i++) { page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.startsWith('app://ui')), () => undefined); if (!page) await wait(250); }

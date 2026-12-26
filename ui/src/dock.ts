@@ -346,7 +346,8 @@ function create(element: HTMLElement): void {
   const keep = () => { clearTimeout(settle); settle = window.setTimeout(() => {
     for (const bar of element.querySelectorAll<HTMLElement>('.dv-tabs-container')) {
       const on = bar.querySelector<HTMLElement>('.dv-active-tab'); if (!on) continue;
-      watch?.observe(on);
+      // Any tab before it that grows, and a bar that shrinks, push it out as well.
+      if (watch) { watch.observe(bar); for (const tab of bar.children) watch.observe(tab); }
       const a = on.getBoundingClientRect(), b = bar.getBoundingClientRect();
       if (a.right > b.right || a.width > b.width) bar.scrollLeft += Math.min(a.right - b.right, a.left - b.left); else if (a.left < b.left) bar.scrollLeft += a.left - b.left;
     }
@@ -354,7 +355,9 @@ function create(element: HTMLElement): void {
   const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(keep) : undefined;
   addEventListener('resize', keep);
   api.onDidActivePanelChange(() => { watch?.disconnect(); keep(); });
+  // A layout read back after a narrow window has a new bar with new tabs in it, which nothing watches yet.
   api.onDidLayoutChange(() => {
+    keep();
     requestAnimationFrame(placeTools);
     if (busy || narrow || !api || !api.panels.length) return;
     const order = api.groups.flatMap((g) => g.panels.map((p) => p.id));

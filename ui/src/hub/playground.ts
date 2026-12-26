@@ -9,6 +9,7 @@ import { load, redraw } from '../load';
 import { card, empty, pageHeader } from '../views/parts';
 import { toast } from '../ui';
 import { tp } from '../i18n';
+import { jobs } from '../jobs';
 import { notifications } from '../notifications';
 import { get, hub, WHY_NO_HUB } from './api';
 import { at, duration, repoHref } from './format';
@@ -40,8 +41,9 @@ async function run(t: Task, model: string, batch = Date.now(), nth = 0): Promise
   for (const k of ['image', 'audio']) { const g = given.get(`${t.id}:${k}`); if (g) v[k] = { data: g.data, type: g.type }; }
   const r: Result = { key: `run-${batch}-${nth}`, batch, task: t.id, model, provider: provider.get(t.id) ?? 'auto', about: String(v.prompt ?? v.text ?? v.question ?? given.get(`${t.id}:image`)?.name ?? given.get(`${t.id}:audio`)?.name ?? ''), busy: true, at: Date.now(), picture: given.get(`${t.id}:image`)?.url };
   results.unshift(r); redraw();
+  const job = jobs.start('Inference', r.about.slice(0, 60) || model, [`Asked ${model}`], { icon: 'bolt', detail: model, href: at('inference', t.id), stop: () => void hub()!.stopInfer(r.key), again: () => run(t, model) });
   const x = await hub()!.infer({ key: r.key, task: t.id, model, provider: r.provider, values: v });
-  r.busy = false; r.ms = x.ms;
+  r.busy = false; r.ms = x.ms; if (x.ok) jobs.finish(job); else jobs.fail(job, x.error ?? '');
   if (x.ok) { r.value = x.value; if (x.value?.file) r.urls = [url(x.value)]; } else r.error = x.error;
   if (!location.hash.startsWith('#/inference')) notifications.add({ source: 'action', tone: x.ok ? 'info' : 'error', title: x.ok ? `${model} is done` : `${model} could not do it`, detail: x.error, href: at('inference', t.id) });
   redraw();

@@ -15,7 +15,7 @@ const form = { folder: '', name: '', version: '1.0.0', publisher: '', main: '' }
 const set = (key: keyof typeof form) => (v: string) => { form[key] = v; redraw(); };
 let shown = '';
 
-function setUp(p: Plan, act: Act, busy: boolean): TemplateResult {
+function setUp(p: Plan, act: Act): TemplateResult {
   if (!p.programs.length) return note('bad', tp('This folder has no program (.exe) to install.', '呢個資料夾冇程式（.exe）可以裝。'));
   const main = p.programs.includes(form.main) ? form.main : p.programs[0];
   const build = () => void act<{ target: string }>(tp('Building the installer', '整緊安裝程式'), { op: 'setup-build', folder: p.folder, name: form.name.trim(), version: form.version.trim(), publisher: form.publisher.trim(), main },
@@ -28,10 +28,10 @@ function setUp(p: Plan, act: Act, busy: boolean): TemplateResult {
     ${textField(tp('Publisher (optional)', '出版者（可以唔填）'), form.publisher, set('publisher'))}
     ${select(tp('The Start menu opens', '開始功能表開邊個'), main, p.programs.map((n): [string, string] => [n, n]), set('main'), 'setup-main')}
     <p class="muted">${tp('Setup installs for one account without administrator rights, adds a Start menu entry and can be removed from installed apps. It is not signed, so Windows may warn whoever runs it. It is saved beside the folder and replaces nothing.', '安裝程式淨係裝俾一個帳戶，唔使管理員權限，會加入開始功能表，亦可以喺已安裝應用程式度移除。冇簽名，行嘅人可能會見到 Windows 警告。檔案放喺資料夾隔籬，唔會蓋過任何嘢。')}</p>
-    <div class="row">${btn(tp('Build the installer', '整安裝程式'), build, { kind: 'filled', icon: 'deployed_code', disabled: busy || !form.name.trim() || !form.version.trim() })}</div></div>`);
+    <div class="row">${btn(tp('Build the installer', '整安裝程式'), build, { kind: 'filled', icon: 'deployed_code', disabled: !form.name.trim() || !form.version.trim() })}</div></div>`);
 }
 
-export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: Act, busy: boolean): TemplateResult {
+export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: Act): TemplateResult {
   const look = () => {
     shown = form.folder.trim();
     if (!form.name) form.name = shown.split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -41,6 +41,6 @@ export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: A
     ${panel(tp('Installer builder', '安裝程式製作'), html`<div class="t-pad t-stack">
       ${pathField({ id: 'setup-folder', label: tp('Folder with the program', '放程式嘅資料夾'), value: form.folder, kind: 'folder', onChange: set('folder'), update: redraw })}
       <div class="row">${btn(tp('See what goes in', '睇下有乜'), look, { kind: shown === form.folder.trim() && shown ? 'outlined' : 'filled', icon: 'search', disabled: !form.folder.trim() })}</div></div>`)}
-    ${shown ? load<Plan>(`machines:setup:${shown}`, () => ask({ op: 'setup-preview', folder: shown }), (p) => setUp(p, act, busy)) : nothing}
+    ${shown ? load<Plan>(`machines:setup:${shown}`, () => ask({ op: 'setup-preview', folder: shown }), (p) => setUp(p, act)) : nothing}
   </div>`;
 }

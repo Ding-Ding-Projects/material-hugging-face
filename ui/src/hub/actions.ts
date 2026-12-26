@@ -35,7 +35,7 @@ async function readLive(again: boolean): Promise<void> {
 async function run(op: Op, r: Run): Promise<void> {
   if (!(await allowed(op, r.values))) return;
   r.busy = true; r.error = undefined; redraw();
-  const job = op.risk === 'read' ? undefined : jobs.start('Action', op.title, ['Asked Hugging Face']);
+  const job = op.risk === 'read' ? undefined : jobs.start('Action', op.title, ['Asked Hugging Face'], { icon: 'cloud_sync' });
   try { r.result = await ask(op.id, r.values); if (job) jobs.finish(job); }
   catch (e) { r.error = (e as Error).message; r.result = undefined; if (job) jobs.fail(job, r.error); }
   r.busy = false; redraw();

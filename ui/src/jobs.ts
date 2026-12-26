@@ -1,7 +1,9 @@
 // Every piece of work the app does is a job with timed steps, so the confusion tab can say
 // exactly what is happening right now, what waits, and what failed.
 export interface JobStep { label: string; at: number }
-export interface Job { id: number; kind: string; title: string; steps: JobStep[]; state: 'running' | 'queued' | 'done' | 'failed'; error?: string; waitsOn?: string; started: number; ended?: number }
+export interface Job { id: number; kind: string; title: string; steps: JobStep[]; state: 'running' | 'queued' | 'done' | 'failed'; error?: string; waitsOn?: string; started: number; ended?: number; more?: JobMore }
+/** What a job can say of itself beyond its steps: where it lives, how far it is, how to end it and how to try again. */
+export interface JobMore { /** What a person calls it, where the title is the name of an operation. */ name?: string; href?: string; icon?: string; share?: number; detail?: string; stop?: () => void; again?: () => unknown; /** Its own part of the app lists it in the bar already. */ listed?: boolean }
 
 type Listener = () => void;
 
@@ -9,16 +11,16 @@ class Jobs {
   private list: Job[] = [];
   private next = 1;
   private listeners = new Set<Listener>();
-  start(kind: string, title: string, steps: string[] = []): number {
+  start(kind: string, title: string, steps: string[] = [], more: JobMore = {}): number {
     const now = Date.now();
-    const job: Job = { id: this.next++, kind, title, steps: steps.map((label) => ({ label, at: now })), state: 'running', started: now };
+    const job: Job = { id: this.next++, kind, title, steps: steps.map((label) => ({ label, at: now })), state: 'running', started: now, more: { href: typeof location === 'object' ? location.hash || undefined : undefined, ...more } };
     this.list.unshift(job);
     this.trim();
     this.emit();
     return job.id;
   }
-  queue(kind: string, title: string, waitsOn: string): number {
-    const id = this.start(kind, title);
+  queue(kind: string, title: string, waitsOn: string, more: JobMore = {}): number {
+    const id = this.start(kind, title, [], more);
     const j = this.find(id)!;
     j.state = 'queued';
     j.waitsOn = waitsOn;
@@ -32,6 +34,10 @@ class Jobs {
     j.steps.push({ label, at: Date.now() });
     this.emit();
   }
+  /** How far it is now. */
+  tell(id: number, more: JobMore): void { const j = this.find(id); if (j) { j.more = { ...j.more, ...more }; this.emit(); } }
+  /** Takes ended ones off the list: one, or all that ended this way. */
+  forget(which: number | 'done' | 'failed'): void { this.list = this.list.filter((j) => (typeof which === 'number' ? j.id !== which || !j.ended : j.state !== which)); this.emit(); }
   finish(id: number): void {
     const j = this.find(id);
     if (!j) return;

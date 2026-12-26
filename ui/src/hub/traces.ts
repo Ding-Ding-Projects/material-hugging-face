@@ -2,14 +2,21 @@
 // Pi, Factory Droid, the simple format of Hugging Face, and plain lists of messages.
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
-import { btn, chip, icon } from '../c';
+import { tp } from '../i18n';
+import { askBridge, canAct } from '../bridge';
+import { clean, Cleaned } from './clean-trace';
+import { get } from './api';
+import { ApiError } from '../api';
+import { me, namespaces } from './state';
+import { send } from './upload';
+import { btn, chip, icon, progress, select, textField, toggle } from '../c';
 import { redraw } from '../load';
 import { card, empty, when } from '../views/parts';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { rendered } from '../records/rendered';
-import { toast } from '../ui';
+import { confirm, toast } from '../ui';
 import { at, bytes, duration } from './format';
-import { code } from './form';
+import { act, code, fail } from './form';
 
 export type StepKind = 'user' | 'answer' | 'thought' | 'tool' | 'system';
 export interface Step { kind: StepKind; text: string; name?: string; result?: string; failed?: boolean; at?: number; id?: string; side?: boolean }
@@ -86,23 +93,94 @@ export function traceView(x: Trace, label: string): TemplateResult {
     ${found.length > far ? html`<div class="row center">${btn(say`Show ${Math.min(200, found.length - far)} more`, () => { far += 200; redraw(); }, { kind: 'tonal' })}</div>` : !found.length ? empty(say('No step fits.'), 'search_off') : nothing}`;
 }
 
-const open: { name: string; size: number; trace: Trace }[] = [];
-let now = 0;
+interface Found { key: string; from: string; name: string; title: string; size: number; at: number }
+interface Session { key: string; name: string; size: number; at?: number; text: string; trace: Trace }
+const open: Session[] = [];
+let now = '', looked: { list: Found[]; folders: { from: string; count: number }[]; more: number; names: string[] } | undefined, looking = '', only = '', n = 0;
+const pick = newSearch();
+const plan = { secrets: true, names: true, hidden: true, also: '', to: 'agent-sessions', owner: '' };
+
+const show = (x: Session) => { if (!open.includes(x)) open.unshift(x); now = x.key; far = 200; };
 async function take(files: FileList | File[] | null | undefined): Promise<void> {
-  for (const f of [...(files ?? [])].slice(0, 50)) {
+  const list = [...(files ?? [])].filter((f) => /\.jsonl?$/i.test(f.name));
+  let wrong = 0;
+  for (const f of list.slice(0, 200)) {
     if (f.size > 200 * 1024 * 1024) { toast(say`${f.name} is larger than 200 MB.`, { tone: 'error' }); continue; }
-    const t = readTrace(await f.text());
-    if (!t) { toast(say`${f.name} is not a session of an agent.`, { tone: 'error' }); continue; }
-    open.unshift({ name: f.name, size: f.size, trace: t }); now = 0; far = 200;
+    const text = await f.text(), t = readTrace(text);
+    if (!t) { if (list.length === 1) toast(say`${f.name} is not a session of an agent.`, { tone: 'error' }); else wrong++; continue; }
+    show({ key: `f${++n}`, name: f.name, size: f.size, at: f.lastModified, text, trace: t });
   }
+  if (wrong) toast(tp(`${wrong} files are not sessions of an agent and were left out.`, `有 ${wrong} 個檔案唔係工作階段，冇放入嚟。`));
   redraw();
 }
-const PLACES: [string, string][] = [['Claude Code', '~/.claude/projects'], ['Codex', '~/.codex/sessions'], ['Factory Droid', '~/.factory/sessions'], ['Pi', '~/.pi/agent/sessions']];
+/** Looks in the folders of the known agents, only after a press. */
+async function look(): Promise<void> {
+  looking = 'all'; redraw();
+  const r = await askBridge({ op: 'trace-find' });
+  looking = '';
+  if (r.ok) looked = JSON.parse(r.output); else toast(tp(r.error!, r.errorZh ?? r.error!), { tone: 'error' });
+  redraw();
+}
+async function read(f: Found): Promise<void> {
+  const had = open.find((x) => x.key === f.key);
+  if (had) { show(had); redraw(); return; }
+  looking = f.key; now = f.key; redraw();
+  const r = await askBridge({ op: 'trace-read', key: f.key }), t = r.ok ? readTrace(r.output) : undefined;
+  if (looking === f.key) looking = '';
+  if (t) { if (now === f.key) show({ ...f, text: r.output, trace: t }); else open.push({ ...f, text: r.output, trace: t }); }
+  else { if (now === f.key) now = ''; toast(r.ok ? say`${f.name} is not a session of an agent.` : tp(r.error!, r.errorZh ?? r.error!), { tone: 'error' }); }
+  redraw();
+}
+
+const INITIALS: Record<string, string> = { 'Claude Code': 'CC', Codex: 'CX', 'Factory Droid': 'FD', Pi: 'Pi', Hermes: 'He' };
+const PLACES: [string, string][] = [['Claude Code', '~/.claude/projects'], ['Codex', '~/.codex/sessions'], ['Factory Droid', '~/.factory/sessions'], ['Pi', '~/.pi/agent/sessions'], ['Hermes', '~/.hermes/sessions']];
+const cleaned = new Map<string, Cleaned>();
+const also = () => [...(looked?.names ?? []), ...(plan.names ? plan.also.split(',') : [])];
+const tidy = (x: Session): Cleaned => { const k = `${x.key}:${plan.secrets}:${plan.names}:${plan.also}:${looked?.names.length ?? 0}`; let c = cleaned.get(k); if (!c) { cleaned.clear(); cleaned.set(k, c = clean(x.text, { secrets: plan.secrets, names: plan.names, also: also() })); } return c; };
+
+async function publish(x: Session): Promise<void> {
+  const owner = plan.owner || me()!.name, repo = `${owner}/${plan.to.trim()}`, c = tidy(x), file = `${(x.trace.from || 'agent').toLowerCase().replace(/[^a-z0-9]+/g, '-')}/${x.name.replace(/[^\w.-]+/g, '-')}`;
+  const there = await get('repo.info', { repo_type: 'dataset', repo_id: repo }).then((r: any) => (r.private ? 'private' : 'public'), (e: ApiError) => { if (e.status === 404 || e.status === 401) return ''; throw e; }).catch((e: Error) => { fail(e); return undefined; });
+  if (there === undefined) return;
+  const seen = there === 'public' || (!there && !plan.hidden);
+  if (!(await confirm(tp(`Send this session to ${repo}?`, `將呢個工作階段傳去 ${repo}？`), [there ? tp('It is added to the dataset that is there.', '會加入已經有嘅數據集。') : tp('A new dataset is made for it.', '會開一個新數據集。'), seen ? tp('Everyone on the internet can read it.', '成個互聯網都睇到。') : tp('Only you, or the members of the organization, can read it.', '淨係你或者機構成員睇到。'), tp(`${c.secrets} secrets and ${c.names} names were taken out. What has no known shape can still be in it, so look through it first.`, `拎走咗 ${c.secrets} 個秘密同 ${c.names} 個名。認唔出樣嘅仲可能喺度，所以睇清楚先。`)].join(' '), tp('Send it', '傳')))) return;
+  if (!there) { const made = await act('repo.create', { name: plan.to.trim(), organization: owner === me()!.name ? undefined : owner, type: 'dataset', visibility: plan.hidden ? 'private' : 'public' }).catch(() => undefined); if (!made) return; }
+  await send('dataset', repo, { title: `Add a session of ${x.trace.from || 'an agent'}`, ops: [{ add: file, text: c.text }] });
+}
+
+function usedCard(x: Trace): TemplateResult | typeof nothing {
+  const tools = new Map<string, number>();
+  for (const s of x.steps) if (s.kind === 'tool') tools.set(s.name!, (tools.get(s.name!) ?? 0) + 1);
+  const l = [...tools].sort((a, b) => b[1] - a[1]).slice(0, 8), top = l[0]?.[1] ?? 1;
+  return l.length ? html`<section class="card"><h2>${icon('build')}${tp('What it used', '佢用過咩')}</h2><ul class="h-used">${l.map(([k, c]) => html`<li><span><code>${k}</code></span><i style=${`--share:${c / top}`}></i><b>${c}</b></li>`)}</ul></section>` : nothing;
+}
+function shareCard(x: Session | undefined): TemplateResult {
+  const c = x ? tidy(x) : undefined, good = /^[\w.-]{1,96}$/.test(plan.to.trim());
+  return html`<section class="card h-form"><h2>${icon('upload')}${tp('Share it', '分享')}</h2><p class="muted">${tp('Hugging Face shows a session in a dataset the same way as here.', 'Hugging Face 會好似呢度咁顯示數據集入面嘅工作階段。')}</p>
+    ${toggle(tp('Take secrets out', '拎走秘密'), plan.secrets, (v) => { plan.secrets = v; redraw(); }, c && plan.secrets ? tp(`${c.secrets} found in this one`, `呢個搵到 ${c.secrets} 個`) : undefined)}
+    ${toggle(tp('Take my name and folders out', '拎走我個名同資料夾'), plan.names, (v) => { plan.names = v; redraw(); }, c && plan.names ? tp(`${c.names} found in this one`, `呢個搵到 ${c.names} 個`) : undefined)}
+    ${plan.names ? textField(tp('Other names to take out', '仲要拎走嘅名'), plan.also, (v) => { plan.also = v; redraw(); }, { id: 'trace-also', supporting: tp('With commas between them', '用逗號隔開') }) : nothing}
+    ${toggle(tp('Private dataset', '私人數據集'), plan.hidden, (v) => { plan.hidden = v; redraw(); })}
+    ${me()?.orgs.length ? select(say('Owner'), plan.owner || me()!.name, namespaces().map((o): [string, string] => [o, o]), (v) => { plan.owner = v; redraw(); }, 'trace-owner') : nothing}
+    ${textField(tp('Name of the dataset', '數據集個名'), plan.to, (v) => { plan.to = v; redraw(); }, { id: 'trace-to', supporting: `${plan.owner || (me()?.name ?? say('you'))}/${plan.to || '…'}` })}
+    ${x && c ? html`<details><summary>${tp('See what would be sent', '睇下會傳咩')}</summary>${code(c.text.length > 40_000 ? `${c.text.slice(0, 40_000)}\n…` : c.text)}</details>` : nothing}
+    ${btn(tp('Send it to Hugging Face', '傳去 Hugging Face'), () => void publish(x!), { icon: 'upload', disabled: !x || !me() || !good, why: !x ? tp('Open a session first.', '打開一個工作階段先。') : !me() ? say('Add your account first') : tp('Give the dataset a name.', '改返個名先。') })}</section>`;
+}
+
 export function tracesPart(): TemplateResult {
-  const x = open[now];
-  return html`<section class="card h-upload" @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); (e.currentTarget as HTMLElement).classList.add('over'); } }} @dragleave=${(e: DragEvent) => (e.currentTarget as HTMLElement).classList.remove('over')} @drop=${(e: DragEvent) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).classList.remove('over'); void take(e.dataTransfer?.files); }}>
-      <div class="h-drop">${icon('timeline')}<p>${say('Drop the session files of a coding agent here, or choose them.')}</p><label class="h-pill">${icon('draft')}${say('Choose files')}<input type="file" accept=".jsonl,.json" multiple hidden @change=${(e: Event) => { const i = e.target as HTMLInputElement; void take(i.files).then(() => { i.value = ''; }); }}></label></div>
-      <details class="h-more"><summary>${say('Where agents keep them')}</summary><ul class="h-rows small">${PLACES.map(([n, p]) => html`<li>${icon('folder')}<strong>${n}</strong><code>${p}</code></li>`)}</ul></details></section>
-    ${open.length ? html`${open.length > 1 ? html`<div class="row wrap h-chips">${open.map((o, i) => chip(`${o.trace.title.slice(0, 40) || o.name} (${bytes(o.size)})`, i === now, () => { now = i; far = 200; redraw(); }))}</div>` : nothing}<div class="row end">${btn(say('Close it'), () => { open.splice(now, 1); now = 0; redraw(); }, { kind: 'text', icon: 'close' })}</div>${traceView(x.trace, x.name)}` : nothing}
-    ${card(html`<h2>${say('Share them')}</h2><p>${say('Put the files in a dataset and Hugging Face shows them the same way. Look through them first: they hold everything the agent saw, also passwords and private files.')}</p><div class="row"><a class="h-pill" href=${at('publish')}>${icon('upload')}${say('Publish')}</a></div>`)}`;
+  const x = open.find((o) => o.key === now), mine: (Found | Session)[] = [...open.filter((o) => o.key.startsWith('f')), ...(looked?.list ?? [])];
+  const from = (o: Found | Session) => ('trace' in o ? o.trace.from : o.from) || tp('Other', '其他'), title = (o: Found | Session) => ('trace' in o ? o.trace.title : o.title) || o.name;
+  const kinds = [...new Set(mine.map(from))], list = filterBy(pick, only ? mine.filter((o) => from(o) === only) : mine, (o) => `${title(o)} ${o.name}`, redraw).items;
+  const choose = (folder: boolean) => html`<label class="h-pill">${icon(folder ? 'folder_open' : 'draft')}${folder ? tp('Choose a folder', '揀資料夾') : say('Choose files')}<input type="file" accept=${folder ? nothing : '.jsonl,.json'} ?webkitdirectory=${folder} multiple hidden @change=${(e: Event) => { const i = e.target as HTMLInputElement; void take(i.files).then(() => { i.value = ''; }); }}></label>`;
+  return html`<div class="h-traces" @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); (e.currentTarget as HTMLElement).classList.add('over'); } }} @dragleave=${(e: DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) (e.currentTarget as HTMLElement).classList.remove('over'); }} @drop=${(e: DragEvent) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).classList.remove('over'); void take(e.dataTransfer?.files); }}>
+    <div class="h-read ${x || looking ? 'open' : ''}"><div class="card h-list"><h2>${tp('Sessions', '工作階段')}</h2>
+        <div class="row wrap h-chips">${canAct() ? btn(looked ? tp('Look again', '再搵') : tp('Look on this computer', '喺呢部電腦搵'), () => void look(), { icon: 'search', kind: 'tonal', disabled: !!looking }) : nothing}${choose(false)}${choose(true)}</div>
+        ${mine.length ? html`${searchBox({ label: tp('Find a session', '搵工作階段'), state: pick, onChange: redraw, id: 'trace-pick' })}${kinds.length > 1 ? html`<div class="row wrap h-chips">${kinds.map((k) => chip(k, only === k, () => { only = only === k ? '' : k; redraw(); }))}</div>` : nothing}
+          ${list.length ? html`<ul>${list.slice(0, 200).map((o) => html`<li data-key=${o.key}><a href=${at('agents', 'sessions')} class=${o.key === now ? 'on' : ''} aria-current=${o.key === now ? 'true' : nothing} @click=${(e: Event) => { e.preventDefault(); if ('trace' in o) { show(o); redraw(); } else void read(o); }}><span class="h-mark">${INITIALS[from(o)] ?? from(o).slice(0, 2)}</span><span class="f1"><strong data-user-text>${title(o)}</strong><small>${o.at ? html`${when(o.at)}, ` : nothing}${bytes(o.size)}${'trace' in o ? html`, ${say`${o.trace.steps.length} steps`}` : nothing}</small></span></a></li>`)}</ul>${list.length > 200 ? html`<p class="muted">${tp(`The newest 200 of ${list.length}. Search to find the others.`, `${list.length} 個入面最新 200 個，搵其他就用搜尋。`)}</p>` : nothing}` : html`<p class="muted">${tp('No session fits.', '冇符合嘅。')}</p>`}`
+        : looking ? progress() : html`<p class="muted">${looked ? tp('No sessions were found in the usual folders. Choose files or a folder.', '平時放嘅資料夾搵唔到，揀檔案或者資料夾啦。') : tp('Drop session files anywhere here. Nothing is read before you ask.', '將檔案放喺呢度邊度都得。你未開口，一啲都唔會讀。')}</p>`}
+        ${looked?.folders.length ? html`<h2>${tp('Folders read', '讀過嘅資料夾')}</h2><dl class="h-facts">${looked.folders.map((f) => html`<div><dt>${f.from}</dt><dd>${f.count}</dd></div>`)}</dl>` : nothing}
+        <details class="h-more"><summary>${say('Where agents keep them')}</summary><ul class="h-rows small">${PLACES.map(([k, p]) => html`<li>${icon('folder')}<strong>${k}</strong><code>${p}</code></li>`)}</ul></details></div>
+      <div class="h-pane">${x || looking ? html`<p class="h-back">${btn(tp('Back to the list', '返去清單'), () => { now = ''; looking = ''; redraw(); }, { kind: 'text', icon: 'arrow_back' })}</p>` : nothing}
+        ${x ? html`${traceView(x.trace, x.name)}` : looking && looking !== 'all' ? progress() : card(empty(tp('Open a session to see what the agent did, step by step.', '打開一個工作階段，睇個代理逐步做咗咩。'), 'timeline'))}
+        <div class="h-half">${x ? usedCard(x.trace) : nothing}${shareCard(x)}</div></div></div></div>`;
 }

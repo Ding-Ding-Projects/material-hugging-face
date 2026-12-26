@@ -5,6 +5,7 @@ import { html } from '../../words';
 import { tp } from '../../i18n';
 import { btn, icon, iconBtn, textField } from '../../c';
 import { confirm } from '../../ui';
+import { jobs } from '../../jobs';
 import { load, redraw, refresh } from '../../load';
 import { newSearch, searchBox, filterBy } from '../../regex/search-box';
 import { disks } from './disks';
@@ -30,22 +31,37 @@ export let busy = '';
 let said: { tone: 'ok' | 'bad'; text: string } | undefined;
 let lastTab = '';
 
-/** Runs one action, keeps the buttons still meanwhile, and says how it went. */
+const inLine: string[] = [];
+let before: Promise<unknown> = Promise.resolve();
+/** Runs one action after the ones before it, and says how it went. The same one asked twice runs once. */
 export async function act<T>(what: string, request: object, done: (value: T) => string | { bad: string }): Promise<void> {
-  if (busy) return;
+  if (inLine.includes(what)) return;
+  inLine.push(what);
+  const wait = inLine.length > 1, more = { icon: 'desktop_windows', again: () => act(what, request, done) };
+  let gone = false;
+  const leave = () => { gone = true; inLine.splice(inLine.indexOf(what), 1); jobs.finish(job); jobs.forget(job); redraw(); };
+  const job: number = wait ? jobs.queue('Machine', what, inLine.at(-2)!, { ...more, stop: leave }) : jobs.start('Machine', what, ['Asked this computer'], more);
+  const turn = before.then(async () => { if (!gone) await run(what, job, request, done); });
+  before = turn;
+  redraw();
+  await turn;
+}
+async function run<T>(what: string, job: number, request: object, done: (value: T) => string | { bad: string }): Promise<void> {
+  jobs.step(job, 'Asked this computer'); jobs.tell(job, { stop: undefined });
   busy = what; said = undefined; redraw();
   try {
     const r = done(await ask<T>(request));
     said = typeof r === 'string' ? { tone: 'ok', text: r } : { tone: 'bad', text: r.bad };
-  } catch (e) { said = { tone: 'bad', text: (e as Error).message }; }
-  busy = '';
+    if (said.tone === 'bad') jobs.fail(job, said.text); else jobs.finish(job);
+  } catch (e) { said = { tone: 'bad', text: (e as Error).message }; jobs.fail(job, said.text); }
+  busy = ''; inLine.splice(inLine.indexOf(what), 1);
   refresh('machines:', true);
 }
 
 /** Disk sizes count in 1024s, the way the size was chosen and Windows shows it. */
 export const size = (n: number) => n >= 1024 ** 3 ? `${+(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${Math.round(n / 1024 ** 2)} MB` : `${Math.ceil(n / 1024)} KB`;
 export const fileName = (p: string) => p.split(/[\\/]/).pop()!;
-export const state = () => html`<div class="m-said">${busy ? html`<p class="m-busy" role="status" aria-busy="true">${busy}</p>` : nothing}${said ? note(said.tone, said.text) : nothing}</div>`;
+export const state = () => html`<div class="m-said">${busy ? html`<p class="m-busy" role="status" aria-busy="true">${busy}${inLine.length > 1 ? html` <a href="#/activity">${tp(`${inLine.length - 1} more in line`, `仲有 ${inLine.length - 1} 樣排緊隊`)}</a>` : nothing}</p>` : nothing}${said ? note(said.tone, said.text) : nothing}</div>`;
 
 /* Overview */
 
@@ -78,7 +94,6 @@ let snapName = '';
 
 /** Both changes are final, so each one names the machine and the snapshot before anything runs. */
 async function changeSnapshot(m: Machine, name: string, what: 'restore' | 'delete'): Promise<void> {
-  if (busy) return;
   const restore = what === 'restore';
   const yes = await confirm(
     restore ? tp(`Go ${m.name} back to "${name}"?`, `將 ${m.name} 還原去「${name}」？`) : tp(`Delete "${name}" from ${m.name}?`, `由 ${m.name} 刪走「${name}」？`),
@@ -101,16 +116,16 @@ function machineRow(m: Machine): TemplateResult {
     <div class="m-head">${icon('desktop_windows')}<span class="t-grow"><strong>${m.name}</strong><span class="muted">${m.system || tp('System not stated', '冇講係咩系統')}, ${m.cores} ${tp('cores', '核')}, ${+(m.memoryMb / 1024).toFixed(1)} GB</span></span>
       <span class="m-badge ${m.running ? 'on' : ''}">${m.running ? tp('Running', '行緊') : tp('Off', '熄咗')}</span></div>
     <div class="row">
-      ${m.running ? btn(tp('Shut down', '熄機'), () => go('vm-stop'), { kind: 'outlined', icon: 'power_settings_new', disabled: !!busy }) : btn(tp('Start', '開機'), () => go('vm-start'), { kind: 'tonal', icon: 'play_arrow', disabled: !!busy })}
-      ${m.running ? nothing : btn(tp('Open its screen', '開機睇畫面'), () => void act(tp(`Opening ${m.name}`, `開緊 ${m.name}`), { op: 'vm-open', path: m.path }, () => tp(`${m.name} is started in a VMware window.`, `${m.name} 喺 VMware 視窗開咗。`)), { kind: 'text', icon: 'desktop_windows', disabled: !!busy })}
+      ${m.running ? btn(tp('Shut down', '熄機'), () => go('vm-stop'), { kind: 'outlined', icon: 'power_settings_new' }) : btn(tp('Start', '開機'), () => go('vm-start'), { kind: 'tonal', icon: 'play_arrow' })}
+      ${m.running ? nothing : btn(tp('Open its screen', '開機睇畫面'), () => void act(tp(`Opening ${m.name}`, `開緊 ${m.name}`), { op: 'vm-open', path: m.path }, () => tp(`${m.name} is started in a VMware window.`, `${m.name} 喺 VMware 視窗開咗。`)), { kind: 'text', icon: 'desktop_windows' })}
       ${btn(tp('Snapshots', '快照'), () => { snaps = snaps === m.path ? '' : m.path; snapName = ''; redraw(); }, { kind: 'text', icon: 'photo_camera' })}
     </div>
     ${snaps === m.path ? html`<div class="m-snaps">
       ${load<string[]>(`machines:snaps:${m.path}`, () => ask({ op: 'vm-snapshots', path: m.path }), (names) => names.length ? html`<ul>${names.map((n) => html`<li>${icon('photo_camera')}<span class="t-grow">${n}</span>
-        ${btn(tp('Go back to it', '還原去呢度'), () => void changeSnapshot(m, n, 'restore'), { kind: 'text', icon: 'history', disabled: !!busy })}
-        ${iconBtn('delete', tp(`Delete ${n} from ${m.name}`, `由 ${m.name} 刪走 ${n}`), () => void changeSnapshot(m, n, 'delete'), !!busy)}</li>`)}</ul>` : html`<p class="muted">${tp('No snapshots yet.', '未影過快照。')}</p>`)}
+        ${btn(tp('Go back to it', '還原去呢度'), () => void changeSnapshot(m, n, 'restore'), { kind: 'text', icon: 'history' })}
+        ${iconBtn('delete', tp(`Delete ${n} from ${m.name}`, `由 ${m.name} 刪走 ${n}`), () => void changeSnapshot(m, n, 'delete'))}</li>`)}</ul>` : html`<p class="muted">${tp('No snapshots yet.', '未影過快照。')}</p>`)}
       <div class="row">${textField(tp('New snapshot name', '新快照個名'), snapName, (v) => { snapName = v; redraw(); })}
-        ${btn(tp('Take snapshot', '影快照'), () => void act(tp('Taking the snapshot', '影緊快照'), { op: 'vm-snapshot', path: m.path, name: snapName.trim() }, () => { snapName = ''; return tp('Snapshot taken.', '快照影好喇。'); }), { kind: 'tonal', disabled: !snapName.trim() || !!busy })}</div></div>` : nothing}
+        ${btn(tp('Take snapshot', '影快照'), () => void act(tp('Taking the snapshot', '影緊快照'), { op: 'vm-snapshot', path: m.path, name: snapName.trim() }, () => { snapName = ''; return tp('Snapshot taken.', '快照影好喇。'); }), { kind: 'tonal', disabled: !snapName.trim() })}</div></div>` : nothing}
   </li>`;
 }
 
@@ -124,7 +139,7 @@ function machines(): TemplateResult {
         ${!items.length ? html`<p class="t-pad muted">${tp('No machine matches that.', '冇機啱呢個字。')}</p>` : nothing}`,
         btn(tp('Refresh', '重新整理'), () => refresh('machines:vms', true), { kind: 'text', icon: 'refresh' }));
     })}
-    ${newTestMachine(act, !!busy)}</div>`;
+    ${newTestMachine(act)}</div>`;
 }
 
 export function view(params: string[]): TemplateResult {
@@ -135,5 +150,5 @@ export function view(params: string[]): TemplateResult {
   if (!api()) return html`${top}${note('plain', tp('This page needs the Windows desktop app. A browser cannot reach disks or virtual machines on a computer.', '呢頁要用 Windows 桌面版。瀏覽器掂唔到電腦入面嘅磁碟同虛擬機。'))}`;
   return html`${top}
     ${tabs(tp('Machine tools', '機器工具'), at || 'overview', [['overview', '#/tools/machines', tp('Overview', '總覽')], ['disks', '#/tools/machines/disks', tp('Virtual disks', '虛擬磁碟')], ['vms', '#/tools/machines/vms', tp('Test machines', '測試機')], ['pack', '#/tools/machines/pack', tp('Quick pack', '快速打包')], ['installer', '#/tools/machines/installer', tp('Installer builder', '安裝程式製作')]])}
-    ${at === 'disks' ? disks() : at === 'vms' ? machines() : at === 'pack' ? html`${state()}${quickPack(ask, act, !!busy)}` : at === 'installer' ? html`${state()}${installerBuilder(ask, act, !!busy)}` : overview()}`;
+    ${at === 'disks' ? disks() : at === 'vms' ? machines() : at === 'pack' ? html`${state()}${quickPack(ask, act)}` : at === 'installer' ? html`${state()}${installerBuilder(ask, act)}` : overview()}`;
 }

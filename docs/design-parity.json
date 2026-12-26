@@ -1,0 +1,810 @@
+{
+ "note": "Every design board once: the screen of the app that follows it, its size and its look. The screen holds the parts of the design, though their place can differ; \"differs\" names what is missing or done in another way. ui/test/parity.test.ts checks this list, and the Actions job \"designs\" puts each pair side by side.",
+ "boards": {
+  "Main": {
+   "title": "Chat window",
+   "screen": "chat/new",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern",
+   "steps": [
+    "say:Hello there, who are you?"
+   ]
+  },
+  "ChatSettings": {
+   "title": "Generation settings",
+   "screen": "chat/settings",
+   "width": 1440,
+   "height": 1240,
+   "look": "modern"
+  },
+  "ChatTools": {
+   "title": "Chat tools and MCP servers",
+   "screen": "agents/servers",
+   "width": 1440,
+   "height": 1210,
+   "look": "modern"
+  },
+  "ChatCompare": {
+   "title": "Compare models",
+   "screen": "chat/compare",
+   "width": 1440,
+   "height": 1250,
+   "look": "modern"
+  },
+  "ChatLibrary": {
+   "title": "Chat library",
+   "screen": "chat/library",
+   "width": 1440,
+   "height": 1060,
+   "look": "modern"
+  },
+  "ChatServer": {
+   "title": "Chat server settings",
+   "screen": "commands/serve",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern"
+  },
+  "Look": {
+   "title": "Colour, type and shape",
+   "screen": "appearance",
+   "width": 1440,
+   "height": 1340,
+   "look": "modern"
+  },
+  "Components": {
+   "title": "Controls",
+   "screen": "settings",
+   "width": 1440,
+   "height": 1070,
+   "look": "modern",
+   "differs": "The parts are used on every page. There is no page that lists them."
+  },
+  "Icons": {
+   "title": "Icons",
+   "screen": "draw",
+   "width": 1440,
+   "height": 1090,
+   "look": "modern",
+   "differs": "The icons are used on every page. There is no page that lists them."
+  },
+  "Motion": {
+   "title": "Motion and moments",
+   "screen": "settings/motion",
+   "width": 1440,
+   "height": 1120,
+   "look": "modern"
+  },
+  "Shell": {
+   "title": "Workspace and states",
+   "screen": "home",
+   "width": 1440,
+   "height": 900,
+   "look": "modern"
+  },
+  "Home": {
+   "title": "Home",
+   "screen": "home",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern"
+  },
+  "Models": {
+   "title": "Model browser",
+   "screen": "hub/models",
+   "width": 1440,
+   "height": 1310,
+   "look": "modern"
+  },
+  "ModelPage": {
+   "title": "Model page",
+   "screen": "repo/model/tiny%2Fchat-7b",
+   "width": 1440,
+   "height": 1325,
+   "look": "modern"
+  },
+  "Files": {
+   "title": "Files, versions and branches",
+   "screen": "repo/model/tiny%2Fchat-7b/files",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "DataStudio": {
+   "title": "Data Studio and SQL console",
+   "screen": "repo/dataset/tiny%2Fquestions/viewer",
+   "width": 1440,
+   "height": 1260,
+   "look": "modern"
+  },
+  "Datasets": {
+   "title": "Dataset browser",
+   "screen": "hub/datasets",
+   "width": 1440,
+   "height": 1040,
+   "look": "modern"
+  },
+  "Discussions": {
+   "title": "Discussions and pull requests",
+   "screen": "repo/model/tiny%2Fchat-7b/community/1",
+   "width": 1440,
+   "height": 960,
+   "look": "modern",
+   "differs": "The list and one discussion are two pages and not two panes."
+  },
+  "Papers": {
+   "title": "Papers, posts and articles",
+   "screen": "hub/papers",
+   "width": 1440,
+   "height": 930,
+   "look": "modern"
+  },
+  "Collections": {
+   "title": "Collections and activity",
+   "screen": "hub/collections",
+   "width": 1440,
+   "height": 910,
+   "look": "modern"
+  },
+  "NewRepo": {
+   "title": "New repository",
+   "screen": "publish",
+   "width": 1440,
+   "height": 1060,
+   "look": "modern"
+  },
+  "Upload": {
+   "title": "Upload",
+   "screen": "repo/model/tiny%2Fchat-7b/upload",
+   "width": 1440,
+   "height": 1310,
+   "look": "modern"
+  },
+  "CardEditor": {
+   "title": "Card editor",
+   "screen": "repo/model/tiny%2Fchat-7b",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern",
+   "steps": [
+    "press:Edit"
+   ]
+  },
+  "RepoSettings": {
+   "title": "Repository settings",
+   "screen": "repo/model/tiny%2Fchat-7b/settings",
+   "width": 1440,
+   "height": 1190,
+   "look": "modern"
+  },
+  "Gated": {
+   "title": "Access requests",
+   "screen": "repo/model/tiny%2Fgated-13b/settings",
+   "width": 1440,
+   "height": 1150,
+   "look": "modern"
+  },
+  "SpacesGallery": {
+   "title": "Spaces gallery",
+   "screen": "hub/spaces",
+   "width": 1440,
+   "height": 1060,
+   "look": "modern"
+  },
+  "SpaceRun": {
+   "title": "A running Space",
+   "screen": "repo/space/tiny%2Fdemo-space",
+   "width": 1440,
+   "height": 990,
+   "look": "modern"
+  },
+  "SpaceSettings": {
+   "title": "Space settings",
+   "screen": "repo/space/tiny%2Fdemo-space/settings",
+   "width": 1440,
+   "height": 1490,
+   "look": "modern"
+  },
+  "SpaceNew": {
+   "title": "New Space from a template",
+   "screen": "publish/space",
+   "width": 1440,
+   "height": 960,
+   "look": "modern"
+  },
+  "Playground": {
+   "title": "Inference playground",
+   "screen": "inference",
+   "width": 1440,
+   "height": 1240,
+   "look": "modern"
+  },
+  "Providers": {
+   "title": "Provider settings",
+   "screen": "account",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern",
+   "differs": "The provider is chosen where it is used, in the chat and on the inference page. Keys of providers are managed on the website, which the account page links to."
+  },
+  "MediaStudio": {
+   "title": "Picture and video studio",
+   "screen": "inference/text-to-image",
+   "width": 1440,
+   "height": 1360,
+   "look": "modern"
+  },
+  "SpeechStudio": {
+   "title": "Speech studio",
+   "screen": "inference/automatic-speech-recognition",
+   "width": 1440,
+   "height": 1080,
+   "look": "modern"
+  },
+  "Endpoints": {
+   "title": "Inference Endpoints",
+   "screen": "compute/endpoints",
+   "width": 1440,
+   "height": 890,
+   "look": "modern"
+  },
+  "EndpointNew": {
+   "title": "Deploy an endpoint",
+   "screen": "compute/deploy",
+   "width": 1440,
+   "height": 1480,
+   "look": "modern"
+  },
+  "EndpointPage": {
+   "title": "One endpoint",
+   "screen": "compute/endpoints/demo",
+   "width": 1440,
+   "height": 1050,
+   "look": "modern"
+  },
+  "Jobs": {
+   "title": "Jobs",
+   "screen": "compute/jobs",
+   "width": 1440,
+   "height": 930,
+   "look": "modern"
+  },
+  "JobNew": {
+   "title": "Run a job",
+   "screen": "commands/jobs%20run",
+   "width": 1440,
+   "height": 1480,
+   "look": "modern",
+   "differs": "The form is the one of the command, with every option of it."
+  },
+  "JobPage": {
+   "title": "One job",
+   "screen": "compute/jobs/j1",
+   "width": 1440,
+   "height": 1060,
+   "look": "modern"
+  },
+  "Scheduled": {
+   "title": "Scheduled jobs and webhooks",
+   "screen": "compute/schedules",
+   "width": 1440,
+   "height": 1180,
+   "look": "modern"
+  },
+  "Sandboxes": {
+   "title": "Sandboxes",
+   "screen": "compute/sandboxes",
+   "width": 1440,
+   "height": 950,
+   "look": "modern"
+  },
+  "Buckets": {
+   "title": "Buckets and sync",
+   "screen": "compute/buckets",
+   "width": 1440,
+   "height": 1300,
+   "look": "modern"
+  },
+  "Containers": {
+   "title": "Containers",
+   "screen": "compute/containers",
+   "width": 1440,
+   "height": 900,
+   "look": "modern"
+  },
+  "Downloads": {
+   "title": "Downloads",
+   "screen": "local/downloads",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "Cache": {
+   "title": "Cache manager",
+   "screen": "local/cache",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "LocalRun": {
+   "title": "Run a model on this PC",
+   "screen": "local/servers",
+   "width": 1440,
+   "height": 1300,
+   "look": "modern"
+  },
+  "Convert": {
+   "title": "Convert and quantize",
+   "screen": "train/shrink",
+   "width": 1440,
+   "height": 1090,
+   "look": "modern",
+   "differs": "The sizes are a table and not bars, and no quality is measured before the work is done."
+  },
+  "EnvVars": {
+   "title": "Environment settings",
+   "screen": "config",
+   "width": 1440,
+   "height": 1480,
+   "look": "modern"
+  },
+  "Commands": {
+   "title": "Every hf command",
+   "screen": "commands",
+   "width": 1440,
+   "height": 1460,
+   "look": "modern"
+  },
+  "TrainWizard": {
+   "title": "Guided training",
+   "screen": "train/guide/model",
+   "width": 1440,
+   "height": 1220,
+   "look": "modern"
+  },
+  "Trainer": {
+   "title": "Full trainer settings",
+   "screen": "train",
+   "width": 1440,
+   "height": 1540,
+   "look": "modern",
+   "differs": "Every choice of the trainer is on the full training page, in sections and not in tabs."
+  },
+  "Adapters": {
+   "title": "Adapters (PEFT)",
+   "screen": "train",
+   "width": 1440,
+   "height": 1160,
+   "look": "modern",
+   "differs": "Adapters are a section of the training page. Mixing models has its own page."
+  },
+  "Runs": {
+   "title": "Training runs (Trackio)",
+   "screen": "train/runs",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "Merge": {
+   "title": "Merge and mix models",
+   "screen": "train/merge",
+   "width": 1440,
+   "height": 960,
+   "look": "modern"
+  },
+  "EvalRun": {
+   "title": "New evaluation",
+   "screen": "evaluate/run",
+   "width": 1440,
+   "height": 1240,
+   "look": "modern"
+  },
+  "EvalResults": {
+   "title": "Evaluation results",
+   "screen": "evaluate",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern"
+  },
+  "Leaderboards": {
+   "title": "Leaderboards",
+   "screen": "evaluate/leaderboards/tiny%2Fquestions",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "Metrics": {
+   "title": "Metrics and quick checks",
+   "screen": "evaluate/score",
+   "width": 1440,
+   "height": 1100,
+   "look": "modern"
+  },
+  "EvalCustom": {
+   "title": "Make your own test",
+   "screen": "evaluate/own",
+   "width": 1440,
+   "height": 920,
+   "look": "modern"
+  },
+  "AgentBuilder": {
+   "title": "Agent builder",
+   "screen": "agents/build/new",
+   "width": 1440,
+   "height": 1230,
+   "look": "modern"
+  },
+  "AgentRun": {
+   "title": "Agent at work",
+   "screen": "agents",
+   "width": 1440,
+   "height": 1120,
+   "look": "modern",
+   "differs": "A run is shown in the chat it belongs to, with each step and each question for permission, and not on a page of its own."
+  },
+  "McpServers": {
+   "title": "MCP servers",
+   "screen": "agents/servers",
+   "width": 1440,
+   "height": 1190,
+   "look": "modern"
+  },
+  "AgentSkills": {
+   "title": "Skills for coding agents",
+   "screen": "agents/skills",
+   "width": 1440,
+   "height": 1120,
+   "look": "modern"
+  },
+  "AgentTraces": {
+   "title": "Agent traces",
+   "screen": "agents/sessions",
+   "width": 1440,
+   "height": 1150,
+   "look": "modern",
+   "differs": "Tokens of a session are not counted."
+  },
+  "Tokens": {
+   "title": "Sign in and access tokens",
+   "screen": "account",
+   "width": 1440,
+   "height": 1180,
+   "look": "modern",
+   "differs": "Hugging Face lets only its website make and change tokens. The page adds, checks and removes them here and links there for the rest."
+  },
+  "Profile": {
+   "title": "Profile",
+   "screen": "user/tiny",
+   "width": 1440,
+   "height": 1190,
+   "look": "modern"
+  },
+  "Security": {
+   "title": "Security",
+   "screen": "account",
+   "width": 1440,
+   "height": 1240,
+   "look": "modern",
+   "differs": "Sign-in methods, keys and sessions can be changed on the website only. The account page links to each."
+  },
+  "Notifications": {
+   "title": "Notifications and webhooks",
+   "screen": "notifications",
+   "width": 1440,
+   "height": 1150,
+   "look": "modern"
+  },
+  "Organization": {
+   "title": "Organization",
+   "screen": "org/tiny",
+   "width": 1440,
+   "height": 1290,
+   "look": "modern"
+  },
+  "Billing": {
+   "title": "Billing and usage",
+   "screen": "org/tiny/money",
+   "width": 1440,
+   "height": 1240,
+   "look": "modern",
+   "differs": "What was used and what is left are shown here. Paying, invoices and plans are on the website only."
+  },
+  "OAuthApps": {
+   "title": "Connected apps",
+   "screen": "account",
+   "width": 1440,
+   "height": 890,
+   "look": "modern",
+   "differs": "Connected apps are managed on the website only. The account page links there."
+  },
+  "OrgAdmin": {
+   "title": "Organization security and numbers",
+   "screen": "org/tiny/rules",
+   "width": 1440,
+   "height": 1190,
+   "look": "modern"
+  },
+  "SettingsHome": {
+   "title": "Settings",
+   "screen": "settings",
+   "width": 1440,
+   "height": 1230,
+   "look": "modern"
+  },
+  "Setup": {
+   "title": "First start",
+   "screen": "home",
+   "width": 1440,
+   "height": 880,
+   "look": "modern",
+   "differs": "It shows over the first page when the app opens for the first time."
+  },
+  "Appearance": {
+   "title": "Look editor",
+   "screen": "appearance",
+   "width": 1440,
+   "height": 1120,
+   "look": "modern"
+  },
+  "Voice": {
+   "title": "Words and voice",
+   "screen": "settings/voice",
+   "width": 1440,
+   "height": 1310,
+   "look": "modern"
+  },
+  "CommandPalette": {
+   "title": "Command palette and regex builder",
+   "screen": "home",
+   "width": 1440,
+   "height": 870,
+   "look": "modern",
+   "steps": [
+    "key:palette"
+   ],
+   "differs": "It opens over any page."
+  },
+  "Activity": {
+   "title": "Activity",
+   "screen": "activity",
+   "width": 1440,
+   "height": 1180,
+   "look": "modern",
+   "differs": "The order of what waits cannot be changed by dragging, and the graphics card is not read."
+  },
+  "Updates": {
+   "title": "Updates and what changed",
+   "screen": "updates",
+   "width": 1440,
+   "height": 1180,
+   "look": "modern"
+  },
+  "History": {
+   "title": "History, export and bulk",
+   "screen": "history",
+   "width": 1440,
+   "height": 1170,
+   "look": "modern",
+   "differs": "The export goes out in the formats of the export window, which opens from the page."
+  },
+  "Locks": {
+   "title": "Locks and big decisions",
+   "screen": "locks",
+   "width": 1440,
+   "height": 1150,
+   "look": "modern"
+  },
+  "Authenticator": {
+   "title": "Authenticator",
+   "screen": "authenticator",
+   "width": 1440,
+   "height": 920,
+   "look": "modern"
+  },
+  "Extensions": {
+   "title": "Extensions",
+   "screen": "extensions",
+   "width": 1440,
+   "height": 940,
+   "look": "modern"
+  },
+  "Help": {
+   "title": "Help and docs",
+   "screen": "help",
+   "width": 1440,
+   "height": 1120,
+   "look": "modern"
+  },
+  "Menus": {
+   "title": "Menus and small helpers",
+   "screen": "hub/models",
+   "width": 1440,
+   "height": 960,
+   "look": "modern",
+   "differs": "Menus open by the pointer or the keyboard on any page, so there is no page of them."
+  },
+  "Surprises": {
+   "title": "Surprises",
+   "screen": "confusion",
+   "width": 1440,
+   "height": 860,
+   "look": "modern",
+   "differs": "It is the page with no name."
+  },
+  "StatusHub": {
+   "title": "Status",
+   "screen": "updates",
+   "width": 1440,
+   "height": 910,
+   "look": "modern",
+   "differs": "It is a part of the Updates page. It shows this project's own checks and no other service."
+  },
+  "ToolsHub": {
+   "title": "Built-in tools",
+   "screen": "tools",
+   "width": 1440,
+   "height": 1190,
+   "look": "modern"
+  },
+  "Converter": {
+   "title": "File converter",
+   "screen": "tools/converter",
+   "width": 1440,
+   "height": 1180,
+   "look": "modern",
+   "differs": "The formats, the pile and the PDF pages are three tabs and not one page."
+  },
+  "OllamaSuite": {
+   "title": "Ollama",
+   "screen": "tools/models",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "ApiMachine": {
+   "title": "API machine",
+   "screen": "tools/api",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "Quicktype": {
+   "title": "Types from JSON",
+   "screen": "tools/types",
+   "width": 1440,
+   "height": 890,
+   "look": "modern"
+  },
+  "Base64": {
+   "title": "Base64",
+   "screen": "tools/base64",
+   "width": 1440,
+   "height": 830,
+   "look": "modern"
+  },
+  "Drawing": {
+   "title": "Drawing",
+   "screen": "draw",
+   "width": 1440,
+   "height": 1020,
+   "look": "modern"
+  },
+  "Writer": {
+   "title": "Writer",
+   "screen": "repo/model/tiny%2Fchat-7b/community/1",
+   "width": 1440,
+   "height": 1040,
+   "look": "modern",
+   "differs": "The writer opens in every field for formatted text."
+  },
+  "VirtualDisks": {
+   "title": "Virtual disks",
+   "screen": "tools/machines/disks",
+   "width": 1440,
+   "height": 1060,
+   "look": "modern"
+  },
+  "VirtualMachines": {
+   "title": "Virtual machines",
+   "screen": "tools/machines/vms",
+   "width": 1440,
+   "height": 1110,
+   "look": "modern"
+  },
+  "InstallerMaker": {
+   "title": "Installer maker",
+   "screen": "tools/machines/installer",
+   "width": 1440,
+   "height": 1160,
+   "look": "modern",
+   "differs": "One kind of installer is made. Services, registry keys and conditions are not offered."
+  },
+  "WebAppMaker": {
+   "title": "Web app maker",
+   "screen": "tools/web",
+   "width": 1440,
+   "height": 1220,
+   "look": "modern",
+   "differs": "Hosting is a page of its own and not a panel. There is no sign-in block."
+  },
+  "Minecraft": {
+   "title": "Minecraft servers",
+   "screen": "tools/servers",
+   "width": 1440,
+   "height": 1210,
+   "look": "modern",
+   "differs": "The map is made from choices and not drawn by hand. Servers run on this computer; Docker and SSH are missing."
+  },
+  "QuickPack": {
+   "title": "Quick pack",
+   "screen": "tools/machines/pack",
+   "width": 1440,
+   "height": 940,
+   "look": "modern",
+   "differs": "Packing on GitHub Actions was tried against a stand-in only."
+  },
+  "PlainChat": {
+   "title": "Plain mode: chat",
+   "screen": "chat/new",
+   "width": 1440,
+   "height": 820,
+   "look": "plain"
+  },
+  "PlainModels": {
+   "title": "Plain mode: model browser",
+   "screen": "hub/models",
+   "width": 1440,
+   "height": 820,
+   "look": "plain"
+  },
+  "PlainSettings": {
+   "title": "Plain mode: settings",
+   "screen": "settings",
+   "width": 1440,
+   "height": 820,
+   "look": "plain"
+  },
+  "PlainSwitch": {
+   "title": "Choosing plain mode",
+   "screen": "appearance",
+   "width": 1440,
+   "height": 940,
+   "look": "modern"
+  },
+  "SmallChat": {
+   "title": "Chat, narrow window",
+   "screen": "chat/new",
+   "width": 440,
+   "height": 1020,
+   "look": "modern",
+   "steps": [
+    "say:Hello"
+   ]
+  },
+  "SmallModels": {
+   "title": "Models, narrow window",
+   "screen": "hub/models",
+   "width": 440,
+   "height": 1020,
+   "look": "modern"
+  },
+  "SmallHome": {
+   "title": "Home, narrow window",
+   "screen": "home",
+   "width": 440,
+   "height": 1020,
+   "look": "modern"
+  },
+  "SmallMenu": {
+   "title": "All screens, narrow window",
+   "screen": "home",
+   "width": 440,
+   "height": 1020,
+   "look": "modern",
+   "steps": [
+    "press:More"
+   ]
+  }
+ }
+}

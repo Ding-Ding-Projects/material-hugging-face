@@ -4,6 +4,7 @@ import { allWork, provide, statusLine, workBar } from '../src/workbar';
 import { state } from '../src/hub/state';
 import { fitOf } from '../src/hub/browse';
 import { lastPercent } from '../src/hub/programs';
+import { activityView } from '../src/views/activity';
 import { railFor } from '../src/pages';
 
 const show = (narrow = false) => { const el = document.createElement('div'); render(workBar(narrow), el); return el; };
@@ -34,4 +35,16 @@ describe('small reckonings', () => {
   });
   it('reads how far a program is from its own progress line', () => { expect(lastPercent('Loading\n 41%|████      | 410/1000')).toBe(0.41); expect(lastPercent('100% sure')).toBeUndefined(); expect(lastPercent('')).toBeUndefined(); });
   it('shows as many places in the rail as fit', () => { expect(railFor(1000)).toHaveLength(10); const low = railFor(620); expect(low.length).toBeLessThan(8); expect(low.slice(0, 3)).toEqual(['home', 'chat', 'hub']); });
+});
+describe('the page of what goes on now', () => {
+  it('reads this computer once every two seconds however often the page is drawn', async () => {
+    let asked = 0;
+    (globalThis as any).materialHuggingFace = { hub: { computer: async () => { asked++; return { busy: asked, all: asked * 2, memory: 8e9, free: 2e9 }; } } };
+    location.hash = '#/activity';
+    const el = document.createElement('div');
+    for (let i = 0; i < 20; i++) { render(activityView(), el); await new Promise((r) => setTimeout(r, 5)); }
+    expect(asked).toBe(1);
+    expect(el.textContent).toContain('6.0 GB');
+    location.hash = '#/home'; delete (globalThis as any).materialHuggingFace;
+  });
 });

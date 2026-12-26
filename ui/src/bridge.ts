@@ -4,8 +4,9 @@
 import { reported } from './motion/events';
 import { reportAnswer } from './personal/drumroll';
 import { jobs } from './jobs';
+import { tp } from './i18n';
 
-export type BridgeOp = { op: `ext-${string}` | `api-${string}` | `ollama-${string}` | `llama-${string}` | `mc-${string}` | `conv-${string}` | `site-${string}`; [k: string]: unknown };
+export type BridgeOp = { op: `ext-${string}` | `api-${string}` | `ollama-${string}` | `llama-${string}` | `mc-${string}` | `conv-${string}` | `trace-${string}` | `site-${string}`; [k: string]: unknown };
 export interface BridgeResult { ok: boolean; output: string; error?: string; errorZh?: string; changed?: boolean; data?: Uint8Array }
 
 interface DesktopBridge { run(op: BridgeOp): Promise<BridgeResult> }
@@ -21,8 +22,11 @@ export async function askBridge(op: BridgeOp): Promise<BridgeResult> {
   return d ? d.run(op) : { ok: false, output: '', error: WHY_NO_BRIDGE };
 }
 
+// Ollama, llama.cpp and sites tell the bar themselves, with their progress.
+const NAMES: Record<string, () => [string, string]> = { ext: () => [tp('Extensions', '擴充功能'), 'extension'], api: () => [tp('Web request', '網絡請求'), 'http'], mc: () => [tp('Minecraft server', 'Minecraft 伺服器'), 'dns'], conv: () => [tp('Converting a file', '轉緊檔案'), 'sync_alt'], trace: () => [tp('Reading sessions', '讀緊工作階段'), 'timeline'] };
 export async function runBridge(op: BridgeOp): Promise<BridgeResult> {
-  const job = jobs.start('Action', op.op, ['Asked the app']);
+  const named = NAMES[op.op.split('-')[0]]?.();
+  const job = jobs.start('Action', op.op, ['Asked the app'], named ? { name: named[0], icon: named[1] } : { listed: true });
   try {
     const r = await askBridge(op);
     if (r.ok) jobs.finish(job); else jobs.fail(job, r.error ?? r.output);

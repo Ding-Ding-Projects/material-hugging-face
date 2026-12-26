@@ -53,7 +53,7 @@ export async function startProgram(o: { kind: 'hf' | 'uv'; args: string[]; comma
   runs.unshift(run); if (runs.length > 30) runs.splice(runs.findIndex((r, i) => i > 20 && !!r.ended), 1);
   const r = await h.runProgram({ key, kind: o.kind, args: o.args, command: o.command, cwd: o.cwd });
   if (!r.ok) { runs.splice(runs.indexOf(run), 1); if (!r.cancelled) fail(new Error(r.error)); redraw(); return undefined; }
-  run.job = jobs.start('Program', o.title, ['Asked this computer to start it']); redraw();
+  run.job = jobs.start('Program', o.title, ['Asked this computer to start it'], { listed: true, icon: 'terminal', again: () => startProgram(o) }); redraw();
   return run;
 }
 export const runsAt = (place: string): Run[] => runs.filter((r) => r.place === place);

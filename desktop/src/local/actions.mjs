@@ -4,6 +4,7 @@ import { runApi } from './api-send.mjs';
 import { runOllama } from './ollama.mjs';
 import { llama } from './llama.mjs';
 import { runConvert } from './convert.mjs';
+import { runSessions } from './agent-sessions.mjs';
 import { runSites } from './sites.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
@@ -17,6 +18,7 @@ export async function runAction(op) {
   if (kind === 'ollama') return runOllama(op);
   if (kind === 'llama') return llama().run(op);
   if (kind === 'ext') return runExtensions(op);
+  if (kind === 'trace') return runSessions(op);
   if (kind === 'conv') return runConvert(op);
   if (kind === 'site') return runSites(op, { token });
   if (kind === 'mc') return hostMinecraft().action(op);
