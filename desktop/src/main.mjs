@@ -69,14 +69,14 @@ async function start() {
   const local = await import('./local/actions.mjs'); // after MHF_DATA is known
   local.startGameSchedules();
   const hub = await createHub({
-    dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
+    own: local.ownServers, dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
     emit: (channel, value) => { if (channel === 'downloads') handoff?.changed(value.list); const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
   });
   const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
   let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) return;
-    hub.close();
+    hub.close(); local.ownServers.stopAll();
     if (!local.gameServersRunning()) return;
     event.preventDefault();
     local.stopGameServers().finally(() => { stopped = true; app.quit(); });

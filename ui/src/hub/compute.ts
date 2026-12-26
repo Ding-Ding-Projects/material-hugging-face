@@ -14,7 +14,9 @@ import { get, hub, WHY_NO_HUB } from './api';
 import { at, bytes, duration, money, repoHref } from './format';
 import { act, code, openAction } from './form';
 import { me, namespaces } from './state';
-import { follow, logView } from './space';
+import { follow, linesOf, logView, Reading } from './space';
+import { liveChart } from '../live-chart';
+import { scale } from './lines';
 import { behind, Every, fromPlain, nextRuns } from './cron';
 import { pathField } from '../pathfield';
 import { formatTime } from '../ui';
@@ -57,16 +59,31 @@ function jobs(params: string[]): TemplateResult {
     <h2>${say('Start from')}</h2><ul class="h-grid small">${STARTS.map((s) => html`<li class="h-card"><button @click=${() => openAction('job.run', { namespace: ns(), ...s.values }, { title: say(s.title), done: () => refresh(key) })}><span class="row"><span class="h-shape">${icon(s.icon)}</span><strong>${say(s.title)}</strong></span><p>${say(s.about)}</p></button></li>`)}</ul>
     <h2>${say('Your jobs')}</h2>${load(key, () => get<any[]>('jobs.list', { namespace: ns() }), (l) => (l.length ? jobTable(l, key) : empty(say('No jobs yet.'), 'terminal')))}`;
 }
+/** What the machine of a job is doing, read every second while the page is open. Nothing is filled in between. */
+function machine(key: string): TemplateResult | typeof nothing {
+  const got = linesOf(key), l = (got?.lines ?? []) as unknown as Reading[];
+  if (!got) return nothing;
+  if (l.length < 2) return got.ended ? nothing : html`<p class="muted" role="status">${tp('Waiting for the first readings of the machine.', '等緊部機第一次讀數。')}</p>`;
+  const marks = l.slice(-300), last = marks.at(-1)!, gpus = Object.keys(last.gpus ?? {}).sort(), sum = (r: Reading, k: 'memory_used_bytes' | 'memory_total_bytes') => Object.values(r.gpus ?? {}).reduce((n, g) => n + (g[k] ?? 0), 0);
+  const one = (name: string, now: string, series: { name: string; values: (number | undefined)[] }[], value: (v: number) => string, top?: number) => html`<section class="card"><h3>${name}</h3><p><strong class="h-big">${now}</strong></p>${liveChart({ marks: marks.map((r) => String(r.at)), series, label: name, value, scale: (v) => (top ? [0, top] : scale(v, true)), place: (m) => formatTime(Number(m), { date: false, seconds: true, zone: false }), placeName: say('Time'), height: 110, newest: last.at, oldAfter: got.ended ? undefined : 8000 })}</section>`;
+  const pct = (v: number) => `${Math.round(v)}%`;
+  return html`<div class="h-half three">${gpus.length ? html`${one(say('Graphics card'), pct(gpus.reduce((n, g) => n + (last.gpus![g].utilization ?? 0), 0) / gpus.length), gpus.slice(0, 4).map((g, i) => ({ name: gpus.length > 1 ? `${i + 1}` : say('Graphics card'), values: marks.map((r) => r.gpus?.[g]?.utilization) })), pct, 100)}
+      ${one(tp('Memory of the graphics card', '顯示卡記憶體'), `${bytes(sum(last, 'memory_used_bytes'))} / ${bytes(sum(last, 'memory_total_bytes'))}`, [{ name: say('Memory'), values: marks.map((r) => sum(r, 'memory_used_bytes')) }], (v) => bytes(v) || '0 B', sum(last, 'memory_total_bytes') || undefined)}` : nothing}
+    ${one(say('Processor'), pct(last.cpu_usage_pct ?? 0), [{ name: say('Processor'), values: marks.map((r) => r.cpu_usage_pct) }], pct, 100)}
+    ${one(say('Memory'), `${bytes(last.memory_used_bytes)} / ${bytes(last.memory_total_bytes)}`, [{ name: say('Memory'), values: marks.map((r) => r.memory_used_bytes) }], (v) => bytes(v) || '0 B', last.memory_total_bytes)}</div>`;
+}
 function job(namespace: string, id: string): TemplateResult {
   const base = { namespace, job_id: id };
   const key = `job:${id}`;
   return html`<a class="h-back" href=${at('compute', 'jobs')}>${icon('arrow_back')}${say('All jobs')}</a>
     ${load(key, () => get('job.get', base), (j: any) => {
-      const on = ['RUNNING', 'SCHEDULING', 'UPDATING'].includes(j.status?.stage);
+      const on = ['RUNNING', 'SCHEDULING', 'UPDATING'].includes(j.status?.stage), use = `${key}:machine`;
+      if (j.status?.stage === 'RUNNING') queueMicrotask(() => { if (!linesOf(key)) follow(key, { kind: 'job-logs', namespace, id }); if (!linesOf(use)) follow(use, { kind: 'job-metrics', namespace, id }); });
       return html`${card(html`<div class="row wrap sb"><h2 data-hero>${j.dockerImage ?? j.spaceId}</h2>${stage(j.status?.stage)}</div>${j.status?.message ? html`<p>${j.status.message}</p>` : nothing}<pre class="h-log short">${(j.command ?? []).join(' ')}</pre>
         <dl class="h-facts"><div><dt>${say('Hardware')}</dt><dd>${j.flavor}</dd></div><div><dt>${say('Started')}</dt><dd>${when(j.createdAt)}</dd></div>${j.timeoutSeconds ?? j.timeout ? html`<div><dt>${say('Stops after')}</dt><dd>${duration((j.timeoutSeconds ?? j.timeout) * 1000)}</dd></div>` : nothing}</dl>${idChip(id, 'Id')}
         <div class="row wrap">${/^[\w.-]+\/[\w.-]+$/.test(j.environment?.TRACKIO_SPACE_ID ?? '') ? btn(say('See its curves'), () => { location.hash = at('train', 'runs', j.environment.TRACKIO_SPACE_ID); }, { kind: 'tonal', icon: 'show_chart' }) : nothing}${on ? btn(say('Stop it'), async () => { if (await act('job.cancel', base)) refresh(key); }, { kind: 'tonal', icon: 'stop' }) : nothing}${btn(say('Run it again'), async () => { if (await act('job.rerun', base)) { refresh('jobs:'); location.hash = at('compute', 'jobs'); } }, { kind: 'tonal', icon: 'replay' })}${btn(say('Labels'), () => openAction('job.labels', { ...base, labels: Object.entries(j.labels ?? {}).map(([k, v]) => `${k}=${v}`).join('\n') }, { hidden: ['namespace', 'job_id'], done: () => refresh(key) }), { kind: 'text' })}${iconBtn('refresh', say('Look again'), () => refresh(key, true))}</div>`)}
-        ${card(html`<div class="row wrap sb"><h2>${say('Output')}</h2><span class="row wrap">${btn(say('Follow'), () => follow(key, { kind: 'job-logs', namespace, id }), { kind: 'tonal', icon: 'terminal' })}${btn(say('Processor and memory'), () => follow(key, { kind: 'job-metrics', namespace, id }), { kind: 'text' })}</span></div>${logView(key)}`)}`;
+        ${machine(use)}
+        ${card(html`<div class="row wrap sb"><h2>${say('Output')}</h2><span class="row wrap">${btn(say('Follow'), () => follow(key, { kind: 'job-logs', namespace, id }), { kind: 'tonal', icon: 'terminal' })}${btn(say('Processor and memory'), () => follow(use, { kind: 'job-metrics', namespace, id }), { kind: 'text' })}</span></div>${logView(key)}`)}`;
     })}`;
 }
 const plan = { every: 'day' as Every, time: '09:00', day: 1, cron: '', mode: 'plain' as 'plain' | 'cron' };

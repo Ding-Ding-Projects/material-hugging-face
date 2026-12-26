@@ -19,13 +19,13 @@ import * as cache from './cache.mjs';
 
 const prefix = { model: '', dataset: 'datasets/', space: 'spaces/', kernel: 'kernels/' };
 
-export async function createHub({ dir, home, safeStorage, fetch: send = fetch, version = '0', emit = () => {}, env = process.env }) {
+export async function createHub({ dir, home, safeStorage, fetch: send = fetch, version = '0', emit = () => {}, env = process.env, own }) {
   const config = await createConfig({ file: join(dir, 'configuration.json'), home, env });
   const accounts = await createAccounts({ file: join(dir, 'accounts.json'), safeStorage, home, env });
   const token = () => accounts.token();
   const client = createClient({ hosts: config.hosts, token, fetch: send, agent: `material-hugging-face/${version}`, timeout: config.timeout, offline: config.offline });
   const downloads = createDownloads({ file: join(dir, 'downloads.json'), client, config, emit: (e) => emit('downloads', e), onDone: (d) => emit('downloaded', d) });
-  const streams = createStreams({ client, config, token, emit: (e) => emit('stream', e) });
+  const streams = createStreams({ client, config, token, keyFor: own?.keyFor, emit: (e) => emit('stream', e) });
   const infer = createInfer({ token, config, fetch: send });
   const live = createLive({ client, config, file: join(dir, 'openapi.json') });
   const mcp = await createMcp({ file: join(dir, 'tool-servers.json'), fetch: send, token, hub: () => config.hosts().hub, safeStorage, version, env });
@@ -100,7 +100,7 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
     /** Asks Hugging Face again who this is and what the token may do. */
     refreshAccount: async (id) => { const t = accounts.tokenOf(id); return t ? accounts.add(t, whois, { keepActive: true }) : { ok: false, error: 'That token can no longer be read. Add the account again.', needs: 'token' }; },
     stopCommit: (key) => { uploads.get(String(key))?.abort(new Error('stopped')); return { ok: true }; },
-    servers: () => findServers({ fetch: send }),
+    servers: async () => { const mine = own?.servers() ?? [], l = await findServers({ fetch: send }); return [...mine, ...l.filter((x) => !mine.some((m) => m.url === x.url))]; },
     serverModels: async (url) => { try { const t = /\.endpoints\.huggingface\.cloud$/.test(new URL(url).hostname) ? token() : undefined; return { ok: true, models: await models(url, { fetch: send, token: t }) }; } catch (e) { return { ok: false, error: e.message }; } },
     writeText: async (path, text) => { await writeFile(path, text); return { ok: true, path }; },
     readPicked: async (path, max = 30 * 1024 * 1024) => { if (!picked.has(path)) return { ok: false, error: 'Choose the file again.' }; const s = await stat(path); if (s.size > max) return { ok: false, error: 'That file is too large for this.' }; return { ok: true, name: basename(path), folder: dirname(path), data: new Uint8Array(await readFile(path)) }; },

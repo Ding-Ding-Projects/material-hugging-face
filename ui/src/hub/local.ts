@@ -13,6 +13,7 @@ import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
 import { ring } from './ring';
 import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
+import { runLocalPart } from './run-local';
 import { state } from './state';
 import { fail } from './form';
 
@@ -118,6 +119,7 @@ function cacheMap(all: CacheRepo[], total: number): TemplateResult {
 
 function serversView(): TemplateResult {
   return html`<p>${say('Programs on this computer that can run a model. The chat can use any of them, with nothing sent to the internet.')}</p>
+    ${runLocalPart()}<h2>${tp('Found on this computer', '喺呢部電腦搵到')}</h2>
     ${load('servers', () => hub()!.servers(), (l) => (l.length ? html`<ul class="h-stack">${l.map((s) => html`<li class="card"><div class="row"><span class="h-shape">${icon('memory')}</span><span class="f1"><strong>${s.name}</strong><small class="muted">${s.url}</small></span><span class="badge state-running">${say('Running')}</span></div><div class="row wrap">${s.models.length ? s.models.map((m) => btn(m, () => { location.hash = at('chat', 'local', s.url, m); }, { kind: 'tonal', icon: 'forum' })) : html`<p class="muted">${say('It has no model loaded.')}</p>`}</div></li>`)}</ul>` : empty(say('No local server answers right now. Start Ollama, llama.cpp, LM Studio, vLLM, TGI or Jan, then look again.'), 'memory')))}
     <div class="row wrap">${btn(say('Look again'), () => refresh('servers'), { kind: 'tonal', icon: 'refresh' })}${btn(say('Models with Ollama'), () => { location.hash = '#/tools/models'; }, { kind: 'text' })}</div>`;
 }

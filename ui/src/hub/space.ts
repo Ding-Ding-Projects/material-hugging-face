@@ -10,9 +10,13 @@ import { act, openAction } from './form';
 import { me, onStream } from './state';
 import { money } from './format';
 import { openWeb } from './paper';
+import { filterBy, newSearch, searchBox, SearchState } from '../regex/search-box';
+import { download } from '../exports';
+import { tp } from '../i18n';
 
 const RESTS = (): [string, string][] => [['-1', say('Never')], ['300', '5 min'], ['900', '15 min'], ['1800', '30 min'], ['3600', '1 h'], ['36000', '10 h'], ['86400', '24 h'], ['172800', '48 h'], ['604800', '7 days']];
-interface Log { id?: number; lines: { data?: string; timestamp?: string }[]; error?: string; ended?: boolean }
+export interface Reading { at: number; cpu_usage_pct?: number; memory_used_bytes?: number; memory_total_bytes?: number; rx_bps?: number; tx_bps?: number; gpus?: Record<string, { utilization?: number; memory_used_bytes?: number; memory_total_bytes?: number }> }
+interface Log { id?: number; lines: { data?: string; timestamp?: string; at?: number }[]; error?: string; ended?: boolean }
 const logs = new Map<string, Log>();
 let listening = false;
 
@@ -23,7 +27,7 @@ export function follow(key: string, request: object): void {
     onStream((e) => {
       const l = [...logs.values()].find((x) => x.id === e.id);
       if (!l) return;
-      if (e.type === 'lines') l.lines = [...l.lines, ...e.lines].slice(-5000);
+      if (e.type === 'lines') { const at = Date.now(); l.lines = [...l.lines, ...e.lines.map((x: object) => ({ at, ...x }))].slice(-5000); }
       if (e.type === 'end') { l.ended = true; l.error = e.stopped ? undefined : e.error; }
       redraw();
       queueMicrotask(() => document.querySelectorAll('.h-log.follow').forEach((x) => { x.scrollTop = x.scrollHeight; }));
@@ -34,11 +38,17 @@ export function follow(key: string, request: object): void {
   void hub()!.follow(request).then((r) => { if (r.ok) l.id = r.id; else { l.error = r.error; l.ended = true; redraw(); } });
   redraw();
 }
+/** What was read so far, and whether anything was asked for this. */
+export const linesOf = (key: string): { lines: Log['lines']; ended: boolean; error?: string } | undefined => { const l = logs.get(key); return l && { lines: l.lines, ended: !!l.ended, error: l.error }; };
+const finds = new Map<string, SearchState>();
 export function logView(key: string): TemplateResult | typeof nothing {
   const l = logs.get(key);
   if (!l) return nothing;
+  if (!finds.has(key)) finds.set(key, newSearch());
+  const find = finds.get(key)!, text = (x: Log['lines'][number]) => x.data ?? JSON.stringify(x), found = filterBy(find, l.lines, text, redraw);
   return html`<div class="row sb"><span class="muted" role="status">${l.ended ? say('The output has ended') : say('Following the output')}</span>${l.ended ? nothing : btn(say('Stop following'), () => { if (l.id) void hub()!.stopStream(l.id); }, { kind: 'text' })}</div>
-    ${l.error ? html`<p class="h-error">${l.error}</p>` : nothing}<pre class="h-log follow" tabindex="0" aria-label=${say('Output')}>${l.lines.length ? l.lines.map((x) => `${x.data ?? JSON.stringify(x)}\n`) : l.ended ? say('Nothing was written.') : '…'}</pre>`;
+    ${l.lines.length > 5 ? html`<div class="row wrap h-find">${searchBox({ label: tp('Search the output', '喺輸出度搵'), state: find, onChange: redraw, id: 'log-search' })}${btn(say('Save'), () => download(`${key.replace(/[^\w.-]+/g, '-')}.txt`, l.lines.map(text).join('\n'), 'text/plain'), { kind: 'tonal', icon: 'download' })}</div>` : nothing}
+    ${l.error ? html`<p class="h-error">${l.error}</p>` : nothing}<pre class="h-log ${find.text ? '' : 'follow'}" tabindex="0" aria-label=${say('Output')}>${l.lines.length ? (found.items.length ? found.items.map((x) => `${text(x)}\n`) : say('Nothing matches.')) : l.ended ? say('Nothing was written.') : '…'}</pre>`;
 }
 
 const HOST = (id: string) => `https://${id.toLowerCase().replace(/[/._]/g, '-').replace(/-+/g, '-')}.hf.space`;

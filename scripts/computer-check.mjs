@@ -51,7 +51,29 @@ async function ollama() {
   await step('it is removed', async () => { await ask('ollama-remove'); const s = await ask('ollama-status'); must(!s.own && !s.running, 'it is still there'); });
 }
 
+async function llama() {
+  process.env.MHF_DATA = root;
+  const { createLlama } = await import('../desktop/src/local/llama.mjs');
+  const { createWriteStream } = await import('node:fs');
+  const { Readable } = await import('node:stream');
+  const { pipeline } = await import('node:stream/promises');
+  const l = createLlama(), ask = async (op, more) => { const r = await l.run({ op: `llama-${op}`, ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
+  const wait = async (f, ms) => { const until = Date.now() + ms; while (Date.now() < until) { const r = await f(); if (r) return r; await new Promise((x) => setTimeout(x, 500)); } throw new Error('it took too long'); };
+  for (const kind of (await ask('state')).kinds) await step(`llama.cpp for "${kind}" is fetched, checked and starts`, async () => { await ask('get', { kind }); const s = await wait(async () => { const x = await ask('state'); if (x.job?.state === 'failed') throw new Error(x.job.error); return x.job?.state === 'done' && x; }, 240_000); return s.version; });
+  const file = join(root, 'SmolLM2-135M-Instruct-Q4_K_M.gguf');
+  await step('a tiny model file is downloaded', async () => { const r = await fetch('https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf'); must(r.ok, `status ${r.status}`); await pipeline(Readable.fromWeb(r.body), createWriteStream(file)); return (await stat(file)).size; });
+  await step('it is found', async () => must((await ask('models', { folders: [root] })).length === 1, 'it is not in the list'));
+  const r = await step('it starts with every setting', async () => { const x = await ask('start', { path: file, settings: { layers: 0, context: 2048, together: 2, cache: 'q8_0', flash: 'on', threads: '2', batch: '256', port: 18099, open: true } }); await wait(async () => { const y = (await ask('state')).list[0]; if (y.state === 'failed') throw new Error(`${y.error} ${y.log.slice(-1500)}`); return y.state === 'running'; }, 90_000); return x; });
+  if (r) {
+    await step('without the key it refuses', async () => { const x = await fetch(`${r.url}/v1/chat/completions`, { method: 'POST', body: '{}' }); must(x.status === 401, `status ${x.status}`); });
+    await step('it answers a chat', async () => { const x = await fetch(`${r.url}/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${r.key}` }, body: JSON.stringify({ messages: [{ role: 'user', content: 'Say hello.' }], max_tokens: 24 }) }); const t = (await x.json()).choices?.[0]?.message?.content; must(t, `status ${x.status}`); return t; });
+    await step('it tells how fast it is', async () => `${(await ask('measure', { id: r.id })).answer.toFixed(1)} tokens a second`);
+    await step('it stops', async () => { await ask('stop', { id: r.id }); await wait(async () => (await ask('state')).list[0].state === 'stopped', 15_000); });
+  }
+  await step('it is removed', async () => { await ask('remove'); must(!(await ask('state')).own, 'it is still there'); });
+}
+
 const what = process.argv[2];
-if (what === 'disks') await disks(); else await ollama();
+await ({ disks, ollama, llama })[what]();
 await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 process.exit(bad ? 1 : 0);

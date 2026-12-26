@@ -107,6 +107,12 @@ export function createFakeHub() {
       if (req.method === 'POST') { const j = { id: `job${state.jobs.length + 1}`, createdAt: new Date().toISOString(), owner: { name: 'tester' }, status: { stage: 'RUNNING', message: null }, ...body() }; state.jobs.unshift(j); return json(j); }
       return json(state.jobs);
     }
+    if (/^\/api\/jobs\/[^/]+\/[^/]+\/metrics$/.test(path)) {
+      res.writeHead(200, { 'content-type': 'text/event-stream' }); let n = 0;
+      const say = () => { n++; res.write(`event: metric\ndata: ${JSON.stringify({ cpu_usage_pct: 40 + ((n * 7) % 20), cpu_millicores: 3500, memory_used_bytes: 4e9 + n * 5e7, memory_total_bytes: 15e9, rx_bps: 0, tx_bps: 0, gpus: { a1: { utilization: 80 + ((n * 5) % 17), memory_used_bytes: 12e9 + n * 1e8, memory_total_bytes: 22.8e9 } }, replica: 'x' })}\n\n`); };
+      say(); const t = setInterval(say, state.beat ?? 1000); req.on('close', () => clearInterval(t)); return undefined;
+    }
+    if (/^\/api\/jobs\/[^/]+\/[^/]+$/.test(path) && req.method === 'GET' && state.jobs) { const j = state.jobs.find((x) => x.id === path.split('/').pop()); return j ? json(j) : no(404, 'Not found'); }
     if (/^\/api\/jobs\/[^/]+\/[^/]+\/logs$/.test(path)) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('data: {"data":"===== Job started","timestamp":"2026-12-26T00:00:00Z"}\n\n'); res.write('data: {"data":"Hello from a made-up job","timestamp":"2026-12-26T00:00:01Z"}\n\n'); return res.end(); }
     if (/^\/api\/jobs\/[^/]+\/[^/]+(\/cancel)?$/.test(path)) return json(state.jobs[0] ?? {});
     if (/^\/api\/scheduled-jobs\/[^/]+$/.test(path)) return json(state.schedules ?? []);

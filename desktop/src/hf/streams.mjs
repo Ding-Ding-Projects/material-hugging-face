@@ -79,7 +79,7 @@ export function chatBody(request) {
   return body;
 }
 
-export function createStreams({ client, config, token, emit }) {
+export function createStreams({ client, config, token, emit, keyFor }) {
   const open = new Map();
   let next = 1;
 
@@ -113,6 +113,8 @@ export function createStreams({ client, config, token, emit }) {
         let first = 0;
         const headers = { 'content-type': 'application/json', accept: 'text/event-stream', ...target.headers };
         if (target.token && token()) headers.authorization = `Bearer ${token()}`;
+        const key = request.server && keyFor?.(request.server); // a server this app started with a key of its own
+        if (key) headers.authorization = `Bearer ${key}`;
         const res = await client.raw(target.url, { method: 'POST', body: JSON.stringify(body), headers, signal, auth: false, ms: 120_000 });
         if (!res.ok) { say(await refused(res)); return; }
         const reply = createReply();
