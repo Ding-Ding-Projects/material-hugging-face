@@ -211,6 +211,17 @@ test('a chain is followed to its first disk, and merging removes only the spent 
   assert.deepEqual((await readdir(dir)).sort(), ['base.vhd', 'other.vhd']);
 });
 
+test('a disk whose parent moved is pointed at it again, though Windows cannot say whether it is attached', async (t) => {
+  const dir = await folder(t), child = join(dir, 'child.vhd'); let parent = '';
+  const w = windows({ Info: () => ({ type: 4, size: GB, parent, whole: !!parent }), Parent: (_p, to) => { parent = to; return {}; } });
+  const run = async (f, a, o) => (decode(a).includes('.Attached') ? { ok: false, output: '' } : w.run(f, a, o)), machines = createMachines({ run, platform: 'win32', appData: dir, documents: dir });
+  await machines({ op: 'disk-create', folder: dir, name: 'child', gigabytes: 1 });
+  const b = await readFile(child); b.writeUInt32BE(4, b.length - 512 + 60); await writeFile(child, b);
+  const r = await machines({ op: 'disk-parent', path: child, parent: join(dir, 'moved.vhd') });
+  assert.equal(r.ok, true, r.error); assert.equal(r.value.whole, true);
+  assert.match((await machines({ op: 'disk-parent', path: child, parent: join(dir, 'moved.vhd') })).error, /Detach the disk first/);
+});
+
 test('preparing asks for permission once, refuses odd words, and says what the administrator side said', async (t) => {
   const dir = await folder(t), env = process.env.ProgramData; process.env.ProgramData = dir; t.after(() => { if (env === undefined) delete process.env.ProgramData; else process.env.ProgramData = env; });
   const w = windows({ admin: { ok: true, letter: 'S' } }), machines = desk(w, dir), path = join(dir, 'a.vhd');

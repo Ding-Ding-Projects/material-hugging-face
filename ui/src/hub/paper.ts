@@ -2,13 +2,13 @@
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { tp } from '../i18n';
-import { btn, icon, iconBtn } from '../c';
-import { load, refresh } from '../load';
-import { avatar, card, empty, pageHeader, when } from '../views/parts';
+import { btn, icon, iconBtn, toggle } from '../c';
+import { load, redraw, refresh } from '../load';
+import { avatar, empty, when } from '../views/parts';
 import { rendered } from '../records/rendered';
 import { get } from './api';
 import { at, count, fromWeb, repoHref, stat, TYPE_ICON, typeName } from './format';
-import { act, openAction } from './form';
+import { act, fail, openAction } from './form';
 import { collectionCard, openWith, repoCard } from './browse';
 import { me, webBase } from './state';
 import { recent } from './recent';
@@ -17,29 +17,47 @@ import { recent } from './recent';
 export const inApp = (base?: string) => (href: string): string | null => { if (!/^(https?:|\/)/i.test(href) && !base) return null; try { return href.startsWith('#') ? null : fromWeb(new URL(href, base ?? 'https://huggingface.co').href); } catch { return null; } };
 export const openWeb = (path: string, label = say('Open on the website')): TemplateResult => html`<a class="h-out" href=${`${webBase()}/${path}`} target="_blank" rel="noopener">${label}${icon('open_in_new')}</a>`;
 
-export function paperView(params: string[]): TemplateResult {
-  const id = params[0] ?? '';
+let citing: 'models' | 'datasets' | 'spaces' = 'models', whole = '';
+/** Everything about one paper: what it says, who builds on it, and what to do with it here. */
+export function paperPane(id: string, head: 'h1' | 'h2' = 'h2'): TemplateResult {
   return load(`paper:${id}`, () => get('paper.info', { id }), (p: any) => {
     recent.add({ href: at('paper', id), label: p.title, icon: 'article', type: 'paper' });
-    return html`${pageHeader(p.title, (p.authors ?? []).map((a: any) => a.name).slice(0, 12).join(', '), html`${openWeb(`papers/${id}`)}<a class="h-out" href=${`https://arxiv.org/pdf/${encodeURIComponent(id)}`} target="_blank" rel="noopener">PDF${icon('open_in_new')}</a>`)}
-      <p class="row h-stats">${stat('thumb_up', count(p.upvotes), say('Upvotes'))}${p.publishedAt ? when(p.publishedAt) : nothing}</p>
-      ${card(html`<h2>${say('Summary')}</h2><p>${p.summary}</p>${p.ai_summary ? html`<p class="muted">${p.ai_summary}</p>` : nothing}`)}
-      ${card(html`<h2>${say('Full text')}</h2>${load(`paper-text:${id}`, () => get<string>('paper.read', { id }), (t) => rendered(t, { label: p.title, link: inApp() }))}`)}`;
+    const text = () => get<string>('paper.read', { id });
+    const ask = async () => {
+      try { const t = await text(), { startWith } = await import('./chat/view'); startWith(tp('Explain this paper in simple words, then tell me what I can use it for.', '用淺白嘅字解釋呢篇論文，再話我知可以點用。'), [{ name: `${id}.md`, text: t }], p.title); } catch (e) { fail(e); }
+    };
+    const kinds: [typeof citing, string][] = [['models', say('Models')], ['datasets', say('Datasets')], ['spaces', 'Spaces']];
+    return html`<article class="card h-paper"><p class="labels"><span class="label-chip lead">arXiv ${id}</span><span class="label-chip">${tp(`${count(p.upvotes ?? 0)} upvotes`, `${count(p.upvotes ?? 0)} 個讚好`)}</span>${p.publishedAt ? html`<span class="muted">${when(p.publishedAt)}</span>` : nothing}</p>
+      ${head === 'h1' ? html`<h1>${p.title}</h1>` : html`<h2>${p.title}</h2>`}<p class="muted">${(p.authors ?? []).map((a: any) => a.name).slice(0, 12).join(', ')}</p>
+      ${p.ai_summary ? html`<p>${p.ai_summary}</p>` : nothing}<p class=${p.ai_summary ? 'muted h-abstract' : ''}>${p.summary}</p>
+      <div class="row wrap">${btn(whole === id ? tp('Hide the full text', '收埋全文') : tp('Read it here', '喺度睇'), () => { whole = whole === id ? '' : id; redraw(); }, { icon: 'menu_book' })}${btn(tp('Ask the chat about it', '問傾偈'), () => void ask(), { kind: 'tonal', icon: 'forum' })}${me() ? btn(tp('Keep in a collection', '放入收藏'), () => openAction('collection.add', { 'item.id': id, 'item.type': 'paper' }, { hidden: ['item.id', 'item.type'], about: say('The address of a collection looks like owner/title-id.') }), { kind: 'tonal', icon: 'bookmark' }) : nothing}${openWeb(`papers/${id}`, tp('Upvote or comment on the website', '去網站撐佢或者留言'))}<a class="h-out" href=${`https://arxiv.org/pdf/${encodeURIComponent(id)}`} target="_blank" rel="noopener">PDF${icon('open_in_new')}</a></div>
+      ${whole === id ? load(`paper-text:${id}`, text, (t) => rendered(t, { label: p.title, link: inApp() })) : html`
+        <div class="h-tabs small" role="group" aria-label=${tp('What builds on it', '邊個用緊佢')}>${kinds.map(([k, l]) => html`<button class=${citing === k ? 'on' : ''} aria-pressed=${String(citing === k)} @click=${() => { citing = k; redraw(); }}>${l}</button>`)}</div>
+        ${load(`paper-cited:${id}:${citing}`, () => get<any[]>(`${citing}.list`, { filter: [`arxiv:${id}`], limit: 12, sort: 'likes' }), (l) => (l.length ? html`<ul class="h-rows small">${l.map((r) => html`<li><span class="h-shape type-${citing.slice(0, -1)}">${icon(TYPE_ICON[citing.slice(0, -1)])}</span><a class="f1" href=${repoHref(citing.slice(0, -1), r.id)}><strong>${r.id}</strong><small class="muted">${r.pipeline_tag ?? r.sdk ?? ''}</small></a>${stat('favorite', count(r.likes), say('Likes'))}</li>`)}</ul>` : html`<p class="muted">${tp('Nobody has linked one of these to the paper yet.', '未有人將呢類嘢連去呢篇論文。')}</p>`))}`}</article>`;
   });
 }
+export const paperView = (params: string[]): TemplateResult => html`<p>${btn(tp('All papers', '所有論文'), () => { location.hash = at('hub', 'papers', params[0] ?? ''); }, { kind: 'text', icon: 'arrow_back' })}</p>${paperPane(params[0] ?? '', 'h1')}`;
 
-export function collectionView(params: string[]): TemplateResult {
-  const slug = params[0] ?? '';
+const THEMES: [string, [string, string]][] = [['orange', ['Orange', '橙']], ['green', ['Green', '綠']], ['blue', ['Blue', '藍']], ['pink', ['Pink', '粉紅']], ['purple', ['Purple', '紫']], ['indigo', ['Indigo', '靛藍']]];
+/** One collection: what is in it, and for its owner how it looks and who sees it. */
+export function collectionPane(slug: string, head: 'h1' | 'h2' = 'h2'): TemplateResult {
   const again = () => refresh(`collection:${slug}`, true);
   return load(`collection:${slug}`, () => get('collection.get', { slug }), (c: any) => {
     recent.add({ href: at('collection', slug), label: c.title, icon: 'collections_bookmark', type: 'collection' });
-    const mine = !!me() && [me()!.name, ...me()!.orgs.map((o) => o.name)].includes(c.owner?.name);
-    return html`${pageHeader(c.title, html`<a href=${at('user', c.owner?.name)}>${c.owner?.name}</a>${c.private ? html` ${icon('lock')}` : nothing}`, html`${openWeb(`collections/${slug}`)}${mine ? html`${btn(say('Add to it'), () => openAction('collection.add', { slug, 'item.type': 'model' }, { done: again, hidden: ['slug'] }), { icon: 'add', kind: 'tonal' })}${btn(say('Edit'), () => openAction('collection.update', { slug, title: c.title, description: c.description, private: String(!!c.private), theme: c.theme }, { done: again, hidden: ['slug'] }), { kind: 'text' })}${btn(say('Delete'), async () => { if (await act('collection.delete', { slug })) location.hash = at('hub', 'collections'); }, { kind: 'text' })}` : nothing}`)}
+    const mine = !!me() && [me()!.name, ...me()!.orgs.map((o) => o.name)].includes(c.owner?.name), items: any[] = c.items ?? [];
+    const change = async (v: object) => { if (await act('collection.update', { slug, ...v })) { again(); refresh('collections:'); } };
+    const files = items.filter((i) => i.type === 'model' || i.type === 'dataset');
+    return html`<div class="h-shelf ${mine ? 'mine' : ''}"><section class="card"><div class="row"><span class="h-shape theme-${c.theme ?? 'orange'}">${icon('collections_bookmark')}</span><div class="f1">${head === 'h1' ? html`<h1>${c.title}</h1>` : html`<h2>${c.title}</h2>`}<p class="muted"><a href=${at('user', c.owner?.name)}>${c.owner?.name}</a>${c.private ? html` ${icon('lock')}` : nothing}</p></div>${openWeb(`collections/${slug}`)}</div>
       ${c.description ? html`<p>${c.description}</p>` : nothing}
-      ${(c.items ?? []).length ? html`<ul class="h-rows">${c.items.map((i: any) => html`<li data-key=${i._id}><span class="h-shape type-${i.type}">${icon(TYPE_ICON[i.type] ?? 'article')}</span><a class="f1" href=${i.type === 'paper' ? at('paper', i.id) : i.type === 'collection' ? at('collection', i.id ?? i.slug) : repoHref(i.type, i.id)}><strong>${i.title ?? i.id}</strong><small class="muted">${typeName(i.type)}${i.note?.text ? html`. ${i.note.text}` : nothing}</small></a>${stat('favorite', count(i.likes), say('Likes'))}
-        ${mine ? html`${iconBtn('edit', say('Change the note'), () => openAction('collection.item', { slug, item_id: i._id, note: i.note?.text ?? '', position: i.position }, { done: again, hidden: ['slug', 'item_id'] }))}${iconBtn('delete', say('Take it out'), async () => { if (await act('collection.remove', { slug, item_id: i._id })) again(); })}` : nothing}</li>`)}</ul>` : empty(say('This collection is empty.'))}`;
+      ${items.length ? html`<ul class="h-rows">${items.map((i: any) => html`<li data-key=${i._id}><span class="h-shape type-${i.type}">${icon(TYPE_ICON[i.type] ?? 'article')}</span><a class="f1" href=${i.type === 'paper' ? at('paper', i.id) : i.type === 'collection' ? at('collection', i.id ?? i.slug) : repoHref(i.type, i.id)}><strong>${i.title ?? i.id}</strong><small class="muted">${typeName(i.type)}${i.note?.text ? html`. ${i.note.text}` : nothing}</small></a>${stat('favorite', count(i.likes), say('Likes'))}
+        ${mine ? html`${iconBtn('arrow_upward', `${tp('Move up', '移上')}: ${i.title ?? i.id}`, async () => { if (await act('collection.item', { slug, item_id: i._id, position: Math.max(0, items.indexOf(i) - 1) })) again(); }, items.indexOf(i) === 0)}${iconBtn('edit', say('Change the note'), () => openAction('collection.item', { slug, item_id: i._id, note: i.note?.text ?? '', position: i.position }, { done: again, hidden: ['slug', 'item_id'] }))}${iconBtn('delete', say('Take it out'), async () => { if (await act('collection.remove', { slug, item_id: i._id })) again(); })}` : nothing}</li>`)}</ul>` : empty(say('This collection is empty.'))}
+      <div class="row wrap">${mine ? btn(say('Add to it'), () => openAction('collection.add', { slug, 'item.type': 'model' }, { done: again, hidden: ['slug'] }), { icon: 'add', kind: 'tonal' }) : nothing}${files.length ? btn(tp(`Download all ${files.length}`, `${files.length} 個全部下載`), async () => { const { chooseMany } = await import('./local'); await chooseMany(files.map((i) => ({ type: i.type, id: i.id }))); }, { kind: 'tonal', icon: 'download' }) : nothing}</div></section>
+      ${mine ? html`<section class="card h-form"><h2>${icon('palette')}${tp('Look', '外觀')}</h2><p class="muted">${tp('Colour', '顏色')}</p><div class="row wrap" role="group" aria-label=${tp('Colour', '顏色')}>${THEMES.map(([v, n]) => html`<button class="h-dot theme-${v}" aria-pressed=${String(c.theme === v)} aria-label=${tp(...n)} title=${tp(...n)} @click=${() => void change({ theme: v })}></button>`)}</div>
+        ${toggle(say('Private'), !!c.private, (v) => void change({ private: v }))}
+        <div class="row wrap">${btn(tp('Name and description', '名同介紹'), () => openAction('collection.update', { slug, title: c.title, description: c.description }, { done: () => { again(); refresh('collections:'); }, hidden: ['slug', 'private', 'theme', 'position'] }), { kind: 'tonal', icon: 'edit' })}${btn(say('Delete'), async () => { if (await act('collection.delete', { slug })) { refresh('collections:'); location.hash = at('hub', 'collections'); } }, { kind: 'text', icon: 'delete' })}</div></section>` : nothing}</div>`;
   });
 }
+export const collectionView = (params: string[]): TemplateResult => html`<p>${btn(tp('All collections', '所有收藏'), () => { location.hash = at('hub', 'collections'); }, { kind: 'text', icon: 'arrow_back' })}</p>${collectionPane(params[0] ?? '', 'h1')}`;
 
 /** A year of days, darker where more of the person's public repositories were made or last changed. */
 export function yearOf(times: string[], now = Date.now()): { day: string; n: number }[] {

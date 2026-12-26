@@ -33,6 +33,13 @@ let ready = false;
 interface Compose { text: string; pictures: Picture[]; files: { name: string; text: string }[] }
 const drafts = new Map<string, Compose>();
 const composing = (id: string): Compose => { if (!drafts.has(id)) drafts.set(id, { text: chats.get(id)?.draft ?? '', pictures: [], files: [] }); return drafts.get(id)!; };
+/** A new chat with something already written and attached, for the person to look over and send. */
+export async function startWith(text: string, files: { name: string; text: string }[], title?: string): Promise<void> {
+  if (!ready) { ready = true; await chats.load(); }
+  const c = newChat({ ...(title ? { title: title.slice(0, 80) } : {}), draft: text });
+  chats.put(c); drafts.set(c.id, { text, pictures: [], files });
+  location.hash = at('chat', c.id);
+}
 const selected = new Set<string>();
 let editing = '', editText = '', inside = '', insideOpen = false;
 

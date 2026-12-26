@@ -2,7 +2,8 @@
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, chip, icon, iconBtn, progress, select, textField, toggle } from '../c';
-import { errorView, load, redraw } from '../load';
+import { errorView, load, redraw, refresh } from '../load';
+import { copy } from '../ui';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { avatar, empty, pageHeader, when } from '../views/parts';
 import { exportData } from '../exports';
@@ -11,6 +12,8 @@ import { Answer, ask, get, hub, more, RepoType, WHY_NO_HUB } from './api';
 import { at, bytes, count, repoHref, stat, tagText, TYPE_ICON } from './format';
 import { me, state } from './state';
 import { openAction } from './form';
+import { peek } from './peek';
+import { collectionPane, paperPane } from './paper';
 
 type Kind = 'models' | 'datasets' | 'spaces' | 'papers' | 'collections';
 const KINDS: [Kind, [string, string], string][] = [['models', ['Models', '模型'], 'deployed_code'], ['datasets', ['Datasets', '數據集'], 'database'], ['spaces', ['Spaces', 'Spaces'], 'widgets'], ['papers', ['Papers', '論文'], 'article'], ['collections', ['Collections', '收藏'], 'collections_bookmark']];
@@ -111,9 +114,24 @@ export function repoCard(type: string, r: any): TemplateResult {
     <span class="row h-stats">${stat('favorite', count(r.likes), say('Likes'))}${stat('download', count(r.downloads), say('Downloads'))}${r.runtime?.stage ? html`<span class="badge state-${String(r.runtime.stage).toLowerCase()}">${String(r.runtime.stage).replace(/_/g, ' ').toLowerCase()}</span>` : nothing}<span class="f1"></span><small class="muted">${r.lastModified ? when(r.lastModified) : nothing}</small></span>
   </a></li>`;
 }
-function paperCard(p: any): TemplateResult {
-  const x = p.paper ?? p;
-  return html`<li class="h-card" data-key=${x.id}><a href=${at('paper', x.id)}><strong>${x.title}</strong><p>${String(x.summary ?? '').slice(0, 220)}</p><span class="row h-stats">${stat('thumb_up', count(x.upvotes), say('Upvotes'))}${stat('chat', count(p.numComments), say('Comments'))}<span class="f1"></span><small class="muted">${x.publishedAt ? when(x.publishedAt) : nothing}</small></span></a></li>`;
+/** The Hub writes a range as 1K<n<10K. */
+const sizeText = (s: string): string => s.replace(/^n<(.+)$/, '< $1').replace(/^n>(.+)$/, '> $1').replace(/^(.+)<n<(.+)$/, '$1 – $2');
+/** A dataset with its first rows on top, so it is seen before anything is fetched. */
+function datasetCard(r: any): TemplateResult {
+  const stream = `from datasets import load_dataset\n\nrows = load_dataset(${JSON.stringify(r.id)}, streaming=True)`, size = (r.tags ?? []).find((x: string) => x.startsWith('size_categories:'))?.slice(16), kinds = (r.tags ?? []).filter((x: string) => x.startsWith('modality:')).map((x: string) => x.slice(9));
+  return html`<li class="h-card h-data" data-key=${`dataset/${r.id}`}><a href=${repoHref('dataset', r.id)}>${peek(r)}<span class="row"><span class="h-shape type-dataset">${icon(TYPE_ICON.dataset)}</span><span class="f1"><strong>${r.id}</strong><small class="muted">${String(r.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 90)}</small></span>${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${r.gated ? html`<span title=${say('Asks for permission')}>${icon('key')}</span>` : nothing}</span>
+    <span class="labels">${size ? html`<span class="label-chip">${tp(`${sizeText(size)} rows`, `${sizeText(size)} 行`)}</span>` : nothing}${kinds.slice(0, 3).map((k: string) => html`<span class="label-chip">${k}</span>`)}<span class="f1"></span><span class="row h-stats">${stat('favorite', count(r.likes), say('Likes'))}${stat('download', count(r.downloads), say('Downloads'))}</span></span></a>
+    <div class="row h-acts">${btn(tp('Rows', '睇行'), () => { location.hash = repoHref('dataset', r.id, 'viewer'); }, { kind: 'tonal', icon: 'visibility' })}${iconBtn('play_arrow', `${tp('Copy the code that streams it', '複製串流讀佢嘅程式碼')}: ${r.id}`, () => void copy(stream, 'Code'))}${iconBtn('download', `${say('Download')}: ${r.id}`, () => { void import('./local').then((m) => m.openDownload('dataset', r.id)); })}</div></li>`;
+}
+/** Papers beside each other: the list, and the one being read. */
+function reading(items: any[], id = '', kind: Kind): TemplateResult {
+  const key = (x: any): string => (kind === 'papers' ? (x.paper ?? x).id : x.slug), now = id || key(items[0]);
+  const own = new Set(me() ? [me()!.name, ...me()!.orgs.map((o) => o.name)] : []);
+  const row = (p: any) => { const x = p.paper ?? p, k = key(p); return html`<li data-key=${k}><a class=${k === now ? 'on' : ''} href=${at('hub', kind, k)} aria-current=${k === now ? 'true' : nothing}>${kind === 'papers' ? html`<span class="h-votes">${icon('arrow_upward')}${count(x.upvotes ?? 0)}</span>` : html`<span class="h-shape theme-${x.theme ?? 'orange'}">${icon('collections_bookmark')}</span>`}<span class="f1"><strong>${x.title}</strong><small>${kind === 'papers' ? html`arXiv ${x.id}${x.publishedAt ? html`, ${when(x.publishedAt)}` : nothing}` : html`${x.owner?.name}, ${say`${(x.items ?? []).length} items`}${x.private ? html` ${icon('lock')}` : nothing}`}</small></span></a></li>`; };
+  return html`<div class="h-read ${id ? 'open' : ''}"><div class="h-list card">
+      ${kind === 'collections' && me() ? html`<h2>${tp('Yours', '你嘅')}</h2>${load(`collections:mine:${me()!.name}`, () => get<any[]>('collections.list', { owner: [...own], limit: 60 }), (l) => (l.length ? html`<ul>${l.map(row)}</ul>` : html`<p class="muted">${say('No collections yet.')}</p>`))}<h2>${tp('From everyone', '大家嘅')}</h2>` : nothing}
+      <ul>${items.filter((x) => kind !== 'collections' || !own.has(x.owner?.name)).map(row)}</ul></div>
+    <div class="h-pane">${id ? html`<p class="h-back">${btn(tp('Back to the list', '返去清單'), () => { location.hash = at('hub', kind); }, { kind: 'text', icon: 'arrow_back' })}</p>` : nothing}${now ? (kind === 'papers' ? paperPane(now) : collectionPane(now)) : nothing}</div></div>`;
 }
 export function collectionCard(c: any): TemplateResult {
   return html`<li class="h-card" data-key=${c.slug}><a href=${at('collection', c.slug)}><span class="row"><span class="h-shape type-collection">${icon('collections_bookmark')}</span><span class="f1"><small class="muted">${c.owner?.name}</small><strong>${c.title}</strong></span>${c.private ? icon('lock') : nothing}</span>${c.description ? html`<p>${c.description}</p>` : nothing}<span class="row h-stats">${stat('thumb_up', count(c.upvotes), say('Upvotes'))}<span class="muted">${say`${(c.items ?? []).length} items`}</span><span class="f1"></span><small class="muted">${c.lastUpdated ? when(c.lastUpdated) : nothing}</small></span></a></li>`;
@@ -133,7 +151,7 @@ function filters(kind: Kind): TemplateResult {
       <div class="row wrap h-tags">${found.items.slice(0, 60).map((x) => { const on = task ? q.task === x.id : q.filters.includes(x.id); return chip(x.label, on, () => set(kind, task ? { task: on ? '' : x.id } : { filters: on ? q.filters.filter((f) => f !== x.id) : [...q.filters, x.id] })); })}</div>${found.items.length > 60 ? html`<p class="muted">${say`${found.items.length - 60} more, search to find them`}</p>` : nothing}`;
   }) : nothing;
   return html`<aside class="h-side" aria-label=${say('Filters')}>
-    ${kind !== 'papers' ? textField(say('By person or organization'), q.author, (v) => set(kind, { author: v.trim() }, true), { id: 'hub-author' }) : textField(say('Papers of the day'), q.date, (v) => set(kind, { date: v }, true), { type: 'date', id: 'hub-date' })}
+    ${textField(say('By person or organization'), q.author, (v) => set(kind, { author: v.trim() }, true), { id: 'hub-author' })}
     ${kind === 'models' ? html`${select(say('Runs at provider'), q.provider, [['', say('Any or none')], ...PROVIDERS.map((p): [string, string] => [p, p])], (v) => set(kind, { provider: v }), 'hub-provider')}
       <div class="h-two">${textField(say('Smallest size'), q.size[0], (v) => set(kind, { size: [v.trim(), q.size[1]] }, true), { placeholder: '1B', id: 'hub-min' })}${textField(say('Largest size'), q.size[1], (v) => set(kind, { size: [q.size[0], v.trim()] }, true), { placeholder: '13B', id: 'hub-max' })}</div>
       ${toggle(say('Ready to use now'), q.warm, (v) => set(kind, { warm: v }), say('A provider has it running'), 'hub-warm')}` : nothing}
@@ -148,22 +166,22 @@ export function browseView(params: string[]): TemplateResult {
   const q = query(kind);
   const f = results.get(kind);
   if (!f && hub()) queueMicrotask(() => { if (!results.has(kind)) void search(kind); });
-  const type = kind.slice(0, -1);
+  const type = kind.slice(0, -1), paired = kind === 'papers' || kind === 'collections';
   const active = [...(q.task ? [[q.task, { task: '' }] as const] : []), ...q.filters.map((x) => [tagText(x), { filters: q.filters.filter((y) => y !== x) }] as const), ...(q.author ? [[q.author, { author: '' }] as const] : []), ...(q.provider ? [[q.provider, { provider: '' }] as const] : [])];
   const title = tp(...KINDS.find(([k]) => k === kind)![1]);
-  return html`${pageHeader(say('Hub'), undefined, html`${kind === 'collections' ? btn(say('Make a collection'), () => openAction('collection.create', { namespace: me()?.name }, { done: () => void search(kind) }), { icon: 'add', kind: 'tonal' }) : kind !== 'papers' ? btn(say('New repository'), () => { location.hash = at('publish', type); }, { icon: 'add', kind: 'tonal' }) : nothing}`)}
+  return html`${pageHeader(say('Hub'), undefined, html`${kind === 'collections' ? btn(say('Make a collection'), () => openAction('collection.create', { namespace: me()?.name }, { done: () => { refresh('collections:'); void search(kind); } }), { icon: 'add', kind: 'tonal' }) : kind !== 'papers' ? btn(say('New repository'), () => { location.hash = at('publish', type); }, { icon: 'add', kind: 'tonal' }) : nothing}`)}
     <nav class="h-tabs" aria-label=${say('Kinds')}>${KINDS.map(([k, name, i]) => html`<a href=${at('hub', k)} class=${k === kind ? 'on' : ''} aria-current=${k === kind ? 'page' : nothing}>${icon(i)}<span>${tp(...name)}</span></a>`)}</nav>
     <div class="h-find row wrap"><label class="h-search f1">${icon('search')}<input type="search" id="hub-search" aria-label=${say`Search ${title}`} placeholder=${say`Search ${title}`} .value=${q.search} @input=${(e: Event) => set(kind, { search: (e.target as HTMLInputElement).value }, true)}></label>
       ${select(say('Sort by'), q.sort, SORTS[kind].map(([v, en, yue]): [string, string] => [v, tp(en, yue)]), (v) => set(kind, { sort: v }), 'hub-sort')}
       ${kind === 'models' || kind === 'datasets' || kind === 'spaces' ? iconBtn(asCards(kind) ? 'view_list' : 'grid_view', asCards(kind) ? tp('Show as a list', '用清單睇') : tp('Show as cards', '用卡片睇'), () => { localStorage.setItem(`${AS}.${kind}`, asCards(kind) ? 'rows' : 'cards'); redraw(); }) : nothing}
-      ${iconBtn('tune', showFilters ? say('Hide filters') : say('Show filters'), () => { showFilters = !showFilters; redraw(); })}
+      ${paired ? (kind === 'papers' ? textField(say('Papers of the day'), q.date, (v) => set(kind, { date: v }, true), { type: 'date', id: 'hub-date' }) : textField(say('By person or organization'), q.author, (v) => set(kind, { author: v.trim() }, true), { id: 'hub-author' })) : iconBtn('tune', showFilters ? say('Hide filters') : say('Show filters'), () => { showFilters = !showFilters; redraw(); })}
       ${iconBtn('download', say('Export this list'), () => exportData(kind, f?.items ?? []), !f?.items.length)}</div>
     ${active.length ? html`<div class="row wrap h-chips">${active.map(([label, change]) => html`<button class="h-pill" @click=${() => set(kind, change as Partial<Query>)}>${label}<span aria-hidden="true">×</span><span class="sr-only">${say('Remove')}</span></button>`)}${btn(say('Clear all'), () => { queries.set(kind, fresh(kind)); void search(kind); }, { kind: 'text' })}</div>` : nothing}
-    <div class="h-split ${showFilters ? '' : 'wide'}">${showFilters ? filters(kind) : nothing}<div class="h-main" aria-busy=${String(!!f?.busy)}>
+    <div class="h-split ${showFilters && !paired ? '' : 'wide'}">${showFilters && !paired ? filters(kind) : nothing}<div class="h-main" aria-busy=${String(!!f?.busy)}>
       ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : f?.error ? errorView(f.error, () => void search(kind)) : nothing}
       ${f?.busy ? progress() : nothing}
       <p class="muted" role="status">${f && !f.busy && !f.error ? (f.total ? say`${count(f.total)} found` : say`${f.items.length}${f.next ? '+' : ''} shown`) : ''}</p>
-      ${f?.items.length && kind !== 'papers' && kind !== 'collections' && !asCards(kind) ? html`<ul class="h-repos">${f.items.map((x) => repoRow(type as RepoType, x))}</ul>` : f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'papers' ? paperCard(x) : kind === 'collections' ? collectionCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
+      ${f?.items.length && kind !== 'papers' && kind !== 'collections' && !asCards(kind) ? html`<ul class="h-repos">${f.items.map((x) => repoRow(type as RepoType, x))}</ul>` : f?.items.length && (kind === 'papers' || kind === 'collections') ? reading(f.items, params[1], kind) : f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'datasets' ? datasetCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
       ${f?.next && !f.busy ? html`<div class="row center">${btn(say('Load more'), () => void next(kind), { kind: 'tonal', icon: 'expand_more' })}</div>` : nothing}
     </div></div>`;
 }

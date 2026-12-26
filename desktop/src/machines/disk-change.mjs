@@ -17,11 +17,13 @@ async function intoNewFile(target, make) {
   if (await there(target)) throw clash();
   try { await make(); return await inspect(target); } catch (e) { if (!/already there/.test(e.message)) await unlink(target).catch(() => {}); throw e; }
 }
-async function source(run, path, { child = false } = {}) {
+async function source(run, path, { child = false, lost = false } = {}) {
   const image = await inspect(path);
   if (!['VHD', 'VHDX', 'VHD Set'].includes(image.kind)) throw problem('Only a VHD, VHDX or VHD Set that reads properly can be changed.', '淨係讀得清嘅 VHD、VHDX 或者 VHD Set 先改得。');
   if (image.child && !child) throw problem('This disk builds on a parent disk. Make one whole disk of it first.', '呢個磁碟靠母碟，要先合成一個完整磁碟。');
-  if (await attached(run, path) !== false) throw problem('Detach the disk first. Windows must say it is not attached.', '要先卸載個磁碟，Windows 要講明冇掛載。');
+  // A disk whose parent is gone cannot be attached, and Windows answers with an error instead of no.
+  const on = await attached(run, path);
+  if (on !== false && !(on === null && lost)) throw problem('Detach the disk first. Windows must say it is not attached.', '要先卸載個磁碟，Windows 要講明冇掛載。');
   return image;
 }
 const beside = (path, name, ext) => newPath(dirname(fullPath(path)), name, ext);
@@ -108,7 +110,7 @@ export async function merge(run, path) {
   return inspect(me.parent);
 }
 export async function setParent(run, path, parent) {
-  await source(run, path, { child: true });
+  await source(run, path, { child: true, lost: (await details(run, path)).whole === false });
   await call(run, 'Parent', [fullPath(path), fullPath(parent)]);
   const now = await details(run, path); if (!now.whole) throw problem('That is not the parent this disk was made from.', '呢個唔係佢本身嘅母碟。');
   return now;

@@ -8,6 +8,7 @@ import { putResult, readResults, resultPath } from '../src/hub/results';
 import { readScans, unsafeFiles } from '../src/hub/scans';
 import { spaceCode } from '../src/hub/share-space';
 import { readTrace } from '../src/hub/traces';
+import { pick } from '../src/hub/peek';
 import { grams, setFact } from '../src/hub/cards';
 import { repoView } from '../src/hub/repo';
 
@@ -21,6 +22,13 @@ describe('results of a model', () => {
     expect(resultPath('TIGER-Lab/MMLU-Pro')).toBe('.eval_results/mmlu-pro.yaml');
   });
   it('reads both shapes and leaves out files with mistakes', () => { expect(readResults([{ data: { dataset: { id: 'a/b' }, value: 1 }, verified: true }, { dataset: { id: 'c/d' }, value: 0 }, { error: 'x' }]).map((x) => [x.r.dataset.id, x.checked])).toEqual([['a/b', true], ['c/d', false]]); expect(readResults(undefined)).toEqual([]); });
+});
+
+describe('the first rows on a dataset card', () => {
+  it('shows pictures, then words, and joins a conversation', () => {
+    expect(pick([{ image: { src: 'https://x/a.jpg' }, text: 'Har  gow\n' }, { image: [{ src: 'https://x/b.jpg' }], text: null }])).toEqual({ pictures: ['https://x/a.jpg', 'https://x/b.jpg'], sound: false, words: ['text: Har gow'] });
+    expect(pick([{ clip: { src: 'https://x/a.wav' }, messages: [{ role: 'user', content: 'Hi' }, { from: 'gpt', value: 'Yo' }] }])).toEqual({ pictures: [], sound: true, words: ['messages: user Hi gpt Yo'] });
+  });
 });
 
 describe('facts in a card', () => {

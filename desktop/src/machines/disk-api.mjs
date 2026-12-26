@@ -41,7 +41,7 @@ public static class Vd {
  public static void Compact(string p){ using(SafeFileHandle h=Open(p,true,0)){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,1); Ok(CompactVirtualDisk(h,0,m,IntPtr.Zero)); } }
  public static void Merge(string p){ T t=Kind(p); IntPtr q=Mem(); Marshal.WriteInt32(q,0,1); Marshal.WriteInt32(q,4,2); SafeFileHandle h; Ok(OpenVirtualDisk(ref t,p,0x00280000,0,q,out h)); using(h){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,1); Marshal.WriteInt32(m,4,1); Ok(MergeVirtualDisk(h,0,m,IntPtr.Zero)); } }
  public static void Parent(string p,string parent){ using(SafeFileHandle h=Open(p,true,1)){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,3); Marshal.WriteInt32(m,8,1); Marshal.WriteIntPtr(m,16,Marshal.StringToHGlobalUni(parent)); Ok(SetVirtualDiskInformation(h,m)); } }
- public static void NewId(string p){ using(SafeFileHandle h=Open(p,true,0)){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,2); G(m,8,Guid.NewGuid()); Ok(SetVirtualDiskInformation(h,m)); } }
+ public static void NewId(string p){ using(SafeFileHandle h=Open(p,true,0)){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,Kind(p).Id==2?2:5); G(m,8,Guid.NewGuid()); Ok(SetVirtualDiskInformation(h,m)); } }
  public static void Track(string p,bool on){ using(SafeFileHandle h=Open(p,true,0)){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,6); Marshal.WriteInt32(m,8,on?1:0); Ok(SetVirtualDiskInformation(h,m)); } }
  public static void Point(string p,string id,string what){ using(SafeFileHandle h=Open(p,true,0)){ IntPtr m=Mem(); Marshal.WriteInt32(m,0,1); G(m,4,new Guid(id)); Ok(what=="take"?TakeSnapshotVhdSet(h,m,0):what=="apply"?ApplySnapshotVhdSet(h,m,0):DeleteSnapshotVhdSet(h,m,0)); } }
 }`.trim();

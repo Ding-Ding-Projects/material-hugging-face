@@ -8,7 +8,7 @@ import { load, redraw, refresh } from '../load';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { card, empty, idChip, pageHeader, when } from '../views/parts';
 import { openModal } from '../modal';
-import { superConfirm, toast } from '../ui';
+import { confirm, superConfirm, toast } from '../ui';
 import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
 import { ring } from './ring';
@@ -44,6 +44,17 @@ export function openDownload(type: RepoType, repo: string): void {
     busy = false; if (r?.ok) plan = r; else { plan = undefined; error = r?.error ?? WHY_NO_HUB; } m.redraw();
   }, plan ? 350 : 0); };
   look();
+}
+
+/** Several repositories at once, after saying how much that is. */
+export async function chooseMany(list: { type: RepoType; id: string }[]): Promise<void> {
+  const h = hub(); if (!h) { toast(WHY_NO_HUB, { tone: 'error' }); return; }
+  const plans = await Promise.all(list.map(async (x) => ({ ...x, plan: await h.planDownload({ type: x.type, repo: x.id, revision: 'main', include: [], exclude: [] }) })));
+  const good = plans.filter((x) => x.plan.ok), bad = plans.filter((x) => !x.plan.ok);
+  if (!good.length) { toast(bad[0].plan.error ?? '', { tone: 'error' }); return; }
+  const total = good.reduce((n, x) => n + x.plan.total, 0);
+  if (!(await confirm(tp(`Download ${good.length} repositories, ${bytes(total)}?`, `下載 ${good.length} 個倉庫，${bytes(total)}？`), `${tp('They go into the shared Hugging Face cache, one after another.', '會逐個放入共用嘅 Hugging Face 快取。')}${state.free !== undefined ? ` ${say`${bytes(state.free)} free`}.` : ''}${bad.length ? ` ${tp(`Left out, because they cannot be read: ${bad.map((x) => x.id).join(', ')}.`, `讀唔到所以唔包：${bad.map((x) => x.id).join('、')}。`)}` : ''}`, say('Download')))) return;
+  for (const x of good) await startDownload(x.type, x.id);
 }
 
 const STATES: Record<string, string> = { waiting: 'Waiting', running: 'Downloading', paused: 'Paused', done: 'Done', failed: 'Failed' };
