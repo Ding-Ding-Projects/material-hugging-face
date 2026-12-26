@@ -1,4 +1,5 @@
 // Measuring models: leaderboards, a blind comparison judged by you, and benchmarks run as a job.
+import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { live as liveValue } from 'lit/directives/live.js';
 import { html, say } from '../words';
@@ -91,7 +92,7 @@ function begin(models: string[]): void {
 }
 function vote(won: Vote['won']): void { localStorage.setItem(VOTES, JSON.stringify([...votes(), { a: sides![0].model, b: sides![1].model, won, at: Date.now() }].slice(-5000))); open = true; redraw(); }
 function arenaPart(): TemplateResult {
-  if (!me()) return empty(say('This asks two models through your account.'), 'balance', btn(say('Add your account'), () => { location.hash = '#/account'; }));
+  if (!me()) return empty(say('This asks two models through your account.'), 'balance', btn(say('Add your account'), () => void addAccount()));
   return html`<p class="muted">${say('Two models answer without their names. Choose the better answer, then see who it was. Your votes stay on this computer.')}</p>${load('arena-models', async () => ((await get('router.models')) as any).data.map((m: any) => m.id) as string[], (l) => {
     const busy = !!sides?.some((s) => s.busy), table = ratings(votes());
     return html`${card(html`<textarea class="h-editor small" aria-label=${say('Question for both')} placeholder=${say('Question for both')} .value=${liveValue(question)} @input=${(e: Event) => { question = (e.target as HTMLTextAreaElement).value; redraw(); }}></textarea>

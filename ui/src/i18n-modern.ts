@@ -38,7 +38,7 @@ export const MODERN_COPY: Record<string, [string, string]> = {
   'x.aid-oneThing': ['Shows only the tab you are on. Nothing is closed and turning it off brings them all back.', '只顯示而家嗰個分頁。冇嘢被閂，熄返就全部返嚟。'],
   'error.hint.app': ['Something went wrong inside the app. Try again; the technical details below say what failed.', '程式入面出咗問題。再試一次，下面嘅技術細節會講邊度唔掂。'],
   'error.details': ['Technical details', '技術細節'],
-  'error.account': ['Open Account', '打開帳戶'],
+
   'settings.clearSearch': ['Clear the search', '清除搜尋'],
   'set.plainNote': ['The plain look has no custom style, so this shows in the modern look.', '簡樸版冇自訂樣式，所以要喺現代版先睇到。'],
   'settings.undone.schedules': ['Schedules removed.', '排程已經刪除。'],

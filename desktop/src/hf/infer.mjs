@@ -86,7 +86,7 @@ export function createInfer({ token, config, fetch: send, load = () => import('.
       try { call = toCall(request); } catch (e) { return { ok: false, error: e.message }; }
       const t = token();
       if (!t) return { ok: false, needs: 'token', error: 'This needs an account. Add your token on the Account page.' };
-      if (config.offline()) return { ok: false, error: 'Offline mode is on. Turn it off in Configuration.' };
+      if (config.offline()) return { ok: false, error: 'Offline mode is on. Turn it off in Configuration.', needs: 'offline' };
       const stop = new AbortController();
       if (request.key) running.set(request.key, stop);
       try {

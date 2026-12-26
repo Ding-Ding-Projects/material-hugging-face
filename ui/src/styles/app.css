@@ -189,11 +189,6 @@ pre.code .ln, .dl .ln { display: inline-block; width: 3.5em; color: var(--md-sys
 .faq dt { font-weight: 600; margin-top: 12px; } .faq dd { margin: 4px 0 0; }
 .history li { padding: 8px 0; border-bottom: 1px solid var(--md-sys-color-outline-variant); } .history time { color: var(--md-sys-color-on-surface-variant); font-size: .85rem; }
 
-.live-chart { margin: 0; } .live-chart svg { width: 100%; height: 110px; }
-.live-chart .line { fill: none; stroke: var(--md-sys-color-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.live-chart .fill { fill: color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent); }
-.live-chart .dot { fill: var(--md-sys-color-primary); animation: pulse var(--m-pulses-dur) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.live-chart figcaption { font-size: .8rem; color: var(--md-sys-color-on-surface-variant); }
 
 
 .scrim { position: fixed; inset: 0; z-index: 50; display: grid; place-items: start center; padding-top: 10vh; background: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent); animation: fade calc(var(--m-dialogs-dur) * var(--motion-scale, 1)) var(--m-dialogs-ease); }

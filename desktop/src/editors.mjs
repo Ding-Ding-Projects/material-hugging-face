@@ -79,7 +79,7 @@ export function createEditors({ file, exportDir, workspace, isInside, env = proc
   function launch(folder, target, line) {
     const { editors, chosen } = list();
     const editor = editors.find((e) => e.id === chosen);
-    if (!editor) return Promise.resolve({ ok: false, message: 'No code editor was found on this computer. Install Visual Studio Code, or add your editor in Settings.' });
+    if (!editor) return Promise.resolve({ ok: false, message: 'No code editor was found on this computer. Install Visual Studio Code, or add your editor in Settings.', needs: 'editor' });
     return new Promise((done) => {
       const child = spawn(editor.program, argsFor(editor, folder, target, line), { shell: false, detached: true, stdio: 'ignore' });
       child.once('error', (e) => done({ ok: false, message: `${editor.name} did not start: ${e.message}` }));
@@ -102,7 +102,7 @@ export function createEditors({ file, exportDir, workspace, isInside, env = proc
     const target = join(exportDir, name);
     writeFileSync(target, text);
     const r = await launch(exportDir, target, 1);
-    return r.ok ? r : { ok: false, message: `${r.message} The file was saved as ${target}.` };
+    return r.ok ? r : { ...r, message: `${r.message} The file was saved as ${target}.` };
   }
 
   return { list, choose, add, open, openExport };

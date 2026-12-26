@@ -1,4 +1,5 @@
 // The first page: what is going on, where you were, and what is popular today.
+import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn } from '../c';
@@ -28,7 +29,7 @@ export function homeView(): TemplateResult {
   return html`<section class="h-hero"><div class="f1"><h1>${hello}${a ? html`, ${a.fullname.split(' ')[0]}` : nothing}</h1><p>${say('Find a model, talk to it, or bring it onto this computer.')}</p>
       <form class="h-search big" @submit=${go}>${icon('search')}<input id="home-search" aria-label=${say('Name, owner/name or an address')} placeholder=${say('Name, owner/name or an address')} .value=${jump} @input=${(e: Event) => { jump = (e.target as HTMLInputElement).value; }}><button class="h-round tone" aria-label=${say('Go')}>${icon('arrow_forward')}</button></form>
       <div class="row wrap">${btn(say('Start a chat'), () => { location.hash = '#/chat/new'; }, { icon: 'forum', important: true })}${btn(say('Make a picture'), () => { location.hash = at('inference', 'text-to-image'); }, { icon: 'image', kind: 'tonal' })}${btn(say('Publish'), () => { location.hash = '#/publish'; }, { icon: 'upload', kind: 'tonal' })}</div>${buildLine()}</div>
-      ${a ? html`<a class="h-me" href="#/account">${avatar(a.name, a.avatar, 72)}<strong>${a.name}</strong></a>` : hub() ? html`<div class="card h-warm">${icon('account_circle')}<p>${say('Add your account to chat, upload and see private repositories.')}</p>${btn(say('Add your account'), () => { location.hash = '#/account'; }, { kind: 'tonal' })}</div>` : nothing}</section>
+      ${a ? html`<a class="h-me" href="#/account">${avatar(a.name, a.avatar, 72)}<strong>${a.name}</strong></a>` : hub() ? html`<div class="card h-warm">${icon('account_circle')}<p>${say('Add your account to chat, upload and see private repositories.')}</p>${btn(say('Add your account'), () => void addAccount(), { kind: 'tonal' })}</div>` : nothing}</section>
     ${now.length ? html`<h2>${say('Downloading')}</h2><ul class="h-stack">${now.slice(0, 3).map(downloadRow)}</ul>` : nothing}
     <div class="h-grid wide">
       ${card(html`<div class="row sb"><h2>${say('Where you were')}</h2>${last.length ? iconBtn('delete_sweep', say('Clear this list'), () => { recent.clear(); redraw(); }) : nothing}</div>${last.length ? html`<ul class="h-rows small">${last.map((r) => html`<li data-key=${r.href}>${icon(r.icon)}<a class="f1" href=${r.href}>${r.label}</a><small class="muted">${when(r.at)}</small></li>`)}</ul>` : html`<p class="muted">${say('What you open is listed here.')}</p>`}`)}

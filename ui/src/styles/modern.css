@@ -191,9 +191,7 @@ md-outlined-text-field, md-outlined-select, md-filled-text-field { max-width: 48
 .toast { animation: toast-in calc(var(--m-toasts-dur, 220ms) * var(--motion-scale, 1)) var(--m-toasts-ease, var(--ease)) var(--m-toasts-delay, 0ms) backwards; }
 md-switch[selected] { animation: bounce calc(var(--m-switches-dur, 200ms) * var(--motion-scale, 1)) var(--m-switches-ease, var(--ease)); }
 .tab.active { animation: settle calc(var(--m-tabs-dur, 200ms) * var(--motion-scale, 1)) var(--m-tabs-ease, var(--ease)) backwards; }
-.live-chart svg { animation: draw-in calc(var(--m-charts-dur, 700ms) * var(--motion-scale, 1)) var(--m-charts-ease, var(--ease)) var(--m-charts-delay, 0ms) backwards; }
 md-linear-progress { animation: breathe calc(var(--m-progress-dur, 1200ms) * var(--motion-scale, 1)) var(--m-progress-ease, ease-in-out) infinite; }
-.live-chart .dot { animation-duration: calc(var(--m-pulses-dur, 1800ms) * var(--motion-scale, 1)); animation-timing-function: var(--m-pulses-ease, ease-in-out); }
 .busy md-icon { animation-duration: calc(var(--m-pulses-dur, 1800ms) * var(--motion-scale, 1)); }
 .repo-card { transition-duration: calc(var(--m-hover-dur, 140ms) * var(--motion-scale, 1)); transition-timing-function: var(--m-hover-ease, var(--ease)); }
 .repo-card:hover { transform: translateY(calc(-4px * var(--m-hover-amount, 1))); }
@@ -225,9 +223,9 @@ md-linear-progress { animation: breathe calc(var(--m-progress-dur, 1200ms) * var
 :root[data-m-off~="toasts"] .toast, :root[data-m-off~="toasts"] .demo-toasts span { animation: none; }
 :root[data-m-off~="switches"] md-switch, :root[data-m-off~="switches"] .demo-switches span { animation: none; }
 :root[data-m-off~="tabs"] .tab.active, :root[data-m-off~="tabs"] .demo-tabs span { animation: none; }
-:root[data-m-off~="charts"] .live-chart svg, :root[data-m-off~="charts"] .demo-charts span { animation: none; }
+:root[data-m-off~="charts"] .demo-charts span { animation: none; }
 :root[data-m-off~="progress"] md-linear-progress, :root[data-m-off~="progress"] .demo-progress span { animation: none; }
-:root[data-m-off~="pulses"] :is(.live-chart .dot, .busy md-icon), :root[data-m-off~="pulses"] .demo-pulses span { animation: none; }
+:root[data-m-off~="pulses"] .busy md-icon, :root[data-m-off~="pulses"] .demo-pulses span { animation: none; }
 :root[data-m-off~="hover"] .repo-card { transition: none; }
 :root[data-m-off~="hover"] .repo-card:hover { transform: none; }
 :root[data-m-off~="hover"] .demo-hover span { animation: none; }

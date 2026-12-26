@@ -1,4 +1,5 @@
 // Work that runs on Hugging Face's machines: jobs, schedules, endpoints, buckets and webhooks.
+import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, select, textField } from '../c';
@@ -105,6 +106,6 @@ export function computeView(params: string[]): TemplateResult {
   const open = tab === 'hardware' || !!me();
   return html`${pageHeader(say('Compute'), say('Machines at Hugging Face that work for you'))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('compute', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : !open ? empty(say('This part works with your account.'), 'account_circle', btn(say('Add an account'), () => { location.hash = '#/account'; })) : tab === 'schedules' ? schedules() : tab === 'endpoints' ? endpoints() : tab === 'buckets' ? buckets(params.slice(1)) : tab === 'containers' ? containers() : tab === 'webhooks' ? webhooks() : tab === 'hardware' ? hardware() : jobs(params.slice(1))}`;
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : !open ? empty(say('This part works with your account.'), 'account_circle', btn(say('Add an account'), () => void addAccount())) : tab === 'schedules' ? schedules() : tab === 'endpoints' ? endpoints() : tab === 'buckets' ? buckets(params.slice(1)) : tab === 'containers' ? containers() : tab === 'webhooks' ? webhooks() : tab === 'hardware' ? hardware() : jobs(params.slice(1))}`;
 }
 

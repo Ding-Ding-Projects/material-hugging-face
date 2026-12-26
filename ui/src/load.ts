@@ -1,4 +1,5 @@
 // A small helper for views that load data: it caches results per key and re-renders when ready.
+import { mender } from './mend';
 import { TemplateResult } from 'lit';
 import { progress, btn } from './c';
 import { t } from './i18n';
@@ -42,10 +43,11 @@ export function load<T>(key: string, fetcher: () => Promise<T>, view: (v: T) => 
 export function errorView(error: Error, retry: () => void): TemplateResult {
   const status = error instanceof ApiError ? error.status : 0;
   const hint = t(!(error instanceof ApiError) ? 'error.hint.app' : status === 401 ? 'error.hint.signin' : status === 0 ? 'error.hint.unreachable' : status === 404 ? 'error.hint.missing' : 'error.hint.node');
+  const fix = mender(error instanceof ApiError ? error.extra.needs ?? (status === 401 ? 'token' : undefined) : undefined);
   return html`<section class="error-panel" role="alert">
     <h2>${t('error.title')}</h2>
     <p class="plain-words">${hint}</p>
     <details><summary>${t('error.details')}</summary><pre>${error.message}</pre></details>
-    <div class="row">${btn(t('action.retry'), retry, { icon: 'refresh' })}${status === 401 ? btn(t('error.account'), () => (location.hash = '#/account'), { kind: 'tonal' }) : ''}${btn(t('error.settings'), () => (location.hash = '#/config/network'), { kind: 'text' })}</div>
+    <div class="row">${btn(t('action.retry'), retry, { icon: 'refresh' })}${fix ? btn(fix.label(), () => void fix.run(retry), { kind: 'tonal' }) : ''}${btn(t('error.settings'), () => (location.hash = '#/config/network'), { kind: 'text' })}</div>
   </section>`;
 }

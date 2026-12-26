@@ -32,12 +32,6 @@
 progress { width: 100%; }
 .path, .device-code { overflow-wrap: anywhere; }
 .device-code { font-size: 1.6rem; }
-.chart-head { display: flex; flex-wrap: wrap; gap: 8px; }
-.chart-plot { touch-action: pan-y; }
-.live-chart svg { width: 100%; height: 120px; overflow: visible; }
-.live-chart path.line, .live-chart path.fill { transition: d calc(var(--m-charts-dur, 400ms) * var(--motion-scale, 1)) var(--m-charts-ease, var(--ease)); }
-.live-chart .grid-line, .live-chart .cross { stroke: var(--md-sys-color-outline-variant); stroke-width: 1; }
-.chart-tip { min-height: 1.4em; margin: 4px 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 .context-menu { width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; }
 .context-menu .search-box { padding: 0 12px; }
@@ -48,9 +42,8 @@ progress { width: 100%; }
 .tour-card h2 { margin: 4px 0; font-size: 16px; }
 .tour-ring { position: fixed; z-index: 59; pointer-events: none; border: 3px solid var(--md-sys-color-primary); border-radius: var(--r-s); }
 .update-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-:root[data-m-off~="charts"] .live-chart path.line, :root[data-m-off~="charts"] .live-chart path.fill { transition: none; }
 :root[data-m-off~="toasts"] .tidy-note, :root[data-m-off~="toasts"] .tour-card { animation: none; }
-:root[data-motion="reduced"] .live-chart path, :root[data-motion="reduced"] .tidy-note, :root[data-motion="reduced"] .tour-card, :root[data-motion="reduced"] .dot.pulse { transition: none; animation: none; }
+:root[data-motion="reduced"] .tidy-note, :root[data-motion="reduced"] .tour-card, :root[data-motion="reduced"] .dot.pulse { transition: none; animation: none; }
 /* The information button sits at the top corner of its control; an open panel takes a full row. */
 .guide-anchor { float: inline-end; margin-inline-start: 8px; }
 .guide-anchor:has(.guide-panel) { float: none; justify-content: flex-end; }

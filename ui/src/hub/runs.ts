@@ -10,7 +10,8 @@ import { card, empty, when } from '../views/parts';
 import { get, hub } from './api';
 import { code } from './form';
 import { repoHref } from './format';
-import { Line, lines } from './lines';
+import { Line, scale, short } from './lines';
+import { liveChart } from '../live-chart';
 import { me } from './state';
 
 export interface TrackedRun { id?: string; name: string; created_at?: string }
@@ -60,7 +61,7 @@ function project(at: string, name: string): TemplateResult {
     return html`<div class="h-two-col"><div class="h-main">${chosen.length ? load(key, () => read<{ logs: Row[] }[]>(at, 'get_logs_batch', { project: name, runs: chosen.map((c) => ({ run: c.run.name, ...(c.run.id ? { run_id: c.run.id } : {}) })), max_points: 2000, scalar_only: true }), (logs) => {
       again(key);
       const all = curves(chosen.map((c, i) => ({ ...c, rows: logs[i]?.logs ?? [] })), view.smooth);
-      return all.length ? html`<div class="h-metrics">${all.map((c) => card(html`<h3>${c.metric}</h3>${lines(`${base}:${c.metric}`, c.metric, c.steps, c.list, { steps: true })}`))}</div>` : empty(say('Nothing has been measured yet.'), 'show_chart');
+      return all.length ? html`<div class="h-metrics">${all.map((c) => card(html`<h3>${c.metric}</h3>${liveChart({ marks: c.steps, series: c.list, label: c.metric, value: short, scale: (v) => scale(v, false), place: (m) => say`Step ${m}`, placeName: say('Step') })}`))}</div>` : empty(say('Nothing has been measured yet.'), 'show_chart');
     }) : empty(say('Choose a run to see its curves.'), 'show_chart')}</div>
     <div class="h-side">${card(html`<h2>${say`${runs.length} runs`}</h2>${runs.length > 8 ? searchBox({ label: say('Find a run'), state: search, onChange: redraw, id: 'runs-search' }) : nothing}<ul class="h-rows small h-long-list">${found.map((r) => { const c = chosen.find((x) => x.key === idOf(r)); return html`<li><button class="h-link f1 h-run" aria-pressed=${String(!!c)} @click=${() => { if (c) shut.add(idOf(r)); else { shut.delete(idOf(r)); if (chosen.length >= 4) shut.add(chosen.at(-1)!.key); for (const x of newest) if (x !== r && !chosen.some((y) => y.run === x)) shut.add(idOf(x)); } redraw(); }}><i class="h-swatch ${c ? `k${c.slot + 1}` : ''}"></i><span class="f1"><strong>${r.name}</strong>${r.created_at ? html`<small class="muted">${when(r.created_at)}</small>` : nothing}</span></button></li>`; })}</ul><p class="muted">${say('Up to four at once')}</p>`)}
       ${card(html`${slider(say('Smooth the lines'), view.smooth, 0, 0.98, 0.02, (v) => set({ smooth: v }), 'runs-smooth')}${toggle(say('Follow new values'), view.live, (v) => set({ live: v }), say('Looks again every 10 seconds while this page is open'))}`)}

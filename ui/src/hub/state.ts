@@ -1,5 +1,6 @@
 // What every page may want to know at any time: who is signed in, the configuration of this
 // computer and the downloads. The main process tells us when something changes.
+import { came } from './speed';
 import { hub, Account, Config, Download } from './api';
 import { redraw, refresh } from '../load';
 import { notifications } from '../notifications';
@@ -43,6 +44,7 @@ export function startState(): void {
   h.on('downloads', (e: { list: Download[] }) => {
     const before = new Map(state.downloads.map((d) => [d.id, d.state]));
     state.downloads = e.list;
+    came(e.list.reduce((n, d) => n + (d.state === 'running' ? d.speed : 0), 0), e.list.some((d) => d.state === 'running'));
     for (const d of e.list) {
       if (d.state === 'failed' && before.get(d.id) !== 'failed') { notifications.add({ source: 'action', tone: 'error', title: `${d.repo} could not be downloaded`, detail: d.error, href: '#/local/downloads' }); moment('failed', d.repo); }
     }

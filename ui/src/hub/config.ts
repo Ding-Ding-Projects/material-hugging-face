@@ -1,4 +1,5 @@
 // The configuration of Hugging Face on this computer: every setting its tools read, as a control.
+import { canMend } from '../mend';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, select, slider, textField, toggle } from '../c';
@@ -26,6 +27,9 @@ async function set(name: string, value: unknown): Promise<void> {
   lines = await hub()!.configLines(kind);
   redraw();
 }
+
+// Either name switches the network off, so both are switched back on here.
+canMend('offline', { label: () => say('Turn offline mode off'), run: async (again) => { for (const v of ['HF_HUB_OFFLINE', 'TRANSFORMERS_OFFLINE']) if (truthy(state.config?.variables.find((x) => x.name === v)?.used ?? '1')) await set(v, '0'); again(); } });
 
 const save = (v: Variable) => (typed.has(v.name) && typed.get(v.name) !== v.value ? btn(say('Save'), () => void set(v.name, typed.get(v.name)!.trim()), { kind: 'filled' }) : nothing);
 function control(v: Variable): TemplateResult {

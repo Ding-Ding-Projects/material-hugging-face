@@ -1,4 +1,6 @@
 // What is on this computer: downloads, the shared Hugging Face cache and local model servers.
+import { addAccount } from './account';
+import { speedChart } from './speed';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, progress, select, textField } from '../c';
@@ -51,9 +53,11 @@ export function downloadRow(d: Download): TemplateResult {
       ${d.state === 'running' || d.state === 'waiting' ? iconBtn('pause', say('Pause'), () => act(h?.pauseDownload(d.id))) : d.state === 'paused' || d.state === 'failed' ? iconBtn('play_arrow', d.state === 'failed' ? say('Try again') : say('Go on'), () => act(h?.resumeDownload(d.id))) : nothing}
       ${iconBtn('folder_open', say('Open the folder'), () => act(h?.openDownload(d.id)))}${iconBtn('close', d.state === 'done' ? say('Take it off the list') : say('Cancel'), () => act(h?.removeDownload(d.id)))}</div>
     ${d.state === 'done' ? nothing : html`<div class="h-bar ${d.state === 'running' ? 'live' : ''}" role="progressbar" aria-label=${d.repo} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${d.total ? Math.round((d.done / d.total) * 100) : 0}><i style=${`width:${d.total ? (d.done / d.total) * 100 : 0}%`}></i></div>`}
-    ${d.error ? html`<p class="h-error">${d.error}${d.needs === 'terms' ? html` <a href=${repoHref(d.type, d.repo)}>${say('Open its page')}</a>` : d.needs === 'token' ? html` <a href="#/account">${say('Account')}</a>` : nothing}</p>` : nothing}
+    ${d.error ? html`<p class="h-error">${d.error}${d.needs === 'terms' ? html` <a href=${repoHref(d.type, d.repo)}>${say('Open its page')}</a>` : d.needs === 'token' ? html` ${btn(say('Add an account'), () => void addAccount(() => act(h?.resumeDownload(d.id))), { kind: 'text' })}` : nothing}</p>` : nothing}
     ${d.files && d.count > 1 ? html`<details><summary>${say`${d.finished} of ${d.count} files`}</summary><ul class="h-rows small">${d.files.map((f) => html`<li>${icon(f.state === 'done' ? 'check' : f.state === 'running' ? 'downloading' : f.state === 'failed' ? 'error' : 'schedule')}<code class="f1">${f.path}</code><small>${f.state === 'done' ? bytes(f.size) : `${bytes(f.got)} / ${bytes(f.size)}`}</small></li>`)}</ul></details>` : nothing}</li>`;
 }
+
+const speedCard = () => { const c = speedChart(state.downloads.some((d) => d.state === 'running')); return c === nothing ? nothing : html`<section class="card">${c}</section>`; };
 
 const find = newSearch();
 let order = 'size', only = '';
@@ -94,6 +98,6 @@ export function localView(params: string[]): TemplateResult {
   const live = state.downloads.filter((d) => d.state !== 'done').length;
   return html`${pageHeader(say('On this computer'), undefined, btn(say('Settings of the folders'), () => { location.hash = at('config', 'folders'); }, { kind: 'text', icon: 'tune' }))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('local', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span>${k === 'downloads' && live ? html`<small>${live}</small>` : nothing}</a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'servers' ? serversView() : state.downloads.length ? html`<ul class="h-stack">${state.downloads.map(downloadRow)}</ul>` : empty(say('Nothing downloaded yet. Find a model and press Download.'), 'download', btn(say('Find a model'), () => { location.hash = at('hub', 'models'); }))}`;
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'servers' ? serversView() : state.downloads.length ? html`${speedCard()}<ul class="h-stack">${state.downloads.map(downloadRow)}</ul>` : empty(say('Nothing downloaded yet. Find a model and press Download.'), 'download', btn(say('Find a model'), () => { location.hash = at('hub', 'models'); }))}`;
 }
 export { card };

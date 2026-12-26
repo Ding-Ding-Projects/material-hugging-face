@@ -2,7 +2,7 @@
 // anything the action does not list. No network here, so it can be tested on its own.
 import { byId } from './ops.mjs';
 
-export class Refused extends Error { constructor(message) { super(message); this.name = 'Refused'; } }
+export class Refused extends Error { constructor(message, needs) { super(message); this.name = 'Refused'; if (needs) this.needs = needs; } }
 const refuse = (m) => { throw new Refused(m); };
 
 const REPO = /^[A-Za-z0-9][\w.-]{0,95}(\/[A-Za-z0-9][\w.-]{0,95})?$/;

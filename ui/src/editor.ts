@@ -1,4 +1,6 @@
 // Opening working copies and exports in the person's own code editor.
+import { canMend, mender } from './mend';
+import { openModal } from './modal';
 import { TemplateResult } from 'lit';
 import { html } from './words';
 import { t } from './i18n';
@@ -8,8 +10,9 @@ import { editorApi, Editor, Outcome } from './local';
 
 export const whyNoEditor = () => (editorApi() ? '' : t('editor.desktopOnly'));
 
-function report(r: Outcome): void {
-  if (r.message) toast(r.message, r.ok ? {} : { tone: 'error', timeout: 10000 });
+function report(r: Outcome, again: () => void = () => {}): void {
+  const fix = r.ok ? undefined : mender(r.needs);
+  if (r.message) toast(r.message, r.ok ? {} : { tone: 'error', timeout: 10000, ...(fix ? { action: fix.label(), onAction: () => void fix.run(again) } : {}) });
 }
 
 /** Opens a folder or file of the workspace; the empty path is the workspace itself. */
@@ -18,14 +21,14 @@ export async function openInEditor(path = ''): Promise<void> {
   if (!api) { toast(t('editor.desktopOnly'), { tone: 'error' }); return; }
   const r = await api.open({ path });
   if (r.ok) record('editor', `opened ${path || 'the workspace'}`);
-  report(r);
+  report(r, () => void openInEditor(path));
 }
 
 export async function openExportInEditor(name: string, text: string): Promise<boolean> {
   const api = editorApi();
   if (!api) { toast(t('editor.desktopOnly'), { tone: 'error' }); return false; }
   const r = await api.openExport({ name, text });
-  report(r);
+  report(r, () => void openExportInEditor(name, text));
   return r.ok;
 }
 
@@ -46,3 +49,5 @@ export function editorSetting(update: () => void): TemplateResult {
       ${btn(t('editor.openWorkspace'), () => void openInEditor(), { kind: 'tonal', icon: 'open_in_new', shortcut: 'Ctrl+E' })}</div>
     <p class="help">${t('set.editor.help')}</p></div>`;
 }
+
+canMend('editor', { label: () => t('editor.add'), run: (again) => { const m = openModal((x) => html`<div class="sheet-head"><h2>${t('set.editor')}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${() => x.close()}>×</button></div>${editorSetting(() => m.redraw())}<div class="row end">${btn(t('action.retry'), () => { x.close(); again(); }, { kind: 'tonal' })}</div>`, { label: t('set.editor'), className: 'sheet' }); } });

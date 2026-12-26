@@ -1,5 +1,6 @@
 // The door from the page to Hugging Face. Every request is made by the desktop app's main process,
 // which holds the tokens; the page only ever sees answers.
+import { answered } from './speed';
 import { ApiError } from '../api';
 import { jobs } from '../jobs';
 import { offerNext } from '../momentum';
@@ -7,7 +8,7 @@ import { reported } from '../motion/events';
 import type { Op } from '../../../desktop/src/hf/ops.mjs';
 
 export type RepoType = 'model' | 'dataset' | 'space' | 'kernel';
-export interface Answer<T = any> { ok: boolean; data: T; status: number; ms: number; next?: string; total?: number; error?: string; needs?: 'token' | 'terms' | 'access' | 'network'; code?: string; requestId?: string; retryAfter?: number; url?: string; stopped?: boolean }
+export interface Answer<T = any> { ok: boolean; data: T; status: number; ms: number; next?: string; total?: number; error?: string; needs?: 'token' | 'terms' | 'access' | 'network' | 'offline'; code?: string; requestId?: string; retryAfter?: number; url?: string; stopped?: boolean }
 export interface Account { id: string; name: string; fullname: string; avatar?: string; type: string; role: string; tokenName?: string; orgs: { name: string; fullname?: string; avatar?: string; role?: string }[]; pro: boolean; last4: string; kept: boolean; active: boolean; broken: boolean; scopes?: { global: string[]; scoped: { on: string; may: string[] }[] } }
 export interface Variable { name: string; type: string; group: string; en: string; yue: string; default?: string; min?: number; max?: number; options?: string[]; value: string; fromEnv: string; used: string }
 export interface Config { variables: Variable[]; app: Record<string, any>; paths: { home: string; cache: string }; hosts: Record<string, string> }
@@ -82,6 +83,7 @@ export async function ask<T = any>(op: string, values: Record<string, unknown> =
   if (!h) throw new ApiError(WHY_NO_HUB);
   const clean = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== '' && v !== null));
   const r = op.startsWith('live:') ? await h.liveCall(op, clean) : await h.call(op, clean);
+  answered((r as Answer).ms);
   if (!r.ok) throw toError(r);
   return r as Answer<T>;
 }

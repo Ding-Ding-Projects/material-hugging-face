@@ -1,4 +1,5 @@
 // A new repository, and files for one that already exists.
+import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, select, textField, toggle } from '../c';
@@ -21,7 +22,7 @@ const NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,94}[A-Za-z0-9])?$/;
 
 export function publishView(params: string[]): TemplateResult {
   if (['model', 'dataset', 'space', 'kernel'].includes(params[0]) && form.type !== params[0] && !form.name) form.type = params[0] as RepoType;
-  if (!hub() || !me()) return html`${pageHeader(say('Publish'))}${empty(hub() ? say('Publishing works with your account.') : WHY_NO_HUB, 'upload', hub() ? btn(say('Add an account'), () => { location.hash = '#/account'; }) : undefined)}`;
+  if (!hub() || !me()) return html`${pageHeader(say('Publish'))}${empty(hub() ? say('Publishing works with your account.') : WHY_NO_HUB, 'upload', hub() ? btn(say('Add an account'), () => void addAccount()) : undefined)}`;
   const owner = namespaces().includes(form.owner) ? form.owner : me()!.name;
   const bad = form.name && !NAME.test(form.name) ? say('Use letters, numbers, dots, dashes and underscores, up to 96.') : '';
   const go = async () => {

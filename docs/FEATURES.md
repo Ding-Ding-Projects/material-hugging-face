@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-66 done, 20 partly, 15 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+70 done, 18 partly, 13 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -21,7 +21,7 @@
 | Workflow navigation and window chrome | Done |  |
 | Material Design 3 motion with a complete reduced-motion path | Done |  |
 | Shiny highlight on every important button | Done |  |
-| Live charts in the Liveline style | Partly | Charts exist, not in the Liveline style |
+| Live charts in the Liveline style | Done | Training curves, download speed and the time Hugging Face takes to answer |
 | "Did you clean the mess yet?" every 3 hours | Done |  |
 | "Update coming soon" with detailed progress | Done |  |
 | Per-element appearance editor | Done |  |
@@ -43,7 +43,7 @@
 | Guided forms | Done |  |
 | Per-control info icon buttons | Done |  |
 | Settings that explain themselves | Done |  |
-| Quick add beside every Settings pointer | Partly | No page sends you to Settings without its own button yet |
+| Quick add beside every Settings pointer | Done | Account, offline mode and code editor; a test finds any message without its button |
 | Choose the profile folder and save folder; the profile folder is an repository | Done |  |
 | A drop helper beside every folder and file path box | Done |  |
 | Presets for blank-slate editors | Done |  |
@@ -92,7 +92,7 @@
 | Checked-in design-reference parity | Partly | The look and the chat follow their boards; the other boards are still being drawn |
 | Layout clipping defect matrix for every built surface | Partly | Looked at by hand at 1500 and 560 pixels wide |
 | Complete, scripted font vendoring | Done |  |
-| Private vocabulary only after authentication | Not yet |  |
+| Private vocabulary only after authentication | Done | The app and its files use ordinary words; your own words come only from a file you open |
 | Status Hub registration and status surface | Not yet |  |
 | Discord status bridge | Not yet |  |
 | Verified panic dispatch | Not yet |  |
@@ -104,5 +104,5 @@
 | Chrome-style automatic updates | Partly | Built; no update has been installed from an older version yet |
 | Original logo and packaged icon | Done |  |
 | Dim sum release code names | Done | Chosen for each build, once each, shown in the notes and in the app |
-| Drumroll, then reveal, when GitHub Actions is disabled | Not yet |  |
+| Drumroll, then reveal, when GitHub Actions is disabled | Done | Every answer that passes through the app is checked for it |
 | Plain look: one switch to a generic look that keeps every feature | Done |  |

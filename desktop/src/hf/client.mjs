@@ -66,7 +66,7 @@ export function createClient({ hosts, token = () => null, fetch: send = fetch, a
   }
 
   async function raw(url, { method = 'GET', body, headers: extra, signal, auth, ms, duplex } = {}) {
-    if (offline()) throw new Refused('Offline mode is on, so nothing is asked over the network. Turn it off in Configuration.');
+    if (offline()) throw new Refused('Offline mode is on, so nothing is asked over the network. Turn it off in Configuration.', 'offline');
     const stop = new AbortController();
     const timer = ms === 0 ? undefined : setTimeout(() => stop.abort(new Error('timeout')), ms ?? timeout());
     signal?.addEventListener('abort', () => stop.abort(signal.reason), { once: true });
@@ -121,7 +121,7 @@ export function createClient({ hosts, token = () => null, fetch: send = fetch, a
 }
 
 export function failure(e) {
-  if (e instanceof Refused) return { error: e.message };
+  if (e instanceof Refused) return { error: e.message, ...(e.needs ? { needs: e.needs } : {}) };
   const text = `${e?.message ?? e} ${e?.cause?.code ?? ''} ${e?.cause?.message ?? ''}`;
   if (/timeout/i.test(text)) return { error: 'Hugging Face did not answer in time.', needs: 'network' };
   if (e?.name === 'AbortError' || /aborted/i.test(text)) return { error: 'Stopped.', stopped: true };

@@ -1,5 +1,6 @@
 // Turns an entry of the action list into a form, asks before anything that shares, costs or
 // deletes, runs it and shows the answer. Every page uses this, so every action asks the same way.
+import { mender } from '../mend';
 import { nothing, TemplateResult } from 'lit';
 import { OPS, byId, Op, OpParam } from '../../../desktop/src/hf/ops.mjs';
 import { html, say } from '../words';
@@ -77,8 +78,8 @@ export async function act(id: string, values: Values, title?: string): Promise<A
   } catch (e) { fail(e); return undefined; }
 }
 export function fail(e: unknown): void {
-  const x = e as ApiError;
-  toast(x.message, { tone: 'error', timeout: 9000, ...(x instanceof ApiError && x.extra.needs === 'token' ? { action: say('Account'), onAction: () => { location.hash = '#/account'; } } : {}) });
+  const x = e as ApiError, fix = mender(x instanceof ApiError ? x.extra.needs : undefined);
+  toast(x.message, { tone: 'error', timeout: 9000, ...(fix ? { action: fix.label(), onAction: () => void fix.run(() => {}) } : {}) });
 }
 
 /** One action in a dialog, with some values already given. */

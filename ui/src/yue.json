@@ -1929,5 +1929,19 @@
   "For models too large for one card. Otherwise each card holds all of it, which is faster.": "模型大到一張卡放唔落先用。唔係嘅話每張卡放晒成個模型，會快啲。",
   "Several graphics cards work with LoRA and the methods that are not being tried out.": "多張顯示卡只可以配 LoRA 同唔喺試驗階段嘅方法。",
   "This method works with LoRA only.": "呢個方法只可以配 LoRA。",
-  "A model that is split over the cards cannot be loaded in fewer bits.": "分開擺喺啲卡度嘅模型唔可以用少啲 bit 載入。"
+  "A model that is split over the cards cannot be loaded in fewer bits.": "分開擺喺啲卡度嘅模型唔可以用少啲 bit 載入。",
+  "rising": "升緊",
+  "falling": "跌緊",
+  "the same": "冇變",
+  "Nothing new for a while": "有排冇新嘢",
+  "Waiting for readings of this time.": "等緊呢段時間嘅讀數。",
+  "1 minute": "1 分鐘",
+  "5 minutes": "5 分鐘",
+  "Time": "時間",
+  "Time to answer": "回應時間",
+  "How fast Hugging Face answers": "Hugging Face 答得幾快",
+  "Download speed": "下載速度",
+  "How fast files come in": "檔案嚟得幾快",
+  "Turn offline mode off": "熄咗離線模式",
+  "Add it again": "再加過"
 }

@@ -244,7 +244,8 @@ describe('queue', () => {
 
 describe('chart, reminder, tour', () => {
   it('draws through the measured values only', () => {
-    expect(smoothPath([[0, 10], [10, 0]])).toBe('M0.0,10.0 C5.0,10.0 5.0,0.0 10.0,0.0');
+    expect(smoothPath([[0, 10], [10, 0]])).toBe('M0.0,10.0 C3.3,6.7 6.7,3.3 10.0,0.0');
+    const ys = smoothPath([[0, 0], [10, 0], [20, 9], [30, 10], [40, 10]]).match(/,(-?[\d.]+)/g)!.map((x) => Number(x.slice(1))); expect(Math.min(...ys)).toBe(0); expect(Math.max(...ys)).toBe(10);
     expect(inWindow([{ at: 0, v: 1 }, { at: 100_000, v: 2 }], 60_000, 100_000)).toHaveLength(1);
   });
   it('reminds after three hours, not before, and never more often', () => {
