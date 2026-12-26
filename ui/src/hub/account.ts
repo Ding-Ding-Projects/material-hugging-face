@@ -33,7 +33,7 @@ function tile(a: Account): TemplateResult {
     ${a.broken ? html`<p class="h-error">${say('This token can no longer be read on this computer. Add it again.')}</p>` : !a.kept ? html`<p class="muted">${say('Kept only until the app closes, because this computer offers no safe place for it.')}</p>` : nothing}
     ${a.role === 'read' ? html`<p class="muted">${say('This token can only read. To upload, comment or run jobs, make one that can write.')}</p>` : nothing}
     ${a.scopes ? html`<details><summary>${say('What the token may do')}</summary><ul class="h-rows small">${a.scopes.global.map((g) => html`<li>${icon('public')}<span>${g}</span></li>`)}${a.scopes.scoped.map((s) => html`<li>${icon('key')}<span class="f1"><strong>${s.on}</strong><small>${s.may.join(', ')}</small></span></li>`)}</ul></details>` : nothing}
-    ${a.orgs.length ? html`<div class="row wrap">${a.orgs.map((o) => html`<a class="h-pill" href=${at('user', o.name)}>${o.fullname ?? o.name}${o.role ? html` <small>${o.role}</small>` : nothing}</a>`)}</div>` : nothing}</li>`;
+    ${a.orgs.length ? html`<div class="row wrap">${a.orgs.map((o) => html`<a class="h-pill" href=${at('org', o.name)}>${o.fullname ?? o.name}${o.role ? html` <small>${o.role}</small>` : nothing}</a>`)}</div>` : nothing}</li>`;
 }
 
 export function accountView(): TemplateResult {

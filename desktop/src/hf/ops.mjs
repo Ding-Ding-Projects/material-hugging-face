@@ -4,7 +4,8 @@
 // op(id, group, 'METHOD /path/{name}', [English, Cantonese], [params], options)
 // A parameter is 'name' or 'name:type', with * for required and [a|b] for a fixed choice. Path
 // parameters are recognised by name; the rest go to the query for GET and to the JSON body
-// otherwise. A dot in a name makes a nested value ("item.id").
+// otherwise. A dot in a name makes a nested value ("item.id"). The option fixed is sent as it is,
+// and whole names the parameter that is the body itself.
 
 const TYPES = 'text|int|number|bool|list|json|map|repo|long|date|secret';
 function param(spec) {
@@ -27,7 +28,7 @@ function op(id, group, route, title, params = [], o = {}) {
   OPS.push({
     id, group, method, path, title: title[0], titleYue: title[1], params: list,
     risk: o.risk ?? (method === 'GET' ? 'read' : method === 'DELETE' ? 'delete' : 'change'),
-    auth: o.auth ?? method !== 'GET', host: o.host ?? 'hub', as: o.as ?? 'json', paged: !!o.paged, note: o.note, form: !!o.form,
+    auth: o.auth ?? method !== 'GET', host: o.host ?? 'hub', as: o.as ?? 'json', paged: !!o.paged, note: o.note, form: !!o.form, ...(o.fixed ? { fixed: o.fixed } : {}), ...(o.whole ? { whole: o.whole } : {}),
   });
 }
 
@@ -43,12 +44,27 @@ op('user.followers', 'account', 'GET /api/users/{username}/followers', ['Followe
 op('user.following', 'account', 'GET /api/users/{username}/following', ['Who a person follows', '用戶追蹤緊邊個'], [], { paged: true });
 op('user.likes', 'account', 'GET /api/users/{username}/likes', ['What a person liked', '用戶讚過嘅嘢'], [], { paged: true });
 op('org.overview', 'account', 'GET /api/organizations/{organization}/overview', ['About an organization', '組織簡介']);
-op('org.members', 'account', 'GET /api/organizations/{organization}/members', ['Members of an organization', '組織成員'], [], { paged: true });
+op('org.members', 'account', 'GET /api/organizations/{organization}/members', ['Members of an organization', '組織成員'], ['email', 'limit:int'], { paged: true, note: 'An email finds a member only when its domain is one the organization has set as its own.' });
 op('org.followers', 'account', 'GET /api/organizations/{organization}/followers', ['Followers of an organization', '組織嘅追蹤者'], [], { paged: true });
 op('settings.repos', 'account', 'GET /api/settings/repositories', ['Your repositories and their storage', '你嘅倉庫同佔用空間'], [], { paged: true, auth: true });
 op('org.repos', 'account', 'GET /api/organizations/{organization}/settings/repositories', ['Repositories and storage of an organization', '組織倉庫同佔用空間'], [], { paged: true, auth: true });
 op('billing.credits', 'account', 'GET /api/settings/billing/credits', ['Your credit balance', '你嘅餘額'], [], { auth: true });
 op('org.credits', 'account', 'GET /api/organizations/{organization}/billing/credits', ['Credit balance of an organization', '組織嘅餘額'], [], { auth: true });
+op('org.usage.groups', 'account', 'GET /api/organizations/{organization}/billing/usage-by-resource-group', ['Spending by resource group', '每個資源組用咗幾多錢'], [], { auth: true });
+op('org.usage.inference', 'account', 'GET /api/organizations/{organization}/billing/usage/inference', ['Use of Inference Providers in an organization', '組織用咗幾多推理'], ['startDate', 'endDate', 'limit:int'], { auth: true, paged: true, note: 'Dates look like 2026-09-01T00:00:00Z. Without them it is this month.' });
+op('org.member.role', 'account', 'PUT /api/organizations/{organization}/members/{username}/role', ["Change a member's role", '改成員嘅角色'], ['role*[no_access|read|contributor|write|admin]', 'resourceGroups:json'], { note: 'The list of resource groups replaces the one before. Left empty, the person is taken out of every group.' });
+op('org.member.kind', 'account', 'PUT /api/organizations/{organization}/members/{username}/account-type', ['Make a member an outside collaborator, or back', '轉成員做外部協作者，或者轉返'], ['accountType*[external|member]']);
+op('org.tokens', 'account', 'GET /api/organizations/{organization}/settings/tokens', ['Tokens that can reach an organization', '掂到組織嘅 token'], ['q'], { auth: true, paged: true, note: 'q takes status:all to show revoked tokens too, or status:exempt.' });
+op('org.token.revoke', 'account', 'POST /api/organizations/{organization}/settings/tokens/{token_id}/revoke', ['Shut a token out of an organization', '唔畀個 token 再掂組織'], [], { risk: 'delete', note: 'This cannot be undone. The token keeps working outside the organization.' });
+op('org.audit', 'account', 'GET /api/organizations/{organization}/audit-log/export', ['Audit log of an organization', '組織嘅審計記錄'], [], { auth: true, note: 'Reading it is written down in the log too.' });
+op('org.network', 'account', 'GET /api/organizations/{organization}/settings/network-security', ['Network rules of an organization', '組織嘅網絡規則'], [], { auth: true });
+op('org.network.set', 'account', 'PATCH /api/organizations/{organization}/settings/network-security', ['Change the network rules of an organization', '改組織嘅網絡規則'], ['settings*:json'], { risk: 'share', whole: 'settings', note: 'Send only what should change, with the names the page shows. A wrong range of addresses can shut you out.' });
+op('org.numbers', 'account', 'GET /api/organizations/{organization}/settings/publisher/analytics/export', ['Downloads of each repository by day', '每個倉庫每日下載數'], [], { auth: true, as: 'text' });
+op('org.numbers.blog', 'account', 'GET /api/organizations/{organization}/settings/publisher/blog-analytics/export', ['Readers of each article by day', '每篇文章每日讀者數'], [], { auth: true, as: 'text' });
+const SA = '/api/organizations/{organization}/service-accounts/{service_account_id}/trusted-publishers';
+op('org.publishers', 'account', `GET ${SA}`, ['Trusted publishers of a service account', '服務帳戶嘅可信發佈者'], [], { auth: true });
+op('org.publisher.add', 'account', `POST ${SA}`, ['Add a trusted publisher', '加可信發佈者'], ['publisher*:json'], { risk: 'share', whole: 'publisher', note: 'As Hugging Face describes it, with the issuer and the claims that must match. Anything that matches can act as this account.' });
+op('org.publisher.delete', 'account', `DELETE ${SA}/{publisher_id}`, ['Remove a trusted publisher', '移除可信發佈者']);
 op('zerogpu.quota', 'account', 'GET /api/spaces/zero-gpu/quota', ['Your ZeroGPU quota', '你嘅 ZeroGPU 配額'], [], { auth: true });
 
 // Search
@@ -201,6 +217,20 @@ op('group.get', 'groups', `GET ${G}/{group_id}`, ['One resource group', '一個�
 op('group.create', 'groups', `POST ${G}`, ['Create a resource group', '開資源組'], ['name*', 'description', 'users:json', 'repos:json', 'autoJoin:json'], { risk: 'share' });
 op('group.update', 'groups', `PATCH ${G}/{group_id}`, ['Change a resource group', '改資源組'], ['name', 'description', 'spendLimits:json']);
 op('group.delete', 'groups', `DELETE ${G}/{group_id}`, ['Delete a resource group', '刪除資源組']);
+op('group.people.add', 'groups', `POST ${G}/{group_id}/users`, ['Add members to a resource group', '加成員入資源組'], ['users*:json'], { risk: 'share', note: 'A list such as [{"user": "ana", "role": "read"}]. Everyone in it must already be in the organization.' });
+op('group.join', 'groups', `POST ${G}/{group_id}/settings`, ['Let members join a resource group by themselves', '畀成員自動入資源組'], ['autoJoin.enabled*:bool', 'autoJoin.role[read|contributor|write|admin|inherit]', 'autoJoin.scope[read_plus|all]'], { note: 'Turning it on adds the members there are now at once. Turning it off takes nobody out.' });
+op('group.invite', 'groups', `POST ${G}/{group_id}/invite`, ['Invite someone from outside', '邀請外面嘅人'], ['username*', 'role*[read|write]'], { risk: 'cost', note: 'The person gets an email, and counts as a paid seat of the organization once they join.' });
+op('group.invitations', 'groups', `GET ${G}/{group_id}/invitations`, ['Invitations not yet answered', '未回覆嘅邀請'], [], { auth: true });
+op('group.invitation.resend', 'groups', `POST ${G}/{group_id}/invitation/{invitation_id}/resend`, ['Send an invitation again', '再寄邀請'], [], { risk: 'share' });
+op('group.invitation.delete', 'groups', `DELETE ${G}/{group_id}/invitation/{invitation_id}`, ['Take back an invitation', '收回邀請']);
+op('groups.settings', 'groups', `GET ${G}/settings`, ['Rules for resource groups', '資源組嘅規則'], [], { auth: true });
+op('groups.settings.set', 'groups', `POST ${G}/settings`, ['Change the rules for resource groups', '改資源組嘅規則'], ['allowExternalInvites:bool', 'minRoleToCreate[admin|write|contributor|read]']);
+const SG = '/api/organizations/{organization}/scim-groups/{scim_group_id}/resource-groups/{group_id}';
+op('group.scim', 'groups', `PUT ${SG}`, ['Tie a SCIM group to a resource group', '將 SCIM 組連去資源組'], ['role*[no_access|read|contributor|write|admin|inherit]']);
+op('group.scim.delete', 'groups', `DELETE ${SG}`, ['Untie a SCIM group', '解除 SCIM 組']);
+const ITEM = 'item_type*[models|datasets|spaces|buckets|containers|collections|blog]';
+op('group.put', 'groups', 'POST /api/{item_type}/{item_id}/resource-group', ['Put something in a resource group', '擺嘢入資源組'], [ITEM, 'item_id*:repo', 'resourceGroupId*'], { note: 'A thing is in one group at most. It leaves the one it was in.' });
+op('group.take', 'groups', 'POST /api/{item_type}/{item_id}/resource-group', ['Take something out of its resource group', '由資源組攞嘢出嚟'], [ITEM, 'item_id*:repo'], { fixed: { resourceGroupId: null } });
 
 // Dataset viewer
 const V = { host: 'viewer' };

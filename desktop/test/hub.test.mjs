@@ -30,7 +30,7 @@ test('every action has a unique id, a known host and builds with sample values',
   assert.equal(new Set(OPS.map((o) => o.id)).size, OPS.length);
   for (const o of OPS) {
     const v = {};
-    for (const p of o.params) if (p.required && p.value === undefined) v[p.name] = { int: 3, number: 3, bool: true, list: ['a'], json: [{ x: 1 }], map: { A: '1' }, repo: 'me/thing', choice: p.options?.[0] }[p.type] ?? 'x';
+    for (const p of o.params) if (p.required && p.value === undefined) v[p.name] = o.whole === p.name ? { x: 1 } : { int: 3, number: 3, bool: true, list: ['a'], json: [{ x: 1 }], map: { A: '1' }, repo: 'me/thing', choice: p.options?.[0] }[p.type] ?? 'x';
     const r = build(o, v, HOSTS);
     assert.ok(!/[{}]/.test(r.url), `${o.id}: ${r.url}`);
     assert.ok(o.titleYue && o.title, o.id);

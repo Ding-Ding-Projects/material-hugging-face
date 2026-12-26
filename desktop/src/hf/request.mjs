@@ -85,13 +85,14 @@ export function build(op, values = {}, hosts) {
   for (const k of Object.keys(values)) if (!known.has(k)) refuse(`${k} is not part of this action.`);
   let path = op.path;
   const query = new URLSearchParams();
-  const body = {};
-  let hasBody = false;
+  const body = { ...op.fixed };
+  let hasBody = !!op.fixed;
   for (const p of op.params) {
     const v = convert(p, values[p.name]);
     if (p.in === 'path') { path = path.replace(`{${p.name}}`, () => pathPart(p, v)); continue; }
     if (v === undefined) continue;
     if (p.in === 'query') { if (Array.isArray(v)) v.forEach((x) => query.append(p.name === 'expand' ? 'expand[]' : p.name, String(x))); else query.append(p.name, String(v)); }
+    else if (op.whole === p.name) { if (!v || typeof v !== 'object' || Array.isArray(v)) refuse(`${p.name} must be written as {…}.`); Object.assign(body, v); hasBody = true; }
     else { put(body, p.name, v); hasBody = true; }
   }
   path = path.replace(/\/+$/, '').replace(/([^:])\/{2,}/g, '$1/');

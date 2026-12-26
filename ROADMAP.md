@@ -4,7 +4,7 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 
 ## Hugging Face
 - [x] Search and read models, datasets, Spaces, papers and collections, proved against the real site without an account
-- [x] A form for each of the 144 documented actions, and for the ones the site lists about itself
+- [x] A form for each of the 170 documented actions, and for the ones the site lists about itself
 - [x] Accounts, downloads, uploads, the shared cache and the configuration, tested against a made-up Hub
 - [ ] The same with a real account
 - [x] Chat with streaming, versions, tools, a waiting line and side-by-side comparison, tested against a made-up Hub
@@ -14,6 +14,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Changing the rows of CSV, TSV and JSON Lines files of a dataset, tested against a made-up Hub
 - [x] Questions in SQL about a dataset, worked out on this computer from the Parquet copies, tested with every way such files are packed
 - [x] Training page for seven methods and evaluation page with leaderboards, a blind comparison and benchmarks; every training command was accepted by the real TRL 1.20 and the benchmark command by lighteval 0.13, no paid run was started
+- [x] Pages for an organization: members, resource groups, rules, tokens, log, downloads by day and spending, tested against a made-up Hub
+- [ ] The same in a real organization
 - [x] Mixing models and making GGUF files; each way and size was tried on tiny models with the real programs, not yet as a job
 - [x] Agents and tool servers (MCP), tested with a small server on the computer and a made-up Hub
 - [ ] A tool server of a real Space

@@ -36,7 +36,7 @@ export function html(strings: TemplateStringsArray, ...values: unknown[]): Templ
 }
 
 /** "1 files" reads as a mistake, so a count of one takes the word for one. */
-const ONE: Record<string, string> = { files: 'file', versions: 'version', chats: 'chat', repositories: 'repository', parameters: 'parameter', tools: 'tool', providers: 'provider', tensors: 'tensor', rows: 'row', items: 'item', folders: 'folder', tokens: 'token', settings: 'setting' };
+const ONE: Record<string, string> = { people: 'person', things: 'thing', files: 'file', versions: 'version', chats: 'chat', repositories: 'repository', parameters: 'parameter', tools: 'tool', providers: 'provider', tensors: 'tensor', rows: 'row', items: 'item', folders: 'folder', tokens: 'token', settings: 'setting' };
 
 /** Text passed to a helper (`say('Try again')`) or holding values (say`Revision ${n}`). */
 export function say(text: string): string;
@@ -44,7 +44,7 @@ export function say(strings: TemplateStringsArray, ...values: unknown[]): string
 export function say(input: string | TemplateStringsArray, ...values: unknown[]): string {
   const worded = (s: string) => (cantonese() ? inCantonese(s) : s);
   if (typeof input === 'string') return worded(input);
-  const one = (s: string, i: number) => (i && Number(values[i - 1]) === 1 ? s.replace(/^ ([a-z]+s)\b/, (m, w: string) => (ONE[w] ? ` ${ONE[w]}` : m)) : s);
+  const one = (s: string, i: number) => (i && Number(values[i - 1]) === 1 ? s.replace(/^ ([a-z]+)\b/, (m, w: string) => (ONE[w] ? ` ${ONE[w]}` : m)) : s);
   return worded(input.join('\u0001')).split('\u0001').map((s, i) => (i ? String(zh(values[i - 1])) : '') + one(s, i)).join('');
 }
 

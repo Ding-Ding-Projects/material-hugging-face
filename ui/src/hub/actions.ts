@@ -43,7 +43,7 @@ async function run(op: Op, r: Run): Promise<void> {
 
 function form(op: Op): TemplateResult {
   let r = runs.get(op.id);
-  if (!r) { r = { values: {}, as: 'table' }; for (const p of op.params) if (p.required) { if (p.value !== undefined) r.values[p.name] = p.value; else if (['namespace', 'organization'].includes(p.name) && me()) r.values[p.name] = me()!.name; } runs.set(op.id, r); }
+  if (!r) { r = { values: {}, as: 'table' }; for (const p of op.params) if (p.required) { if (p.value !== undefined) r.values[p.name] = p.value; else if (['namespace', 'organization'].includes(p.name) && me()) r.values[p.name] = (p.name === 'organization' && me()!.orgs[0]?.name) || me()!.name; } runs.set(op.id, r); }
   const run0 = r;
   const need = missing(op, r.values);
   const nextPage = async () => { try { const n = await more(run0.result!.next!); run0.result = { ...n, data: Array.isArray(run0.result!.data) && Array.isArray(n.data) ? [...run0.result!.data, ...n.data] : n.data }; redraw(); } catch (e) { fail(e); } };
@@ -60,6 +60,17 @@ function form(op: Op): TemplateResult {
       ${r.result.data === null || r.result.data === '' ? html`<p>${say('It is done. Hugging Face sent nothing else back.')}</p>` : answer(r.result.data, r.as)}
       ${r.result.next ? btn(say('Load more'), () => void nextPage(), { kind: 'tonal' }) : nothing}</div>` : nothing}
   </section>`;
+}
+
+/** What the Hub lists for organizations, ready for this one. */
+export function orgActions(org: string): TemplateResult {
+  if (!live && !liveBusy && !liveError) queueMicrotask(() => void readLive(false));
+  const own = OPS.filter((o) => o.path.includes('/{organization}')), known = new Set(own.map((o) => `${o.method} ${o.path.replace(/\{[^}]+\}/g, '{}')}`));
+  const more = (live?.ops ?? []).filter((o) => /^\/api\/organizations\/\{/.test(o.path) && !known.has(`${o.method} ${o.path.replace(/\{[^}]+\}/g, '{}')}`));
+  const open = (o: Op) => { const values: Values = {}; for (const p of o.params) if (p.in === 'path' && (p.name === 'organization' || o.path.startsWith(`/api/organizations/{${p.name}}`))) values[p.name] = org; else if (p.required && p.value !== undefined) values[p.name] = p.value; runs.set(o.id, { values, as: 'table' }); location.hash = at('actions', o.id); };
+  const list = (l: Op[]) => html`<ul class="h-rows small">${l.map((o) => html`<li><button class="h-link f1" @click=${() => open(o)}><strong>${opTitle(o)}</strong><small class="muted">${o.method} ${o.path}</small></button>${riskChip(o)}</li>`)}</ul>`;
+  const found = filterBy(search, more, (o) => `${o.title} ${o.path}`, redraw).items;
+  return html`<section class="card"><h2>${say('More that Hugging Face takes for an organization')}</h2>${searchBox({ label: say('Find an action'), state: search, onChange: redraw, id: 'org-actions' })}${liveBusy ? progress() : nothing}${liveError ? html`<p class="h-error" role="alert">${liveError}</p>${btn(say('Try again'), () => void readLive(true), { kind: 'tonal' })}` : nothing}${live ? html`<p class="muted" role="status">${say`${found.length} found`}</p>${list(found)}` : nothing}</section><section class="card"><h2>${say('What the other pages here use')}</h2>${list(own)}</section>`;
 }
 
 export function actionsView(params: string[]): TemplateResult {

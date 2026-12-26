@@ -23,7 +23,7 @@ const DATASETS = [{ _id: 'd1', id: 'tiny/questions', author: 'tiny', likes: 321,
 const SPACES = [{ _id: 's1', id: 'tiny/demo-space', author: 'tiny', likes: 77, private: false, sdk: 'gradio', tags: ['gradio', 'region:us'], createdAt: '2026-11-01T10:00:00.000Z', lastModified: '2026-12-21T10:00:00.000Z', sha: SHA, cardData: { title: 'Demo Space', emoji: '🧪', colorFrom: 'yellow', colorTo: 'pink', short_description: 'Tries a made-up model' }, runtime: { stage: 'RUNNING', hardware: { current: 'cpu-basic', requested: 'cpu-basic' }, storage: null, gcTimeout: 172800, replicas: { current: 1, requested: 1 } } }];
 
 export function createFakeHub() {
-  const state = { requests: [], commits: [], stored: new Map(), secrets: {}, variables: { MODE: { value: 'demo' } }, collections: [], discussions: [{ num: 1, title: 'Does it work?', status: 'open', isPullRequest: false, author: { name: 'ana' }, createdAt: '2026-12-18T10:00:00.000Z', numComments: 2 }, { num: 2, title: 'Fix a typo', status: 'open', isPullRequest: true, author: { name: 'bo' }, createdAt: '2026-12-19T10:00:00.000Z', numComments: 1 }], jobs: [], slow: 0, cut: 0, reply: null, chatError: null, private: false };
+  const state = { roles: [], moves: [], network: { restrictToIpRanges: false, ipRanges: ['203.0.113.0/24'] }, groupRules: { allowExternalInvites: false, minRoleToCreate: 'admin' }, groups: [{ id: 'g1', name: 'Research', description: 'Made-up work', spendLimits: { total: 50000, jobs: 10000 }, users: [{ user: 'ana', role: 'write' }], resources: [{ type: 'model', name: 'tiny/chat-7b' }] }, { id: 'g2', name: 'Public', users: [], resources: [] }], requests: [], commits: [], stored: new Map(), secrets: {}, variables: { MODE: { value: 'demo' } }, collections: [], discussions: [{ num: 1, title: 'Does it work?', status: 'open', isPullRequest: false, author: { name: 'ana' }, createdAt: '2026-12-18T10:00:00.000Z', numComments: 2 }, { num: 2, title: 'Fix a typo', status: 'open', isPullRequest: true, author: { name: 'bo' }, createdAt: '2026-12-19T10:00:00.000Z', numComments: 1 }], jobs: [], slow: 0, cut: 0, reply: null, chatError: null, private: false };
   let base = '';
 
   const server = http.createServer(async (req, res) => {
@@ -64,6 +64,32 @@ export function createFakeHub() {
     if (/^\/api\/users\/[^/]+\/overview$/.test(path)) return json({ user: path.split('/')[3], fullname: 'Test Person', numModels: 3, numDatasets: 1, numSpaces: 2, numFollowers: 10, numFollowing: 4, numLikes: 6, details: 'Makes made-up models', isPro: true, orgs: [{ name: 'tiny', fullname: 'Tiny' }] });
     if (/^\/api\/organizations\/[^/]+\/overview$/.test(path)) return json({ name: path.split('/')[3], fullname: 'Tiny', numModels: 4, numDatasets: 1, numSpaces: 1, numFollowers: 99, numUsers: 2, details: 'A made-up organization', isVerified: true });
     if (/^\/api\/(users|organizations)\/[^/]+\/(followers|following|members)$/.test(path)) return json([{ user: 'ana', fullname: 'Ana' }, { user: 'bo', fullname: 'Bo' }]);
+    const inOrg = /^\/api\/organizations\/tiny\/(.+)$/.exec(path)?.[1];
+    if (inOrg) {
+      if (!auth) return no(401, 'Sign in');
+      const G = state.groups, one = /^resource-groups\/([^/]+)(?:\/(.*))?$/.exec(inOrg), g = one && G.find((x) => x.id === one[1]);
+      if (inOrg === 'resource-groups/settings') { if (req.method === 'POST') Object.assign(state.groupRules, body()); return json(state.groupRules); }
+      if (inOrg === 'resource-groups') { if (req.method === 'POST') { const n = { id: `g${G.length + 1}`, users: [], resources: [], ...body() }; G.push(n); return json(n); } return json(G); }
+      if (one && !g) return no(404, 'No such resource group');
+      if (g && !one[2]) { if (req.method === 'PATCH') { const b = body(); g.spendLimits = Object.fromEntries(Object.entries({ ...g.spendLimits, ...b.spendLimits }).filter(([, v]) => v !== null)); if (b.name) g.name = b.name; } if (req.method === 'DELETE') G.splice(G.indexOf(g), 1); return json(g); }
+      if (g && one[2] === 'users') { g.users.push(...body().users); return json(g); }
+      if (g && one[2] === 'settings') { Object.assign(g, body()); return json(g); }
+      if (g && one[2] === 'invitations') return json(g.invited ?? []);
+      if (g && one[2] === 'invite') { (g.invited ??= []).push({ id: 'i1', ...body() }); return json({}); }
+      const m = /^members\/([^/]+)\/(role|account-type)$/.exec(inOrg);
+      if (m) { state.roles.push({ user: m[1], ...body() }); return json({ success: true }); }
+      if (inOrg === 'settings/tokens') return json([{ id: 't1', displayName: 'Nightly build', owner: { user: 'ana' }, role: 'fineGrained', status: 'approved', lastUsedAt: '2026-12-20T10:00:00.000Z' }]);
+      if (inOrg === 'settings/network-security') { if (req.method === 'PATCH') Object.assign(state.network, body()); return json(state.network); }
+      if (inOrg === 'audit-log/export') return json([{ _id: 'l1', type: 'repo.create', message: 'Made tiny/chat-7b', author: { user: 'ana' }, createdAt: '2026-12-20T10:00:00.000Z' }, { _id: 'l2', type: 'org.change_role', message: 'Made bo a writer', author: { user: 'ana' }, createdAt: '2026-12-21T10:00:00.000Z' }]);
+      if (inOrg === 'settings/publisher/analytics/export') { res.writeHead(200, { 'content-type': 'text/csv' }); return res.end(`repoType,repoName,total,timestamp,downloads\n${Array.from({ length: 40 }, (_, i) => { const d = new Date(Date.UTC(2026, 10, 15 + i)).toISOString(); return `model,tiny/chat-7b,90000,${d},${2000 + i * 60 + (i % 7) * 90}\nmodel,tiny/painter,20000,${d},${900 + i * 12}\ndataset,tiny/questions,7000,${d},${300 + (i % 5) * 40}`; }).join('\n')}\n`); }
+      if (inOrg === 'settings/publisher/blog-analytics/export') { res.writeHead(200, { 'content-type': 'text/csv' }); return res.end('blogTitle,blogUrl,publishedAt,date,humanViews,humanVisitors,agentViews\n"Small, and kind",https://example.com,2026-12-01,2026-12-02,87,71,23\n'); }
+      if (inOrg === 'settings/repositories') return json([{ type: 'model', name: 'tiny/chat-7b', storage: 14e9 }, { type: 'dataset', name: 'tiny/questions', storage: 2e8 }]);
+      if (inOrg === 'billing/credits') return json({ balanceUsd: 40, billingMode: 'postpaid', balances: [] });
+      if (inOrg === 'billing/usage-by-resource-group') return json([{ name: 'Research', totalUsd: 12.4 }]);
+      if (inOrg === 'billing/usage/inference') return json([{ date: '2026-12-01', model: 'tiny/chat-7b', costUsd: 0.4 }]);
+      if (/^service-accounts\/[^/]+\/trusted-publishers/.test(inOrg)) return json([{ id: 'p1', provider: 'github', claims: { repository: 'tiny/build' } }]);
+    }
+    if (/^\/api\/models\/[^/]+\/[^/]+\/resource-group$/.test(path)) { state.moves.push({ path, ...body() }); return json({}); }
     if (path === '/api/settings/billing/credits') return auth ? json({ balanceUsd: 12.5, credits: [{ type: 'included', amountUsd: 12.5 }] }) : no(401, 'Sign in');
     if (path === '/api/settings/webhooks') return auth ? json([{ id: 'w1', url: 'https://example.com/hook', watched: [{ type: 'user', name: 'tester' }], domains: ['repo'], disabled: false }]) : no(401, 'Sign in');
     if (path === '/api/validate-yaml') { const b = body(); return /^---\n[\s\S]*\n---/.test(b.content) ? json({ errors: [], warnings: /license/.test(b.content) ? [] : [{ message: 'no license' }] }) : json({ error: 'No header', errors: [{ message: 'No header' }] }, 400); }

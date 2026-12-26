@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHub } from '../desktop/src/hf/hub.mjs';
+import { OPS } from '../desktop/src/hf/ops.mjs';
 
 const dir = await mkdtemp(join(tmpdir(), 'mhf-live-'));
 const hub = await createHub({ dir, home: dir, safeStorage: { isEncryptionAvailable: () => false }, env: { HF_HOME: join(dir, 'hf') }, emit: () => {} });
@@ -41,8 +42,15 @@ try {
   const r = await hub.file({ type: 'dataset', repo: data, revision: decodeURIComponent(m[1]), path: decodeURIComponent(m[2]), start: one.size - 8, max: 8 });
   say(r.ok && r.data.length === 8 && Buffer.from(r.data.slice(4)).toString() === 'PAR1', 'the end of a Parquet copy', r.error ?? '');
 } catch (e) { say(false, 'the end of a Parquet copy', e.message); }
-try { const r = await hub.live.list(true); say(r.ok && r.ops.length > 100, 'the live list of actions', r.ok ? `${r.ops.length} actions` : r.error); } catch (e) { say(false, 'the live list of actions', e.message); }
+let listed = [];
+try { const r = await hub.live.list(true); say(r.ok && r.ops.length > 100, 'the live list of actions', r.ok ? `${r.ops.length} actions` : r.error); listed = r.ops ?? []; } catch (e) { say(false, 'the live list of actions', e.message); }
 try { const r = await hub.file({ type: 'model', repo: model, path: 'config.json' }); say(r.ok && r.data.length > 100, 'one small file', r.error ?? ''); } catch (e) { say(false, 'one small file', e.message); }
+// Nobody is signed in here, so the pages of an organization can only be held against the list the Hub publishes.
+const plain = (o) => `${o.method} ${o.path.replace(/\{[^}]+\}/g, '{}')}`, there = new Set(listed.map(plain));
+for (const o of OPS.filter((x) => x.path.startsWith('/api/organizations/{organization}/'))) {
+  const same = listed.find((l) => plain(l) === plain(o)), sent = o.params.filter((p) => p.in === 'body' && p.name !== o.whole).map((p) => p.name.split('.')[0]), odd = same ? sent.filter((n) => !same.params.some((p) => p.name === n)) : [];
+  if (listed.length) console.log(`${there.has(plain(o)) && !odd.length ? 'ok  ' : 'look'} ${o.id} is ${there.has(plain(o)) ? 'listed' : 'not listed'}${odd.length ? `, without ${odd.join(', ')}` : ''}`);
+}
 await rm(dir, { recursive: true, force: true });
 console.log(bad ? `${bad} did not answer as expected.` : 'Everything answered.');
 process.exit(bad ? 1 : 0);

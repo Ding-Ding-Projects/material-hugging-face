@@ -32,7 +32,8 @@ Nothing is signed, so Windows may show an unknown publisher.
 - **Local:** downloads that pause, resume and check themselves, the shared cache, and model servers on this computer.
 - **Compute:** jobs, schedules, endpoints, buckets and webhooks, with prices shown first.
 - **Publish:** new repositories, uploads, pull requests and collections.
-- **Every action:** a form for each of the 144 documented actions, and for newer ones read from Hugging Face's own live description.
+- **Organizations:** members, resource groups, rules, tokens, the log, downloads by day, and spending.
+- **Every action:** a form for each of the 170 documented actions, and for newer ones read from Hugging Face's own live description.
 - **Configuration:** each setting the Hugging Face tools read, as a control.
 - **Your way:** tabs you can dock, a command palette, English and Hong Kong Cantonese, an appearance editor, sounds, focus aids, and a plain look that saves memory.
 

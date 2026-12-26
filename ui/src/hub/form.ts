@@ -51,7 +51,7 @@ export function fields(op: Op, values: Values, set: (name: string, v: any) => vo
 export const missing = (op: Op, values: Values): string[] => op.params.filter((p) => p.required && (values[p.name] === undefined || values[p.name] === '')).map((p) => nice(p.name));
 const start = (op: Op, preset: Values): Values => {
   const v: Values = {};
-  for (const p of op.params) { if (preset[p.name] !== undefined) v[p.name] = preset[p.name]; else if (p.value !== undefined && p.required) v[p.name] = p.value; else if ((p.name === 'namespace' || p.name === 'organization') && p.required && me()) v[p.name] = me()!.name; }
+  for (const p of op.params) { if (preset[p.name] !== undefined) v[p.name] = preset[p.name]; else if (p.value !== undefined && p.required) v[p.name] = p.value; else if ((p.name === 'namespace' || p.name === 'organization') && p.required && me()) v[p.name] = (p.name === 'organization' && me()!.orgs[0]?.name) || me()!.name; }
   return v;
 };
 
