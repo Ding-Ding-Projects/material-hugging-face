@@ -11,6 +11,6 @@ import { namespaces } from './state';
 export function whoSees(type: RepoType, repo: { id: string; private?: boolean | string }, after: () => void): TemplateResult {
   const hidden = !!repo.private, mine = namespaces().includes(repo.id.split('/')[0]), word = hidden ? say('Private') : tp('Everyone sees it', '人人見到');
   if (!mine) return hidden ? html`<span class="badge">${word}</span>` : html``;
-  return html`<button class="h-pill" role="switch" aria-checked=${String(hidden)} aria-label=${tp(`Private: ${repo.id}`, `私人：${repo.id}`)} title=${hidden ? tp('Press to show it to everyone', '撳一下公開俾人人睇') : tp('Press to make it private', '撳一下改做私人')} data-info=${tp('Who can see it. Making it public asks you first.', '邊個見到佢。改做公開之前會問你。')}
+  return html`<button class="h-pill" role="switch" aria-checked=${String(hidden)} aria-label=${tp(`Private: ${repo.id}`, `私人：${repo.id}`)} title=${hidden ? tp('Press to show it to everyone', '撳一下公開俾人人睇') : tp('Press to make it private', '撳一下改做私人')}
     @click=${async (e: Event) => { e.preventDefault(); e.stopPropagation(); if (await act('repo.settings', { repo_type: type, repo_id: repo.id, visibility: hidden ? 'public' : 'private' })) after(); }}>${icon(hidden ? 'lock' : 'public')}${word}</button>`;
 }
