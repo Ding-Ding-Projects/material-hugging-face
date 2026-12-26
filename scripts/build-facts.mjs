@@ -23,7 +23,13 @@ export function candidates(dishes, used, run) {
 export const taken = (releases, run) => new Set(releases.filter((r) => !new RegExp(`-${run}-[0-9a-f]+$`).test(r.tag_name ?? '')).flatMap((r) => [...String(r.body ?? '').matchAll(/^- \*\*Code name:\*\* \[(.+?)\]\(/gm)].map((m) => m[1].trim())));
 
 async function codeName(run, repo, token) {
-  const ask = async (url, o = {}) => { const r = await fetch(url, { signal: AbortSignal.timeout(20_000), ...o }); if (!r.ok) throw new Error(`${r.status} from ${new URL(url).hostname}`); return r; };
+  // A busy server gets two more tries.
+  const ask = async (url, o = {}, left = 2) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(20_000), ...o }).catch((e) => ({ ok: false, status: e.name }));
+    if (r.ok) return r;
+    if (left && (typeof r.status !== 'number' || r.status >= 500 || r.status === 429)) { await new Promise((k) => setTimeout(k, 4000)); return ask(url, o, left - 1); }
+    throw new Error(`${r.status} from ${new URL(url).hostname}`);
+  };
   const dishes = (await (await ask(CATALOG)).json()).dishes ?? [];
   const releases = [];
   for (let page = 1; page <= 20; page++) {
