@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-70 done, 18 partly, 13 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+71 done, 18 partly, 12 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -81,7 +81,7 @@
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
 | Browser-extension download hand-off surfaces | Not yet |  |
-| Publishing to a forge | Not yet |  |
+| Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
 | Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |
 | Drawing and annotation with Drawesome | Partly | Drawing works with its own tools, not with Drawesome |

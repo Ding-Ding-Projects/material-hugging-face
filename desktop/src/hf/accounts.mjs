@@ -31,10 +31,11 @@ export async function createAccounts({ file, safeStorage, home, env = process.en
   return {
     canSave, watch: (fn) => watchers.add(fn),
     token: () => read(active()),
+    tokenOf: (id) => read(saved.list.find((a) => a.id === id)),
     current: () => { const a = active(); return a ? shown(a) : null; },
     list: () => ({ canSave: canSave(), accounts: saved.list.map(shown) }),
     /** Checks the token with the Hub first, so a mistyped one is never kept. */
-    async add(raw, check) {
+    async add(raw, check, { keepActive = false } = {}) {
       const token = cleanToken(raw);
       if (!TOKEN.test(token)) return { ok: false, error: 'That does not look like a Hugging Face token. It usually starts with hf_.' };
       const r = await check(token);
@@ -48,8 +49,9 @@ export async function createAccounts({ file, safeStorage, home, env = process.en
         scopes: auth.fineGrained ? { global: auth.fineGrained.global ?? [], scoped: (auth.fineGrained.scoped ?? []).map((s) => ({ on: s.entity?.name ?? s.entity?.type, may: s.permissions ?? [] })) } : undefined,
       };
       if (canSave()) entry.secret = safeStorage.encryptString(token).toString('base64'); else session.set(id, token);
-      saved.list = [...saved.list.filter((a) => a.id !== id), entry];
-      saved.active = id;
+      const at = saved.list.findIndex((a) => a.id === id);
+      if (at < 0) saved.list = [...saved.list, entry]; else saved.list[at] = entry;
+      if (!keepActive) saved.active = id;
       await changed();
       return { ok: true, name: w.name, kept: !!entry.secret };
     },

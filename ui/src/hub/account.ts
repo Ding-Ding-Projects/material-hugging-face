@@ -2,7 +2,8 @@
 import { canMend } from '../mend';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
-import { btn, icon, iconBtn, progress } from '../c';
+import { btn, icon, iconBtn, progress, select } from '../c';
+import { filterBy, newSearch, searchBox } from '../regex/search-box';
 import { load, redraw, refresh } from '../load';
 import { avatar, card, empty, pageHeader, when } from '../views/parts';
 import { confirm, toast } from '../ui';
@@ -30,10 +31,20 @@ export async function addAccount(done: () => void = redraw): Promise<void> {
 canMend('token', { label: () => say('Add an account'), run: (again) => addAccount(() => { redraw(); if (me()) again(); }) });
 const role: Record<string, string> = { read: 'Can read', write: 'Can read and write', fineGrained: 'Has chosen permissions', admin: 'Can do everything' };
 
+const search = newSearch();
+/** Which account does it, with a search bar in the list. Nothing to choose when there is one. */
+export const accountPicker = (after: () => void): TemplateResult | typeof nothing => (state.accounts.length > 1 ? select(say('Account'), me()?.id ?? '', state.accounts.map((a): [string, string] => [a.id, `${a.fullname} (${a.name}, …${a.last4})`]), async (id) => { await hub()!.useAccount(id); await readAccounts(); after(); }, 'account-picker') : nothing);
+const checking = new Set<string>();
+async function look(a: Account): Promise<void> {
+  checking.add(a.id); redraw();
+  const r = await hub()!.refreshAccount(a.id); checking.delete(a.id); await readAccounts();
+  toast(r.ok ? say`${a.name} is up to date` : r.error ?? '', r.ok ? {} : { tone: 'error', timeout: 9000 }); redraw();
+}
+
 function tile(a: Account): TemplateResult {
   const forget = async () => { if (await confirm(say`Forget ${a.name}?`, say('The token is removed from this computer. It keeps working elsewhere until you delete it on the website.'), say('Forget'))) { await hub()!.removeAccount(a.id); await readAccounts(); } };
   return html`<li class="card h-account ${a.active ? 'on' : ''}" data-key=${a.id}><div class="row">${avatar(a.name, a.avatar, 56)}<div class="f1"><strong>${a.fullname}</strong><small class="muted">${a.name}${a.pro ? html` <span class="badge">PRO</span>` : nothing}</small><small class="muted">${say(role[a.role] ?? a.role)}${a.tokenName ? html`, ${a.tokenName}` : nothing}, <code>…${a.last4}</code></small></div>
-    ${a.active ? html`<span class="badge state-running">${say('In use')}</span>` : btn(say('Use this one'), async () => { await hub()!.useAccount(a.id); await readAccounts(); }, { kind: 'tonal' })}${iconBtn('logout', say('Forget this account'), () => void forget())}</div>
+    ${a.active ? html`<span class="badge state-running">${say('In use')}</span>` : btn(say('Use this one'), async () => { await hub()!.useAccount(a.id); await readAccounts(); }, { kind: 'tonal' })}${checking.has(a.id) ? progress() : iconBtn('refresh', say('Ask Hugging Face again about this account'), () => void look(a))}${iconBtn('logout', say('Forget this account'), () => void forget())}</div>
     ${a.broken ? html`<p class="h-error">${say('This token can no longer be read on this computer. Add it again.')}</p>` : !a.kept ? html`<p class="muted">${say('Kept only until the app closes, because this computer offers no safe place for it.')}</p>` : nothing}
     ${a.role === 'read' ? html`<p class="muted">${say('This token can only read. To upload, comment or run jobs, make one that can write.')}</p>` : nothing}
     ${a.scopes ? html`<details><summary>${say('What the token may do')}</summary><ul class="h-rows small">${a.scopes.global.map((g) => html`<li>${icon('public')}<span>${g}</span></li>`)}${a.scopes.scoped.map((s) => html`<li>${icon('key')}<span class="f1"><strong>${s.on}</strong><small>${s.may.join(', ')}</small></span></li>`)}</ul></details>` : nothing}
@@ -46,7 +57,7 @@ export function accountView(): TemplateResult {
   const a = me();
   return html`${pageHeader(say('Account'), say('Your tokens stay on this computer, encrypted by it. The pages of this app never see them.'), html`${btn(state.accounts.length ? say('Add another') : say('Add your account'), () => void addAccount(), { icon: 'person_add', important: true, disabled: adding || !hub(), why: hub() ? undefined : WHY_NO_HUB })}`)}
     ${adding ? html`${progress()}<p role="status">${say('Finish in the small window that opened.')}</p>` : nothing}
-    ${!state.accounts.length ? card(html`<div class="h-hello"><span class="h-shape big">${icon('account_circle')}</span><div class="f1"><h2>${say('Browsing works without an account')}</h2><p>${say('Chat, uploads, jobs and private repositories need one. Make a token on the website, then paste it in the small window.')}</p><div class="row wrap">${openWeb('settings/tokens/new?tokenType=write', say('Make a token on the website'))}</div></div></div>`) : html`<ul class="h-stack">${state.accounts.map(tile)}</ul>`}
+    ${!state.accounts.length ? card(html`<div class="h-hello"><span class="h-shape big">${icon('account_circle')}</span><div class="f1"><h2>${say('Browsing works without an account')}</h2><p>${say('Chat, uploads, jobs and private repositories need one. Make a token on the website, then paste it in the small window.')}</p><div class="row wrap">${openWeb('settings/tokens/new?tokenType=write', say('Make a token on the website'))}</div></div></div>`) : html`${state.accounts.length > 3 ? searchBox({ label: say('Find an account'), state: search, onChange: redraw, id: 'account-search' }) : nothing}<ul class="h-stack">${filterBy(search, state.accounts, (a) => `${a.name} ${a.fullname} ${a.tokenName ?? ''} ${a.last4}`, redraw).items.map(tile)}</ul>`}
     ${a && hub() ? html`<div class="h-grid wide">
       ${card(html`<h2>${say('Credits')}</h2>${load('credits', () => get('billing.credits'), (c: any) => html`${c?.balanceUsd !== undefined ? html`<p class="h-big">$${Number(c.balanceUsd).toFixed(2)}</p>` : answer(c, 'text')}<p>${openWeb('settings/billing', say('Billing on the website'))}</p>`)}`)}
       ${card(html`<h2>${say('How much you may ask')}</h2><p class="muted">${say('Hugging Face counts what an account asks for in five minutes.')}</p>${load('limits', () => hub()!.limits(), (l) => (l.length ? html`<ul class="h-stack">${l.map((x) => html`<li><div class="row sb"><strong>${x.kind === 'api' ? say('Questions to the Hub') : x.kind === 'resolvers' ? say('Files') : x.kind === 'pages' ? say('Pages') : x.kind}</strong><span>${x.total ? say`${count(x.left)} of ${count(x.total)} left` : say`${count(x.left)} left`}</span></div>${x.total ? html`<div class="h-bar" role="progressbar" aria-label=${say('Left')} aria-valuemin="0" aria-valuemax=${x.total} aria-valuenow=${x.left}><i style=${`width:${(x.left / x.total) * 100}%`}></i></div>` : nothing}${x.until ? html`<small class="muted">${say`Starts again in ${Math.max(1, Math.ceil((x.until - Date.now()) / 1000))} seconds`}</small>` : nothing}</li>`)}</ul>` : html`<p class="muted">${say('Hugging Face has not said yet.')}</p>`))}<div class="row">${btn(say('Look again'), () => refresh('limits', true), { kind: 'text', icon: 'refresh' })}</div>`)}

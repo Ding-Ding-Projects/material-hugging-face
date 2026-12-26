@@ -8,6 +8,7 @@ import { createDownloads } from './downloads.mjs';
 import { createStreams } from './streams.mjs';
 import { createInfer } from './infer.mjs';
 import { commit, expand } from './commit.mjs';
+import { copyRepo } from './copy.mjs';
 import { findServers, models } from './local-servers.mjs';
 import { asCurl, build, Refused } from './request.mjs';
 import { createLive } from './live.mjs';
@@ -32,6 +33,14 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   accounts.watch(() => client.forgetLimits());
   accounts.watch(() => emit('account', accounts.current()));
   const uploads = new Map();
+  /** Work that sends files: it can be stopped by its key and tells how far it is. */
+  const stoppable = async (k, work) => {
+    const stop = new AbortController(), key = String(k ?? '');
+    uploads.set(key, stop);
+    let last = 0, step = '';
+    const report = (p) => { if (p.step !== step || Date.now() - last > 150) { last = Date.now(); step = p.step; emit('upload', { key, ...p }); } };
+    try { return await work({ report, signal: stop.signal }); } finally { uploads.delete(key); }
+  };
   const picked = new Set(); // only files a person chose in the system dialog or dropped may be sent
 
   /** A job that saves to the account needs the token. The page writes HF_TOKEN with no value, and it is filled in here. */
@@ -85,13 +94,11 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
     commit: async (request) => {
       const bad = (request?.ops ?? []).find((o) => o.from !== undefined && !picked.has(o.from));
       if (bad) return { ok: false, error: 'Choose the files again.' };
-      const stop = new AbortController();
-      const key = String(request.key ?? '');
-      uploads.set(key, stop);
-      let last = 0;
-      const report = (p) => { if (p.step === 'done' || Date.now() - last > 150) { last = Date.now(); emit('upload', { key, ...p }); } };
-      try { return await commit({ client, config }, request, { report, signal: stop.signal }); } finally { uploads.delete(key); }
+      return stoppable(request.key, (o) => commit({ client, config }, request, o));
     },
+    copyRepo: (request) => stoppable(request?.key, (o) => copyRepo({ client, config, tmp: join(dir, 'copies') }, request ?? {}, o)),
+    /** Asks Hugging Face again who this is and what the token may do. */
+    refreshAccount: async (id) => { const t = accounts.tokenOf(id); return t ? accounts.add(t, whois, { keepActive: true }) : { ok: false, error: 'That token can no longer be read. Add the account again.', needs: 'token' }; },
     stopCommit: (key) => { uploads.get(String(key))?.abort(new Error('stopped')); return { ok: true }; },
     servers: () => findServers({ fetch: send }),
     serverModels: async (url) => { try { const t = /\.endpoints\.huggingface\.cloud$/.test(new URL(url).hostname) ? token() : undefined; return { ok: true, models: await models(url, { fetch: send, token: t }) }; } catch (e) { return { ok: false, error: e.message }; } },

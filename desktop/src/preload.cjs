@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
       config: 'config', setConfig: 'config-set', resetConfig: 'config-reset', configLines: 'config-lines',
       planDownload: 'download-plan', download: 'download-add', downloads: 'downloads', pauseDownload: 'download-pause', resumeDownload: 'download-resume', removeDownload: 'download-remove', openDownload: 'download-open',
       cache: 'cache', removeFromCache: 'cache-remove', removePartial: 'cache-partial', verifyCache: 'cache-verify', openCache: 'cache-open',
-      pick: 'pick', commit: 'commit', stopCommit: 'commit-stop',
+      pick: 'pick', commit: 'commit', copyRepo: 'copy', refreshAccount: 'account-refresh', stopCommit: 'commit-stop',
       chat: 'chat', follow: 'follow', stopStream: 'stream-stop', servers: 'servers', serverModels: 'server-models',
       inferTasks: 'infer-tasks', infer: 'infer', stopInfer: 'infer-stop', save: 'save', programs: 'program-status', tracker: 'tracker', limits: 'limits', runProgram: 'program-run', stopProgram: 'program-stop',
       mcpList: 'mcp-list', mcpSave: 'mcp-save', mcpRemove: 'mcp-remove', mcpTools: 'mcp-tools', mcpCall: 'mcp-call', mcpStop: 'mcp-stop',

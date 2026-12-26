@@ -61,6 +61,8 @@ export function registerHandlers({ hub, workspace, localRun, editors, pathInfo, 
   // A dropped file has already been chosen by the person; its path comes from the drop itself.
   handle('hub:dropped', (_e, paths, into) => { const list = (Array.isArray(paths) ? paths : []).map(String).filter((p) => pathInfo(p).exists); hub.allow(list); return hub.expand(list, String(into ?? '')); });
   handle('hub:commit', (_e, request) => hub.commit(request ?? {}));
+  handle('hub:copy', (_e, request) => hub.copyRepo(request ?? {}));
+  handle('hub:account-refresh', (_e, id) => hub.refreshAccount(String(id)));
   handle('hub:commit-stop', (_e, key) => hub.stopCommit(key));
   handle('hub:chat', (_e, request) => hub.streams.chat(request ?? {}));
   handle('hub:follow', (_e, request) => hub.streams.follow(request ?? {}));

@@ -1,4 +1,5 @@
 // One model, dataset or Space, with everything the website shows about it and its settings.
+import { copySheet } from './copy-repo';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, select, toggle } from '../c';
@@ -121,7 +122,7 @@ export function repoView(params: string[]): TemplateResult {
         { label: say('Copy the link'), run: () => copy(webDir(type, id), 'Link') },
         isWatched(type, id) ? { label: say('Stop watching'), run: () => { unwatch(type, id); toast(say('No longer watched')); } } : { label: say('Watch'), run: () => { watch(type, id, i.lastModified ?? ''); toast(say('You will hear when it changes')); } },
         { label: say('Add to a collection'), run: () => openAction('collection.add', { 'item.id': id, 'item.type': type }, { hidden: ['item.id', 'item.type'], about: say('The address of a collection looks like owner/title-id.') }), disabled: me() ? undefined : say('Add an account first') },
-        { label: say('Make a copy'), run: () => openAction('repo.duplicate', { ...base, repository: `${me()?.name ?? ''}/${name}` }, { hidden: ['repo_type', 'repo_id'] }), disabled: me() ? undefined : say('Add an account first') },
+        { label: say('Make a copy'), run: () => copySheet(type, id, i.sdk), disabled: me() ? undefined : say('Add an account first') },
         { label: say('Take my like back'), run: () => void act('repo.unlike', base), disabled: me() ? undefined : say('Add an account first') },
         { label: say('Who likes it'), run: () => { location.hash = at('actions', 'repo.likers'); } },
         { label: say('Copy how to cite it'), run: () => copy(`@misc{${id.replace(/\W+/g, '_').toLowerCase()},\n  title = {${name}},\n  author = {${owner}},\n  year = {${new Date(i.createdAt).getFullYear()}},\n  url = {${webDir(type, id)}}\n}`, 'Citation') },

@@ -47,6 +47,8 @@ export interface HubBridge {
   openCache(type?: string, repo?: string): Promise<Result>;
   pick(kind: 'file' | 'folder', into?: string): Promise<Result<{ files: { path: string; from: string; size: number }[] }>>;
   dropped(files: File[], into?: string): Promise<Result<{ files: { path: string; from: string; size: number }[] }>>;
+  copyRepo(r: object): Promise<Result<{ files: number; url?: string }>>;
+  refreshAccount(id: string): Promise<Result>;
   commit(r: object): Promise<Result<{ url?: string; pr?: string; commit?: string; skipped?: string[] }>>;
   stopCommit(key: string): Promise<Result>;
   chat(r: object): Promise<Result<{ id: number }>>;

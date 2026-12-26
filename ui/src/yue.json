@@ -1,7 +1,7 @@
 {
   "In use": "使用中",
   "{} (Ctrl+Shift+F)": "{}（Ctrl+Shift+F）",
-  "Copy {}": "複製{}",
+  "Copy {}": "複製 {}",
   "Addresses": "地址",
   "State": "狀態",
   "Repositories": "倉庫",
@@ -1943,5 +1943,20 @@
   "Download speed": "下載速度",
   "How fast files come in": "檔案嚟得幾快",
   "Turn offline mode off": "熄咗離線模式",
-  "Add it again": "再加過"
+  "Add it again": "再加過",
+  "Find an account": "搵帳戶",
+  "{} is up to date": "{} 已經更新",
+  "Ask Hugging Face again about this account": "再問 Hugging Face 呢個帳戶嘅資料",
+  "Hugging Face copied it to {}.": "Hugging Face 已經複製去 {}。",
+  "{} files went by way of this computer to {}.": "{} 個檔案經呢部電腦送咗去 {}。",
+  "Choose another name or owner": "揀第二個名或者擁有者",
+  "How": "點做",
+  "Hugging Face copies it": "由 Hugging Face 複製",
+  "Fetch the files here and send them": "攞啲檔案落嚟再送上去",
+  "Slower, and it needs room on this computer. It works when Hugging Face cannot copy it. History, likes and discussions stay behind.": "慢啲，仲要呢部電腦有位。Hugging Face 複製唔到嗰陣都用得。歷史、讚同討論唔會跟過去。",
+  "You can still fetch the files here and send them.": "你仲可以攞啲檔案落嚟再送上去。",
+  "Copied": "已複製",
+  "Fetched {} of {}": "攞咗 {}，總共 {}",
+  "Sent {} of {}": "送咗 {}，總共 {}",
+  "Copy it": "複製"
 }

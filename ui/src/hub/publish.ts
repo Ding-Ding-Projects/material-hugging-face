@@ -1,5 +1,5 @@
 // A new repository, and files for one that already exists.
-import { addAccount } from './account';
+import { accountPicker, addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, select, textField, toggle } from '../c';
@@ -32,7 +32,7 @@ export function publishView(params: string[]): TemplateResult {
   return html`${pageHeader(say('Publish'), say('Put a model, a dataset, a Space or a kernel on Hugging Face.'))}
     <div class="h-grid wide">${card(html`<h2>${say('New repository')}</h2>
       <div class="h-kinds" role="radiogroup" aria-label=${say('Kind')}>${(['model', 'dataset', 'space', 'kernel'] as RepoType[]).map((k) => html`<button role="radio" aria-checked=${String(form.type === k)} class=${form.type === k ? 'on' : ''} @click=${() => { form.type = k; redraw(); }}>${icon(TYPE_ICON[k])}<strong>${typeName(k)}</strong></button>`)}</div>
-      ${namespaces().length > 1 ? select(say('Owner'), owner, namespaces().map((n): [string, string] => [n, n]), (v) => { form.owner = v; redraw(); }, 'publish-owner') : nothing}
+      ${accountPicker(redraw)}${namespaces().length > 1 ? select(say('Owner'), owner, namespaces().map((n): [string, string] => [n, n]), (v) => { form.owner = v; redraw(); }, 'publish-owner') : nothing}
       ${textField(say('Name'), form.name, (v) => { form.name = v.trim(); redraw(); }, { placeholder: 'my-first-model', supporting: bad || `${owner}/${form.name || '…'}`, id: 'publish-name' })}
       ${select(say('Who can see it'), form.visibility, [['private', say('Only you or your organization')], ['public', say('Everyone')]], (v) => { form.visibility = v; redraw(); }, 'publish-visibility')}
       ${form.type === 'space' ? select(say('Made with'), form.sdk, [['gradio', 'Gradio'], ['docker', 'Docker'], ['static', say('Plain web pages')]], (v) => { form.sdk = v; redraw(); }, 'publish-sdk') : nothing}

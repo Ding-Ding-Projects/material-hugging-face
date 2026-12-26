@@ -35,7 +35,7 @@ export async function backend(signedIn = true): Promise<{ hub: any; fake: any; c
   (globalThis as any).materialHuggingFace = { hub: {
     call: hub.call, page: hub.page, curl: async (o: string, v: object) => hub.curl(o, v), file: hub.file, live: (a: boolean) => hub.live.list(a), liveCall: hub.live.call,
     accounts: async () => hub.accounts.list(), config: async () => hub.config.get(), setConfig: async (n: string, v: unknown) => hub.config.set(n, v), resetConfig: async () => hub.config.reset(), configLines: async (k: string) => hub.config.lines(k),
-    planDownload: d.plan, download: d.add, downloads: async () => ({ list: await d.list(), free: await d.free() }), cache: hub.cache.scan, commit: hub.commit,
+    planDownload: d.plan, download: d.add, downloads: async () => ({ list: await d.list(), free: await d.free() }), cache: hub.cache.scan, commit: hub.commit, copyRepo: hub.copyRepo, refreshAccount: hub.refreshAccount,
     chat: async (r: object) => hub.streams.chat(r), follow: async (r: object) => hub.streams.follow(r), stopStream: async (id: number) => hub.streams.stop(id),
     tracker: hub.tracker, limits: async () => hub.limits(), programs: async () => hub.programs.status(), runProgram: async (r: object) => hub.programs.run(r), stopProgram: async (k: string) => hub.programs.stop(k), servers: async () => [], serverModels: hub.serverModels, ...Object.fromEntries(['list', 'save', 'remove', 'tools', 'call', 'stop'].map((k) => [`mcp${k[0].toUpperCase()}${k.slice(1)}`, async (...a: unknown[]) => hub.mcp[k](...a)])), inferTasks: async () => hub.infer.tasks, infer: hub.infer.run,
     on: (n: string, fn: (v: unknown) => void) => { listeners.push([n, fn]); return () => {}; },
