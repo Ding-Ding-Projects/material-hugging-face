@@ -2114,5 +2114,10 @@
   "That address is not allowed.": "唔准用嗰個地址。",
   "Addresses on the local network are only allowed for Home Assistant.": "區域網絡嘅地址淨係准 Home Assistant 用。",
   "Plain http is only allowed for this computer, or Home Assistant on the local network.": "冇加密嘅 http 淨係准呢部電腦，或者區域網絡嘅 Home Assistant 用。",
-  "That token is not usable.": "嗰個 token 用唔到。"
+  "That token is not usable.": "嗰個 token 用唔到。",
+  "Give the program a name.": "幫個程式改個名。",
+  "Choose the program itself, by its full path.": "揀返個程式本身，要完整路徑。",
+  "The argument {} holds a sign that cannot be passed on.": "參數 {} 入面有個傳唔到過去嘅符號。",
+  "Fifty programs are listed. Remove one first.": "名單已經有五十個程式。先攞走一個。",
+  "Ollama did not start with those settings, so the ones before are back. {}": "Ollama 用唔到嗰啲設定開，所以轉返之前嗰啲。{}"
 }

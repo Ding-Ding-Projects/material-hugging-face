@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { dataDir } from './where.mjs';
 import { cards } from './graphics.mjs';
 import { createOwn } from './ollama-get.mjs';
-import { createCoders, handOver, readLibrary, readSettings, readTags, recipe, saveSettings, serverEnv } from './ollama-more.mjs';
+import { createCoders, handOver, pastSettings, readLibrary, readSettings, readTags, recipe, saveSettings, serverEnv } from './ollama-more.mjs';
 
 const MODEL = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){0,3}(:[a-z0-9._-]+)?$/i;
 const TEXT_LIMIT = 200_000, AT_ONCE = 3;
@@ -29,8 +29,17 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
   const downloads = new Map();
   const chats = new Map();
   let nextChat = 0, making;
-  const coders = createCoders({ url: url.replace(/\/$/, '') });
+  const coders = createCoders({ url: url.replace(/\/$/, ''), root });
   const begun = async () => own.start(undefined, serverEnv(await readSettings(root())));
+
+  /** Starts with the settings as they are. When Ollama cannot live with them, those of before come back. */
+  async function begunOrBack() {
+    try { await begun(); } catch (e) {
+      const [was] = await pastSettings(root()); if (!was) throw e;
+      await saveSettings(root(), was.settings); await begun();
+      throw new Error(`Ollama did not start with those settings, so the ones before are back. ${e.message}`);
+    }
+  }
 
   /** Makes a model of your own, from one that is here or from a GGUF file. */
   function make(o) {
@@ -174,7 +183,8 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
         case 'ollama-log': return ok(own.log());
         case 'ollama-settings': return ok(await readSettings(root()));
         case 'ollama-settings-save': return ok(await saveSettings(root(), op.settings));
-        case 'ollama-restart': if (!(await own.state()).mine) throw new Error('This Ollama was not started here, so it cannot be restarted from here.'); own.stop(); for (let i = 0; i < 50 && await answering(); i++) await new Promise((r) => setTimeout(r, 100)); await begun(); return ok();
+        case 'ollama-settings-was': return ok(await pastSettings(root()));
+        case 'ollama-restart': if (!(await own.state()).mine) throw new Error('This Ollama was not started here, so it cannot be restarted from here.'); own.stop(); for (let i = 0; i < 50 && await answering(); i++) await new Promise((r) => setTimeout(r, 100)); await begunOrBack(); return ok();
         case 'ollama-make': make(op); return ok();
         case 'ollama-making': { if (!making) return ok(null); const { stop, ...rest } = making; return ok(rest); }
         case 'ollama-make-stop': making?.stop.abort(); return ok();
@@ -182,6 +192,9 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
         case 'ollama-library': return ok(await names(op.again === true));
         case 'ollama-tags': return ok(await tagsOf(op.name, op.again === true));
         case 'ollama-coders': return ok(await coders.list());
+        case 'ollama-program-save': return ok(await coders.save(op.program));
+        case 'ollama-program-remove': await coders.remove(op.id); return ok();
+        case 'ollama-code-look': return ok(await coders.look({ id: op.id, model: needModel(op.model) }));
         case 'ollama-code': await coders.open({ id: op.id, model: needModel(op.model), folder: op.folder }); return ok();
         case 'ollama-remove': await own.remove(); return ok();
         case 'ollama-downloads': return ok([...downloads.values()].map(({ stop, ...d }) => d));

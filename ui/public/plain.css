@@ -27,7 +27,7 @@ input:not([type]), input[type="text"], input[type="search"], input[type="number"
 .h-search .h-round::before, .c-dots:empty::before { content: attr(aria-label); }
 .grid, .repo-grid, .settings-layout, .detail-layout { display: block; }
 .row, .chip-row, .search-row, .list-toolbar, .meta, .repo-meta, .page-header .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.plain-field { display: block; margin: 6px 0; } .plain-field > span { display: block; }
+.plain-field { display: block; margin: 6px 0; } .plain-field > :is(span, small) { display: block; }
 .row-control { display: block; margin: 6px 0; }
 .why, .help, .muted { display: block; font-size: smaller; }
 .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: flex; align-items: flex-start; justify-content: center; padding-top: 10vh; z-index: 50; }

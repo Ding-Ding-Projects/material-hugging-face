@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-88 done, 9 partly, 0 missing, 5 not needed here, of 102. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+89 done, 8 partly, 0 missing, 5 not needed here, of 102. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -77,7 +77,7 @@
 | Full Minecraft server creator and manager | Partly | On this computer or in its Docker; the container part is tried on GitHub Actions with a small server of our own; Minecraft itself was never started by us, because its licence is the player’s to accept; other computers over SSH are missing |
 | Minecraft whitelist-player Docker-hosted web app | Done | The approval page and its door run in the app or in a container of their own; the container is tried on GitHub Actions, and a whole visit with a stand-in player and stand-in Mojang |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
-| Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; several models can be picked with their sizes and wait in line, from the Ollama library by name or from the GGUF models on Hugging Face by search; the whole library is listed, a model of your own can be made, and coding agents start with it |
+| Universal local Ollama suite manager | Done | Fetches, checks, starts and removes a real Ollama, and a model was downloaded and answered on Windows and Linux in GitHub Actions; the whole library with every tag, its size and an estimate of whether it runs on this computer, which opens without a connection too; GGUF models on Hugging Face by search; several downloads in line; a model of your own; coding agents and programs of your own start with a model, shown word for word first; settings Ollama cannot start with are taken back. Talks with history and files are in the chat page |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Done | VSCodium is found, and opens a folder, a file with Chinese letters and an export on Windows in GitHub Actions |
 | Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium with the real Hugging Face, in GitHub Actions |

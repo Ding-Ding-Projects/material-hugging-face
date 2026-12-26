@@ -82,6 +82,7 @@ export function makeOwn(models: { name: string }[], done: () => void): TemplateR
 }
 
 // How the server runs.
+const past = (put: (x: Settings) => void) => load('ollama-settings-was', async () => (await ask<{ at: number; settings: Settings }[]>({ op: 'ollama-settings-was' }, false)) ?? [], (l) => (l.length ? select(tp('Settings of before', '之前嘅設定'), '', [['', tp('Choose to bring them back', '揀返之前嗰啲')], ...l.map((x): [string, string] => [String(x.at), day(x.at)])], (v) => { const x = l.find((y) => String(y.at) === v); if (x) put(x.settings); }, 'ollama-was') : html`${nothing}`), () => html`${nothing}`);
 interface Settings { network: boolean; awake: number; loaded: number; together: number; context: number; flash: boolean; cache: string; models: string }
 let edited: Settings | undefined, saving = false;
 const AWAKE = [0, 5, 15, 30, 60, 240, -1];
@@ -93,7 +94,7 @@ export function server(s: { here?: boolean; mine?: boolean; running: boolean }, 
       const save = async () => {
         if (v.network && !kept.network && !(await confirm(tp('Let your network in?', '俾屋企網絡入嚟？'), tp('Everyone on the same network can then use, download and remove these models. Ollama asks for no password.', '同一個網絡嘅人都用到、下載到、剷到呢啲模型。Ollama 唔會問密碼。')))) return;
         saving = true; redraw();
-        if (await ask({ op: 'ollama-settings-save', settings: v })) { edited = undefined; if (s.mine) await ask({ op: 'ollama-restart' }); again('ollama-settings', true); done(); }
+        if (await ask({ op: 'ollama-settings-save', settings: v })) { edited = undefined; if (s.mine) await ask({ op: 'ollama-restart' }); again('ollama-settings', true); again('ollama-settings-was', true); done(); }
         saving = false; redraw();
       };
       return html`${toggle(tp('Let my network in', '俾我個網絡入嚟'), v.network, (x) => put({ network: x }), undefined, 'ollama-network')}
@@ -104,6 +105,7 @@ export function server(s: { here?: boolean; mine?: boolean; running: boolean }, 
         ${toggle(tp('Flash attention', 'Flash attention'), v.flash || v.cache !== 'f16', (x) => put({ flash: x, ...(x ? {} : { cache: 'f16' }) }), tp('Less memory for long talks', '長對話用少啲記憶體'), 'ollama-flash')}
         ${select(tp('Cache precision', 'cache 精細度'), v.cache, [['f16', tp('f16, the most exact', 'f16，最準')], ['q8_0', tp('q8_0, half the memory', 'q8_0，一半記憶體')], ['q4_0', tp('q4_0, a quarter of the memory', 'q4_0，四分一記憶體')]], (x) => put({ cache: x }), 'ollama-cache')}
         ${pathField({ id: 'ollama-folder', label: tp('Models folder', '放模型嘅資料夾'), value: v.models, kind: 'folder', placeholder: tp('Where Ollama keeps them', 'Ollama 平時放嗰度'), onChange: (x) => put({ models: x }), update: redraw })}` : nothing}
+        ${past((x) => { edited = x; redraw(); })}
         ${s.running && !s.mine ? html`<p class="muted">${tp('The Ollama that runs now was not started here. These settings count once you start it here.', '而家行緊嗰個 Ollama 唔係喺度開。喺度開先會用呢啲設定。')}</p>` : nothing}
         <div class="row wrap">${btn(s.mine ? tp('Save and restart', '儲低再重開') : tp('Save', '儲低'), () => void save(), { icon: 'check', disabled: !changed || saving, why: tp('Nothing was changed.', '冇改過嘢。') })}${changed ? btn(tp('Put back', '還原'), () => { edited = undefined; redraw(); }, { kind: 'text' }) : nothing}</div>`;
     })}</section>`;
@@ -157,10 +159,24 @@ export function library(here: { name: string }[], c: Computer | undefined, pick:
 }
 
 // Coding agents.
-interface Coder { id: string; name: string; site: string; here: boolean }
+interface Coder { id: string; name: string; site: string; here: boolean; own?: boolean; program?: string; args?: string[]; env?: Record<string, string> }
+interface Run { program: string; args: string[]; env: Record<string, string> }
 const WORK = 'material-hugging-face.ollama-coder.v1';
 let work: { model: string; folder: string } = (() => { try { return { model: '', folder: '', ...JSON.parse(localStorage.getItem(WORK) ?? '{}') }; } catch { return { model: '', folder: '' }; } })();
 const setWork = (x: Partial<typeof work>) => { work = { ...work, ...x }; localStorage.setItem(WORK, JSON.stringify(work)); redraw(); };
+let draft: { id: string; name: string; program: string; args: string; env: string } | undefined, looked: { id: string; run?: Run } = { id: '' };
+const pairs = (t: string) => Object.fromEntries(t.split('\n').map((l) => l.trim()).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1)]));
+const lined = (l: string[]) => l.join('\n');
+/** A program of your own that takes a model: its path, its arguments one on each line, and what it is told. */
+function ownProgram(): TemplateResult {
+  const d = draft; if (!d) return html`<div class="row">${btn(tp('Add a program of your own', '加你自己嘅程式'), () => { draft = { id: '', name: '', program: '', args: '', env: '' }; redraw(); }, { kind: 'tonal', icon: 'add' })}</div>`;
+  const put = (x: Partial<typeof d>) => { draft = { ...d, ...x }; redraw(); }, why = !d.name.trim() ? tp('Give it a name.', '改個名。') : !d.program ? tp('Choose the program.', '揀個程式。') : '';
+  return html`<section class="card h-form"><h2>${icon('add_circle')}${tp('A program of your own', '你自己嘅程式')}</h2>
+      <div class="h-half">${textField(tp('Name', '名'), d.name, (v) => put({ name: v }), { id: 'own-program-name' })}${pathField({ id: 'own-program', label: tp('Program', '程式'), value: d.program, kind: 'file', onChange: (v) => put({ program: v }), update: redraw })}</div>
+      <div class="h-half">${textField(tp('Arguments, one on each line', '參數，一行一個'), d.args, (v) => put({ args: v }), { id: 'own-program-args', multiline: true, supporting: tp('{model} and {address} are filled in when it starts.', '{model} 同 {address} 會喺開始嗰陣填返。') })}${textField(tp('Variables, NAME=value on each line', '變數，一行一個 NAME=value'), d.env, (v) => put({ env: v }), { id: 'own-program-env', multiline: true, supporting: tp('Kept as plain text on this computer, so no passwords here.', '會用普通文字儲存喺呢部電腦，所以唔好放密碼。') })}</div>
+      <div class="row wrap">${btn(tp('Keep', '留低'), () => void ask({ op: 'ollama-program-save', program: { id: d.id, name: d.name, program: d.program, args: d.args.split('\n'), env: pairs(d.env) } }).then((r) => { if (r) { draft = undefined; looked = { id: '' }; again('ollama-coders', true); } }), { icon: 'save', disabled: !!why, why })}${btn(tp('Cancel', '取消'), () => { draft = undefined; redraw(); }, { kind: 'text' })}</div></section>`;
+}
+const runOf = (r: Run) => html`<pre class="h-log short" tabindex="0" data-user-text>${[...Object.entries(r.env).map(([k, v]) => `${k}=${v}`), [r.program, ...r.args].join(' ')].join('\n')}</pre>`;
 export function coders(s: { running: boolean; models: { name: string }[] }): TemplateResult {
   const model = s.models.some((m) => m.name === work.model) ? work.model : s.models[0]?.name ?? '';
   const why = !s.running ? tp('Start Ollama first.', '開咗 Ollama 先。') : !model ? tp('Get a model first.', '攞個模型先。') : !work.folder ? tp('Choose the folder it works in.', '揀佢喺邊個資料夾做嘢。') : '';
@@ -169,5 +185,5 @@ export function coders(s: { running: boolean; models: { name: string }[] }): Tem
       <div class="h-half">${s.models.length ? select(tp('Model', '模型'), model, s.models.map((m): [string, string] => [m.name, m.name]), (v) => setWork({ model: v }), 'coder-model') : html`<p>${tp('No model yet.', '仲未有模型。')}</p>`}
       ${pathField({ id: 'coder-folder', label: tp('Folder it works in', '佢做嘢嘅資料夾'), value: work.folder, kind: 'folder', onChange: (v) => setWork({ folder: v }), update: redraw })}</div></section>
     ${load('ollama-coders', async () => (await ask<Coder[]>({ op: 'ollama-coders' }, false)) ?? [], (l) => html`<div class="h-half three">${l.map((c) => html`<section class="card"><h2>${icon('smart_toy')}<span data-user-text>${c.name}</span></h2><p><span class="status-pill ${c.here ? 'ok' : ''}">${c.here ? tp('On this computer', '呢部電腦有') : tp('Not found here', '呢度搵唔到')}</span></p>
-      <div class="row wrap">${c.here ? btn(tp('Start', '開始'), () => void ask({ op: 'ollama-code', id: c.id, model, folder: work.folder }).then((r) => { if (r) { toast(tp(`${c.name} opened in its own window.`, `${c.name} 開咗自己嘅視窗。`)); record('models', `opened ${c.name}`); } }), { icon: 'play_arrow', disabled: !!why, why }) : btn(tp('Look again', '再搵'), () => again('ollama-coders', true), { kind: 'tonal', icon: 'refresh' })}<a class="h-link" href=${c.site} target="_blank" rel="noreferrer">${tp('How it works', '點樣用')}</a></div></section>`)}</div>`)}`;
+      <div class="row wrap">${c.here ? btn(tp('Start', '開始'), () => void ask({ op: 'ollama-code', id: c.id, model, folder: work.folder }).then((r) => { if (r) { toast(tp(`${c.name} opened in its own window.`, `${c.name} 開咗自己嘅視窗。`)); record('models', `opened ${c.name}`); } }), { icon: 'play_arrow', disabled: !!why, why }) : btn(tp('Look again', '再搵'), () => again('ollama-coders', true), { kind: 'tonal', icon: 'refresh' })}${btn(looked.id === c.id ? tp('Hide', '收起') : tp('What is run', '會行乜'), () => { if (looked.id === c.id) { looked = { id: '' }; redraw(); return; } void ask<Run>({ op: 'ollama-code-look', id: c.id, model }).then((run) => { looked = { id: c.id, run }; redraw(); }); }, { kind: 'text', icon: 'visibility', disabled: !model, why: tp('Get a model first.', '攞個模型先。') })}${c.own ? html`${iconBtn('edit', tp(`Change ${c.name}`, `改 ${c.name}`), () => { draft = { id: c.id, name: c.name, program: c.program ?? '', args: lined(c.args ?? []), env: lined(Object.entries(c.env ?? {}).map(([k, v]) => `${k}=${v}`)) }; redraw(); })}${iconBtn('delete', tp(`Take ${c.name} off the list`, `喺名單攞走 ${c.name}`), () => void confirm(tp(`Take ${c.name} off the list?`, `喺名單攞走 ${c.name}？`), tp('The program itself stays on this computer.', '程式本身會留喺呢部電腦。'), tp('Take off', '攞走')).then((y) => { if (y) void ask({ op: 'ollama-program-remove', id: c.id }).then(() => again('ollama-coders', true)); }))}` : html`<a class="h-link" href=${c.site} target="_blank" rel="noreferrer">${tp('How it works', '點樣用')}</a>`}</div>${looked.id === c.id && looked.run ? runOf(looked.run) : nothing}</section>`)}</div>`)}${ownProgram()}`;
 }

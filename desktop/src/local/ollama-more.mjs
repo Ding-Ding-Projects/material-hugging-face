@@ -1,9 +1,9 @@
 // What Ollama can do beyond downloading and chatting: making a model of your own, how its server
 // runs, the names in its library, and starting a coding agent that answers with one of its models.
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { delimiter, extname, isAbsolute, join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -26,7 +26,14 @@ export function serverEnv(s) {
   return e;
 }
 export const readSettings = async (root) => cleanSettings(await readFile(join(root, 'server.json'), 'utf8').then(JSON.parse, () => ({})));
-export async function saveSettings(root, s) { const c = cleanSettings(s); await mkdir(root, { recursive: true }); await writeFile(join(root, 'server.json'), JSON.stringify(c)); return c; }
+const wasFile = (root) => join(root, 'server-was.json');
+/** The settings of before, newest first, each with the time it was replaced. */
+export const pastSettings = async (root) => { const l = await readFile(wasFile(root), 'utf8').then(JSON.parse, () => []); return (Array.isArray(l) ? l : []).filter((x) => x?.at > 0).map((x) => ({ at: x.at, settings: cleanSettings(x.settings) })); };
+export async function saveSettings(root, s) {
+  const c = cleanSettings(s), now = await readSettings(root); await mkdir(root, { recursive: true });
+  if (JSON.stringify(now) !== JSON.stringify(c)) await writeFile(wasFile(root), JSON.stringify([{ at: Date.now(), settings: now }, ...await pastSettings(root)].slice(0, 10)));
+  await writeFile(join(root, 'server.json'), JSON.stringify(c)); return c;
+}
 
 /** What is asked of Ollama for a model of your own, from what a person filled in. */
 export function recipe(o, needModel) {
@@ -113,14 +120,34 @@ export async function findProgram(name, { path = process.env.PATH ?? '', platfor
 }
 const marked = (s) => s.replace(/[()\][%!^"`<>&|;,*?]/g, '^$&');
 const TERMINALS = [['x-terminal-emulator', ['-e']], ['gnome-terminal', ['--']], ['konsole', ['-e']], ['xterm', ['-e']]];
-export function createCoders({ url, find = findProgram, start = spawn, platform = process.platform } = {}) {
+const ARG = /^[A-Za-z0-9._\-/:=@+,\\~]+$/, putIn = (s, url, model) => s.replaceAll('{model}', model).replaceAll('{address}', url);
+/** A program of a person's own, put right or refused. Its arguments hold no sign a terminal reads as something else. */
+export function cleanProgram(o, platform = process.platform) {
+  const name = String(o?.name ?? '').trim().slice(0, 60), program = String(o?.program ?? '').trim();
+  if (!name) throw new Error('Give the program a name.');
+  if (!isAbsolute(program) || (platform === 'win32' && (!/\.(exe|cmd|bat)$/i.test(program) || /["%]/.test(program)))) throw new Error('Choose the program itself, by its full path.');
+  const args = (Array.isArray(o.args) ? o.args : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 40), bad = args.find((x) => !ARG.test(putIn(x, 'http://a', 'a')) || x.length > 300);
+  if (bad) throw new Error(`The argument ${bad} holds a sign that cannot be passed on.`);
+  const env = {};
+  for (const [k, v] of Object.entries(o.env ?? {}).slice(0, 40)) { if (!/^[A-Za-z_][A-Za-z0-9_]{0,80}$/.test(k) || /^(path|pathext|comspec|systemroot|ld_.*|dyld_.*|node_options)$/i.test(k)) throw new Error(`"${k}" is not a name for a variable.`); env[k] = String(v).replace(/[\0\r\n]/g, '').slice(0, 2000); }
+  return { id: /^own-[a-z0-9]{8}$/.test(o.id) ? o.id : `own-${randomBytes(4).toString('hex')}`, name, program, args, env };
+}
+export function createCoders({ url, find = findProgram, start = spawn, platform = process.platform, root } = {}) {
+  const file = () => join(root(), 'programs.json'), mine = async () => (root ? await readFile(file(), 'utf8').then(JSON.parse).then((l) => (Array.isArray(l) ? l : []), () => []) : []);
+  const keep = async (l) => { await mkdir(root(), { recursive: true }); await writeFile(`${file()}.new`, JSON.stringify(l)); await rename(`${file()}.new`, file()); };
+  const known = async (id) => { const own = (await mine()).find((x) => x.id === id); return own ? { ...own, own: true, args: (m) => own.args.map((a) => putIn(a, url, m)), env: (u, m) => Object.fromEntries(Object.entries(own.env).map(([k, v]) => [k, putIn(v, u, m)])) } : CODERS.find((x) => x.id === id); };
+  const where = (c) => (c.own ? stat(c.program).then((s) => (s.isFile() ? c.program : undefined), () => undefined) : find(c.program));
   return {
-    async list() { return Promise.all(CODERS.map(async (c) => ({ id: c.id, name: c.name, site: c.site, here: !!(await find(c.program)) }))); },
+    async list() { return Promise.all([...CODERS, ...(await mine()).map((x) => ({ ...x, own: true }))].map(async (c) => ({ id: c.id, name: c.name, site: c.site, ...(c.own ? { own: true, program: c.program, args: c.args, env: c.env } : {}), here: !!(await where(c)) }))); },
+    async save(o) { const c = cleanProgram(o, platform), l = await mine(), i = l.findIndex((x) => x.id === c.id); if (i < 0 && l.length >= 50) throw new Error('Fifty programs are listed. Remove one first.'); if (i < 0) l.push(c); else l[i] = c; await keep(l); return c; },
+    async remove(id) { await keep((await mine()).filter((x) => x.id !== id)); },
+    /** What a start would run, word for word, before it does. */
+    async look({ id, model }) { const c = await known(id); if (!c) throw new Error('That agent is not known here.'); return { program: await where(c) ?? c.program, args: c.args(model), env: c.env(url, model) }; },
     /** Opens a terminal window in the folder with the agent in it. The window is the person's own. */
     async open({ id, model, folder }) {
-      const c = CODERS.find((x) => x.id === id); if (!c) throw new Error('That agent is not known here.');
+      const c = await known(id); if (!c) throw new Error('That agent is not known here.');
       if (typeof folder !== 'string' || !isAbsolute(folder) || !(await stat(folder).then((s) => s.isDirectory(), () => false))) throw new Error('Choose the folder it works in.');
-      const program = await find(c.program); if (!program) throw new Error(`${c.name} is not on this computer.`);
+      const program = await where(c); if (!program) throw new Error(`${c.name} is not on this computer.`);
       const env = { ...process.env, ...c.env(url, model) }; let command, args;
       // The model's name was checked before: letters, digits and . _ - / : only, so it needs no quotes.
       if (platform === 'win32') { // Whole paths, so that nothing lying in the chosen folder is run in place of the agent.

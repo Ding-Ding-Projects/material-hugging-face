@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { readCards } from '../src/local/graphics.mjs';
 import { createOllama } from '../src/local/ollama.mjs';
-import { cleanSettings, createCoders, readLibrary, readTags, serverEnv } from '../src/local/ollama-more.mjs';
+import { cleanProgram, cleanSettings, createCoders, readLibrary, readTags, serverEnv } from '../src/local/ollama-more.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'mhf-make-')), file = join(dir, 'mine.gguf'), data = Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(3_000_000, 7)]);
 writeFileSync(file, data); writeFileSync(join(dir, 'not.gguf'), 'hello');
@@ -48,6 +48,8 @@ test('the server gets the settings a person made, and odd ones are put right', a
   assert.deepEqual(cleanSettings({ network: 'yes', awake: 'x', loaded: 99, cache: 'rm', models: 'here' }), { network: false, awake: 5, loaded: 16, together: 0, context: 0, flash: false, cache: 'f16', models: '' });
   const o = createOllama({ url: 'http://127.0.0.1:1', root: () => join(dir, 'kept') });
   answer(await o.run({ op: 'ollama-settings-save', settings: { together: 3 } })); assert.equal(answer(await o.run({ op: 'ollama-settings' })).together, 3);
+  answer(await o.run({ op: 'ollama-settings-save', settings: { together: 4 } })); answer(await o.run({ op: 'ollama-settings-save', settings: { together: 4 } }));
+  assert.deepEqual(answer(await o.run({ op: 'ollama-settings-was' })).map((x) => x.settings.together), [3, 0]);
 });
 
 test('the library page is read into names, sizes and uses', async () => {
@@ -86,4 +88,16 @@ test('graphics cards are read from what the computer says, and not guessed', asy
   assert.deepEqual(await readCards({ platform: 'linux', run: async () => '', drm }), [{ name: 'AMD', memory: 16 * GB }]);
   assert.deepEqual(await readCards({ platform: 'linux', run: async () => '', drm: join(drm, 'none') }), []);
   assert.equal((await readCards({ platform: 'darwin', arch: 'arm64', total: 24 * GB }))[0].memory, 16 * GB);
+});
+
+test('a program of your own is kept, shown before it runs, and started with the model filled in', async () => {
+  const box = await mkdtemp(join(tmpdir(), 'own-')), program = join(box, 'my agent'); await writeFile(program, 'x'); const began = [];
+  const make = () => createCoders({ url: 'http://127.0.0.1:11434', platform: 'linux', root: () => box, find: async (n) => (n === 'xterm' ? '/usr/bin/xterm' : undefined), start: (c, a, o) => { began.push([c, a, o]); const e = new EventEmitter(); e.unref = () => {}; setImmediate(() => e.emit('spawn')); return e; } });
+  const kept = await make().save({ name: 'Mine', program, args: ['--model={model}', '', '--url', '{address}/v1'], env: { MY_MODEL: 'ollama/{model}' } });
+  const c = make(); assert.deepEqual((await c.list()).at(-1), { id: kept.id, name: 'Mine', site: undefined, own: true, program, args: ['--model={model}', '--url', '{address}/v1'], env: { MY_MODEL: 'ollama/{model}' }, here: true });
+  assert.deepEqual(await c.look({ id: kept.id, model: 'qwen3:8b' }), { program, args: ['--model=qwen3:8b', '--url', 'http://127.0.0.1:11434/v1'], env: { MY_MODEL: 'ollama/qwen3:8b' } });
+  await c.open({ id: kept.id, model: 'qwen3:8b', folder: box }); assert.deepEqual(began[0][1], ['-e', program, '--model=qwen3:8b', '--url', 'http://127.0.0.1:11434/v1']); assert.equal(began[0][2].env.MY_MODEL, 'ollama/qwen3:8b');
+  await c.save({ ...kept, name: 'Other' }); assert.equal((await c.list()).at(-1).name, 'Other'); await c.remove(kept.id); assert.equal((await c.list()).length, 3);
+  for (const [bad, why] of [[{ args: ['a&b'] }, /cannot be passed on/], [{ args: ['a"b'] }, /cannot be passed on/], [{ args: ['a b'] }, /cannot be passed on/], [{ program: 'claude' }, /full path/], [{ env: { PATH: 'x' } }, /not a name/], [{ env: { LD_PRELOAD: 'x' } }, /not a name/], [{ name: ' ' }, /a name/]]) await assert.rejects(c.save({ name: 'A', program, ...bad }), why);
+  assert.throws(() => cleanProgram({ name: 'A', program: '/a/b.ps1' }, 'win32'), /full path/);
 });
