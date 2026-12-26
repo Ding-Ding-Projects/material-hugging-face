@@ -13,7 +13,8 @@ import { head, note, panel, tabs } from './parts';
 import { newWorldPage } from './new-world';
 
 interface Server { id: string; name: string; version: string; kind: Kind; build?: number; loader?: string; port: number; memoryMb: number; java: number | null; eula: boolean; state: 'stopped' | 'starting' | 'running' | 'stopping' | 'unknown'; downloaded: boolean; busy?: string; players: string[] }
-interface Live extends Server { since?: string; stopAsked?: number; forceAfter: number; crashed: boolean; log: string[] }
+interface Live extends Server { since?: string; stopAsked?: number; forceAfter: number; crashed: boolean; log: string[]; fetchingJava?: Fetching | null }
+interface Fetching { done: number; total: number; major: number }
 interface Setting { type: 'boolean' | 'number' | 'choice' | 'text'; min?: number; max?: number; choices?: string[] }
 interface Version { id: string; type: string; released: string }
 
@@ -60,6 +61,8 @@ function watch(active: boolean): void {
   timer = window.setTimeout(() => { timer = undefined; if (document.querySelector('.mc-live')) refresh('mc:', true); }, 2000);
 }
 
+const fetchingNote = (f?: Fetching | null) => (f ? note('plain', html`${tp(`Fetching Java ${f.major}: ${megabytes(f.done)} of ${megabytes(f.total)}`, `下載緊 Java ${f.major}：${megabytes(f.done)} / ${megabytes(f.total)}`)}<progress class="mc-fetch" max=${f.total} .value=${f.done}></progress>`) : nothing);
+
 /* The list */
 
 const search = newSearch();
@@ -76,8 +79,8 @@ function list(): TemplateResult {
             : html`<p class="t-pad muted">${all.length ? tp('No server matches that.', '冇伺服器啱呢個字。') : tp('No server yet. Make the first one.', '仲未有伺服器，整第一個啦。')}</p>`}`,
           html`<a class="t-back" href="#/tools/servers/new">${icon('add')}${tp('New server', '新伺服器')}</a>`);
       })}
-      ${load<{ java: number | null; folder: string }>('mc:status', () => ask('mc-status'), (h) => panel(tp('The host', '電腦'), html`<div class="t-pad t-stack">
-        ${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('Java was not found. A server cannot start until Java is installed on the host.', '搵唔到 Java。電腦裝咗 Java 先開到伺服器。'))}
+      ${load<{ java: number | null; folder: string; fetching?: Fetching | null }>('mc:status', () => ask('mc-status'), (h) => panel(tp('The host', '電腦'), html`<div class="t-pad t-stack">
+        ${fetchingNote(h.fetching)}${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('No Java here yet. The right one is fetched and checked by itself when a server first needs it.', '呢度未有 Java。伺服器第一次要用嗰陣，程式會自己下載同核對啱嘅嗰個。'))}
         <p class="muted">${tp('Files are kept in', '檔案放喺')} <span class="mc-path">${h.folder}</span></p>
         <p class="muted">${tp('Java edition only, on this host: Vanilla, Paper or Fabric. Docker and SSH are not built yet.', '淨係得 Java 版，喺呢部電腦行：Vanilla、Paper 或者 Fabric。Docker 同 SSH 仲未做。')}</p></div>`))}
     </div>`;
@@ -129,7 +132,7 @@ function overview(s: Live): TemplateResult {
         : html`<p class="muted">${tp(`Fetches ${edition(s)} from ${PUBLISHER[s.kind]} and checks it.`, `向 ${PUBLISHER[s.kind]} 攞 ${edition(s)}，再校驗。`)}${s.kind === 'paper' ? tp(' At its first start Paper also fetches the server file from Mojang.', ' 第一次開嘅時候，Paper 仲會自己向 Mojang 攞伺服器檔。') : nothing}</p>${btn(tp('Download', '下載'), () => void act(tp('Downloading. This can take a minute.', '下載緊，可能要一分鐘。'), 'mc-download', { id: s.id }, () => tp('Downloaded and checked.', '下載好，校驗啱數。')), { icon: 'download', disabled: !!busy || !still })}`)}
       ${step(s.eula, tp('Minecraft licence', 'Minecraft 授權條款'), s.eula ? html`<p class="muted">${tp('You accepted it.', '你同意咗。')}</p>`
         : html`<p><a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">${tp('Read the licence', '睇授權條款')}</a></p>${toggle(tp('I have read it and I accept it', '我睇咗，亦都同意'), agreed, (v) => { agreed = v; redraw(); })}${btn(tp('Accept', '同意'), () => void act(tp('Saving', '儲存緊'), 'mc-accept', { id: s.id, accept: agreed }, () => { agreed = false; }), { kind: 'tonal', disabled: !!busy || !agreed || !still })}`)}
-      ${s.java ? step(false, tp(`Java ${s.java} or newer`, `Java ${s.java} 或以上`), html`<p class="muted">${tp('The Docker image and the appliances include Java. Anywhere else, install it on the host. It is checked at each start.', 'Docker 映像同裝置版已經有 Java。其他電腦就要自己裝。每次開伺服器都會查。')}</p>`) : nothing}
+      ${s.java ? step(false, tp(`Java ${s.java} or newer`, `Java ${s.java} 或以上`), html`<p class="muted">${tp('One on this computer is used when it is new enough. Otherwise the right one, Eclipse Temurin, is fetched and checked at the first start.', '呢部電腦有夠新嘅就用佢，冇就第一次開嗰陣自己下載同核對啱嘅 Eclipse Temurin。')}</p>`) : nothing}
     </ul>`)}
   </div>`;
 }
@@ -319,12 +322,12 @@ const PAGES: [string, string, string, (s: Live) => TemplateResult][] = [
 function one(id: string, sub: string): TemplateResult {
   const [current, , , body] = PAGES.find(([p]) => p === sub) ?? PAGES[0];
   return load<Live>(`mc:view:${id}`, () => ask('mc-view', { id }), (s) => {
-    watch(s.state !== 'stopped' && s.state !== 'unknown');
+    watch((s.state !== 'stopped' && s.state !== 'unknown') || !!busy || !!s.fetchingJava);
     return html`<div class="mc-live">
       ${head(s.name, `${tp('Java edition', 'Java 版')} ${edition(s)}, ${stateName(s.state)}, ${tp('port', '埠')} ${s.port}`)}
       <p><a class="t-back" href="#/tools/servers">${icon('dns')}${tp('All servers', '所有伺服器')}</a></p>
       ${tabs(tp('Server pages', '伺服器分頁'), current, PAGES.map(([p, en, yue]) => [p, `#/tools/servers/${id}${p ? `/${p}` : ''}`, tp(en, yue)]))}
-      ${status()}${body(s)}</div>`;
+      ${status()}${fetchingNote(s.fetchingJava)}${body(s)}</div>`;
   });
 }
 

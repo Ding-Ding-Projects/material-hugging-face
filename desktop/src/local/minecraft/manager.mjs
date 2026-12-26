@@ -12,6 +12,7 @@ import * as worlds from './worlds.mjs';
 import * as addons from './addons.mjs';
 import * as schedule from './schedule.mjs';
 import { facts, shown } from './facts.mjs';
+import { createJava } from './java.mjs';
 import * as generate from './generate.mjs';
 import { KNOWN, parse, change, worldInside } from './settings.mjs';
 import { Refusal, refuse } from './say.mjs';
@@ -32,9 +33,11 @@ const home = () => resolve(process.env.MINECRAFT_DIR ?? join(dataDir(), 'minecra
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-export function createManager({ dir, fetcher = fetch, java = { command: process.env.MINECRAFT_JAVA || 'java', prefix: [] }, forceAfter = 60_000, saveWait = 60_000, look } = {}) {
+export function createManager({ dir, fetcher = fetch, java: fixed = process.env.MINECRAFT_JAVA ? { command: process.env.MINECRAFT_JAVA, prefix: [] } : undefined, forceAfter = 60_000, saveWait = 60_000, look } = {}) {
   const root = () => dir ?? home();
   const at = (id, ...more) => join(root(), id, ...more);
+  let fetchingJava = null; // how far a Java download is
+  const javas = createJava({ root: () => join(root(), 'java'), fixed, fetcher, tell: (p) => { fetchingJava = p; } });
   const running = new Map(); // id -> { child, state, log, since, players, stopAsked, waiting }
   const busy = new Map(); // id -> what is being done to its files
 
@@ -67,13 +70,6 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
     if (busy.has(id)) refuse('Something else is being done to this server. Wait for it to finish.', '呢個伺服器仲做緊第二樣嘢，等佢做完先。');
     busy.set(id, what);
     try { return await fn(); } finally { busy.delete(id); }
-  }
-
-  function javaVersion() {
-    return new Promise((done) => execFile(java.command, [...java.prefix, '-version'], { timeout: 15_000, windowsHide: true }, (error, out, err) => {
-      const m = /version "(\d+)(?:\.(\d+))?/.exec(`${err}\n${out}`);
-      done(error || !m ? null : Number(m[1] === '1' ? m[2] : m[1]));
-    }));
   }
 
   const summary = async (m) => ({ kind: 'vanilla', ...m, state: await state(m.id), downloaded: existsSync(at(m.id, 'files', 'server.jar')), busy: busy.get(m.id), players: [...(running.get(m.id)?.players ?? [])] });
@@ -124,9 +120,7 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
     if (s !== 'stopped') refuse('The server is already running.', '伺服器已經行緊。');
     if (!existsSync(at(id, 'files', 'server.jar'))) refuse('Download the server file first.', '要下載咗伺服器檔先。');
     if (!m.eula) refuse('Read and accept the Minecraft licence first.', '要睇同同意 Minecraft 授權條款先。');
-    const have = await javaVersion();
-    if (have === null) refuse(`Java was not found on the host. Install Java ${m.java} or newer, then start again.`, `主機搵唔到 Java。裝 Java ${m.java} 或以上再開。`);
-    if (m.java && have < m.java) refuse(`This version needs Java ${m.java}, and the host has Java ${have}. Install the newer one, then start again.`, `呢個版本要 Java ${m.java}，主機得 Java ${have}。裝返新版再開。`);
+    const java = await javas.need(m.java || 8);
     const what = m.kind === 'fabric'
       ? ['-Dfabric.gameJarPath=server.jar', '-cp', (m.classpath ?? []).map((f) => join('libraries', 'fabric', f)).join(delimiter), catalogue.FABRIC_MAIN]
       : ['-jar', 'server.jar'];
@@ -201,7 +195,7 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
     const m = await meta(id);
     const r = running.get(id);
     const ended = r ? undefined : last.get(id);
-    return { ...(await summary(m)), since: r?.since, stopAsked: r?.stopAsked, forceAfter, crashed: Boolean(ended && !ended.asked && ended.code !== 0), log: (r?.log ?? ended?.log ?? []).slice(-200) };
+    return { ...(await summary(m)), since: r?.since, stopAsked: r?.stopAsked, forceAfter, fetchingJava, crashed: Boolean(ended && !ended.asked && ended.code !== 0), log: (r?.log ?? ended?.log ?? []).slice(-200) };
   }
 
   async function properties(id) {
@@ -390,16 +384,11 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
       await mkdir(folder, { recursive: true });
       const need = existsSync(jar) ? 0 : (await catalogue.download(m.version, jar, fetcher)).java;
       if (need) await write(join(folder, 'java'), String(need));
-      await javaFor(Number(await readFile(join(folder, 'java'), 'utf8').catch(() => 0)));
-      return facts(folder, java);
+      return facts(folder, await javas.need(await javaOf(m.version)));
     })().finally(() => reading.delete(m.version)));
     return reading.get(m.version);
   }
-  async function javaFor(least) {
-    const have = await javaVersion();
-    if (have === null) refuse(`Java was not found on the host. Install Java ${least || 21} or newer first.`, `主機搵唔到 Java。裝咗 Java ${least || 21} 或以上先。`);
-    if (least && have < least) refuse(`This version needs Java ${least}, and the host has Java ${have}. Install the newer one first.`, `呢個版本要 Java ${least}，主機得 Java ${have}。裝咗新啲嗰個先。`);
-  }
+  const javaOf = async (version) => Number(await readFile(join(factsFolder(version), 'java'), 'utf8').catch(() => 0)) || 17;
 
   async function newWorld(id, world) {
     const m = await meta(id);
@@ -420,7 +409,7 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
         await rm(stage, { recursive: true, force: true });
         await mkdir(stage, { recursive: true });
         await copyFile(join(factsFolder(m.version), 'server.jar'), join(stage, 'server.jar'));
-        await generate.make({ stage, plan, java, memoryMb: m.memoryMb, signal: stopper.signal, tell: (p) => Object.assign(now, p), look });
+        await generate.make({ stage, plan, java: await javas.need(await javaOf(m.version)), memoryMb: m.memoryMb, signal: stopper.signal, tell: (p) => Object.assign(now, p), look });
         now.step = 'copy';
         if (to.kind === 'server') {
           // The server may have been started since. The world is kept as a ZIP then, not lost.
@@ -467,7 +456,7 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
 
   async function run(op) {
     switch (op.op) {
-      case 'mc-status': return { java: await javaVersion(), folder: root() };
+      case 'mc-status': { const j = await javas.have(); return { java: j.version, own: j.command !== 'java' && !fixed, fetching: fetchingJava, folder: root() }; }
       case 'mc-versions': return catalogue.listed(catalogue.KINDS.includes(op.kind) ? op.kind : 'vanilla', fetcher);
       case 'mc-list': return all();
       case 'mc-create': return create(op);

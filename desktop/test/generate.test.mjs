@@ -97,6 +97,9 @@ test('what the version does not have, or would stop the server, is refused', asy
   const good = design(f, { preset: 'flat', flat, area });
   assert.deepEqual(good.files['pack.mcmeta'].pack.min_format, [88, 1]);
   assert.deepEqual(good.files['data/materialhuggingface/worldgen/world_preset/generated.json'].dimensions['minecraft:overworld'].generator.settings.structure_overrides, ['minecraft:villages']);
+  // Versions from 2026 write a fluid as its name alone.
+  const plain = design({ ...f, blocks: ['stone', 'lava'], noise: { overworld: { ...noise, default_fluid: 'minecraft:water' } } }, { preset: 'normal', area, noise: { default_fluid: 'lava' } });
+  assert.equal(plain.files['data/materialhuggingface/worldgen/noise_settings/generated.json'].default_fluid, 'minecraft:lava');
   for (const w of [{ preset: 'amplified' }, { preset: 'flat', flat: { ...flat, layers: [] } }, { preset: 'flat', flat: { ...flat, layers: [{ block: 'cheese', height: 1 }] } }, { dimension: { height: 100 } }, { dimension: { logical_height: 400 } }, { dimension: { piglin_safe: true } }, { rules: { randomTickSpeed: -1 } }, { rules: { nothing: true } }, { area: { ...area, width: 5000 } }, { noise: { sea_level: 1.5 } }]) {
     assert.throws(() => design(f, { preset: 'normal', area, ...w }), (e) => Boolean(e.zh), JSON.stringify(w));
   }

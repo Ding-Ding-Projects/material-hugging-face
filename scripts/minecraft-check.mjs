@@ -5,18 +5,28 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as catalogue from '../desktop/src/local/minecraft/catalogue.mjs';
 import { facts, shown } from '../desktop/src/local/minecraft/facts.mjs';
+import { createJava, fetchJava } from '../desktop/src/local/minecraft/java.mjs';
 import { design } from '../desktop/src/local/minecraft/generate.mjs';
 
 const newest = (await catalogue.versions()).find((v) => v.type === 'release').id;
 const versions = process.argv.slice(2).length ? process.argv.slice(2) : [newest, '1.21.4', '1.20.1', '1.19.3'];
 const root = await mkdtemp(join(tmpdir(), 'mc-check-'));
 let bad = 0;
+if (process.argv.includes('--java')) {
+  // The Java the app fetches by itself, for real, on this kind of computer.
+  for (const least of [8, 16, 21, 25]) {
+    try { const j = await fetchJava(least, join(root, 'java')); console.log(`ok   asked for Java ${least}, got ${j.command.slice(root.length)}`); } catch (e) { bad++; console.log(`FAIL Java ${least}: ${e.message}`); }
+  }
+  await rm(root, { recursive: true, force: true });
+  process.exit(bad ? 1 : 0);
+}
+const javas = createJava({ root: () => join(root, 'java'), fetcher: fetch });
 await Promise.all(versions.map(async (version) => {
   try {
     const folder = join(root, version);
     await mkdir(folder);
     const { java } = await catalogue.download(version, join(folder, 'server.jar'));
-    const f = await facts(folder, { command: 'java', prefix: [] });
+    const f = await facts(folder, await javas.need(java));
     const c = shown(f);
     const area = { x: -50, z: -50, width: 100, depth: 100 };
     const noise = Object.fromEntries(Object.entries(c.noise).map(([k, v]) => [k, typeof v === 'number' ? v + 5 : v]));

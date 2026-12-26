@@ -14,7 +14,14 @@ permissions:
 
 jobs:
   minecraft:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, args: '' }
+          - { os: ubuntu-24.04, args: '--java' }
+          - { os: windows-2022, args: '--java' }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -25,8 +32,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-      - run: node scripts/minecraft-check.mjs
+      - run: node scripts/minecraft-check.mjs ${{ matrix.args }}

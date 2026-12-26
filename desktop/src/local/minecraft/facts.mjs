@@ -81,7 +81,7 @@ export function shown(f) {
   return {
     version: f.version, presets: Object.keys(f.presets), biomes: f.biomes, structures: f.structures, blocks: f.blocks, rules: f.rules,
     flats: Object.fromEntries(Object.entries(f.flats).map(([name, p]) => [name, p.settings])),
-    noise: Object.fromEntries(NOISE.filter((k) => k in noise).map((k) => [k, typeof noise[k]?.Name === 'string' ? short(noise[k].Name) : noise[k]]).filter(([, v]) => typeof v !== 'object')),
+    noise: Object.fromEntries(NOISE.filter((k) => k in noise).map((k) => [k, typeof (noise[k]?.Name ?? noise[k]) === 'string' ? short(noise[k].Name ?? noise[k]) : noise[k]]).filter(([, v]) => typeof v !== 'object')),
     dimension: Object.fromEntries(Object.keys(DIMENSION).filter((k) => typeof type[k] === DIMENSION[k].type).map((k) => [k, type[k]])),
     limits: DIMENSION,
   };

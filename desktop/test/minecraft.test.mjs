@@ -88,7 +88,7 @@ test('a missing Java and a copy that may still run are said, not guessed', async
   const { id } = await ask('mc-create', { name: 'No Java', version: '1.21.4' });
   await ask('mc-download', { id });
   await ask('mc-accept', { id, accept: true });
-  assert.match((await ask('mc-start', { id })).error, /Java was not found/);
+  assert.match((await ask('mc-start', { id })).error, /needs Java 21, and the chosen one is not Java/);
   await writeFile(join(dir, id, 'server.pid'), String(process.pid));
   assert.equal((await ask('mc-view', { id })).state, 'unknown');
   assert.match((await ask('mc-start', { id })).error, /may still be running/);

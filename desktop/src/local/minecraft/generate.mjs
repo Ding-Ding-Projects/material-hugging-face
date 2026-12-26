@@ -54,11 +54,11 @@ export function design(f, w) {
     for (const [k, v] of Object.entries(w.noise)) {
       if (!(k in next)) wrong(`The terrain setting ${k}`, `地形設定 ${k}`);
       if (k === 'sea_level') { if (!whole(v, -2032, 4064)) refuse('The sea level is a whole number of blocks.', '海平面要係整數。'); next[k] = v; }
-      else if (k === 'default_block' || k === 'default_fluid') { if (short(next[k].Name) !== short(v)) next[k] = { Name: block(v) }; }
+      else if (k === 'default_block' || k === 'default_fluid') { if (typeof next[k] === 'string') next[k] = block(v); else if (short(next[k].Name) !== short(v)) next[k] = { Name: block(v) }; }
       else if (['aquifers_enabled', 'ore_veins_enabled', 'disable_mob_generation'].includes(k)) next[k] = v === true;
       else wrong(`The terrain setting ${k}`, `地形設定 ${k}`);
     }
-    if (next.default_fluid.Name === 'minecraft:water' || next.default_fluid.Name === 'minecraft:lava') next.default_fluid.Properties ??= { level: '0' };
+    if (['minecraft:water', 'minecraft:lava'].includes(next.default_fluid?.Name)) next.default_fluid.Properties ??= { level: '0' };
     files[`data/${SPACE}/worldgen/noise_settings/generated.json`] = next;
     g.settings = `${SPACE}:generated`;
   }
