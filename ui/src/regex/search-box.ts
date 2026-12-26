@@ -77,6 +77,21 @@ function testResult(state: SearchState, onChange: () => void): TemplateResult {
   return html`<p class="help">${t('regex.test.count')}: ${m.ranges.length}</p><pre class="regex-sample">${highlighted(state.sample, m.ranges)}</pre>`;
 }
 
+/** Flags, ready pieces, saved patterns and a place to try one. */
+export function regexBuilder(state: SearchState, changed: () => void, onChange: () => void): TemplateResult {
+  return html`<div class="regex-builder" role="group" aria-label=${t('regex.builder')}>
+      <fieldset class="regex-flags"><legend>${t('regex.flags')}</legend>${FLAGS.map(([f, key]) => html`<label><input type="checkbox" .checked=${state.flags.includes(f)} @change=${(e: Event) => {
+        state.flags = cleanFlags((e.target as HTMLInputElement).checked ? state.flags + f : state.flags.replace(f, ''));
+        changed();
+      }}> <code>${f}</code> ${t(key)}</label>`)}</fieldset>
+      ${presetBar('pattern', () => ({ pattern: state.text }), (v) => { state.text = v.pattern; changed(); })}
+      <details class="regex-insert"><summary>${t('regex.insert')}</summary><ul>${PIECES.map((p) => html`<li><button type="button" @click=${() => { state.text += p.insert; changed(); }}><code>${p.insert}</code><span>${t(p.key)}</span></button></li>`)}</ul></details>
+      <label class="plain-field"><span>${t('regex.test.label')}</span><textarea rows="3" data-no-draft .value=${state.sample} @input=${(e: Event) => { state.sample = (e.target as HTMLTextAreaElement).value; onChange(); }}></textarea></label>
+      ${testResult(state, onChange)}
+      ${btn(t('regex.clear'), () => { state.text = ''; state.sample = ''; changed(); }, { kind: 'text' })}
+    </div>`;
+}
+
 export function searchBox(opts: { label: string; state: SearchState; onChange: () => void; id?: string }): TemplateResult {
   const { state, label, onChange } = opts;
   const changed = () => { state.runError = undefined; onChange(); };
@@ -88,16 +103,6 @@ export function searchBox(opts: { label: string; state: SearchState; onChange: (
       ${state.regex ? btn(t('regex.builder'), () => { state.builderOpen = !state.builderOpen; onChange(); }, { kind: 'text', icon: 'build' }) : nothing}
     </div>
     <p class="regex-error" role="status">${error ? `${t('regex.error')}: ${error}` : ''}</p>
-    ${state.regex && state.builderOpen ? html`<div class="regex-builder" role="group" aria-label=${t('regex.builder')}>
-      <fieldset class="regex-flags"><legend>${t('regex.flags')}</legend>${FLAGS.map(([f, key]) => html`<label><input type="checkbox" .checked=${state.flags.includes(f)} @change=${(e: Event) => {
-        state.flags = cleanFlags((e.target as HTMLInputElement).checked ? state.flags + f : state.flags.replace(f, ''));
-        changed();
-      }}> <code>${f}</code> ${t(key)}</label>`)}</fieldset>
-      ${presetBar('pattern', () => ({ pattern: state.text }), (v) => { state.text = v.pattern; changed(); })}
-      <details class="regex-insert"><summary>${t('regex.insert')}</summary><ul>${PIECES.map((p) => html`<li><button type="button" @click=${() => { state.text += p.insert; changed(); }}><code>${p.insert}</code><span>${t(p.key)}</span></button></li>`)}</ul></details>
-      <label class="plain-field"><span>${t('regex.test.label')}</span><textarea rows="3" data-no-draft .value=${state.sample} @input=${(e: Event) => { state.sample = (e.target as HTMLTextAreaElement).value; onChange(); }}></textarea></label>
-      ${testResult(state, onChange)}
-      ${btn(t('regex.clear'), () => { state.text = ''; state.sample = ''; changed(); }, { kind: 'text' })}
-    </div>` : nothing}
+    ${state.regex && state.builderOpen ? regexBuilder(state, changed, onChange) : nothing}
   </div>`;
 }

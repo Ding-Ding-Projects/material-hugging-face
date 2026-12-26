@@ -13,7 +13,7 @@ import { createFakeHub } from '../desktop/test/fake-hub.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SETTINGS = 'material-hugging-face.settings.v1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const list = /const ADDRESSES = \[([\s\S]*?)\];/.exec(readFileSync(join(root, 'ui/test/hub-pages.test.ts'), 'utf8'))[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
-const more = ['settings', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/machines', 'tools/servers'];
+const more = ['settings', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/servers'];
 const only = process.argv[3], pages = [...new Set([...list, ...more])].filter((a) => !only || a.includes(only));
 const LOOKS = [['English', { language: 'en', look: 'modern' }], ['Cantonese', { language: 'yue', look: 'modern' }], ['plain', { language: 'en', look: 'plain' }]];
 const WIDTHS = [1500, 960, 560];
@@ -58,6 +58,8 @@ async function walk([look, o], at) {
     await wait(1200);
     await js(`localStorage.setItem('${SETTINGS}', JSON.stringify({ ...JSON.parse(localStorage.getItem('${SETTINGS}') || '{}'), onboarded: true, tourDone: true, reducedMotion: 'on', ...${JSON.stringify(o)} })); setTimeout(() => location.reload(), 0)`);
     await wait(2500);
+    // Anything the page policy stops is a part of the app that silently does not work.
+    await js(`window.__stopped = []; addEventListener('securitypolicyviolation', (e) => window.__stopped.push(e.effectiveDirective + ' ' + e.blockedURI.slice(0, 80)))`);
     for (const address of pages) {
       await js(`location.hash = '#/${address}'`);
       await wait(address.startsWith('tools/') ? 450 : 260);
@@ -69,6 +71,7 @@ async function walk([look, o], at) {
         for (let i = 0; i < 25; i++) { await wait(i ? 200 : 120); const now = await js(LOOK); bad = i ? bad.filter((x) => now.includes(x)) : now; if (!bad.length) break; }
         for (const x of bad) (found[x] ??= []).push(`${address} ${width} ${look}`);
       }
+      for (const x of await js('window.__stopped.splice(0)')) (found[`stopped by the page policy: ${x}`] ??= []).push(`${address} ${look}`);
     }
   } finally { app.kill(); if (process.platform !== 'win32') app.kill('SIGKILL'); await hub.close?.(); await wait(400); rmSync(work, { recursive: true, force: true, maxRetries: 5 }); }
 }

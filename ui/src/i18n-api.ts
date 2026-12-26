@@ -121,6 +121,7 @@ export const API_COPY: Record<string, [string, string]> = {
   'models.sections': ['Local model sections', '本機模型分頁'],
   'models.tab.runtime': ['Runtime', '運行狀態'],
   'models.tab.get': ['Get a model', '攞模型'],
+  'models.tab.code': ['Coding agents', '寫碼 agent'],
   'models.tab.chat': ['Chat', '傾偈'],
   'models.running': ['Ollama is running', 'Ollama 開緊'],
   'models.version': ['Version {version} at {url}', '{version} 版，喺 {url}'],

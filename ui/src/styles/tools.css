@@ -134,3 +134,27 @@
 .link-list.project-status > li { flex-direction: row; display: flex; gap: 8px; align-items: flex-start; }
 .project-status > li.good > md-icon { color: var(--md-sys-color-primary); }
 .project-status > li.bad > md-icon { color: var(--md-sys-color-error); }
+/* The Tools page: one card for each tool. */
+.tool-grid { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+.tool-grid > li { min-width: 0; display: grid; } .tool-grid > li.held { opacity: .45; }
+.tool-card { display: grid; align-content: start; gap: 6px; min-height: 148px; padding: 18px 20px; border-radius: 22px; background: var(--s1, var(--md-sys-color-surface-container)); color: inherit; text-decoration: none; transition: background var(--m-hover-dur, 200ms) var(--m-hover-ease, ease), border-radius var(--m-hover-dur, 200ms) var(--m-hover-ease, ease); }
+a.tool-card:hover { text-decoration: none; background: var(--s2, var(--md-sys-color-surface-container-high)); border-radius: 30px; }
+[draggable='true'] > .tool-card { cursor: grab; outline: 1px dashed var(--md-sys-color-outline); }
+.tool-card strong { font-size: 1.05rem; overflow-wrap: anywhere; } .tool-card .muted { font-size: .84rem; }
+.tool-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.tool-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); } .tool-icon.small { width: 38px; height: 38px; border-radius: 13px; }
+.tool-icon.a { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); } .tool-icon.b { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); } .tool-icon.c { background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); }
+.tool-last { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 24px; } .tool-last li { display: flex; align-items: center; gap: 12px; min-width: 0; } .tool-last strong, .tool-last .muted { display: block; overflow-wrap: anywhere; }
+:root[data-m-off~="hover"] .tool-card { transition: none; }
+/* Ollama: what is here, a model of your own, and the server. */
+.o-board { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (max-width: 1080px) { .o-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @container (max-width: 760px) { .o-board { grid-template-columns: minmax(0, 1fr); } }
+.o-library { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; } .o-library > li { display: grid; align-content: space-between; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--s2, var(--md-sys-color-surface-container-high)); } .o-library p { margin: 0; font-size: .87rem; } .o-library div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.swatches.big { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; } .swatches.big .swatch { width: 100%; height: 44px; border-radius: 14px; }
+.h-colour-now { height: 96px; border-radius: 22px; border: 1px solid var(--md-sys-color-outline-variant); }
+.tools-page > .page-header { margin-bottom: 18px; } .o-board .t-col > .card { margin: 0; }
+.o-board .model-list > li { flex-wrap: nowrap; } .model-list > li:has(.size-list) { flex-wrap: wrap; } .model-list .row { flex-wrap: nowrap; flex: none; } .model-list .status-pill { white-space: nowrap; }
+@container (max-width: 400px) { .o-board .model-list > li { flex-wrap: wrap; } }
+.h-colour input[type='range'] { width: 100%; accent-color: var(--md-sys-color-primary); } .h-colour .plain-field { max-width: none; } .h-colour .colour-field { height: 220px; }
+.h-form > .regex-builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; } .h-form > .regex-builder .plain-field { max-width: none; } .h-form > .regex-builder .plain-btn, .h-form > .regex-builder > :last-child { justify-self: start; }
+.tools-page .h-form > :is(md-outlined-text-field, .plain-field) { width: 100%; max-width: none; } .t-list > li.on > button { border-radius: 14px; } .card > .t-list > li { border-radius: 14px; border: 0; }

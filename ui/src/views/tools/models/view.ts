@@ -1,7 +1,7 @@
 // Local models with Ollama: what is there, getting more, and a chat that is not saved.
 import { nothing, TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
-import { html } from '../../../words';
+import { html, say } from '../../../words';
 import { t, tf, tp } from '../../../i18n';
 import { btn, iconBtn, select, textField, icon } from '../../../c';
 import { pageHeader, empty } from '../../parts';
@@ -14,10 +14,11 @@ import { provide } from '../../../workbar';
 import { redraw } from '../../../load';
 import { get as askHub } from '../../../hub/api';
 import { size } from '../api/view';
+import { coders, level, levels, library, log, makeOwn, server } from './more';
 
-const SECTIONS = [['runtime', 'memory'], ['get', 'download'], ['chat', 'chat']] as const;
+const SECTIONS = [['runtime', 'memory'], ['get', 'download'], ['chat', 'chat'], ['code', 'terminal']] as const;
 interface Model { name: string; size: number; params: string }
-interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number; disk?: number }; models: Model[]; loaded: { name: string; size: number }[] }
+interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number; disk?: number }; models: Model[]; loaded: { name: string; size: number; graphics?: number; until?: string }[] }
 interface Download { name: string; state: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; error: string }
 interface Turn { role: 'user' | 'assistant'; content: string; tokens?: number; ms?: number; error?: string }
 
@@ -85,22 +86,36 @@ function own(s: Status): TemplateResult | typeof nothing {
     ${btn(t('models.stop'), () => void ask({ op: 'ollama-get-stop' }).then(refresh), { kind: 'text', icon: 'stop' })}`;
 }
 
-function runtime(s: Status): TemplateResult {
-  const state = s.running ? 'running' : s.installed ? 'stopped' : 'missing';
-  return html`<section class="card model-state"><h2>${icon(s.running ? 'check_circle' : 'error')} ${t(`models.${state}`)}</h2>
-      <p class="muted">${s.running ? tf('models.version', { version: s.version ?? '', url: s.url }) : t(`models.${state}.how`)}</p>
+/** The state of Ollama itself. While it runs this is one line under the title. */
+function state(s: Status): TemplateResult {
+  const kind = s.running ? 'running' : s.installed ? 'stopped' : 'missing';
+  return html`<section class="card model-state"><h2>${icon(s.running ? 'check_circle' : 'error')} ${t(`models.${kind}`)}</h2>
+      <p class="muted">${s.running ? tf('models.version', { version: s.version ?? '', url: s.url }) : t(`models.${kind}.how`)}</p>
       ${own(s)}<div class="row wrap">${!s.running && !s.installed && s.here && s.job?.state !== 'running' ? btn(tp('Fetch Ollama', '下載 Ollama'), () => void fetchIt(), { icon: 'download' }) : nothing}
       ${!s.running && s.installed && s.here ? btn(tp('Start Ollama', '開 Ollama'), () => void ask({ op: 'ollama-start' }).then(refresh), { icon: 'play_arrow' }) : nothing}
-      ${s.mine ? btn(tp('Stop Ollama', '停 Ollama'), () => void ask({ op: 'ollama-stop' }).then(refresh), { kind: 'tonal', icon: 'stop' }) : nothing}
+      ${s.mine ? html`${btn(tp('Restart', '重開'), () => void ask({ op: 'ollama-restart' }).then(refresh), { kind: 'tonal', icon: 'refresh' })}${btn(tp('Stop Ollama', '停 Ollama'), () => void ask({ op: 'ollama-stop' }).then(refresh), { kind: 'tonal', icon: 'stop' })}` : nothing}
       ${s.own ? btn(tp('Remove this copy', '移除呢份'), () => void confirm(tp('Remove Ollama from this app?', '喺呢個程式移除 Ollama？'), tp('The program goes. The models you downloaded stay where Ollama keeps them.', '程式會冇咗，下載咗嘅模型仲喺 Ollama 放嗰度。')).then((y) => { if (y) void ask({ op: 'ollama-remove' }).then(refresh); }), { kind: 'text', icon: 'delete' }) : nothing}
-      ${btn(t('models.again'), () => void refresh(), { kind: 'tonal', icon: 'refresh' })}</div></section>
-    ${s.running ? html`<section class="card"><h2>${t('models.here')}</h2>
-      ${s.models.length ? html`${searchBox({ label: t('models.pick'), state: search, onChange: draw, id: 'ollama-search' })}<ul class="model-list">${filterBy(search, s.models, (x) => x.name, draw).items.map((x) => html`<li>
-          <span class="model-name" data-user-text><strong>${x.name}</strong> <small>${x.params}</small></span><span>${size(x.size)}</span>${fit(x)}
+      ${btn(t('models.again'), () => void refresh(), { kind: 'text', icon: 'refresh' })}</div></section>`;
+}
+const until = (x: Status['loaded'][number]) => { const m = x.until ? Math.round((new Date(x.until).getTime() - Date.now()) / 60_000) : NaN; return !Number.isFinite(m) ? '' : m > 100_000 ? tp('stays awake', '一直留喺度') : tp(`sleeps in ${Math.max(1, m)} minutes`, `${Math.max(1, m)} 分鐘後瞓`); };
+/** Asks for the newest of every model that is here. What is the same already is not fetched again. */
+async function updateAll(s: Status): Promise<void> {
+  for (const m of s.models) await ask({ op: 'ollama-pull', name: m.name });
+  await watchDownloads(); go('tools', 'models', 'get');
+}
+function runtime(s: Status): TemplateResult {
+  const awake = new Set(s.loaded.map((x) => x.name));
+  return html`<div class="o-board"><div class="t-col">${state(s)}
+    ${s.running ? html`<section class="card"><h2>${icon('deployed_code')}${t('models.here')}</h2>
+      ${s.models.length ? html`${s.models.length > 6 ? searchBox({ label: t('models.pick'), state: search, onChange: draw, id: 'ollama-search' }) : nothing}<ul class="model-list">${filterBy(search, s.models, (x) => x.name, draw).items.map((x) => html`<li>
+          <span class="model-name" data-user-text><strong>${x.name}</strong> <small>${x.params}</small></span><span>${size(x.size)}</span>${awake.has(x.name) ? html`<span class="status-pill ok">${tp('Loaded', '載入咗')}</span>` : fit(x)}
           <span class="row">${iconBtn('chat', tf('models.chat', { name: x.name }), () => { chatModel = x.name; turns = []; go('tools', 'models', 'chat'); })}${iconBtn('delete', tf('models.remove', { name: x.name }), () => void remove(x.name))}</span></li>`)}</ul>`
-        : empty(t('models.none'), 'download', btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal' }))}</section>
-    <section class="card"><h2>${t('models.loaded')}</h2>${s.loaded.length ? html`<ul class="plain-list">${s.loaded.map((x) => html`<li><span data-user-text>${x.name}</span><span>${size(x.size)}</span>${btn(t('models.free'), () => void ask({ op: 'ollama-unload', name: x.name }).then(refresh), { kind: 'text' })}</li>`)}</ul>` : html`<p class="muted">${t('models.loaded.none')}</p>`}</section>` : nothing}
-    <section class="card"><h2>${t('models.computer')}</h2><p>${tf('models.memory', { free: size(s.computer.free), total: size(s.computer.memory), threads: s.computer.threads })}</p></section>`;
+        : empty(t('models.none'), 'download', btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal' }))}
+      <div class="row wrap">${s.models.length ? btn(tp('Update all', '全部更新'), () => void updateAll(s), { kind: 'tonal', icon: 'refresh' }) : nothing}${btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal', icon: 'download' })}</div></section>
+    <section class="card"><h2>${icon('memory')}${t('models.loaded')}</h2>${s.loaded.length ? html`<ul class="plain-list">${s.loaded.map((x) => html`<li><span data-user-text>${x.name}</span><span>${size(x.size)}<small class="muted">${x.graphics ? tp(`, ${Math.round((x.graphics / x.size) * 100)}% on the graphics card`, `，${Math.round((x.graphics / x.size) * 100)}% 喺顯示卡`) : ''}${until(x) ? `, ${until(x)}` : ''}</small></span>${btn(t('models.free'), () => void ask({ op: 'ollama-unload', name: x.name }).then(refresh), { kind: 'text' })}</li>`)}</ul>` : html`<p class="muted">${t('models.loaded.none')}</p>`}
+      <p class="muted">${tf('models.memory', { free: size(s.computer.free), total: size(s.computer.memory), threads: s.computer.threads })}</p></section>` : html`<section class="card"><h2>${icon('memory')}${t('models.computer')}</h2><p>${tf('models.memory', { free: size(s.computer.free), total: size(s.computer.memory), threads: s.computer.threads })}</p></section>`}</div>
+    ${s.running ? html`<div class="t-col">${makeOwn(s.models, () => void refresh())}</div>` : nothing}
+    <div class="t-col">${level() === 'new' && !s.running ? nothing : server(s, () => void refresh())}${log(!!s.mine)}</div></div>`;
 }
 
 let wanted = '';
@@ -160,7 +175,8 @@ function get(s: Status): TemplateResult {
     picks = []; await watchDownloads();
   };
   const add = () => { const names = wanted.split(/[\s,]+/).filter(Boolean); wanted = ''; draw(); names.forEach((n) => void addPick(n)); };
-  return html`<section class="card"><h2>${tp('From the Ollama library', '喺 Ollama library 攞')}</h2>
+  return html`${library(s.models, (n) => void addPick(n))}
+    <section class="card"><h2>${icon('edit')}${tp('By name', '打名攞')}</h2>
       <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); add(); }}>
         ${textField(t('models.get.name'), wanted, (v) => { wanted = v; }, { supporting: tp('Such as name:tag. Several with spaces between them.', '例如 name:tag，幾個就用空格隔開。') })}
         ${btn(tp('Pick', '揀'), add, { icon: 'add', kind: 'tonal' })}</form>
@@ -239,14 +255,14 @@ function chat(s: Status): TemplateResult {
 export function view(params: string[], redraw: () => void): TemplateResult {
   draw = redraw;
   const section = SECTIONS.find((s) => s[0] === params[0])?.[0] ?? 'runtime';
-  const head = html`${pageHeader(t('models.title'), t('models.subtitle'))}
+  const head = html`${pageHeader(t('models.title'), t('models.subtitle'), section === 'runtime' ? levels() : undefined)}
     <nav class="sub-tabs" aria-label=${t('models.sections')}>${SECTIONS.map(([id, ic]) => html`<a href="#/tools/models/${id}" class=${section === id ? 'active' : ''} aria-current=${section === id ? 'page' : 'false'}>${icon(ic)}${t(`models.tab.${id}`)}</a>`)}</nav>`;
   if (!hasHost() && !status) {
     // Demo data still draws the page; a browser with no host says what is needed.
     if (!asked) void refresh().then(() => void watchDownloads());
-    return html`${head}<section class="card">${empty(failed || t('api.needHost'), 'lan')}</section>`;
+    return html`${head}<section class="card">${empty(failed ? say(failed) : t('api.needHost'), 'lan')}</section>`;
   }
   if (!asked) void refresh().then(() => void watchDownloads());
   if (!status) return html`${head}<section class="card">${failed ? html`<p role="alert">${failed}</p>${btn(t('models.again'), () => void refresh(), { kind: 'tonal' })}` : html`<p aria-busy="true">${t('loading')}…</p>`}</section>`;
-  return html`${head}${section === 'runtime' ? runtime(status) : section === 'get' ? get(status) : chat(status)}`;
+  return html`${head}${section === 'runtime' ? runtime(status) : section === 'get' ? get(status) : section === 'code' ? coders(status) : chat(status)}`;
 }

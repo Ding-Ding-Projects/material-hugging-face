@@ -17,6 +17,11 @@ import { makeTypes, optionsFor, startingOptions, LANGUAGES } from '../src/tools/
 import { record, RECORD_KEY } from '../src/tools/record';
 import { add, _items, _reset } from '../src/views/tools/converter';
 import { TOOLS } from '../src/views/tools/registry';
+import { arranged } from '../src/views/tools/index';
+import { written } from '../src/views/tools/regex';
+import { words } from '../src/views/tools/writer';
+import { modelfile } from '../src/views/tools/models/more';
+import { runRegex } from '../src/regex/engine';
 import { PAGES } from '../src/pages';
 import { buildCommands } from '../src/commands';
 import { startShell } from '../src/shell';
@@ -200,9 +205,22 @@ describe('the Tools page', () => {
   };
   it('is a page of the app with its tools and palette entries', () => {
     expect(PAGES.map((p) => p.id)).toContain('tools');
-    expect(TOOLS.map((t) => t.id)).toEqual(['converter', 'base64', 'types', 'json', 'web', 'api', 'models', 'machines', 'servers']);
+    expect(TOOLS.map((t) => t.id)).toEqual(['converter', 'base64', 'types', 'json', 'web', 'writer', 'regex', 'colour', 'api', 'models', 'machines', 'servers']);
     const ids = buildCommands().map((c) => c.id);
     for (const t of TOOLS) expect(ids).toContain(`tool:${t.id}`);
+  });
+  it('keeps the order a person chose, with new tools after it', () => {
+    expect(arranged([{ id: 'a' }, { id: 'b' }, { id: 'c' }], ['c', 'a']).map((x) => x.id)).toEqual(['c', 'a', 'b']);
+  });
+  it('writes a pattern for other languages and says what a replacement gives', () => {
+    expect(written('(?<n>\\d+)b', 'gi', 'py', '$<n> $1')).toContain('re.compile("(?P<n>\\\\d+)b", re.I)');
+    expect(written('a', 'g', 'grep', '')).toBe("grep -nP 'a' file.txt");
+    const r = runRegex({ pattern: '(\\w+)-(\\d+)b', flags: 'g', texts: ['chat-7b, coder-32b'], replace: '$2:$1' });
+    expect(r.replaced).toEqual(['7:chat, 32:coder']); expect(r.parts!.map((x) => x.groups)).toEqual([[['1', 'chat'], ['2', '7']], [['1', 'coder'], ['2', '32']]]);
+  });
+  it('says in plain words what a formatted text holds', () => { expect(words('# Hi\n\nSome **bold** text')).toBe('Hi\n\nSome bold text'); });
+  it('writes the same recipe as the file Ollama reads', () => {
+    expect(modelfile({ name: 'x', from: 'qwen3:8b', file: '', system: 'Be "kind".', temperature: 0.6, context: 4096, repeat: 1.1, stop: '<|end|>\n', adapter: '' })).toBe('FROM qwen3:8b\nPARAMETER temperature 0.6\nPARAMETER num_ctx 4096\nPARAMETER repeat_penalty 1.1\nPARAMETER stop "<|end|>"\nSYSTEM """Be "kind"."""');
   });
   it('draws the list and every tool with its tabs', async () => {
     await show('#/tools', /File converter.*Base64.*Make types.*JSON editor/s);

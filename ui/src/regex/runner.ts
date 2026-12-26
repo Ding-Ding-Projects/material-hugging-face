@@ -11,8 +11,8 @@ export type WorkerFactory = () => Promise<WorkerLike>;
 
 const browserWorker: WorkerFactory = async () => {
   if (typeof Worker === 'undefined') throw new Error('no worker');
-  const { default: RegexWorker } = await import('./worker?worker&inline');
-  return new RegexWorker() as unknown as WorkerLike;
+  // A file of its own, since the app's page policy allows no worker made from text.
+  return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike;
 };
 
 export async function runWithLimit(job: RegexJob, factory: WorkerFactory = browserWorker, limit = TIME_LIMIT_MS): Promise<RegexAnswer> {

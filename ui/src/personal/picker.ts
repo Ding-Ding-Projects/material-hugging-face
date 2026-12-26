@@ -14,18 +14,25 @@ export const rainbowStore = createStore<{ on: boolean; level: number }>('materia
 export interface PickerOptions { title: string; value: string; onPick: (hex: string) => void; onReset?: () => void; alpha?: boolean; rainbow?: boolean; anchor?: Element | null }
 
 export function openPicker(o: PickerOptions): void {
+  // Opened last: the first draw uses every handler declared in the body.
+  const body = pickerBody(o, () => panel.redraw(), () => panel.close());
+  const panel: ReturnType<typeof openPanel> = openPanel('colour', () => o.title, () => body(), { anchor: o.anchor, width: 360, height: 560 });
+}
+
+/** The picker itself, for the panel and for the page of its own under Tools. */
+export function pickerBody(o: PickerOptions, redraw: () => void, close: () => void = () => {}): () => TemplateResult {
   let color: Rgb = parseColor(o.value)?.color ?? { r: 0.36, g: 0.36, b: 0.84, a: 1 };
   let [h, s, v] = rgbToHsv(color);
   let typed = '';
   let note = '';
   const search = newSearch();
   const eyedropper = (globalThis as any).EyeDropper as (new () => { open(): Promise<{ sRGBHex: string }> }) | undefined;
-  const emit = () => { o.onPick(o.alpha && color.a < 1 ? toHex8(color) : toHex(color)); panel.redraw(); };
+  const emit = () => { o.onPick(o.alpha && color.a < 1 ? toHex8(color) : toHex(color)); redraw(); };
   const setHsv = (nh: number, ns: number, nv: number) => { h = nh; s = ns; v = nv; color = hsvToRgb(h, s, v, color.a); typed = ''; note = ''; emit(); };
   const take = (input: string) => {
     typed = input;
     const p = parseColor(input);
-    if (!p) { note = tp('That is not a colour in a notation listed below.', '呢個唔係下面任何一種顏色寫法。'); panel.redraw(); return; }
+    if (!p) { note = tp('That is not a colour in a notation listed below.', '呢個唔係下面任何一種顏色寫法。'); redraw(); return; }
     color = o.alpha ? p.color : { ...p.color, a: 1 };
     [h, s, v] = rgbToHsv(color);
     note = p.clipped ? tp('That colour is outside sRGB. It was moved to the nearest colour this screen can show.', '呢隻色超出 sRGB，已經改做熒幕顯示到嘅最接近顏色。')
@@ -47,7 +54,7 @@ export function openPicker(o: PickerOptions): void {
     const hex = toHex(color);
     const white: Rgb = { r: 1, g: 1, b: 1, a: 1 }, black: Rgb = { r: 0, g: 0, b: 0, a: 1 };
     const rainbow = rainbowStore.get();
-    const names = filterBy(search, NAMED_COLOURS, ([n, x]) => `${n} ${x}`, () => panel.redraw());
+    const names = filterBy(search, NAMED_COLOURS, ([n, x]) => `${n} ${x}`, () => redraw());
     return html`<div class="colour-field" tabindex="0" role="slider" aria-label=${tp('Saturation and brightness. Use the arrow keys.', '飽和度同光暗，用方向鍵調。')} aria-valuetext=${`${Math.round(s * 100)}% ${Math.round(v * 100)}%`} aria-valuenow=${Math.round(s * 100)}
         style=${`--hue:${h}`} @keydown=${fieldKey} @pointerdown=${(e: PointerEvent) => { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); fieldAt(e); }} @pointermove=${(e: PointerEvent) => { if (e.buttons) fieldAt(e); }}>
         <span class="colour-dot" style=${`left:${s * 100}%;top:${(1 - v) * 100}%;background:${hex}`}></span></div>
@@ -57,15 +64,14 @@ export function openPicker(o: PickerOptions): void {
       <p class="regex-error" role="status">${note}</p>
       <p><span class="colour-chip" style=${`background:${toHex8(color)}`}></span> ${tp('Contrast', '對比度')}: ${[[white, tp('on white', '對白色')], [black, tp('on black', '對黑色')]].map(([bg, label]) => { const r = contrast(color, bg as Rgb); return html`<span class="badge">${r.toFixed(2)}:1 ${label} ${r >= 4.5 ? tp('passes', '合格') : tp('too low for text', '做文字太淡')}</span> `; })}</p>
       <div class="row">${eyedropper ? html`<button class="plain-btn" @click=${() => new eyedropper().open().then((r) => take(r.sRGBHex), () => {})}>${tp('Pick from the screen', '喺熒幕吸色')}</button>` : html`<span class="why">${tp('This browser cannot pick a colour from the screen.', '呢個瀏覽器唔可以喺熒幕吸色。')}</span>`}
-        ${o.onReset ? html`<button class="plain-btn" @click=${() => { o.onReset!(); panel.close(); }}>${tp('Reset this colour', '還原呢隻色')}</button>` : nothing}</div>
-      ${o.rainbow ? html`<fieldset><legend>${tp('Rainbow', '彩虹')}</legend><label><input type="checkbox" .checked=${rainbow.on} @change=${(e: Event) => { rainbowStore.set({ ...rainbow, on: (e.target as HTMLInputElement).checked }); record('appearance', 'rainbow accent'); panel.redraw(); }}> ${tp('Move the accent around the colour wheel', '主色沿住色輪轉')}</label>
-        <label class="plain-field">${tp('Speed for every rainbow', '所有彩虹嘅速度')} ${rainbow.level}<input type="range" min="1" max="4" .value=${String(rainbow.level)} @input=${(e: Event) => { rainbowStore.set({ ...rainbow, level: +(e.target as HTMLInputElement).value }); panel.redraw(); }}></label>
+        ${o.onReset ? html`<button class="plain-btn" @click=${() => { o.onReset!(); close(); }}>${tp('Reset this colour', '還原呢隻色')}</button>` : nothing}</div>
+      ${o.rainbow ? html`<fieldset><legend>${tp('Rainbow', '彩虹')}</legend><label><input type="checkbox" .checked=${rainbow.on} @change=${(e: Event) => { rainbowStore.set({ ...rainbow, on: (e.target as HTMLInputElement).checked }); record('appearance', 'rainbow accent'); redraw(); }}> ${tp('Move the accent around the colour wheel', '主色沿住色輪轉')}</label>
+        <label class="plain-field">${tp('Speed for every rainbow', '所有彩虹嘅速度')} ${rainbow.level}<input type="range" min="1" max="4" .value=${String(rainbow.level)} @input=${(e: Event) => { rainbowStore.set({ ...rainbow, level: +(e.target as HTMLInputElement).value }); redraw(); }}></label>
         <span class="help">${tp('With reduced motion it stays on one hue.', '減少動態嗰陣會停喺一隻色。')}</span></fieldset>` : nothing}
       <dl class="colour-formats">${formats(color).map(([name, value]) => html`<dt>${name}</dt><dd>${value ? html`<button class="id-chip" title=${tp('Copy', '複製')} @click=${() => copy(value, name)}><code>${value}</code></button>` : html`<span class="muted">${tp('no name for this colour', '呢隻色冇名')}</span>`}</dd>`)}</dl>
       <span class="help">${tp('CMYK is a plain conversion, not a print profile.', 'CMYK 只係簡單換算，唔係印刷色彩檔。')}</span>
-      <details><summary>${tp('Named colours', '有名嘅顏色')}</summary>${searchBox({ label: tp('Search colour names', '搜尋顏色名'), state: search, onChange: () => panel.redraw() })}
+      <details><summary>${tp('Named colours', '有名嘅顏色')}</summary>${searchBox({ label: tp('Search colour names', '搜尋顏色名'), state: search, onChange: () => redraw() })}
         <div class="swatches">${names.items.map(([n, x]) => html`<button class="swatch" style=${`background:${x}`} title=${n} aria-label=${n} @click=${() => take(n)}></button>`)}</div></details>`;
   }
-  // Opened last: the first draw uses every handler declared above.
-  const panel: ReturnType<typeof openPanel> = openPanel('colour', () => o.title, () => body(), { anchor: o.anchor, width: 360, height: 560 });
+  return body;
 }

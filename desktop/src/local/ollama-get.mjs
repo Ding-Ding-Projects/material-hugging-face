@@ -32,7 +32,8 @@ export async function fetchOllama(root, { fetcher = fetch, tell, signal, platfor
 
 /** The copy this app fetched, and the process it runs while the app is open. */
 export function createOwn({ root, fetcher, answers }) {
-  let child, job;
+  let child, job, log = [], rest = '';
+  const hear = (d) => { const l = (rest + d).split('\n'); rest = l.pop(); log = [...log, ...l.map((x) => x.trimEnd().slice(0, 1000)).filter(Boolean)].slice(-600); };
   const stop = () => { const c = child; child = undefined; c?.kill(); };
   process.once('exit', stop);
   return {
@@ -45,16 +46,17 @@ export function createOwn({ root, fetcher, answers }) {
       fetchOllama(root(), { fetcher, signal: j.stop.signal, tell: (t) => Object.assign(j, t) }).then(async () => { j.step = 'Starting it'; await then?.(); j.state = 'done'; }).catch((e) => { j.state = j.stop.signal.aborted ? 'stopped' : 'failed'; j.error = j.state === 'failed' ? e.message : ''; });
     },
     cancel() { job?.stop?.abort(); },
-    async start(command) {
+    async start(command, env = {}) {
       if (child || await answers()) return;
-      const c = (child = spawn(command ?? (await findOwn(root())) ?? 'ollama', ['serve'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }));
+      const c = (child = spawn(command ?? (await findOwn(root())) ?? 'ollama', ['serve'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...env } }));
       let said = '', failed;
-      c.stderr.on('data', (d) => { said = (said + d).slice(-2000); });
+      c.stderr.on('data', (d) => { said = (said + d).slice(-2000); hear(String(d)); });
       c.once('error', (e) => { failed = e; }); c.once('exit', () => { failed ??= new Error('ended'); if (child === c) child = undefined; });
       for (let i = 0; i < 100; i++) { if (failed) throw new Error(`Ollama did not start. ${said.trim().split('\n').at(-1)?.slice(0, 300) ?? ''}`.trim()); if (await answers()) return; await new Promise((r) => setTimeout(r, 200)); }
       stop(); throw new Error('Ollama was started but does not answer.');
     },
     stop,
+    log: () => [...log, ...(rest ? [rest] : [])],
     async remove() { stop(); await new Promise((r) => setTimeout(r, 500)); await rm(join(root(), 'now'), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); job = undefined; },
     async partial() { for (const n of await readdir(root()).catch(() => [])) if (n.startsWith('.new-')) await rm(join(root(), n), { recursive: true, force: true }); },
   };

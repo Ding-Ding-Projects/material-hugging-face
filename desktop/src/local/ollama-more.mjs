@@ -1,0 +1,112 @@
+// What Ollama can do beyond downloading and chatting: making a model of your own, how its server
+// runs, the names in its library, and starting a coding agent that answers with one of its models.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { delimiter, extname, isAbsolute, join } from 'node:path';
+import { Readable } from 'node:stream';
+
+const num = (v, min, max, usual) => (Number.isFinite(Number(v)) && v !== '' && v !== null ? Math.min(max, Math.max(min, Number(v))) : usual);
+export const USUAL = { network: false, awake: 5, loaded: 0, together: 0, context: 0, flash: false, cache: 'f16', models: '' };
+
+export function cleanSettings(s = {}) {
+  const models = typeof s.models === 'string' && isAbsolute(s.models) && s.models.length < 400 && !/[\0\r\n]/.test(s.models) ? s.models : '';
+  return { network: s.network === true, awake: Math.round(num(s.awake, -1, 1440, USUAL.awake)), loaded: Math.round(num(s.loaded, 0, 16, 0)), together: Math.round(num(s.together, 0, 16, 0)), context: Math.round(num(s.context, 0, 1_048_576, 0)), flash: s.flash === true, cache: ['f16', 'q8_0', 'q4_0'].includes(s.cache) ? s.cache : 'f16', models };
+}
+/** The settings as the names Ollama reads. What is left at its usual value is left to Ollama. */
+export function serverEnv(s) {
+  const e = { OLLAMA_HOST: s.network ? '0.0.0.0:11434' : '127.0.0.1:11434', OLLAMA_KEEP_ALIVE: s.awake < 0 ? '-1' : `${s.awake}m` };
+  if (s.loaded) e.OLLAMA_MAX_LOADED_MODELS = String(s.loaded);
+  if (s.together) e.OLLAMA_NUM_PARALLEL = String(s.together);
+  if (s.context) e.OLLAMA_CONTEXT_LENGTH = String(s.context);
+  if (s.flash || s.cache !== 'f16') e.OLLAMA_FLASH_ATTENTION = '1';
+  if (s.cache !== 'f16') e.OLLAMA_KV_CACHE_TYPE = s.cache;
+  if (s.models) e.OLLAMA_MODELS = s.models;
+  return e;
+}
+export const readSettings = async (root) => cleanSettings(await readFile(join(root, 'server.json'), 'utf8').then(JSON.parse, () => ({})));
+export async function saveSettings(root, s) { const c = cleanSettings(s); await mkdir(root, { recursive: true }); await writeFile(join(root, 'server.json'), JSON.stringify(c)); return c; }
+
+/** What is asked of Ollama for a model of your own, from what a person filled in. */
+export function recipe(o, needModel) {
+  const p = o.settings ?? {}, parameters = {};
+  if (p.temperature !== undefined) parameters.temperature = num(p.temperature, 0, 2, 0.8);
+  if (p.context) parameters.num_ctx = Math.round(num(p.context, 256, 1_048_576, 4096));
+  if (p.repeat !== undefined) parameters.repeat_penalty = num(p.repeat, 0.5, 2, 1.1);
+  const stop = (Array.isArray(p.stop) ? p.stop : []).filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 200)).slice(0, 12);
+  if (stop.length) parameters.stop = stop;
+  const body = { model: needModel(o.name), stream: true };
+  if (!o.file) body.from = needModel(o.from);
+  if (typeof o.system === 'string' && o.system.trim()) body.system = o.system.trim().slice(0, 50_000);
+  if (Object.keys(parameters).length) body.parameters = parameters;
+  return body;
+}
+
+async function gguf(path) {
+  if (typeof path !== 'string' || !isAbsolute(path) || extname(path).toLowerCase() !== '.gguf') throw new Error('Choose a file that ends in .gguf.');
+  const s = await stat(path).catch(() => undefined);
+  if (!s?.isFile()) throw new Error('That file is not there.');
+  const h = await new Promise((ok, no) => { const r = createReadStream(path, { start: 0, end: 3 }); let b = Buffer.alloc(0); r.on('data', (d) => { b = Buffer.concat([b, d]); }); r.on('end', () => ok(b)); r.on('error', no); });
+  if (h.toString('latin1') !== 'GGUF') throw new Error('That is not a GGUF file.');
+  return s.size;
+}
+/** Hands a file to Ollama under its sum, and says how far it is. */
+export async function handOver({ url, path, fetcher = fetch, signal, tell = () => {} }) {
+  const total = await gguf(path), sum = createHash('sha256'); let done = 0;
+  for await (const d of createReadStream(path, { signal, highWaterMark: 1 << 20 })) { sum.update(d); done += d.length; tell({ step: 'Reading the file', done, total }); }
+  const digest = `sha256:${sum.digest('hex')}`, at = `${url}/api/blobs/${digest}`;
+  if ((await fetcher(at, { method: 'HEAD', signal })).ok) return digest;
+  done = 0;
+  const count = async function* () { for await (const d of createReadStream(path, { highWaterMark: 1 << 20 })) { done += d.length; tell({ step: 'Copying the file', done, total }); yield d; } };
+  const r = await fetcher(at, { method: 'POST', body: Readable.toWeb(Readable.from(count())), duplex: 'half', signal });
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? `Ollama answered ${r.status}.`);
+  return digest;
+}
+
+const text = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** Reads the names, sizes and uses from the page Ollama publishes its library on. */
+export function readLibrary(page) {
+  const out = new Map();
+  for (const part of String(page).split(/(?=<a\b[^>]*href="\/library\/)/i).slice(1)) {
+    const name = /^<a\b[^>]*href="\/library\/([a-z0-9][a-z0-9._-]*)"/i.exec(part)?.[1];
+    if (!name || out.has(name)) continue;
+    const body = part.slice(0, part.search(/<\/a>/i) < 0 ? 6000 : part.search(/<\/a>/i)), marks = (k) => [...body.matchAll(new RegExp(`<[^>]*\\bx-test-${k}\\b[^>]*>([\\s\\S]*?)<\\/`, 'gi'))].map((m) => text(m[1])).filter(Boolean);
+    const about = [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => text(m[1])).find((x) => x.length > 20 && !/\b(pulls|updated)\b/i.test(x)) ?? '';
+    out.set(name, { name, about: about.slice(0, 400), sizes: marks('size'), can: marks('capability'), pulls: marks('pull-count')[0] ?? '', updated: marks('updated')[0] ?? '' });
+  }
+  return [...out.values()];
+}
+
+/** The coding agents that can answer with a model on this computer, and how each is told to. */
+export const CODERS = [
+  { id: 'claude', name: 'Claude Code', program: 'claude', args: (m) => ['--model', m], env: (url) => ({ ANTHROPIC_BASE_URL: url, ANTHROPIC_AUTH_TOKEN: 'ollama', ANTHROPIC_API_KEY: '' }), site: 'https://docs.ollama.com/integrations/claude-code' },
+  { id: 'codex', name: 'Codex', program: 'codex', args: (m) => ['--oss', '-m', m], env: (url) => ({ CODEX_OSS_BASE_URL: `${url}/v1` }), site: 'https://docs.ollama.com/integrations/codex' },
+  { id: 'opencode', name: 'OpenCode', program: 'opencode', args: (m) => ['-m', `ollama/${m}`], env: (url, m) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ provider: { ollama: { npm: '@ai-sdk/openai-compatible', name: 'Ollama', options: { baseURL: `${url}/v1` }, models: { [m]: { name: m } } } } }) }), site: 'https://docs.ollama.com/integrations/opencode' },
+];
+export async function findProgram(name, { path = process.env.PATH ?? '', platform = process.platform } = {}) {
+  const ends = platform === 'win32' ? ['.exe', '.cmd', '.bat'] : [''];
+  for (const d of path.split(delimiter).filter(isAbsolute)) for (const e of ends) { const p = join(d, name + e); if (await access(p).then(() => true, () => false)) return p; }
+  return undefined;
+}
+const TERMINALS = [['x-terminal-emulator', ['-e']], ['gnome-terminal', ['--']], ['konsole', ['-e']], ['xterm', ['-e']]];
+export function createCoders({ url, find = findProgram, start = spawn, platform = process.platform } = {}) {
+  return {
+    async list() { return Promise.all(CODERS.map(async (c) => ({ id: c.id, name: c.name, site: c.site, here: !!(await find(c.program)) }))); },
+    /** Opens a terminal window in the folder with the agent in it. The window is the person's own. */
+    async open({ id, model, folder }) {
+      const c = CODERS.find((x) => x.id === id); if (!c) throw new Error('That agent is not known here.');
+      if (typeof folder !== 'string' || !isAbsolute(folder) || !(await stat(folder).then((s) => s.isDirectory(), () => false))) throw new Error('Choose the folder it works in.');
+      const program = await find(c.program); if (!program) throw new Error(`${c.name} is not on this computer.`);
+      const env = { ...process.env, ...c.env(url, model) }; let command, args;
+      // The model's name was checked before: letters, digits and . _ - / : only, so it needs no quotes.
+      if (platform === 'win32') { // Whole paths, so that nothing lying in the chosen folder is run in place of the agent.
+        const cmd = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'); env.NoDefaultCurrentDirectoryInExePath = '1';
+        command = cmd; args = ['/d', '/c', 'start', '""', `"${cmd}"`, '/d', '/k', `""${program}" ${c.args(model).join(' ')}"`]; } else {
+        for (const [t, a] of TERMINALS) if (!command && await find(t)) { command = t; args = [...a, program, ...c.args(model)]; }
+        if (!command) throw new Error('No terminal program was found on this computer.');
+      }
+      await new Promise((ok, no) => { const p = start(command, args, { cwd: folder, env, detached: true, stdio: 'ignore', ...(platform === 'win32' ? { windowsVerbatimArguments: true, windowsHide: true } : {}) }); p.once('error', no); p.once('spawn', () => { p.unref(); ok(); }); });
+    },
+  };
+}

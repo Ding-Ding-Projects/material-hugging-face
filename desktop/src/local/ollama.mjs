@@ -6,6 +6,7 @@ import { statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { dataDir } from './where.mjs';
 import { createOwn } from './ollama-get.mjs';
+import { createCoders, handOver, readLibrary, readSettings, recipe, saveSettings, serverEnv } from './ollama-more.mjs';
 
 const MODEL = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){0,3}(:[a-z0-9._-]+)?$/i;
 const TEXT_LIMIT = 200_000, AT_ONCE = 3;
@@ -22,10 +23,36 @@ export function manifestOf(name) {
 
 export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434', fetcher = fetch, root = () => join(dataDir(), 'ollama') } = {}) {
   const here = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):11434\/?$/.test(url);
-  const own = createOwn({ root, fetcher, answers: () => fetcher(`${url}/api/version`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false) });
+  const answering = () => fetcher(`${url}/api/version`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
+  const own = createOwn({ root, fetcher, answers: answering });
   const downloads = new Map();
   const chats = new Map();
-  let nextChat = 0;
+  let nextChat = 0, making, library;
+  const coders = createCoders({ url: url.replace(/\/$/, '') });
+  const begun = async () => own.start(undefined, serverEnv(await readSettings(root())));
+
+  /** Makes a model of your own, from one that is here or from a GGUF file. */
+  function make(o) {
+    if (making?.state === 'running') throw new Error('A model is already being made. Wait for it, or stop it.');
+    const body = recipe(o, needModel), j = (making = { name: body.model, state: 'running', step: 'Starting', done: 0, total: 0, error: '', stop: new AbortController() });
+    const tell = (x) => Object.assign(j, x), give = async (path) => ({ [path.split(/[\\/]/).pop()]: await handOver({ url, path, fetcher, signal: j.stop.signal, tell }) });
+    (async () => {
+      if (o.file) body.files = await give(o.file);
+      if (o.adapter) body.adapters = await give(o.adapter);
+      j.done = j.total = 0;
+      await lines(await call('/api/create', body, 'POST', j.stop.signal), (l) => { if (l.error) throw new Error(l.error); tell({ step: String(l.status ?? j.step), done: l.completed ?? 0, total: l.total ?? 0 }); });
+      if (j.step !== 'success') throw new Error('Ollama ended before the model was made.');
+      j.state = 'done';
+    })().catch((e) => { j.state = j.stop.signal.aborted ? 'stopped' : 'failed'; j.error = j.state === 'failed' ? e.message : ''; });
+  }
+  async function names(again) {
+    if (library && !again && Date.now() - library.at < 3_600_000) return library;
+    let r; try { r = await fetcher('https://ollama.com/library', { signal: AbortSignal.timeout(30_000), headers: { accept: 'text/html' } }); } catch { throw new Error('The Ollama library could not be reached. Check the connection.'); }
+    if (!r.ok) throw new Error(`The Ollama library answered ${r.status}.`);
+    const list = readLibrary(await r.text());
+    if (!list.length) throw new Error('The Ollama library page could not be read. Write the name instead.');
+    return (library = { at: Date.now(), list });
+  }
 
   async function call(path, body, method = body ? 'POST' : 'GET', signal = AbortSignal.timeout(10_000)) {
     let res;
@@ -69,7 +96,7 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
       return {
         running: true, installed: true, here, ...(await own.state()), url, version: String(version.version ?? ''), computer: await computer(),
         models: (tags.models ?? []).map((m) => ({ name: m.name, size: m.size, modified: m.modified_at, params: m.details?.parameter_size ?? '' })),
-        loaded: (ps.models ?? []).map((m) => ({ name: m.name, size: m.size, graphics: m.size_vram ?? 0, until: m.expires_at })),
+        loaded: (ps.models ?? []).map((m) => ({ name: m.name, size: m.size, graphics: m.size_vram ?? 0, until: m.expires_at, context: m.context_length })),
       };
     } catch (e) {
       const mine = await own.state();
@@ -130,10 +157,21 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
       switch (op.op) {
         case 'ollama-status': return ok(await status());
         case 'ollama-get-plan': return ok(await own.plan());
-        case 'ollama-get': if (!here) throw new Error('OLLAMA_URL names another place, so there is nothing to fetch for this computer.'); own.get(() => own.start()); return ok();
+        case 'ollama-get': if (!here) throw new Error('OLLAMA_URL names another place, so there is nothing to fetch for this computer.'); own.get(begun); return ok();
         case 'ollama-get-stop': own.cancel(); return ok();
-        case 'ollama-start': if (!here) throw new Error('OLLAMA_URL names another place, so it cannot be started from here.'); await own.start(); return ok();
+        case 'ollama-start': if (!here) throw new Error('OLLAMA_URL names another place, so it cannot be started from here.'); await begun(); return ok();
         case 'ollama-stop': own.stop(); return ok();
+        case 'ollama-log': return ok(own.log());
+        case 'ollama-settings': return ok(await readSettings(root()));
+        case 'ollama-settings-save': return ok(await saveSettings(root(), op.settings));
+        case 'ollama-restart': if (!(await own.state()).mine) throw new Error('This Ollama was not started here, so it cannot be restarted from here.'); own.stop(); for (let i = 0; i < 50 && await answering(); i++) await new Promise((r) => setTimeout(r, 100)); await begun(); return ok();
+        case 'ollama-make': make(op); return ok();
+        case 'ollama-making': { if (!making) return ok(null); const { stop, ...rest } = making; return ok(rest); }
+        case 'ollama-make-stop': making?.stop.abort(); return ok();
+        case 'ollama-show': { const r = await (await call('/api/show', { model: needModel(op.name) })).json(); return ok({ modelfile: String(r.modelfile ?? '').slice(0, 100_000), system: r.system, parameters: r.parameters, license: String(r.license ?? '').slice(0, 20_000), details: r.details, can: r.capabilities }); }
+        case 'ollama-library': return ok(await names(op.again === true));
+        case 'ollama-coders': return ok(await coders.list());
+        case 'ollama-code': await coders.open({ id: op.id, model: needModel(op.model), folder: op.folder }); return ok();
         case 'ollama-remove': await own.remove(); return ok();
         case 'ollama-downloads': return ok([...downloads.values()].map(({ stop, ...d }) => d));
         case 'ollama-pull': pull(op.name); return ok();
