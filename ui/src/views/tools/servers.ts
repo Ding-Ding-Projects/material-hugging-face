@@ -23,7 +23,7 @@ const edition = (s: Server) => `${KINDS[s.kind]} ${s.version}`;
 
 async function ask<T>(op: `mc-${string}`, more: object = {}): Promise<T> {
   const r = await askBridge({ ...more, op });
-  if (!r.ok) throw new Error(tp(r.error || 'The host did not answer.', r.errorZh || r.error || '主機冇回應。'));
+  if (!r.ok) throw new Error(tp(r.error || 'The host did not answer.', r.errorZh || r.error || '電腦冇回應。'));
   return JSON.parse(r.output || 'null') as T;
 }
 
@@ -64,7 +64,7 @@ function watch(active: boolean): void {
 const search = newSearch();
 
 function list(): TemplateResult {
-  return html`${head(tp('Minecraft servers', 'Minecraft 伺服器'), tp('Java servers that run on your host, each in its own folder.', '喺你部主機行嘅 Java 版伺服器，每個有自己嘅資料夾。'))}
+  return html`${head(tp('Minecraft servers', 'Minecraft 伺服器'), tp('Java servers that run on this computer, each in its own folder.', '喺呢部電腦行嘅 Java 版伺服器，每個有自己嘅資料夾。'))}
     ${status()}
     <div class="t-split">
       ${load<Server[]>('mc:list', () => ask('mc-list'), (all) => {
@@ -75,10 +75,10 @@ function list(): TemplateResult {
             : html`<p class="t-pad muted">${all.length ? tp('No server matches that.', '冇伺服器啱呢個字。') : tp('No server yet. Make the first one.', '仲未有伺服器，整第一個啦。')}</p>`}`,
           html`<a class="t-back" href="#/tools/servers/new">${icon('add')}${tp('New server', '新伺服器')}</a>`);
       })}
-      ${load<{ java: number | null; folder: string }>('mc:status', () => ask('mc-status'), (h) => panel(tp('The host', '主機'), html`<div class="t-pad t-stack">
-        ${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('Java was not found. A server cannot start until Java is installed on the host.', '搵唔到 Java。主機裝咗 Java 先開到伺服器。'))}
+      ${load<{ java: number | null; folder: string }>('mc:status', () => ask('mc-status'), (h) => panel(tp('The host', '電腦'), html`<div class="t-pad t-stack">
+        ${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('Java was not found. A server cannot start until Java is installed on the host.', '搵唔到 Java。電腦裝咗 Java 先開到伺服器。'))}
         <p class="muted">${tp('Files are kept in', '檔案放喺')} <span class="mc-path">${h.folder}</span></p>
-        <p class="muted">${tp('Java edition only, on this host: Vanilla, Paper or Fabric. Docker, SSH, a world generator and whitelist approval by code are not built yet.', '淨係得 Java 版，喺呢部主機行：Vanilla、Paper 或者 Fabric。Docker、SSH、世界產生器同用碼批白名單仲未做。')}</p></div>`))}
+        <p class="muted">${tp('Java edition only, on this host: Vanilla, Paper or Fabric. Docker, SSH, a world generator and whitelist approval by code are not built yet.', '淨係得 Java 版，喺呢部電腦行：Vanilla、Paper 或者 Fabric。Docker、SSH、世界產生器同用碼批白名單仲未做。')}</p></div>`))}
     </div>`;
 }
 
@@ -115,7 +115,7 @@ function overview(s: Live): TemplateResult {
     ${panel(tp('Run', '開機'), html`<div class="t-pad t-stack">
       <p role="status"><strong>${stateName(s.state)}</strong>${s.since ? html` <span class="muted">${tp('since', '由')} ${when(s.since)}</span>` : nothing}</p>
       ${s.crashed ? note('bad', tp('The server stopped by itself. The console shows its last lines.', '伺服器自己停咗，睇下主控台最尾嗰幾行。')) : nothing}
-      ${s.state === 'unknown' ? note('warn', tp('The host restarted while this server may have been running. Stop that process on the host before starting it again.', '主機重開過，呢個伺服器可能仲行緊。喺主機停咗嗰個程序先好再開。')) : nothing}
+      ${s.state === 'unknown' ? note('warn', tp('The app restarted while this server may have been running. Stop that process on this computer before starting it again.', '電腦重開過，呢個伺服器可能仲行緊。喺呢部電腦停咗嗰個程序先好再開。')) : nothing}
       <div class="row">
         ${btn(tp('Start', '開'), () => void act(tp('Starting', '開緊'), 'mc-start', { id: s.id }), { icon: 'play_arrow', disabled: !!busy || !still || !s.downloaded || !s.eula })}
         ${btn(tp('Stop', '停'), () => void act(tp('Asking it to stop', '叫緊佢停'), 'mc-stop', { id: s.id }), { kind: 'tonal', icon: 'stop', disabled: !!busy || !(s.state === 'running' || s.state === 'starting') })}
@@ -128,7 +128,7 @@ function overview(s: Live): TemplateResult {
         : html`<p class="muted">${tp(`Fetches ${edition(s)} from ${PUBLISHER[s.kind]} and checks it.`, `向 ${PUBLISHER[s.kind]} 攞 ${edition(s)}，再校驗。`)}${s.kind === 'paper' ? tp(' At its first start Paper also fetches the server file from Mojang.', ' 第一次開嘅時候，Paper 仲會自己向 Mojang 攞伺服器檔。') : nothing}</p>${btn(tp('Download', '下載'), () => void act(tp('Downloading. This can take a minute.', '下載緊，可能要一分鐘。'), 'mc-download', { id: s.id }, () => tp('Downloaded and checked.', '下載好，校驗啱數。')), { icon: 'download', disabled: !!busy || !still })}`)}
       ${step(s.eula, tp('Minecraft licence', 'Minecraft 授權條款'), s.eula ? html`<p class="muted">${tp('You accepted it.', '你同意咗。')}</p>`
         : html`<p><a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">${tp('Read the licence', '睇授權條款')}</a></p>${toggle(tp('I have read it and I accept it', '我睇咗，亦都同意'), agreed, (v) => { agreed = v; redraw(); })}${btn(tp('Accept', '同意'), () => void act(tp('Saving', '儲存緊'), 'mc-accept', { id: s.id, accept: agreed }, () => { agreed = false; }), { kind: 'tonal', disabled: !!busy || !agreed || !still })}`)}
-      ${s.java ? step(false, tp(`Java ${s.java} or newer`, `Java ${s.java} 或以上`), html`<p class="muted">${tp('The Docker image and the appliances include Java. Anywhere else, install it on the host. It is checked at each start.', 'Docker 映像同裝置版已經有 Java。其他主機就要自己裝。每次開伺服器都會查。')}</p>`) : nothing}
+      ${s.java ? step(false, tp(`Java ${s.java} or newer`, `Java ${s.java} 或以上`), html`<p class="muted">${tp('The Docker image and the appliances include Java. Anywhere else, install it on the host. It is checked at each start.', 'Docker 映像同裝置版已經有 Java。其他電腦就要自己裝。每次開伺服器都會查。')}</p>`) : nothing}
     </ul>`)}
   </div>`;
 }
@@ -206,7 +206,7 @@ function playersPage(s: Live): TemplateResult {
 
 function backupsPage(s: Live): TemplateResult {
   return load<{ name: string; at: string; files: number; bytes: number }[]>(`mc:backups:${s.id}`, () => ask('mc-backups', { id: s.id }), (all) => panel(tp('Backups', '備份'), html`
-    <p class="t-pad muted">${tp('Kept on the same host, next to the server. Every copy is compared file by file before it counts. Restoring first backs up what is there now.', '同伺服器放喺同一部主機。每份副本逐個檔對過先算數。還原之前會先備份而家嘅嘢。')}</p>
+    <p class="t-pad muted">${tp('Kept on the same host, next to the server. Every copy is compared file by file before it counts. Restoring first backs up what is there now.', '同伺服器放喺同一部電腦。每份副本逐個檔對過先算數。還原之前會先備份而家嘅嘢。')}</p>
     ${all.length ? html`<ul class="t-list mc-rows">${all.map((b) => html`<li><div>${icon('inventory_2')}<span class="t-grow"><strong>${when(b.at)}</strong><span class="muted">${b.files} ${tp('files', '個檔')}, ${megabytes(b.bytes)}</span></span>
       ${btn(tp('Restore', '還原'), async () => { if (await confirm(tp('Restore this backup?', '還原呢份備份？'), tp('The server files go back to how they were then. What is there now is backed up first.', '伺服器檔案會返去當時咁。而家嘅嘢會先備份。'), tp('Restore', '還原'))) await act(tp('Restoring', '還原緊'), 'mc-restore', { id: s.id, backup: b.name }, () => tp('Restored.', '還原咗。')); }, { kind: 'text', disabled: !!busy || s.state !== 'stopped' })}</div></li>`)}</ul>`
       : html`<p class="t-pad muted">${tp('No backup yet.', '仲未有備份。')}</p>`}`,
@@ -282,7 +282,7 @@ function addonsPage(s: Live): TemplateResult {
     ${panel(tp('Find on Modrinth', '喺 Modrinth 搵'), html`<form class="t-pad mc-command" @submit=${(e: Event) => { e.preventDefault(); look(); }}>
       ${textField(s.kind === 'paper' ? tp('Plugin name', '插件名') : tp('Mod name', '模組名'), addonQuery, (v) => { addonQuery = v; redraw(); })}
       ${btn(tp('Search', '搵'), look, { icon: 'search', disabled: !!busy })}</form>
-      <p class="t-pad muted">${tp(`Only ones made for ${edition(s)} are shown. Add-ons are other people's programs and run on your host.`, `淨係顯示啱 ${edition(s)} 嘅。附加元件係其他人寫嘅程式，會喺你部主機行。`)}</p>
+      <p class="t-pad muted">${tp(`Only ones made for ${edition(s)} are shown. Add-ons are other people's programs and run on this computer.`, `淨係顯示啱 ${edition(s)} 嘅。附加元件係其他人寫嘅程式，會喺呢部電腦行。`)}</p>
       ${asked?.id === s.id ? load<Hit[]>(`mc:find:${s.id}`, () => ask('mc-addon-search', { id: s.id, query: asked!.query }), (hits) => hits.length
         ? html`<ul class="t-list mc-rows">${hits.map((h) => html`<li><div>${icon('deployed_code')}<span class="t-grow"><strong>${h.title}</strong><span class="muted">${h.about}</span></span>
           ${btn(tp('Install', '安裝'), () => void act(tp('Downloading, checking and backing up', '下載、校驗同備份緊'), 'mc-addon-install', { id: s.id, project: h.project }, (v) => { const names = (v as { changed: string[] }).changed.join(', '); return tp(`Installed: ${names}`, `裝咗：${names}`); }), { kind: 'tonal', icon: 'download', disabled: !!busy || !still })}</div></li>`)}</ul>`
@@ -302,7 +302,7 @@ function schedulePage(s: Live): TemplateResult {
     const changed = p.restartAt !== now.restartAt || p.backupAt !== now.backupAt || p.keep !== String(now.keep);
     const ran = (title: string, r?: Ran) => html`<p class="muted">${title}: ${!r ? tp('not yet', '仲未') : `${when(r.at)}, ${r.skipped ? tp('left alone, the server was off', '伺服器熄咗，冇郁') : r.ok ? tp('done', '做好') : tp(r.error ?? '', r.errorZh ?? r.error ?? '')}`}</p>`;
     return panel(tp('Every day', '每日'), html`<div class="t-pad t-stack mc-form">
-      <p class="muted">${tp(`Times are by the host's clock (${now.zone}). Empty means off. It runs while the host or the desktop app is running.`, `時間跟主機個鐘（${now.zone}）。留空即係熄。主機或者桌面版開住先會做。`)}</p>
+      <p class="muted">${tp(`Times are by this computer's clock (${now.zone}). Empty means off. It runs while the app is running.`, `時間跟電腦個鐘（${now.zone}）。留空即係熄。電腦或者桌面版開住先會做。`)}</p>
       ${textField(tp('Restart at', '重開時間'), p.restartAt, (v) => { p.restartAt = v; redraw(); }, { placeholder: '04:00' })}
       ${textField(tp('Back up at', '備份時間'), p.backupAt, (v) => { p.backupAt = v; redraw(); }, { placeholder: '03:30' })}
       ${textField(tp('Scheduled backups to keep', '排程備份留幾多份'), p.keep, (v) => { p.keep = v; redraw(); }, { type: 'number', supporting: tp('1 - 60. Backups you make yourself are never removed.', '1 至 60。自己做嘅備份唔會刪。') })}
@@ -336,6 +336,6 @@ export function view(params: string[], draw: () => void): TemplateResult {
     page = now; said = undefined;
     queueMicrotask(() => { refresh('mc:'); draw(); });
   }
-  if (!canAct()) return html`${head(tp('Minecraft servers', 'Minecraft 伺服器'), tp('Java servers that run on your host.', '喺你部主機行嘅 Java 版伺服器。'))}${note('plain', tp('The sample has no host to run a server on. Use the desktop app or your own host.', '樣本版冇主機行伺服器。用桌面版或者自己嘅主機。'))}`;
+  if (!canAct()) return html`${head(tp('Minecraft servers', 'Minecraft 伺服器'), tp('Java servers that run on this computer.', '喺呢部電腦行嘅 Java 版伺服器。'))}${note('plain', tp('The sample has no host to run a server on. Use the desktop app or your own host.', '樣本版冇電腦行伺服器。用桌面版或者自己嘅電腦。'))}`;
   return id === 'new' ? create() : id ? one(id, sub) : list();
 }

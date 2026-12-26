@@ -23,7 +23,7 @@ import { customTools, TOOLS } from './tools';
 
 const find = newSearch();
 let folder = '', filter: 'all' | 'unread' | 'archived' = 'all';
-let sideOpen = localStorage.getItem('mhf.chat.side') !== 'no', listOpen = true;
+let sideOpen = localStorage.getItem('mhf.chat.side') !== 'no' && innerWidth > 1180, listOpen = false;
 let ready = false;
 interface Compose { text: string; pictures: Picture[]; files: { name: string; text: string }[] }
 const drafts = new Map<string, Compose>();

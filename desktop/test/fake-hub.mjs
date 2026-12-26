@@ -87,6 +87,8 @@ export function createFakeHub() {
       const info = [...MODELS, ...DATASETS, ...SPACES].find((x) => x.id === id);
       if (!info) return no(404, 'Repository not found', 'RepoNotFound');
       if (rest === '' || rest.startsWith('revision/')) return json({ ...info, cardData: info.cardData ?? { license: 'apache-2.0', language: ['en'], tags: ['demo'] }, siblings: Object.keys(files).map((f) => ({ rfilename: f })), config: { architectures: ['TinyForCausalLM'] }, inferenceProviderMapping: { together: { status: 'live', providerId: id, task: 'conversational' } } });
+      if (rest === 'lfs-files') return auth ? json([{ fileOid: 'f1', filename: 'model.safetensors', oid: 'c'.repeat(64), size: 300000, pushedAt: '2026-12-02T10:00:00.000Z', ref: 'main', pusher: { user: 'ana' } }]) : no(401, 'Sign in first');
+      if (rest.startsWith('user-access-request/')) return auth ? json([{ status: rest.split('/')[1], timestamp: '2026-12-20T10:00:00.000Z', user: { _id: 'u9', user: 'ana', fullname: 'Ana' } }]) : no(401, 'Sign in first');
       if (rest.startsWith('tree/')) {
         const folder = rest.split('/').slice(2).join('/');
         const all = Object.keys(files).filter((p) => !folder || p.startsWith(`${folder}/`));

@@ -11,8 +11,8 @@ import { missing } from '../src/cantonese';
 const ADDRESSES = ['home', 'chat/new', 'chat/compare', 'hub/models', 'hub/datasets', 'hub/spaces', 'hub/papers', 'hub/collections', 'inference', 'inference/text-to-image',
   'compute/jobs', 'compute/schedules', 'compute/endpoints', 'compute/buckets', 'compute/webhooks', 'compute/hardware', 'local/downloads', 'local/cache', 'local/servers', 'publish',
   'actions', 'actions/repo.info', 'config', 'config/network', 'config/app', 'config/export', 'account', 'notifications',
-  'repo/model/tiny%2Fchat-7b', 'repo/model/tiny%2Fchat-7b/files', 'repo/model/tiny%2Fchat-7b/files/main/config.json', 'repo/model/tiny%2Fchat-7b/community', 'repo/model/tiny%2Fchat-7b/history',
-  'repo/dataset/tiny%2Fquestions', 'repo/dataset/tiny%2Fquestions/data', 'repo/space/tiny%2Fdemo-space', 'repo/space/tiny%2Fdemo-space/app', 'paper/2401.00001', 'collection/tiny%2Ffavourites-1', 'user/tiny'];
+  'repo/model/tiny%2Fchat-7b', 'repo/model/tiny%2Fchat-7b/files', 'repo/model/tiny%2Fchat-7b/files/main/config.json', 'repo/model/tiny%2Fchat-7b/community', 'repo/model/tiny%2Fchat-7b/commits', 'repo/model/tiny%2Fchat-7b/upload', 'repo/model/tiny%2Fchat-7b/settings', 'repo/model/tiny%2Fchat-7b/community/1',
+  'repo/dataset/tiny%2Fquestions', 'repo/dataset/tiny%2Fquestions/viewer', 'repo/space/tiny%2Fdemo-space', 'repo/space/tiny%2Fdemo-space/settings', 'paper/2401.00001', 'collection/tiny%2Ffavourites-1', 'user/tiny'];
 const host = document.createElement('div');
 let now = '';
 const draw = () => { const [name, ...params] = now.split('/').map(decodeURIComponent); render(viewFor({ name, params, raw: now } as never) as TemplateResult, host); };
@@ -34,13 +34,14 @@ for (const language of ['en', 'yue'] as const) {
     it.each(ADDRESSES)('%s', async (address) => {
       const text = await open(address);
       expect(host.querySelector('.error-panel')?.textContent?.replace(/\s+/g, ' ')).toBeUndefined();
+      expect(text).not.toContain(language === 'en' ? 'That page does not exist' : '冇呢頁');
       expect(text.length).toBeGreaterThan(30);
       expect(text).not.toMatch(/undefined|\[object Object\]|NaN/);
     });
     if (language === 'yue') it('has Cantonese for all of its own words', () => {
       // Names of products, people, files and settings stay as they are.
       const NAMES = /^(Transformers|Diffusers|Spaces?|Bash, Zsh|PowerShell|Command Prompt|Dockerfile|Inference Providers|DuckDB|A\. Person|Favourites|Repo id \*)$/;
-      const own = [...missing].filter((s) => /[a-z]{3}/.test(s) && !/tiny|made-up|stand-in/i.test(s) && !NAMES.test(s) && !/^[a-z0-9$~.][^ ]*$|^https?:/.test(s));
+      const own = [...missing].filter((s) => /[a-z]{3}/.test(s) && !/tiny|made-up|stand-in/i.test(s) && !NAMES.test(s) && !/^[a-z0-9$~."][^ ]*$|^https?:/.test(s));
       expect(own.join(' | ')).toBe('');
     });
   });

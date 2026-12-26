@@ -24,14 +24,14 @@ function home(): TemplateResult {
       <div class="t-col">
         ${searchBox({ label: tp('Find a tool', '搵工具'), state: search, onChange: redraw, id: 'tools-search' })}
         ${group(tp('On this device', '喺呢部機做'), items.filter((x) => !x.host))}
-        ${group(tp('Through your host', '經你部主機'), items.filter((x) => x.host))}
+        ${group(tp('With other programs here', '用呢度其他程式'), items.filter((x) => x.host))}
         ${!items.length && !error ? html`<div class="t-pad"><p>${tp('No tool matches that.', '冇工具啱呢個字。')}</p>${btn(tp('Clear the search', '清除搜尋'), () => { search.text = ''; redraw(); }, { kind: 'text' })}</div>` : nothing}
       </div>
       <div class="t-col">
         <section class="t-panel"><header><h2>${tp('Your last files', '最近整過嘅嘢')}</h2></header>
           ${last.length ? html`<ul class="t-list">${last.map((e) => html`<li><a href="#/tools/${e.tool}">${icon(e.tool === 'base64' ? 'code' : e.tool === 'types' ? 'data_object' : 'draft')}<span class="t-grow"><strong>${e.name}</strong><span class="muted">${say(e.what)}, ${when(e.at)}</span></span></a></li>`)}</ul>` : html`<p class="t-pad muted">${tp('Nothing yet. What you convert is listed here, on this device only.', '未有嘢。你轉過嘅嘢會列喺度，淨係喺呢部機。')}</p>`}
         </section>
-        <section class="t-panel"><header><h2>${tp('Private by design', '天生保密')}</h2></header><p class="t-pad muted">${tp('The tools on this device never send a file anywhere, and every one has a size limit. The API client and local models work through your host.', '喺呢部機做嘅工具唔會將檔案送去任何地方，每樣都有大小上限。API client 同本機模型就要經你部主機。')}</p></section>
+        <section class="t-panel"><header><h2>${tp('Private by design', '天生保密')}</h2></header><p class="t-pad muted">${tp('The tools on this device never send a file anywhere, and every one has a size limit. The API client and local models work through this app.', '喺呢部機做嘅工具唔會將檔案送去任何地方，每樣都有大小上限。API client 同本機模型就要用呢度其他程式。')}</p></section>
       </div>
     </div>
   </div>`;

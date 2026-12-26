@@ -119,3 +119,4 @@ ul.h-grid, .h-grid, ul.h-rows, ul.h-stack, ul.h-list, ul.h-thread, ul.h-freq, ul
 
 main:focus-visible, main:focus { outline: none; } .rail a.active::after { display: none; }
 ul.h-settings.card { padding: 8px 20px; gap: 0; } .h-setting .path-field { max-width: 900px; }
+.h-stack .row > .f1 > :is(a, small) { display: block; } .h-stack .row > a.f1 > small, .h-stack .row > .f1 small { display: block; }

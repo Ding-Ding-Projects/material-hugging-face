@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { sanitize, scheduledOverrides, defaults } from '../src/settings';
 import { validateVocabulary, saveVocabulary, applyVocabulary, clearVocabulary } from '../src/vocab';
+import { say } from '../src/words';
 import { toCsv, toMarkdown } from '../src/exports';
 
 describe('settings', () => {
@@ -41,5 +42,12 @@ describe('exports', () => {
   it('writes CSV and Markdown', () => {
     expect(toCsv([{ a: 1, b: 'x,y' }])).toBe('a,b\n1,"x,y"');
     expect(toMarkdown([{ a: 1 }])).toContain('| a |');
+  });
+});
+
+describe('counts', () => {
+  it('says one file and two files', () => {
+    expect(say`${1} files, ${2} versions`).toBe('1 file, 2 versions');
+    expect(say`${1} found`).toBe('1 found');
   });
 });

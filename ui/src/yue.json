@@ -197,7 +197,7 @@
   "key": "鍵",
   "value": "值",
   "Always": "一定要",
-  "Never": "永遠唔",
+  "Never": "永遠唔好",
   "This repository": "呢個倉庫",
   "Postman collection": "Postman 集合",
   "Raw": "原文",
@@ -1162,5 +1162,14 @@
   "Paid hardware is charged while it runs.": "收費硬件行緊就計錢。",
   "The old commits cannot be brought back.": "舊提交搵唔返。",
   "Hiding a comment cannot be undone.": "收埋咗嘅留言冇得還原。",
-  "Storage above your plan is charged.": "用多過你計劃嘅空間要收錢。"
+  "Storage above your plan is charged.": "用多過你計劃嘅空間要收錢。",
+  "The file is as published": "檔案同公佈嘅一模一樣",
+  "5 min": "5 分鐘",
+  "15 min": "15 分鐘",
+  "30 min": "30 分鐘",
+  "1 hour": "1 個鐘",
+  "7 days": "7 日",
+  "3 days": "3 日",
+  "2 days": "2 日",
+  "1 day": "1 日"
 }

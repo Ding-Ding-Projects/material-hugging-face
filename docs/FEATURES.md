@@ -1,0 +1,108 @@
+# Features shared by all of our apps
+
+63 done, 20 partly, 18 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+
+| Feature | State | Note |
+| --- | --- | --- |
+| Job Experience Document default product wording | Done |  |
+| Language modes | Done |  |
+| Funny-level sliders and the dialog emoji switch | Done |  |
+| Local personal-vocabulary JSON upload | Done |  |
+| Drop a personal-vocabulary JSON onto the application | Done |  |
+| Universal School mode | Done |  |
+| Spoken narrator and voice pickers | Done |  |
+| Polished action sounds with a Settings switch | Done |  |
+| Scheduled and external settings sources | Done |  |
+| Renaming the application | Done |  |
+| ADHD modes | Done |  |
+| Dim sum surprise | Done |  |
+| Public dim-sum photo source | Done |  |
+| Material Design 3 conformance | Done |  |
+| Workflow navigation and window chrome | Done |  |
+| Material Design 3 motion with a complete reduced-motion path | Done |  |
+| Shiny highlight on every important button | Done |  |
+| Live charts in the Liveline style | Partly | Charts exist, not in the Liveline style |
+| "Did you clean the mess yet?" every 3 hours | Done |  |
+| "Update coming soon" with detailed progress | Done |  |
+| Per-element appearance editor | Done |  |
+| Infinite colour picker and translator | Done |  |
+| Application logo customization | Done |  |
+| Overlays and panels | Done |  |
+| Collapsible filters and statistics | Done |  |
+| Accessibility, sizing, and layout without layout clipping defect | Done |  |
+| Functional UI and truthful empty states | Done |  |
+| Greyed-out controls explain why and how to ungrey them | Done |  |
+| Practical in-app onboarding | Done |  |
+| Application extension support | Done |  |
+| Browser-style tabbed navigation | Done |  |
+| Regex builder on every search surface | Done |  |
+| Ctrl+Shift+F command palette | Done |  |
+| A context menu on every element | Done |  |
+| Context menus show working shortcuts | Done |  |
+| Rich controls wherever a value is shown | Partly | Most values |
+| Guided forms | Done |  |
+| Per-control info icon buttons | Done |  |
+| Settings that explain themselves | Done |  |
+| Quick add beside every Settings pointer | Partly | No page sends you to Settings without its own button yet |
+| Choose the profile folder and save folder; the profile folder is an repository | Done |  |
+| A drop helper beside every folder and file path box | Done |  |
+| Presets for blank-slate editors | Done |  |
+| Confusion: what the application is doing right now | Done |  |
+| Two-key super confirmation | Done |  |
+| Toy locks on every element | Done |  |
+| Support Tickets recovery desk | Done |  |
+| The unlock ladder | Done |  |
+| Built-in authenticator | Done |  |
+| QR pairing for OTP registration | Done |  |
+| Free by default, honest when paid, never nagging | Done |  |
+| The first account created becomes the owner | Not needed here | There is no shared host to own |
+| Private bug or failure log repository | Partly | Built; not run against a real repository |
+| Local version history | Done |  |
+| Export everything, in every format | Done |  |
+| Bulk actions everywhere | Done |  |
+| Changelog viewer | Done |  |
+| Offline documentation browser in every application | Done |  |
+| Provider-authored text is rendered | Done |  |
+| Non-blocking notifications and their centre | Done |  |
+| Workspaces use dockview | Done |  |
+| Every rich text box uses TinyMCE | Not yet |  |
+| Universal local file converter | Partly | Pictures, sound, tables, archives and PDF pages; Word, HEIC and 7z are missing |
+| Full local Base64 toolkit | Done |  |
+| Universal quicktype type generator and GUI JSON editor | Done |  |
+| Full Microsoft Windows virtual disk manager | Partly | Only run against stand-ins |
+| Quick pack on a public GitHub Actions GitHub Actions runner | Partly | Only run against stand-ins |
+| Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
+| Universal visual installer builder | Partly | First version, only run against stand-ins |
+| Universal Docker-hosted web app builder studio | Not yet |  |
+| Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
+| Minecraft whitelist-player Docker-hosted web app | Not yet |  |
+| Minecraft world generator in every server tab | Not yet |  |
+| Universal local Ollama suite manager | Partly | Built; not run against a real Ollama here |
+| API running machine with Postman parity | Done |  |
+| External editor and VS Code hand-off | Partly | Built; not tried on Windows |
+| Browser-extension download hand-off surfaces | Not yet |  |
+| Publishing to a forge | Not yet |  |
+| Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
+| Queue it instead of making the user wait | Partly | Downloads, chats, uploads and model tests run beside each other; uploads to one repository do not queue yet |
+| Drawing and annotation with Drawesome | Partly | Drawing works with its own tools, not with Drawesome |
+| Per-surface completeness inventory and parity | Partly | This list |
+| Front-screen version and updated-at provenance | Not yet |  |
+| Real screenshots wherever a surface is described | Not yet |  |
+| Committed screen recording | Not yet |  |
+| Checked-in design-reference parity | Partly | The look and the chat follow their boards; the other boards are still being drawn |
+| Layout clipping defect matrix for every built surface | Partly | Looked at by hand at 1500 and 560 pixels wide |
+| Complete, scripted font vendoring | Done |  |
+| Private vocabulary only after authentication | Not yet |  |
+| Status Hub registration and status surface | Not yet |  |
+| Discord status bridge | Not yet |  |
+| Verified panic dispatch | Not yet |  |
+| Tidbyt status frames | Not yet |  |
+| One-command setup with an interactive TUI for every value | Not yet |  |
+| Every application bundles its dependencies and prerequisites | Partly | Everything but Java and Ollama |
+| Genuine Squirrel.Windows installers | Done |  |
+| Installing puts the application's command on PATH | Not yet |  |
+| Chrome-style automatic updates | Partly | Built; no update has been installed from an older version yet |
+| Original logo and packaged icon | Done |  |
+| Dim sum release code names | Not yet |  |
+| Drumroll, then reveal, when GitHub Actions is disabled | Not yet |  |
+| Plain look: one switch to a generic look that keeps every feature | Done |  |

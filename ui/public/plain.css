@@ -53,3 +53,20 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The shared dropdown has light fallbacks; point it at the system colours so dark stays dark. */
 :root { --md-sys-color-on-surface: CanvasText; --md-sys-color-on-surface-variant: CanvasText; --md-sys-color-outline: GrayText; --md-sys-color-outline-variant: GrayText;
   --md-sys-color-surface-container-lowest: Field; --md-sys-color-surface-container-low: ButtonFace; --md-sys-color-surface-container: Canvas; --md-sys-color-primary: Highlight; --md-sys-color-on-primary: HighlightText; }
+
+/* The Hugging Face pages and the chat: enough layout to work in, stock controls only. */
+h1, h2, h3 { font-family: inherit; } main:focus { outline: none; }
+.dv-tabs-container, .dv-tabs-and-actions-container { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; } .dv-tab { border: 1px solid GrayText; padding: 1px 4px; } .dv-active-tab { border-color: CanvasText; font-weight: bold; }
+.window-controls button::before, .h-search .h-round::before, .c-dots:empty::before { content: attr(aria-label); }
+.h-tabs, .h-chips, .h-stats, .labels, .c-seg, .c-tools, .c-meta, .c-att, .h-facts > div { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; } .h-tabs a.on, .c-seg .on { font-weight: bold; }
+ul.h-grid, .h-rows, .h-stack, .h-list, .c-rows, .c-thread, .c-queue, .h-freq, .h-thread, .h-settings { list-style: none; padding: 0; margin: 8px 0; }
+.h-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; } .h-card { border: 1px solid GrayText; padding: 6px; } .h-card > button { width: 100%; text-align: left; } .h-card strong, .h-card small, .h-card p { display: block; margin: 2px 0; }
+.h-rows > li { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; border-bottom: 1px solid GrayText; } .f1 { flex: 1; min-width: 0; }
+.h-split { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; } .h-two-col { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; } .h-split.wide { display: block; }
+.h-facts dd { margin: 0; } .h-table { overflow: auto; max-height: 70vh; } .h-table :is(td, th) { border: 1px solid GrayText; padding: 3px 6px; text-align: left; vertical-align: top; } .h-table img, .h-picture, .h-made { max-width: 100%; max-height: 60vh; } .h-log { max-height: 50vh; overflow: auto; border: 1px solid; padding: 6px; } .h-code pre { overflow: auto; max-height: 60vh; border: 1px solid GrayText; padding: 6px; } .h-space { width: 100%; height: 74vh; border: 1px solid; } .h-editor { width: 100%; min-height: 40vh; }
+.h-error { font-weight: bold; } .h-bar { border: 1px solid; height: 10px; } .h-bar i { display: block; height: 100%; background: Highlight; } .h-drop { border: 1px dashed; padding: 12px; } .avatar { width: 40px; height: 40px; }
+.c-page { display: flex; gap: 12px; height: calc(100vh - 210px); min-height: 380px; } .c-page[hidden] { display: none; } .c-list { width: 230px; overflow: auto; } .c-main { flex: 1; min-width: 0; display: flex; flex-direction: column; } .c-side { width: 260px; overflow: auto; }
+.c-thread { flex: 1; overflow: auto; border: 1px solid GrayText; padding: 8px; } .c-msg { margin: 0 0 10px; max-width: 85%; } .c-msg.me { margin-left: auto; } .c-bub { border: 1px solid GrayText; padding: 6px 8px; } .c-msg.me .c-bub { border-color: CanvasText; } .c-box textarea { width: 100%; box-sizing: border-box; min-height: 60px; } .c-av { display: none; } .c-pics img, .c-thumb img { max-height: 160px; } .c-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.c-rows li { border-bottom: 1px solid GrayText; padding: 4px 0; } .c-rows .on { font-weight: bold; } .c-find { max-height: 30%; overflow: auto; }
+@media (max-width: 800px) { .h-split, .h-two-col { display: block; } .c-page { flex-direction: column; height: auto; } .c-list, .c-side { width: auto; } .c-thread { min-height: 300px; } }
+.h-pill { border: 1px solid GrayText; padding: 1px 6px; cursor: pointer; }
