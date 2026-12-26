@@ -29,14 +29,14 @@ export function readWix(xml) {
   const all = [...elements(xml)], first = all.find((e) => e.name === 'Product' || e.name === 'Module'), product = first?.a ?? {}, files = [], byId = new Map(), dirs = new Map(), missed = new Set();
   for (const e of all) if (e.name === 'Directory') dirs.set(e.a.Id, { ...e.a, up: e.over.findLast((o) => o.name === 'Directory' || o.name === 'DirectoryRef')?.a.Id });
   const way = (id) => { const out = []; for (let d = dirs.get(id), n = 0; d && !HOME.has(d.Id) && n < 60; d = dirs.get(d.up), n++) { const name = d.Name ?? d.ShortName; if (name && name !== '.') out.unshift(name); } return out; };
-  let path = false; const types = [];
+  let path = false; const types = [], vars = [], services = [], said = (v) => String(v ?? '').replace(/\[\\(.)\]/g, '$1');
   const place = (e) => [...e.over.filter((o) => o.name === 'RegistryKey'), e].map((x) => x.a.Key).filter(Boolean).join('\\');
   for (const e of all) {
     const dir = e.over.findLast((o) => o.name === 'Directory' || o.name === 'DirectoryRef')?.a.Id;
     if (e.name === 'File') { const parts = [...way(dir), e.a.Name ?? e.a.ShortName]; if (parts.every(good) && e.a.Source) { const f = { source: e.a.Source, parts }; files.push(f); byId.set(e.a.Id, f); } }
-    else if (e.name === 'Environment') { if (/^path$/i.test(e.a.Name ?? '')) path = true; else missed.add('environment'); }
+    else if (e.name === 'Environment') { if (/^path$/i.test(e.a.Name ?? '')) path = true; else if (e.a.Action === 'set' && e.a.Value && !/\[(?!\\)/.test(e.a.Value) && !e.a.Part?.match(/first|last/)) vars.push({ name: String(e.a.Name).replace(/^[*!=+-]+/, ''), data: said(e.a.Value) }); else missed.add('environment'); }
     else if (e.name === 'RegistryValue') { const t = /^Software\\Classes\\(\.[\w-]+)\\OpenWithProgids$/i.exec(place(e)); if (t) types.push({ ext: t[1].toLowerCase(), id: e.a.Name }); else if (!/^Software\\(Classes\\|[^\\]+\\Setup$)/i.test(place(e))) missed.add('registry'); }
-    else if (e.name === 'ServiceInstall') missed.add('service'); else if (e.name === 'CustomAction') missed.add('action');
+    else if (e.name === 'ServiceInstall') { const c = e.over.at(-1), f = all.find((x) => x.name === 'File' && x.over.at(-1) === c); if (f && /^own/.test(e.a.Type ?? '') && !e.a.Account && /^[\w.-]+$/.test(e.a.Name ?? '')) services.push({ name: e.a.Name, title: said(e.a.DisplayName ?? e.a.Name), id: f.a.Id, args: said(e.a.Arguments), auto: e.a.Start === 'auto' }); else missed.add('service'); } else if (e.name === 'CustomAction') missed.add('action');
   }
   // The folder of the product itself is the one all of them stand in.
   let shared = files.length ? files[0].parts.slice(0, -1) : [];
@@ -44,7 +44,7 @@ export function readWix(xml) {
   for (const f of files) f.name = f.parts.slice(shared.length).join('/');
   const starts = all.filter((e) => e.name === 'Shortcut').map((e) => /^\[[#!]([^\]]+)\]$/.exec(e.a.Target ?? '')?.[1] ?? (e.a.Advertise === 'yes' ? all.filter((x) => x.name === 'File' && x.over.at(-1) === e.over.at(-1))[0]?.a.Id : undefined)).map((id) => byId.get(id)?.name).filter((n) => /\.exe$/i.test(n ?? ''));
   for (const t of types) t.name = all.find((e) => e.name === 'RegistryValue' && !e.a.Name && place(e).toLowerCase() === `software\\classes\\${String(t.id).toLowerCase()}`)?.a.Value ?? t.ext.slice(1);
-  return { name: product.Name ?? '', version: product.Version ?? '', publisher: product.Manufacturer ?? '', main: starts[0], files, path, types: types.map(({ ext, name }) => ({ ext, name })), missed: [...missed] };
+  return { name: product.Name ?? '', version: product.Version ?? '', publisher: product.Manufacturer ?? '', main: starts[0], files, path, types: types.map(({ ext, name }) => ({ ext, name })), vars, services: services.map(({ id, ...v }) => ({ ...v, program: byId.get(id)?.name ?? '' })), everyone: first?.a && all.some((e) => e.name === 'Package' && e.a.InstallScope === 'perMachine'), missed: [...missed] };
 }
 
 async function find7z(run, env) {

@@ -1,6 +1,6 @@
 {
  "about": "Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.",
- "commit": "ec0fae3beff1477620cd8614b9789978b99288f2",
+ "commit": "7a230ce49dabc90c4a4cf567927780f7abc02c80",
  "changedSince": true,
  "pictures": {
   "actions.webp": "e152c3003c4a272d0a70d43af8d0dcec4bca8bb3ce413d0d53c35c83c34193d4",
@@ -21,7 +21,7 @@
   "home.webp": "26e016d4db45636d3d58c782b07ac4c0878ce5df78b9dac198cda97c68db9f32",
   "jobs.webp": "fdf74baa8c892949181939f31e4225f64127b860a15b156e3a1b199d17e01ae7",
   "locks.webp": "d40eefaa61ebddb8343c18009c26b88a3df967ed3aa0444b84de049c50c1eb05",
-  "minecraft.webp": "33ada0e48e7aaadace99a451e72f69193f265f487fb11cd7cc457f8c67cbbdf3",
+  "minecraft.webp": "24b90761ececfad75bd6d203a68b3de6ac787398646ce9d14be051c38fce113a",
   "model.webp": "77fbf0dfbe8e9d2017a16daf283b13a7909c9c4ff4ed52754778eb5c9d4c9263",
   "models-dark.webp": "77ea54cded3a2f6ff2a5a38d4a6a297bc41ea5917d11f76d7495cd0b0411ba3b",
   "models.webp": "b5098d4c2004ed41c6fe0b1d6a5a43b0bde69ea570864d3cbcdbed13aad4be4a",

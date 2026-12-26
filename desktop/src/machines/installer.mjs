@@ -21,8 +21,8 @@ export function product({ name, version, publisher = '' }) {
 
 const line = (v, most) => typeof v === 'string' && v.length <= most && !/[\x00-\x1f\u2028\u2029]/.test(v);
 /** What an install does besides putting files there: the search path, kinds of file, values in the registry. */
-export function extras({ path, types = [], values = [] }) {
-  if (!Array.isArray(types) || !Array.isArray(values) || types.length > 40 || values.length > 200) throw problem('There are too many entries.', '項目太多。');
+export function extras({ path, types = [], values = [], vars = [], services = [], steps = [], pages = {} }) {
+  if (![types, values, vars, services, steps].every(Array.isArray) || types.length > 40 || values.length > 200 || vars.length > 60 || services.length > 20 || steps.length > 30) throw problem('There are too many entries.', '項目太多。');
   const ts = types.map((t) => ({ ext: String(t?.ext ?? '').trim().toLowerCase().replace(/^(?!\.)/, '.'), name: String(t?.name ?? '').trim() }));
   for (const t of ts) {
     if (!/^\.[a-z0-9_-]{1,20}$/.test(t.ext)) throw problem('Write a kind of file by its ending, such as .hf.', '檔案種類寫佢嘅結尾，例如 .hf。');
@@ -36,7 +36,18 @@ export function extras({ path, types = [], values = [] }) {
     if (!v.name || !line(v.name, 100) || !line(v.data, 2000)) throw problem('Each registry value needs a name, and its text goes on one line.', '每個登錄值要有個名，內容寫一行。');
     if (v.number && !(/^\d{1,10}$/.test(v.data) && Number(v.data) <= 0x7fffffff)) throw problem('A number in the registry is from 0 to 2147483647.', '登錄檔嘅數字由 0 至 2147483647。');
   }
-  return { path: path === true, types: ts, values: vs };
+  const es = vars.map((v) => ({ name: String(v?.name ?? '').trim(), data: String(v?.data ?? '') }));
+  for (const v of es) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(v.name) || !v.data || !line(v.data, 1000)) throw problem('A variable needs a name of letters, numbers and _, and its text goes on one line.', '變數要有個用英文字母、數字同 _ 嘅名，內容寫一行。');
+    if (/^(path|pathext|comspec|windir|systemroot|systemdrive|temp|tmp|os|username|userprofile|appdata|localappdata|programdata|programfiles|psmodulepath)$/i.test(v.name)) throw problem(`Windows itself needs ${v.name}. Choose another name.`, `${v.name} 係 Windows 自己要用嘅，揀第二個名。`);
+  }
+  if (new Set(es.map((v) => v.name.toLowerCase())).size < es.length) throw problem('The same variable is there twice.', '有個變數出現咗兩次。');
+  const args = (v) => { const a = String(v ?? '').trim(); if (!line(a, 300)) throw problem('What a program is told goes on one line of up to 300 characters.', '叫程式做嘅嘢寫一行，最多 300 個字。'); return a; };
+  const ss = services.map((v) => ({ name: String(v?.name ?? '').trim(), title: String(v?.title ?? '').trim() || String(v?.name ?? '').trim(), program: String(v?.program ?? ''), args: args(v?.args), auto: v?.auto !== false }));
+  for (const v of ss) if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(v.name) || !line(v.title, 100) || v.title.includes('"')) throw problem('A service needs a name of letters, numbers, dots and dashes, and a title with no quotes in it.', '服務要有個用英文字母、數字、點同橫線嘅名，標題唔可以有引號。');
+  if (new Set(ss.map((v) => v.name.toLowerCase())).size < ss.length) throw problem('The same service is there twice.', '有個服務出現咗兩次。');
+  const ts2 = steps.map((t) => ({ program: String(t?.program ?? ''), args: args(t?.args), leaving: t?.leaving === true }));
+  return { path: path === true, types: ts, values: vs, vars: es, services: ss, steps: ts2, pages: { welcome: pages?.welcome === true, folder: pages?.folder !== false, finish: pages?.finish !== false } };
 }
 
 const text = (value) => JSON.stringify(value);
@@ -168,6 +179,8 @@ async function checked(request) {
   if (!Object.hasOwn(KINDS, kind)) throw problem('That kind of installer is not known.', '唔識呢種安裝程式。');
   const p = await plan(request.folder);
   if (!p.files.some((f) => f.name === request.main && /\.exe$/i.test(f.name))) throw problem('Choose the program that the Start menu opens.', '揀開始功能表要開邊個程式。');
+  if (more.services.length && request.everyone !== true) throw problem('A service runs for the whole computer, so turn on "For everyone on the computer".', '服務係成部電腦用嘅，所以要開「俾部電腦所有人用」。');
+  for (const x of [...more.services, ...more.steps]) if (!p.files.some((f) => f.name === x.program && /\.exe$/i.test(f.name))) throw problem('Choose a program from the folder for each service and each step.', '每個服務同步驟都要喺資料夾入面揀個程式。');
   if (kind === 'squirrel' && request.main.includes('/')) throw problem('Squirrel starts only a program at the top of the folder.', 'Squirrel 淨係開到資料夾最外層嘅程式。');
   if (kind !== 'zip' && kind !== 'squirrel' && kind !== 'inno' && kind !== 'msi' && p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
   if (request.licence && !/\.txt$/i.test(request.licence)) throw problem('Choose the licence as a text file (.txt).', '授權文字要揀 .txt 檔。');

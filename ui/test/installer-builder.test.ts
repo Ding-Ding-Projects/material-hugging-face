@@ -25,6 +25,13 @@ describe('the installer builder', () => {
     expect(exe).toMatchObject({ kind: 'exe', sign: { id: filled.sign } }); expect(exe.types).toBeUndefined(); expect(zip.sign).toBeUndefined();
     expect(done[0]).toContain('does not trust the certificate');
   });
+  it('takes services, steps and variables, and a page that is pressed is left out', async () => {
+    const draw = await open({ ...filled, kinds: ['inno', 'msi'], steps: [{ program: 'tea.exe', args: 'in', leaving: false }], sign: '' }); press('See what goes in'); await settle(draw);
+    press('Add a Windows service'); await settle(draw); expect(box.textContent).toContain('runs for the whole computer');
+    press('Add a variable'); await settle(draw); const pages = [...box.querySelectorAll('.i-flow')]; expect(pages).toHaveLength(2); expect(pages[1].querySelectorAll('.i-page')).toHaveLength(1);
+    [...pages[0].querySelectorAll<HTMLElement>('button.i-page')].find((b) => b.textContent!.includes('Folder'))!.click(); await settle(draw); press('Build 2 kinds'); await settle(draw);
+    const [inno] = asked.filter((r) => r.op === 'setup-build'); expect(inno).toMatchObject({ pages: { welcome: false, folder: false, finish: true }, steps: [{ program: 'tea.exe', args: 'in', leaving: false }], services: [{ program: 'tea.exe', auto: true }], vars: [{ name: '' }] });
+  });
   it('starts a project from an installer and says what was not taken along', async () => {
     const draw = await open({}); const field = box.querySelector<HTMLInputElement>('#setup-from, [id^="setup-from"]')!; field.value = 'C:\\Work\\old.msi'; field.dispatchEvent(new Event('input', { bubbles: true })); await settle(draw);
     press('Open it as a project'); await settle(draw);

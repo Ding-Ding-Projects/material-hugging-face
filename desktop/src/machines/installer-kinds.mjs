@@ -63,9 +63,18 @@ else { if ($at -lt 0) { exit 0 }; $rest = $rest.Remove($at, $dir.Length + 1); if
 if ($new) { $key.SetValue('Path', $new, 'ExpandString') } else { $key.DeleteValue('Path', $false) }
 `;
 
-export function innoScript(p) {
+/** Where Windows keeps environment variables, for everyone or for one person. */
+const VARS_ALL = 'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment';
+/** What sc.exe is told to make a service of a program: its whole command stands in quotes, and the quotes in it are marked. */
+const makeService = (v, at) => `create "${v.name}" binPath= "\\"${at}\\"${v.args ? ` ${v.args.replaceAll('"', '\\"')}` : ''}" start= ${v.auto ? 'auto' : 'demand'} DisplayName= "${v.title}"`;
+
+const whole = (p) => ({ vars: [], services: [], steps: [], ...p, pages: { welcome: false, folder: true, finish: true, ...p.pages } });
+
+export function innoScript(given) {
+  const p = whole(given);
   // In a quoted value a quote is doubled; a brace starts a constant, so it is doubled where it is meant as itself.
   const q = (s) => `"${s.replaceAll('"', '""')}"`, own = (s) => s.replaceAll('{', '{{');
+  const at = (n) => `{app}\\${own(back(n))}`, after = p.steps.filter((t) => !t.leaving), before = p.steps.filter((t) => t.leaving), sys = (x) => q(`{sys}\\${x}.exe`);
   return `; Made by Material Hugging Face for Inno Setup ${TOOLS.inno.version}
 [Setup]
 AppId={{${idFor(p.name, p.publisher)}}
@@ -73,7 +82,9 @@ AppName=${own(p.name)}
 AppVersion=${p.version}
 ${p.publisher ? `AppPublisher=${own(p.publisher)}\n` : ''}DefaultDirName={autopf}\\${own(p.name)}
 DisableProgramGroupPage=yes
-${p.types.length ? 'ChangesAssociations=yes\n' : ''}${p.path ? 'ChangesEnvironment=yes\n' : ''}PrivilegesRequired=${p.everyone ? 'admin' : 'lowest'}
+DisableWelcomePage=${p.pages.welcome ? 'no' : 'yes'}
+DisableDirPage=${p.pages.folder ? 'no' : 'yes'}
+${p.pages.finish ? '' : 'DisableFinishedPage=yes\n'}${p.types.length ? 'ChangesAssociations=yes\n' : ''}${p.path || p.vars.length ? 'ChangesEnvironment=yes\n' : ''}PrivilegesRequired=${p.everyone ? 'admin' : 'lowest'}
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=.
 OutputBaseFilename=setup
@@ -87,20 +98,32 @@ ${/* A path read while building is taken as it is; only what is read while insta
 
 [Icons]
 Name: ${q(`{autoprograms}\\${own(p.name)}`)}; Filename: ${q(`{app}\\${own(back(p.main))}`)}
-${p.desktop ? `Name: ${q(`{autodesktop}\\${own(p.name)}`)}; Filename: ${q(`{app}\\${own(back(p.main))}`)}\n` : ''}${p.open ? `
+${p.desktop ? `Name: ${q(`{autodesktop}\\${own(p.name)}`)}; Filename: ${q(`{app}\\${own(back(p.main))}`)}\n` : ''}${p.open || after.length || p.services.length ? `
 [Run]
-Filename: ${q(`{app}\\${own(back(p.main))}`)}; Description: ${q(`Open ${own(p.name)}`)}; Flags: nowait postinstall skipifsilent
-` : ''}${p.types.length || p.values.length ? `
+${[...p.services.flatMap((v) => [`Filename: ${sys('sc')}; Parameters: ${q(own(makeService(v, '\u0000')).replace('\u0000', at(v.program)))}; Flags: runhidden`, ...(v.auto ? [`Filename: ${sys('net')}; Parameters: ${q(`start "${v.name}"`)}; Flags: runhidden`] : [])]),
+  ...after.map((t) => `Filename: ${q(at(t.program))}; Parameters: ${q(own(t.args))}; WorkingDir: "{app}"; Flags: runhidden waituntilterminated`),
+  ...(p.open ? [`Filename: ${q(at(p.main))}; Description: ${q(`Open ${own(p.name)}`)}; Flags: nowait postinstall skipifsilent`] : [])].join('\n')}
+` : ''}${before.length || p.services.length ? `
+[UninstallRun]
+${[...before.map((t, i) => `Filename: ${q(at(t.program))}; Parameters: ${q(own(t.args))}; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "step${i}"`),
+  ...p.services.flatMap((v) => [`Filename: ${sys('net')}; Parameters: ${q(`stop "${v.name}" /y`)}; Flags: runhidden; RunOnceId: ${q(`stop ${v.name}`)}`, `Filename: ${sys('sc')}; Parameters: ${q(`delete "${v.name}"`)}; Flags: runhidden; RunOnceId: ${q(`delete ${v.name}`)}`])].join('\n')}
+` : ''}${p.types.length || p.values.length || p.vars.length ? `
 [Registry]
 ${[...p.types.flatMap((t) => { const id = typeId(p, t), root = 'Root: HKA; Subkey: '; return [
     `${root}"Software\\Classes\\${t.ext}\\OpenWithProgids"; ValueType: string; ValueName: ${q(id)}; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty`,
     `${root}"Software\\Classes\\${id}"; ValueType: string; ValueData: ${q(own(t.name))}; Flags: uninsdeletekey`,
     `${root}"Software\\Classes\\${id}\\DefaultIcon"; ValueType: string; ValueData: ${q(`{app}\\${own(back(p.main))},0`)}`,
     `${root}"Software\\Classes\\${id}\\shell\\open\\command"; ValueType: string; ValueData: ${q(`"{app}\\${own(back(p.main))}" "%1"`)}`]; }),
+  ...p.vars.map((v) => `Root: ${p.everyone ? 'HKLM' : 'HKCU'}; Subkey: ${q(p.everyone ? VARS_ALL : 'Environment')}; ValueType: ${v.data.includes('%') ? 'expandsz' : 'string'}; ValueName: ${q(v.name)}; ValueData: ${q(own(v.data))}; Flags: uninsdeletevalue`),
   ...p.values.map((v) => `Root: HKA; Subkey: ${q(own(v.key))}; ValueType: ${v.number ? 'dword' : 'string'}; ValueName: ${q(own(v.name))}; ValueData: ${q(own(v.data))}; Flags: uninsdeletevalue uninsdeletekeyifempty`)].join('\n')}
-` : ''}${p.path ? `
-[Code]
-procedure ChangePath(Add: Boolean);
+` : ''}${p.path || p.services.length ? '\n[Code]\n' : ''}${p.services.length ? `// A service of before is stopped and taken out first, or its program could not be replaced.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer;
+begin
+${p.services.map((v) => `  Exec(ExpandConstant('{sys}\\net.exe'), 'stop "${v.name}" /y', '', SW_HIDE, ewWaitUntilTerminated, Code);\n  Exec(ExpandConstant('{sys}\\sc.exe'), 'delete "${v.name}"', '', SW_HIDE, ewWaitUntilTerminated, Code);`).join('\n')}
+  Result := '';
+end;
+` : ''}${p.path ? `procedure ChangePath(Add: Boolean);
 var Key, Old, Dir, Rest: String; Root, At: Integer;
 begin
   if IsAdminInstallMode then begin Root := HKEY_LOCAL_MACHINE; Key := 'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'; end
@@ -131,12 +154,18 @@ end;
 ` : ''}`;
 }
 
-export function nsisScript(p) {
+export function nsisScript(given) {
+  const p = whole(given);
   const q = (s) => `"${s.replaceAll('$', '$$$$').replaceAll('"', '$\\"')}"`;
   const inst = (s) => `"$INSTDIR${s ? `\\${s.replaceAll('$', '$$$$')}` : ''}"`;
   const folders = [...new Set(p.files.map((f) => folderOf(f.name)))].sort(), hive = 'SHCTX', key = `"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${p.name}"`, main = back(p.main);
   const all = new Set(); for (const f of folders) for (let d = f; d; d = d.includes('\\') ? d.slice(0, d.lastIndexOf('\\')) : '') all.add(d);
   const types = p.types.map((t) => ({ ...t, id: typeId(p, t) })), classes = (x) => `SHCTX "Software\\Classes\\${x}"`, told = types.length ? "  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'\n" : '';
+  const single = (x) => x.replaceAll('$', '$$$$').replaceAll("'", "$\\'"), quiet = (x) => `  nsExec::ExecToLog '${x}'\n  Pop $0\n`, at = (n) => `$INSTDIR\\${single(back(n))}`;
+  const steps = (leaving) => p.steps.filter((t) => t.leaving === leaving).map((t) => quiet(`"${at(t.program)}" ${single(t.args)}`)).join('');
+  const noServices = p.services.map((v) => quiet(`"$SYSDIR\\net.exe" stop "${v.name}" /y`) + quiet(`"$SYSDIR\\sc.exe" delete "${v.name}"`)).join('');
+  const services = p.services.map((v) => quiet(`"$SYSDIR\\sc.exe" ${single(makeService(v, '\u0000')).replace('\u0000', at(v.program))}`) + (v.auto ? quiet(`"$SYSDIR\\net.exe" start "${v.name}"`) : '')).join('');
+  const varsAt = p.everyone ? `HKLM "${VARS_ALL}"` : 'HKCU "Environment"', tellVars = p.vars.length ? '  SendMessage \${HWND_BROADCAST} \${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=2000\n' : '';
   const path = (what) => (p.path ? `  InitPluginsDir
   File "/oname=$PLUGINSDIR\\path.ps1" "path.ps1"
   nsExec::ExecToLog '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\\path.ps1" ${what} "$INSTDIR" ${p.everyone ? 1 : 0}'
@@ -162,10 +191,8 @@ RequestExecutionLevel ${p.everyone ? 'admin' : 'user'}
 InstallDir "${p.everyone ? '$PROGRAMFILES64' : '$LOCALAPPDATA\\Programs'}\\${p.name}"
 SetCompressor /SOLID lzma
 !define MUI_ABORTWARNING
-${p.licence ? `!insertmacro MUI_PAGE_LICENSE ${q(p.licence)}\n` : ''}!insertmacro MUI_PAGE_DIRECTORY
-!insertmacro MUI_PAGE_INSTFILES
-${p.open ? `!define MUI_FINISHPAGE_RUN ${inst(main)}\n` : ''}!insertmacro MUI_PAGE_FINISH
-!insertmacro MUI_UNPAGE_CONFIRM
+${p.pages.welcome ? '!insertmacro MUI_PAGE_WELCOME\n' : ''}${p.licence ? `!insertmacro MUI_PAGE_LICENSE ${q(p.licence)}\n` : ''}${p.pages.folder ? '!insertmacro MUI_PAGE_DIRECTORY\n' : ''}!insertmacro MUI_PAGE_INSTFILES
+${p.pages.finish ? `${p.open ? `!define MUI_FINISHPAGE_RUN ${inst(main)}\n` : ''}!insertmacro MUI_PAGE_FINISH\n` : ''}!insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
@@ -179,7 +206,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Install"
-${/* The first name is read while installing, the path behind it while building, where a dollar sign is only itself. */ folders.map((d) => `  SetOutPath ${inst(d)}\n${p.files.filter((f) => folderOf(f.name) === d).map((f) => `  File ${q(`/oname=${last(f.name)}`)} "${f.from}"`).join('\n')}`).join('\n')}
+${noServices}${/* The first name is read while installing, the path behind it while building, where a dollar sign is only itself. */ folders.map((d) => `  SetOutPath ${inst(d)}\n${p.files.filter((f) => folderOf(f.name) === d).map((f) => `  File ${q(`/oname=${last(f.name)}`)} "${f.from}"`).join('\n')}`).join('\n')}
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\\${p.name}.lnk" ${inst(main)}
@@ -196,11 +223,11 @@ ${types.map((t) => `  WriteRegStr ${classes(`${t.ext}\\OpenWithProgids`)} "${t.i
   WriteRegStr ${classes(t.id)} "" ${q(t.name)}
   WriteRegStr ${classes(`${t.id}\\DefaultIcon`)} "" "$INSTDIR\\${main.replaceAll('$', '$$$$')},0"
   WriteRegStr ${classes(`${t.id}\\shell\\open\\command`)} "" '"$INSTDIR\\${main.replaceAll('$', '$$$$').replaceAll("'", "$\\'")}" "%1"'
-`).join('')}${told}${p.values.map((v) => `  WriteReg${v.number ? 'DWORD' : 'Str'} SHCTX ${q(v.key)} ${q(v.name)} ${v.number ? v.data : q(v.data)}\n`).join('')}${path('add')}SectionEnd
+`).join('')}${told}${p.values.map((v) => `  WriteReg${v.number ? 'DWORD' : 'Str'} SHCTX ${q(v.key)} ${q(v.name)} ${v.number ? v.data : q(v.data)}\n`).join('')}${path('add')}${p.vars.map((v) => `  WriteReg${v.data.includes('%') ? 'Expand' : ''}Str ${varsAt} "${v.name}" ${q(v.data)}\n`).join('')}${tellVars}${services}${steps(false)}SectionEnd
 
 ; Only what was installed is removed. Files a person added stay.
 Section "Uninstall"
-${p.files.map((f) => `  Delete ${inst(back(f.name))}`).join('\n')}
+${steps(true)}${noServices}${p.files.map((f) => `  Delete ${inst(back(f.name))}`).join('\n')}
   Delete "$INSTDIR\\uninstall.exe"
 ${[...all].sort((a, b) => b.length - a.length).map((d) => `  RMDir ${inst(d)}`).join('\n')}
   RMDir "$INSTDIR"
@@ -210,7 +237,7 @@ ${types.map((t) => `  DeleteRegValue ${classes(`${t.ext}\\OpenWithProgids`)} "${
   DeleteRegKey /ifempty ${classes(`${t.ext}\\OpenWithProgids`)}
   DeleteRegKey /ifempty ${classes(t.ext)}
   DeleteRegKey ${classes(t.id)}
-`).join('')}${told}${p.values.map((v) => `  DeleteRegValue SHCTX ${q(v.key)} ${q(v.name)}\n  DeleteRegKey /ifempty SHCTX ${q(v.key)}\n`).join('')}${path('remove')}SectionEnd
+`).join('')}${told}${p.values.map((v) => `  DeleteRegValue SHCTX ${q(v.key)} ${q(v.name)}\n  DeleteRegKey /ifempty SHCTX ${q(v.key)}\n`).join('')}${path('remove')}${p.vars.map((v) => `  DeleteRegValue ${varsAt} "${v.name}"\n`).join('')}${tellVars}SectionEnd
 `;
 }
 
@@ -219,13 +246,15 @@ export function msiVersion(version) {
   if (n.length > 3 || n[0] > 255 || (n[1] ?? 0) > 255 || (n[2] ?? 0) > 65535) throw problem('An MSI takes a version of up to three numbers, such as 1.2.3, the first two up to 255.', 'MSI 嘅版本最多三個數字，例如 1.2.3，頭兩個最多 255。');
   return [n[0], n[1] ?? 0, n[2] ?? 0].join('.');
 }
-export function wixScript(p) {
+export function wixScript(given) {
+  const p = whole(given);
   const x = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), version = msiVersion(p.version), bits = p.everyone ? ' Win64="yes"' : '';
   const tree = { files: [], dirs: new Map() };
   for (const f of p.files) { let at = tree; const parts = f.name.split('/'); for (const d of parts.slice(0, -1)) { if (!at.dirs.has(d)) at.dirs.set(d, { files: [], dirs: new Map() }); at = at.dirs.get(d); } at.files.push(f); }
-  let n = 0; const refs = [];
+  let n = 0; const refs = [], fileIds = new Map(), plainText = (v) => x(v.replace(/[[\]{}]/g, (c) => `[\\${c}]`));
+  const service = (v) => `<ServiceInstall Id="service${p.services.indexOf(v)}" Name="${v.name}" DisplayName="${plainText(v.title)}" Type="ownProcess" Start="${v.auto ? 'auto' : 'demand'}" ErrorControl="normal"${v.args ? ` Arguments="${plainText(v.args)}"` : ''} /><ServiceControl Id="control${p.services.indexOf(v)}" Name="${v.name}"${v.auto ? ' Start="install"' : ''} Stop="both" Remove="uninstall" Wait="yes" />`;
   const branch = (t, pad) => [
-    ...t.files.map((f) => { const id = `c${++n}`; refs.push(id); return `${pad}<Component Id="${id}" Guid="*"${bits}><File Id="${f.name === p.main ? 'main' : `f${n}`}" Name="${x(last(f.name))}" Source="${x(f.from)}" KeyPath="yes" /></Component>`; }),
+    ...t.files.map((f) => { const id = `c${++n}`; refs.push(id); fileIds.set(f.name, f.name === p.main ? 'main' : `f${n}`); return `${pad}<Component Id="${id}" Guid="*"${bits}><File Id="${fileIds.get(f.name)}" Name="${x(last(f.name))}" Source="${x(f.from)}" KeyPath="yes" />${p.services.filter((v) => v.program === f.name).map(service).join('')}</Component>`; }),
     ...[...t.dirs].map(([d, c]) => `${pad}<Directory Id="d${++n}" Name="${x(d)}">\n${branch(c, `${pad}  `)}\n${pad}</Directory>`),
   ].join('\n');
   const body = branch(tree, '            '), link = (id, dir) => { refs.push(id); return `      <Directory Id="${dir}"><Component Id="${id}" Guid="${idFor(`${p.name}/${id}`, p.publisher)}"><Shortcut Id="${id}Link" Name="${x(p.name)}" Target="[#main]" WorkingDirectory="INSTALLFOLDER" /><RegistryValue Root="HKCU" Key="Software\\${x(p.name)}\\Setup" Name="${id}" Type="integer" Value="1" KeyPath="yes" /></Component></Directory>`; };
@@ -233,8 +262,15 @@ export function wixScript(p) {
   const extras = [
     ...(p.path ? [own('path', `<Environment Id="searchPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" Permanent="no" System="${p.everyone ? 'yes' : 'no'}" />${reg(`Software\\${p.name}\\Setup`, 'path', '1', ' KeyPath="yes"')}`)] : []),
     ...p.types.map((t, i) => { const id = typeId(p, t), c = 'Software\\Classes'; return own(`type${i}`, `<RegistryKey Root="HKMU" Key="${c}\\${id}" ForceDeleteOnUninstall="yes"><RegistryValue Type="string" Value="${f(t.name)}" KeyPath="yes" /></RegistryKey>${reg(`${c}\\${t.ext}\\OpenWithProgids`, id, x(id))}${reg(`${c}\\${id}\\DefaultIcon`, '', '[#main],0')}${reg(`${c}\\${id}\\shell\\open\\command`, '', '&#34;[#main]&#34; &#34;%1&#34;')}`); }),
+    ...p.vars.map((v, i) => own(`var${i}`, `<Environment Id="var${i}" Name="${v.name}" Value="${f(v.data)}" Action="set" Part="all" Permanent="no" System="${p.everyone ? 'yes' : 'no'}" />${reg(`Software\\${p.name}\\Setup`, `var ${v.name}`, '1', ' KeyPath="yes"')}`)),
     ...p.values.map((v, i) => own(`value${i}`, `<RegistryValue Root="HKMU" Key="${f(v.key)}"${v.name ? ` Name="${f(v.name)}"` : ''} Type="${v.number ? 'integer' : 'string'}" Value="${v.number ? v.data : f(v.data)}" KeyPath="yes" />`)),
   ].join('\n');
+  // A step that ends badly does not undo the install, as with the other kinds.
+  const act = (t, id) => `    <CustomAction Id="${id}" FileKey="${fileIds.get(t.program)}" ExeCommand="${f(t.args)}" Execute="deferred" Return="ignore" Impersonate="${p.everyone ? 'no' : 'yes'}" />\n`, after = p.steps.filter((t) => !t.leaving), before = p.steps.filter((t) => t.leaving);
+  const steps = p.steps.length ? `${after.map((t, i) => act(t, `after${i}`)).join('')}${before.map((t, i) => act(t, `before${i}`)).join('')}    <InstallExecuteSequence>
+${[...after.map((_, i) => `      <Custom Action="after${i}" Before="${i + 1 < after.length ? `after${i + 1}` : 'InstallFinalize'}">NOT REMOVE~="ALL"</Custom>`), ...before.map((_, i) => `      <Custom Action="before${i}" After="${i ? `before${i - 1}` : 'InstallInitialize'}">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>`)].join('\n')}
+    </InstallExecuteSequence>
+` : '';
   const links = [link('menu', 'ProgramMenuFolder'), ...(p.desktop ? [link('desk', 'DesktopFolder')] : [])].join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>
 <!-- Made by Material Hugging Face for WiX Toolset ${TOOLS.msi.version} -->
@@ -258,7 +294,7 @@ ${body}${extras && `\n${extras}`}
       </Directory>
 ${links}
     </Directory>
-    <Feature Id="all" Title="${x(p.name)}">
+${steps}    <Feature Id="all" Title="${x(p.name)}">
 ${refs.map((r) => `      <ComponentRef Id="${r}" />`).join('\n')}
     </Feature>
   </Product>

@@ -73,6 +73,6 @@ test('Docker runs a site, and one that does not answer never replaces it', { ski
     await ask('site-people-add', { id, name: 'Mei Ling', word: 'har gow & $(x)' }); await ask('site-people-remove', { id, name: 'Mei Ling' });
     assert.deepEqual(await ask('site-people', { id }), ['add Mei Ling har gow & $(x) 4', 'remove Mei Ling  4']);
     await assert.rejects(ask('site-people-add', { id, name: '--x', word: 'long enough' }), /Give a name/);
-  } finally { await ask('site-delete', { id }); }
+  } finally { await ask('site-delete', { id }); try { execFileSync('docker', [...(process.env.MHF_TEST_DOCKER_HOST ? ['-H', `ssh://${process.env.MHF_TEST_DOCKER_HOST}`] : []), 'volume', 'rm', '-f', `mhf-site-${id}`]); } catch { /* only the test's own */ } }
   assert.equal((await ask('site-state', { id })).here.length, 0);
 });

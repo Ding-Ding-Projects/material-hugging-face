@@ -6,14 +6,14 @@ import { tp } from '../../i18n';
 import { cantonese } from '../../cantonese';
 import { btn, icon, select, textField, toggle } from '../../c';
 import { load, redraw, refresh } from '../../load';
-import { confirm } from '../../ui';
+import { confirm, toast } from '../../ui';
 import { askBridge, canAct } from '../../bridge';
 import { newSearch, searchBox, filterBy } from '../../regex/search-box';
 import { head, note, panel, tabs } from './parts';
 import { newWorldPage } from './new-world';
 import { doorPanel } from './door';
 
-interface Server { id: string; name: string; version: string; kind: Kind; build?: number; loader?: string; port: number; memoryMb: number; where?: 'here' | 'docker'; java: number | null; eula: boolean; state: 'stopped' | 'starting' | 'running' | 'stopping' | 'unknown'; downloaded: boolean; busy?: string; players: string[] }
+interface Server { id: string; name: string; version: string; kind: Kind; build?: number; loader?: string; port: number; memoryMb: number; where?: 'here' | 'docker' | 'far'; host?: string; away?: boolean; java: number | null; eula: boolean; state: 'stopped' | 'starting' | 'running' | 'stopping' | 'unknown'; downloaded: boolean; busy?: string; players: string[] }
 interface Live extends Server { image?: string; since?: string; stopAsked?: number; forceAfter: number; crashed: boolean; log: string[]; fetchingJava?: Fetching | null }
 interface Fetching { done: number; total: number; major: number }
 interface Setting { type: 'boolean' | 'number' | 'choice' | 'text'; min?: number; max?: number; choices?: string[] }
@@ -69,7 +69,7 @@ const fetchingNote = (f?: Fetching | null) => (f ? note('plain', html`${tp(`Fetc
 const search = newSearch();
 
 function list(): TemplateResult {
-  return html`${head(tp('Minecraft servers', 'Minecraft 伺服器'), tp('Java servers that run on this computer, each in its own folder.', '喺呢部電腦行嘅 Java 版伺服器，每個有自己嘅資料夾。'))}
+  return html`${head(tp('Minecraft servers', 'Minecraft 伺服器'), tp('Java servers, each in its own folder, on this computer or on another one of yours.', 'Java 版伺服器，每個有自己嘅資料夾，喺呢部電腦或者你另一部電腦行。'))}
     ${status()}
     <div class="t-split">
       ${load<Server[]>('mc:list', () => ask('mc-list'), (all) => {
@@ -84,13 +84,36 @@ function list(): TemplateResult {
         ${fetchingNote(h.fetching)}${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('No Java here yet. The right one is fetched and checked by itself when a server first needs it.', '呢度未有 Java。伺服器第一次要用嗰陣，程式會自己下載同核對啱嘅嗰個。'))}
         <p class="muted">${h.docker === 'running' ? tp('Docker is running, so a server can run in it.', 'Docker 開咗，伺服器可以喺入面行。') : h.docker === 'stopped' ? tp('Docker is there but not running.', '有 Docker，不過未開。') : tp('Docker is not installed. It is not needed.', '未裝 Docker，唔係必要。')}</p>
         <p class="muted">${tp('Files are kept in', '檔案放喺')} <span class="mc-path">${h.folder}</span></p>
-        <p class="muted">${tp('Java edition: Vanilla, Paper or Fabric, on this computer or in its Docker. Other computers over SSH are not built yet.', 'Java 版：Vanilla、Paper 或者 Fabric，直接喺呢部電腦或者佢嘅 Docker 行。用 SSH 喺其他電腦行仲未做。')}</p></div>`))}
+        <p class="muted">${tp('Java edition: Vanilla, Paper or Fabric, on this computer, in its Docker, or in the Docker of another computer over SSH.', 'Java 版：Vanilla、Paper 或者 Fabric，可以直接喺呢部電腦、佢嘅 Docker，或者用 SSH 喺另一部電腦嘅 Docker 行。')}</p></div>`))}
     </div>`;
 }
 
 /* A new server */
 
 const WHERE = (): [string, string][] => [['here', tp('On this computer', '直接喺呢部電腦')], ['docker', tp('In Docker, kept apart from the rest', '喺 Docker，同其他嘢隔開')]];
+const placeOf = (s: { where?: string; host?: string }) => (s.where === 'far' ? `far:${s.host}` : s.where ?? 'here');
+/** The name of the other computer alone, without who signs in. */
+const farName = (host = '') => host.replace(/^.*@|:\d+$/g, '');
+let fresh = '', asking = false;
+/** Where a server runs: here, in Docker, or in the Docker of another computer reached with the person's own keys. */
+function whereField(value: string, pick: (v: string) => void, off = false): TemplateResult {
+  const other = async <T>(o: Parameters<typeof askBridge>[0]) => { const r = await askBridge(o); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output || 'null') as T; };
+  const add = async () => {
+    const where = fresh.trim(); asking = true; redraw();
+    try { const r = await other<{ version: string }>({ op: 'site-host-add', where }); toast(tp(`Docker ${r.version} answered.`, `Docker ${r.version} 答咗。`)); fresh = ''; refresh('web:places', true); pick(`far:${where}`); }
+    catch (e) { toast((e as Error).message, { tone: 'error' }); }
+    asking = false; redraw();
+  };
+  return html`${load('web:places', () => other<string[]>({ op: 'site-hosts' }), (l) => { const far = [...new Set([...(l ?? []), ...(value.startsWith('far:') ? [value.slice(4)] : [])])]; return html`${select(tp('Runs', '喺邊度行'), value, [...WHERE(), ...far.map((h): [string, string] => [`far:${h}`, tp(`On ${farName(h)}, in its Docker`, `喺 ${farName(h)} 嘅 Docker`)])], pick, 'mc-where')}`; })}
+    ${off ? nothing : html`<details><summary>${tp('Another computer with Docker', '另一部有 Docker 嘅電腦')}</summary><div class="t-stack">${textField(tp('Name and address', '名同地址'), fresh, (v) => { fresh = v; redraw(); }, { id: 'mc-place', placeholder: 'pat@192.168.1.20', supporting: tp('It is reached over SSH with your own keys. The app never asks for a password.', '會用你自己嘅 SSH 鎖匙連過去，唔會問密碼。') })}
+      <div class="row">${btn(asking ? tp('Asking it', '問緊佢') : tp('Try it and add it', '試吓再加'), () => void add(), { kind: 'tonal', disabled: asking || !fresh.includes('@') })}</div></div></details>`}`;
+}
+/** Where the newest files are, when that is not here. */
+const awayNote = (s: Live) => (s.where !== 'far' ? nothing : s.state !== 'stopped' ? note('plain', tp(`It runs on ${farName(s.host)}. Players connect to ${farName(s.host)}:${s.port}. When it stops, its files come back here.`, `佢喺 ${farName(s.host)} 行緊，玩家連去 ${farName(s.host)}:${s.port}。佢停咗之後，啲檔案會返嚟。`))
+  : s.away ? html`${note('warn', tp(`The newest files are still on ${farName(s.host)}, and the server may still run there. Bringing them back stops it and saves first.`, `最新嘅檔案仲喺 ${farName(s.host)}，伺服器可能仲喺嗰度行緊。攞返之前會叫佢儲存同停。`))}<div class="row wrap">
+      ${btn(tp('Bring the files back', '攞返啲檔案'), () => void act(tp('Bringing the files back. A large world takes a while.', '攞緊返啲檔案，個世界大就要等陣。'), 'mc-bring', { id: s.id }, () => tp('The files are here again.', '啲檔案返咗嚟。')), { icon: 'download', disabled: !!busy })}
+      ${btn(tp('Go on with the files here', '用返呢度嘅檔案'), async () => { if (await confirm(tp('Go on with the files here?', '用返呢度嘅檔案？'), tp(`What was played since the last start is only on ${farName(s.host)}. The next start there replaces it.`, `上次開機之後玩過嘅嘢淨係喺 ${farName(s.host)}。下次喺嗰度開就會冇咗。`), tp('Go on', '繼續'))) await act(tp('Changing', '轉緊'), 'mc-own-files', { id: s.id }); }, { kind: 'text', disabled: !!busy })}</div>`
+  : html`<p class="muted">${tp(`At each start its files are sent to ${farName(s.host)}, and they come back when it stops.`, `每次開嘅時候會將啲檔案送去 ${farName(s.host)}，停咗就攞返嚟。`)}</p>`);
 const draft = { where: 'here', kind: 'vanilla' as Kind, name: '', version: '', port: '25565', memory: '2048', snapshots: false };
 
 function create(): TemplateResult {
@@ -104,7 +127,7 @@ function create(): TemplateResult {
         ${textField(tp('Name', '名'), draft.name, (v) => { draft.name = v; redraw(); })}
         ${select(tp('Version', '版本'), draft.version, shown.map((v) => [v.id, v.id]), (v) => { draft.version = v; redraw(); })}
         ${toggle(tp('Show test versions', '顯示測試版'), draft.snapshots, (v) => { draft.snapshots = v; redraw(); })}
-        ${select(tp('Runs', '喺邊度行'), draft.where, WHERE(), (v) => { draft.where = v; redraw(); }, 'mc-where')}
+        ${whereField(draft.where, (v) => { draft.where = v; redraw(); })}
         <div class="t-options">${textField(tp('Port', '埠號'), draft.port, (v) => { draft.port = v; redraw(); }, { type: 'number' })}${textField(tp('Memory (MB)', '記憶體 (MB)'), draft.memory, (v) => { draft.memory = v; redraw(); }, { type: 'number' })}</div>
         <div class="row">${btn(tp('Make the server', '整伺服器'), () => void act(tp('Making it', '整緊'), 'mc-create', { name: draft.name, kind: draft.kind, version: draft.version, port: Number(draft.port), memoryMb: Number(draft.memory), where: draft.where }, (s) => { draft.name = ''; location.hash = `#/tools/servers/${(s as Server).id}`; }), { icon: 'add', disabled: !!busy || !draft.name.trim() || !draft.version })}<a class="t-back" href="#/tools/servers">${tp('Cancel', '取消')}</a></div></div>`);
     })}`;
@@ -130,7 +153,7 @@ function overview(s: Live): TemplateResult {
         ${btn(tp('Restart', '重新開'), () => void act(tp('Restarting', '重開緊'), 'mc-restart', { id: s.id }), { kind: 'outlined', icon: 'restart_alt', disabled: !!busy || s.state !== 'running' })}
         ${mayForce ? btn(tp('Stop at once', '即刻熄'), async () => { if (await confirm(tp('Stop at once?', '即刻熄？'), tp('Anything not saved yet is lost, and the world can be damaged.', '未儲存嘅嘢會冇晒，個世界亦可能壞。'), tp('Stop at once', '即刻熄'))) await act(tp('Stopping', '熄緊'), 'mc-stop', { id: s.id, force: true }); }, { kind: 'text', icon: 'dangerous' }) : nothing}
       </div>
-      ${select(tp('Runs', '喺邊度行'), s.where ?? 'here', WHERE(), (v) => void act(tp('Changing where it runs', '轉緊喺邊度行'), 'mc-where', { id: s.id, where: v }), 'mc-where')}${still ? nothing : html`<p class="muted">${tp('Stop it to change where it runs.', '停咗先可以轉。')}</p>`}
+      ${awayNote(s)}${whereField(placeOf(s), (v) => void act(tp('Changing where it runs', '轉緊喺邊度行'), 'mc-where', { id: s.id, where: v }), !still || s.away)}${still ? nothing : html`<p class="muted">${tp('Stop it to change where it runs.', '停咗先可以轉。')}</p>`}
       ${s.image ? html`<p role="status">${tp(`Docker is fetching ${s.image}. The first time takes a while.`, `Docker 攞緊 ${s.image}，第一次要等陣。`)}</p>` : nothing}
       <p class="muted">${s.players.length ? `${tp('Playing now', '而家喺度玩')}: ${s.players.join(', ')}` : tp('Nobody is playing.', '而家冇人玩。')}</p></div>`)}
     ${panel(tp('Before the first start', '第一次開之前'), html`<ul class="mc-steps">

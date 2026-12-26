@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { createFakeHub } from '../desktop/test/fake-hub.mjs';
 import { createManager } from '../desktop/src/local/minecraft/manager.mjs';
 
+/** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
+const clear = async (dir) => { for (let i = 0; i < 20; i++) { try { return rmSync(dir, { recursive: true, force: true }); } catch { await wait(300); } } console.log(`${dir} could not be cleared.`); };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, 'docs', 'pictures');
 const only = process.argv.slice(2);
 const work = mkdtempSync(join(tmpdir(), 'mhf-pictures-'));
@@ -113,5 +115,5 @@ try {
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   writeFileSync(file, `${JSON.stringify({ about: 'Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.', commit, changedSince: execFileSync('git', ['status', '--porcelain', 'ui', 'desktop'], { cwd: root, encoding: 'utf8' }).trim() !== '', pictures: Object.fromEntries(readdirSync(out).filter((f) => f.endsWith('.webp')).sort().map((f) => [f, sum(f)])) }, null, 1)}\n`);
   console.log(`${taken.length} pictures: ${taken.join(', ')}`);
-} finally { app.kill(); await wait(500); rmSync(work, { recursive: true, force: true }); }
+} finally { app.kill(); await wait(500); await clear(work); }
 process.exit(0);

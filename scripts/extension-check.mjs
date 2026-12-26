@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
+/** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
+const clear = async (dir) => { for (let i = 0; i < 20; i++) { try { return rmSync(dir, { recursive: true, force: true }); } catch { await wait(300); } } console.log(`${dir} could not be cleared.`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), profile = mkdtempSync(join(tmpdir(), 'mhf-ext-')), port = 9444;
 const browser = spawn(process.argv[2], [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${resolve('browser-extension')}`, '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 let said = ''; browser.stderr.on('data', (d) => { said = (said + d).slice(-3000); });
@@ -42,5 +44,5 @@ try {
     await until(() => w.js(`gone.includes(${id})`), 'the browser kept it');
     return w.js(`import('./link.js').then((m) => m.linkFor('https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors').link)`);
   });
-} catch (e) { bad++; console.log(`FAIL ${e.message}\n${said.slice(-800)}`); } finally { browser.kill('SIGKILL'); await wait(500); rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
+} catch (e) { bad++; console.log(`FAIL ${e.message}\n${said.slice(-800)}`); } finally { browser.kill('SIGKILL'); await wait(500); await clear(profile); }
 process.exit(bad ? 1 : 0);

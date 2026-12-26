@@ -18,6 +18,7 @@ import { createDoor } from './door.mjs';
 import * as generate from './generate.mjs';
 import { KNOWN, parse, change, worldInside } from './settings.mjs';
 import { Refusal, refuse } from './say.mjs';
+import { HOST, nameOf } from '../far.mjs';
 import { dataDir } from '../where.mjs';
 
 const ID = /^[0-9a-f]{12}$/;
@@ -42,6 +43,14 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   const javas = createJava({ root: () => join(root(), 'java'), fixed, fetcher, tell: (p) => { fetchingJava = p; } });
   let fetchingImage = null; // the image Docker is fetching
   const boxes = createBoxes({ docker, tell: (p) => { fetchingImage = p; } });
+  /** The Docker a server runs in: the one here, or the one of the computer it was sent to. */
+  const boxesOf = (m) => (m.where === 'far' ? createBoxes({ docker, far: m.host, tell: (p) => { fetchingImage = p; } }) : boxes);
+  /** Where a server runs, as it is written in a request: here, docker, or far: and the computer. */
+  function placed(where) {
+    if (where === 'here' || where === 'docker') return { where, host: undefined };
+    const host = String(where).startsWith('far:') ? String(where).slice(4) : '';
+    return HOST.test(host) ? { where: 'far', host } : refuse('Choose where it runs.', '揀喺邊度行。');
+  }
   const running = new Map(); // id -> { child, state, log, since, players, stopAsked, waiting }
   const busy = new Map(); // id -> what is being done to its files
 
@@ -68,6 +77,8 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   async function still(id) {
     const s = await state(id);
     if (s !== 'stopped') refuse('Stop the server first.', '要停咗個伺服器先。');
+    const m = await meta(id);
+    if (m.away) refuse(`The newest files of this server are on ${nameOf(m.host)}. Bring them back first.`, `呢個伺服器最新嘅檔案喺 ${nameOf(m.host)}。先攞返佢哋。`);
   }
 
   async function only(id, what, fn) {
@@ -86,12 +97,12 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
 
   async function create({ name, version, kind = 'vanilla', port = 25565, memoryMb = 2048, where = 'here' }) {
     if (!catalogue.KINDS.includes(kind)) refuse('Choose a kind of server.', '揀一種伺服器。');
-    if (!['here', 'docker'].includes(where)) refuse('Choose where it runs.', '揀喺邊度行。');
+    const spot = placed(where);
     if (typeof name !== 'string' || !name.trim() || name.length > 60 || /[\0\r\n]/.test(name)) refuse('Give the server a name of up to 60 characters.', '幫個伺服器改個名，最多 60 個字。');
     if (typeof version !== 'string' || !/^[A-Za-z0-9 ._-]{1,40}$/.test(version)) refuse('Choose a version.', '揀個版本。');
     if (!(Number.isInteger(port) && port >= 1024 && port <= 65535)) refuse('The port is a number from 1024 to 65535.', '埠號要喺 1024 至 65535 之間。');
     if (!(Number.isInteger(memoryMb) && memoryMb >= 512 && memoryMb <= 65536)) refuse('Memory is from 512 to 65536 MB.', '記憶體要喺 512 至 65536 MB 之間。');
-    const m = { id: randomBytes(6).toString('hex'), name: name.trim(), version, kind, port, memoryMb, where, java: null, eula: false, created: new Date().toISOString() };
+    const m = { id: randomBytes(6).toString('hex'), name: name.trim(), version, kind, port, memoryMb, ...spot, java: null, eula: false, created: new Date().toISOString() };
     await mkdir(at(m.id, 'files'), { recursive: true });
     await write(at(m.id, 'files', 'server.properties'), `server-port=${port}\n`);
     await save(m);
@@ -119,18 +130,21 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   });
 
   const start = (id) => only(id, 'start', async () => {
+    const begin = async (o) => { try { return await boxesOf(await meta(id)).start(o); } catch (e) { if (m.where === 'far' && !m.away) await save({ ...m, away: false }); throw e; } };
     const m = await meta(id);
     const s = await state(id);
     if (s === 'unknown') refuse('A copy from before may still be running. Stop that process on the host first; a second copy would damage the world.', '之前嗰個程序可能仲行緊。喺主機停咗佢先，開多一個會整壞個世界。');
     if (s !== 'stopped') refuse('The server is already running.', '伺服器已經行緊。');
     if (!existsSync(at(id, 'files', 'server.jar'))) refuse('Download the server file first.', '要下載咗伺服器檔先。');
     if (!m.eula) refuse('Read and accept the Minecraft licence first.', '要睇同同意 Minecraft 授權條款先。');
-    const boxed = m.where === 'docker', java = boxed ? undefined : await javas.need(m.java || 8);
+    const boxed = m.where !== 'here' && !!m.where, box = boxesOf(m), java = boxed ? undefined : await javas.need(m.java || 8);
     const what = m.kind === 'fabric'
       ? ['-Dfabric.gameJarPath=server.jar', '-cp', (m.classpath ?? []).map((f) => (boxed ? `libraries/fabric/${f.replaceAll('\\', '/')}` : join('libraries', 'fabric', f))).join(boxed ? ':' : delimiter), catalogue.FABRIC_MAIN]
       : ['-jar', 'server.jar'];
-    const child = boxed ? await boxes.start({ id, files: at(id, 'files'), java: m.java || 8, memoryMb: m.memoryMb, port: Number(parse((await properties(id)).text)['server-port']) || m.port, args: what }) : spawn(java.command, [...java.prefix, `-Xmx${m.memoryMb}M`, ...what, 'nogui'], { cwd: at(id, 'files'), stdio: 'pipe', windowsHide: true });
-    const r = { child, state: 'starting', log: [], since: new Date().toISOString(), players: new Set(), waiting: [] };
+    if (m.where === 'far' && !m.away) { await box.send(id, at(id, 'files')); await save({ ...m, away: true }); }
+    // When it does not even begin there, nothing changed there either.
+    const child = boxed ? await begin({ id, files: at(id, 'files'), java: m.java || 8, memoryMb: m.memoryMb, port: Number(parse((await properties(id)).text)['server-port']) || m.port, args: what }) : spawn(java.command, [...java.prefix, `-Xmx${m.memoryMb}M`, ...what, 'nogui'], { cwd: at(id, 'files'), stdio: 'pipe', windowsHide: true });
+    const r = { child, box: m.where === 'far' ? box : undefined, state: 'starting', log: [], since: new Date().toISOString(), players: new Set(), waiting: [] };
     running.set(id, r);
     const reader = () => { let rest = ''; return (chunk) => {
       const lines = (rest + chunk).split(/\r?\n/);
@@ -148,20 +162,51 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     child.stderr.setEncoding('utf8').on('data', reader());
     child.stdin.on('error', () => {});
     r.gone = new Promise((done) => {
-      const end = (code) => {
+      let over = false;
+      const end = async (code) => {
+        if (over) return; over = true;
+        if (r.box) {
+          r.state = 'stopping'; r.players.clear();
+          try {
+            if (await r.box.runs(id)) r.log.push(`The connection to ${m.host} ended. The server may still run there.`);
+            else { r.log.push(`Bringing the files back from ${nameOf(m.host)}.`); await bring(id, r.box); r.log.push('The files are back.'); }
+          } catch (e) { r.log.push(`The files are still on ${nameOf(m.host)}: ${e.message}`); }
+        }
         if (running.get(id) === r) running.delete(id);
         for (const w of r.waiting.splice(0)) w.done(false);
         r.ended = { code, asked: Boolean(r.stopAsked), log: r.log };
         last.set(id, r.ended);
         rm(at(id, 'server.pid'), { force: true }).finally(done);
       };
-      child.once('error', (e) => { r.log.push(e.message); end(-1); });
-      child.once('close', (code) => end(code));
+      child.once('error', (e) => { r.log.push(e.message); void end(-1); });
+      child.once('close', (code) => void end(code));
     });
     last.delete(id);
     if (child.pid) await write(at(id, 'server.pid'), String(child.pid));
   });
   const last = new Map();
+
+  /** Takes the files of a server from the other computer in place of the ones here. Whole, or not at all. */
+  async function bring(id, box, keep = false) {
+    const fresh = at(id, 'files.new'), old = at(id, 'files.old');
+    if (!existsSync(at(id, 'files')) && existsSync(old)) await rename(old, at(id, 'files')); // cut short between the two last time
+    await rm(fresh, { recursive: true, force: true }); await mkdir(fresh);
+    await box.fetch(id, fresh);
+    if (!existsSync(join(fresh, 'server.jar'))) refuse('The files that came back are not complete, so the ones here were left as they are.', '攞返嚟嘅檔案唔齊，所以呢度嗰啲冇郁過。');
+    await rm(old, { recursive: true, force: true }); await rename(at(id, 'files'), old);
+    try { await rename(fresh, at(id, 'files')); } catch (e) { await rename(old, at(id, 'files')); throw e; }
+    await rm(old, { recursive: true, force: true });
+    if (!keep) await save({ ...(await meta(id)), away: false });
+  }
+  /** After a lost connection, or when the app was closed: stops the server there and brings its files back. */
+  const bringBack = (id) => only(id, 'bring', async () => {
+    const m = await meta(id); if (running.has(id)) refuse('Stop the server first.', '要停咗個伺服器先。'); if (!m.away) return;
+    const box = boxesOf(m); await box.end(id); await bring(id, box);
+  });
+  /** Gives up on what is there, and goes on with the files as they are here. */
+  const useOwn = (id) => only(id, 'bring', async () => { const m = await meta(id); if (running.has(id)) refuse('Stop the server first.', '要停咗個伺服器先。'); await save({ ...m, away: false }); });
+  /** One of a server's small files, from where the newest one is. */
+  const small = async (id, file) => { const r = running.get(id); if (r?.box) { const t = await r.box.read(id, file); if (t !== undefined) return t; } return readFile(at(id, 'files', file), 'utf8'); };
 
   const live = (id) => running.get(id) ?? refuse('The server is not running.', '伺服器冇行緊。');
 
@@ -177,7 +222,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     const r = live(id);
     if (force) {
       if (!r.stopAsked || Date.now() - r.stopAsked < forceAfter) refuse(`Ask it to stop first, and give it ${forceAfter / 1000} seconds to save.`, `先叫佢停，畀 ${forceAfter / 1000} 秒佢儲存。`);
-      if ((await meta(id)).where === 'docker') await boxes.kill(id);
+      { const m = await meta(id); if (m.where && m.where !== 'here') await boxesOf(m).kill(id); }
       r.child.kill('SIGKILL');
       await r.gone;
       return;
@@ -208,9 +253,10 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   const setWhere = (id, where) => only(id, 'where', async () => {
     const m = await meta(id);
     await still(id);
-    if (!['here', 'docker'].includes(where)) refuse('Choose where it runs.', '揀喺邊度行。');
+    const spot = placed(where);
     if (m.where === 'docker' && await boxes.runs(id)) refuse('A container of this server still runs. Stop it first.', '呢個伺服器嘅容器仲行緊，先停咗佢。');
-    await save({ ...m, where });
+    if (m.where === 'far' && spot.host !== m.host) await boxesOf(m).forget(id).catch(() => {});
+    await save({ ...m, ...spot });
     // An open door moves along with its server.
     if (doors.has(id)) { await closeDoor(id); await openDoor(id); }
   });
@@ -218,7 +264,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   async function properties(id) {
     await meta(id);
     const path = at(id, 'files', 'server.properties');
-    try { return { text: await readFile(path, 'utf8'), path }; }
+    try { return { text: await small(id, 'server.properties'), path }; }
     catch (e) {
       if (e.code === 'ENOENT') return { text: '', path };
       return refuse('The settings file cannot be read, so it will not be written.', '讀唔到設定檔，所以唔會寫落去。');
@@ -240,7 +286,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   async function players(id) {
     await meta(id);
     const names = async (file) => {
-      try { return JSON.parse(await readFile(at(id, 'files', file), 'utf8')).map((p) => p.name).filter(Boolean); }
+      try { return JSON.parse(await small(id, file)).map((p) => p.name).filter(Boolean); }
       catch { return []; }
     };
     return { online: [...(running.get(id)?.players ?? [])], allowed: await names('whitelist.json'), ops: await names('ops.json'), banned: await names('banned-players.json') };
@@ -268,7 +314,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   /* The approval door: a second port that gives a one-time code to someone who is not on the whitelist. */
   const doors = new Map(); // id -> { door, at, tunnel, address }
   const doorFile = async (id) => { try { return JSON.parse(await readFile(at(id, 'door.json'), 'utf8')); } catch { return { on: false, port: 25566, pagePort: 25580, history: [] }; } };
-  const people = async (id, file) => { try { return JSON.parse(await readFile(at(id, 'files', file), 'utf8')).filter((p) => p?.name); } catch { return []; } };
+  const people = async (id, file) => { try { return JSON.parse(await small(id, file)).filter((p) => p?.name); } catch { return []; } };
   const lists = async (id) => ({ allowed: await people(id, 'whitelist.json'), ops: await people(id, 'ops.json'), banned: await people(id, 'banned-players.json') });
 
   async function openDoor(id) {
@@ -286,7 +332,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
       },
     };
     // A server that lives in Docker has its door there too.
-    const door = m.where === 'docker' ? boxes.door({ ...own, id, folder: at(id, 'door'), name: m.name }) : createDoor({ ...own, name: () => m.name, fetcher });
+    const door = m.where === 'docker' ? boxes.door({ ...own, id, folder: at(id, 'door'), name: m.name }) : createDoor({ ...own, ...(m.where === 'far' ? { host: nameOf(m.host) } : {}), name: () => m.name, fetcher });
     const o = { door, at: await door.start(d.port, d.pagePort) };
     doors.set(id, o);
     door.onEnd?.(() => { if (doors.get(id) !== o) return; void closeTunnel(id); doors.delete(id); void only_(id, async () => write(at(id, 'door.json'), JSON.stringify({ ...(await doorFile(id)), problem: 'The container of the door has ended. Open the door again.', problemZh: '個門嘅容器停咗。再開門啦。' }, null, 1))); });
@@ -353,6 +399,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     if (level && !worldInside(level)) refuse('The world folder named in the settings is not inside what a backup copies, so no backup was made.', '設定入面個世界資料夾唔喺備份會抄嘅範圍，所以冇做備份。');
     const s = await state(id);
     if (s !== 'stopped' && s !== 'running') refuse('Back up when the server is fully running or stopped.', '伺服器行定或者停咗先好備份。');
+    if (s === 'stopped') await still(id);
     if (s === 'stopped') return backup.make(at(id, 'files'), at(id, 'backups'), new Date(), why);
     const r = live(id);
     const saved = new Promise((done) => {
@@ -364,6 +411,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
       send(id, 'save-off');
       send(id, 'save-all flush');
       if (!(await saved)) refuse('The server did not say the game was saved, so no backup was made.', '伺服器冇話儲存好，所以冇做備份。');
+      if (r.box) await bring(id, r.box, true);
       return await backup.make(at(id, 'files'), at(id, 'backups'), new Date(), why);
     } finally { if (running.get(id) === r) send(id, 'save-on'); }
   });
@@ -574,6 +622,8 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
       case 'mc-accept': return accept(op.id, op.accept);
       case 'mc-start': return start(op.id);
       case 'mc-where': return setWhere(op.id, op.where);
+      case 'mc-bring': return bringBack(op.id);
+      case 'mc-own-files': return useOwn(op.id);
       case 'mc-stop': return stop(op.id, op.force === true);
       case 'mc-restart': return restart(op.id);
       case 'mc-view': return view(op.id);

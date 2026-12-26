@@ -15,7 +15,8 @@ const step = async (what, f) => { const at = Date.now(); try { const r = await f
 const must = (x, why) => { if (!x) throw new Error(why); };
 
 // A server program of our own, not Minecraft: it only prints what a server prints and obeys "stop".
-async function boxes() {
+/** A small server of our own, not Minecraft: it says it is ready, listens, saves and stops the same way. */
+async function ownServer() {
   const { execFileSync } = await import('node:child_process'), { createHash } = await import('node:crypto'), { mkdirSync, readFileSync, writeFileSync, existsSync: there } = await import('node:fs');
   const src = join(root, 'src'); mkdirSync(src);
   writeFileSync(join(src, 'Main.java'), `public class Main { public static void main(String[] a) throws Exception { System.out.println("[12:00:00] [Server thread/INFO]: Done (1.0s)! For help, type \\"help\\""); java.nio.file.Files.writeString(java.nio.file.Path.of("made-inside.txt"), String.valueOf(Runtime.getRuntime().maxMemory() >> 20)); var s = new java.net.ServerSocket(25577); new Thread(() -> { try { for (;;) { var c = s.accept(); new Thread(() -> { try { int n = c.getInputStream().read(new byte[4096]); c.getOutputStream().write(("SERVER heard " + n).getBytes()); c.close(); } catch (Exception e) { } }).start(); } } catch (Exception e) { } }).start(); var in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)); for (String l; (l = in.readLine()) != null; ) if (l.equals("stop")) { System.out.println("[12:00:01] [Server thread/INFO]: Stopping"); s.close(); return; } } }`);
@@ -24,6 +25,28 @@ async function boxes() {
   const version = Buffer.from(JSON.stringify({ javaVersion: { majorVersion: 21 }, downloads: { server: { url: 'https://piston-data.mojang.com/server.jar', sha1: sum(jar), size: jar.length } } })), manifest = JSON.stringify({ versions: [{ id: '1.0-own', type: 'release', url: 'https://piston-meta.mojang.com/v.json', sha1: sum(version) }] });
   const { createManager } = await import('../desktop/src/local/minecraft/manager.mjs'), m = createManager({ dir: join(root, 'servers'), fetcher: async (u) => new Response(u.endsWith('manifest_v2.json') ? manifest : u.endsWith('v.json') ? version : jar) });
   const ask = async (op, more) => { const r = await m.action({ op, ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output || 'null'); }, until = async (f, why) => { for (let i = 0; i < 240; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 250)); } throw new Error(why); };
+  return { m, ask, until, there, readFileSync, writeFileSync, execFileSync };
+}
+/** The same on "another" computer: this one's Docker, reached over SSH. */
+async function far() {
+  const { ask, until, there, readFileSync, writeFileSync, execFileSync } = await ownServer(), where = `far:${process.env.MHF_TEST_DOCKER_HOST}`;
+  const { id } = await ask('mc-create', { name: 'Away', version: '1.0-own', where, port: 25577, memoryMb: 512 }), files = join(root, 'servers', id, 'files'), view = () => ask('mc-view', { id });
+  const ps = (...a) => String(execFileSync('docker', a)).trim();
+  await ask('mc-download', { id }); await ask('mc-accept', { id, accept: true }); writeFileSync(join(files, '點心 list.txt'), 'here');
+  await step('its files travel there and it starts', async () => { await ask('mc-start', { id }); await until(async () => (await view()).state === 'running', `it did not start: ${(await view()).log.join('\n')}`); must((await view()).away === true, 'it is not known where the files are'); must(ps('exec', `material-minecraft-${id}`, 'cat', '/server/點心 list.txt') === 'here', 'a file is missing there'); must(!there(join(files, 'made-inside.txt')), 'it ran here'); });
+  await step('its lists are read from there while it runs', async () => { ps('exec', `material-minecraft-${id}`, 'sh', '-c', `echo '[{"name":"Robin","uuid":"1"}]' > /server/whitelist.json`); must((await ask('mc-players', { id })).allowed[0] === 'Robin', JSON.stringify(await ask('mc-players', { id }))); });
+  await step('it stops when asked and its files come back whole', async () => { ps('exec', `material-minecraft-${id}`, 'rm', '/server/點心 list.txt'); await ask('mc-stop', { id }); await until(async () => (await view()).state === 'stopped', 'it did not stop'); const v = await view(); must(v.away === false && !v.crashed, JSON.stringify(v)); must(Number(readFileSync(join(files, 'made-inside.txt'), 'utf8')) > 400 && !there(join(files, '點心 list.txt')) && there(join(files, 'whitelist.json')), 'not the files from there'); must(!ps('ps', '-aq', '--filter', 'label=material-hugging-face.minecraft'), 'a container is left'); writeFileSync(join(files, 'made-inside.txt'), 'mine'); });
+  await step('a lost connection loses nothing', async () => {
+    await ask('mc-start', { id }); await until(async () => (await view()).state === 'running', 'it did not start'); execFileSync('pkill', ['-KILL', '-f', `[d]ocker.*run.*material-minecraft-${id}`]);
+    await until(async () => (await view()).state === 'stopped', 'it was not noticed'); must((await view()).away === true, 'the files are thought to be here'); must(ps('ps', '-q', '--filter', `name=material-minecraft-${id}`), 'it does not run there');
+    let why = ''; await ask('mc-start', { id }).catch((e) => { why = e.message; }); must(/still runs/.test(why), why); why = ''; await ask('mc-settings-set', { id, values: { motd: 'x' } }).catch((e) => { why = e.message; }); must(/newest files/.test(why), why);
+    await ask('mc-bring', { id }); must((await view()).away === false && Number(readFileSync(join(files, 'made-inside.txt'), 'utf8')) > 400, 'they did not come back'); must(!ps('ps', '-aq', '--filter', 'label=material-hugging-face.minecraft'), 'a container is left');
+  });
+  await step('moved back to this computer it leaves nothing there', async () => { await ask('mc-where', { id, where: 'here' }); must(!ps('volume', 'ls', '-q', '--filter', `name=material-minecraft-${id}`), 'the volume is left'); });
+  await step('a computer that cannot be reached is named', async () => { await ask('mc-where', { id, where: 'far:someone@127.0.0.1:29' }); let why = ''; await ask('mc-start', { id }).catch((e) => { why = e.message; }); must(/could not be reached/.test(why), why); must(!(await view()).away, 'the files are thought to be there'); });
+}
+async function boxes() {
+  const { ask, until, there, readFileSync, writeFileSync, execFileSync } = await ownServer();
   const { id } = await ask('mc-create', { name: 'Own', version: '1.0-own', where: 'docker', port: 25577, memoryMb: 512 });
   await ask('mc-download', { id }); await ask('mc-accept', { id, accept: true }); await ask('mc-settings-set', { id, values: { 'white-list': 'true' } });
   await step('it starts in a container and answers on its port', async () => { await ask('mc-start', { id }); await until(async () => (await ask('mc-view', { id })).state === 'running', 'it did not start'); const { connect } = await import('node:net'); await until(() => new Promise((ok) => { const s = connect(25577, '127.0.0.1', () => { s.destroy(); ok(true); }).on('error', () => ok(false)); }), 'the port is closed'); });
@@ -43,13 +66,20 @@ async function boxes() {
 }
 
 async function installers() {
-  const { copyFileSync, existsSync: there, mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
+  const { copyFileSync, existsSync: there, mkdirSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { execFileSync, spawnSync } = await import('node:child_process'), ps = (x) => String(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', x])).trim();
   const { createMachines } = await import('../desktop/src/machines/index.mjs'), machines = createMachines({ appData: root, documents: root, tools: join(root, 'tools') });
   const from = join(root, 'demo'); mkdirSync(join(from, 'data', '點心 $x'), { recursive: true });
   // A real small program of Windows, so the shortcut and the icon have something to show.
   copyFileSync(join(process.env.SystemRoot, 'System32', 'whoami.exe'), join(from, 'demo.exe'));
   writeFileSync(join(from, 'data', '點心 $x', 'a {b} & c.txt'), 'words'); writeFileSync(join(root, 'licence.txt'), 'You may use it. 你可以用。');
+  // Two small programs of our own: one notes what it was told, the other is a real Windows service that does the same.
+  const pub = process.env.PUBLIC, stepLog = join(pub, 'mhf-step.txt'), serviceLog = join(pub, 'mhf-service.txt'), csc = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+  const compiled = (name, source, more = []) => { const at = join(root, `${name}.cs`); writeFileSync(at, source); execFileSync(csc, ['/nologo', `/out:${join(from, `${name}.exe`)}`, ...more, at], { stdio: 'inherit' }); };
+  compiled('step', 'static class P { static void Main(string[] a) { System.IO.File.AppendAllText(System.Environment.GetEnvironmentVariable("PUBLIC") + @"\\mhf-step.txt", string.Join("|", a) + "\\n"); } }');
+  compiled('service', 'class S : System.ServiceProcess.ServiceBase { static string[] a; static void Note(string s) { System.IO.File.AppendAllText(System.Environment.GetEnvironmentVariable("PUBLIC") + @"\\mhf-service.txt", s + "\\n"); } protected override void OnStart(string[] x) { Note("start " + string.Join("|", a)); } protected override void OnStop() { Note("stop"); } static void Main(string[] args) { a = args; Run(new S()); } }', ['/reference:System.ServiceProcess.dll']);
+  const said = (f) => (there(f) ? readFileSync(f, 'utf8').trim().split(/\r?\n/) : []), service = (n) => ps(`$s = Get-Service -Name '${n}' -ErrorAction SilentlyContinue; if ($s) { "$($s.Status) $($s.DisplayName)" }`);
+  const variable = (all) => ps(`$k = ${all ? "[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment')" : "[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')"}; [string]$k.GetValue('DEMO_WORDS', '', 'DoNotExpandEnvironmentNames')`);
   const kept = `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall`;
   const listed = (name) => ps(`Get-ChildItem 'HKCU:\\${kept}','HKLM:\\${kept}' | Get-ItemProperty | Where-Object { $_.DisplayName -like '${name}*' } | ForEach-Object { $_.DisplayVersion }`);
   // What an install does besides files: the search path, a kind of file and two values. Looked at as it is written, with nothing expanded.
@@ -61,10 +91,10 @@ async function installers() {
   const go = (file, args) => { const r = spawnSync(file, args, { encoding: 'utf8', timeout: 180_000 }); must(r.status === 0, `${file} ended with ${r.status} ${r.stderr ?? ''}`); };
   const until = async (f, why) => { for (let i = 0; i < 60; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 500)); } throw new Error(why); };
   for (const kind of ['exe', 'inno', 'nsis', 'msi']) for (const everyone of kind === 'exe' ? [false] : [false, true]) {
-    const name = `Demo ${kind} ${everyone ? 'all' : 'me'}`, about = { folder: from, name, publisher: 'Us & "them"', main: 'demo.exe', kind, everyone, desktop: true, open: true, ...(kind === 'exe' ? {} : { path: true, types: [{ ext: `.demo${kind}`, name: 'A demo & 示範' }], values: [{ key: `Software\\Demo ${kind}\\Own`, name: 'Level', data: '7', number: true }, { key: `Software\\Demo ${kind}\\Own`, name: 'Word', data: 'a $b "c" {d} [e]' }] }), licence: join(root, 'licence.txt') };
+    const name = `Demo ${kind} ${everyone ? 'all' : 'me'}`, about = { folder: from, name, publisher: 'Us & "them"', main: 'demo.exe', kind, everyone, desktop: true, open: true, ...(kind === 'exe' ? {} : { path: true, types: [{ ext: `.demo${kind}`, name: 'A demo & 示範' }], values: [{ key: `Software\\Demo ${kind}\\Own`, name: 'Level', data: '7', number: true }, { key: `Software\\Demo ${kind}\\Own`, name: 'Word', data: 'a $b "c" {d} [e]' }], vars: [{ name: 'DEMO_WORDS', data: '%TEMP%\\a $b {c} [d]' }], steps: [{ program: 'step.exe', args: 'in "x y" $z {w} [v]' }, { program: 'step.exe', args: 'again' }, { program: 'step.exe', args: 'out "x y"', leaving: true }], services: everyone ? [{ name: `demo-${kind}`, title: 'Demo & service', program: 'service.exe', args: '--say "a b" $c {d}' }] : [], pages: { welcome: true } }), licence: join(root, 'licence.txt') };
     const base = kind === 'nsis' || kind === 'inno' || kind === 'msi' || kind === 'exe' ? (everyone ? process.env.ProgramFiles : join(process.env.LOCALAPPDATA, 'Programs')) : '', into = join(base, name), file = join(into, 'data', '點心 $x', 'a {b} & c.txt');
     const links = [join(everyone ? process.env.ProgramData : process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${name}.lnk`), ...(kind === 'exe' ? [] : [join(everyone ? process.env.PUBLIC : process.env.USERPROFILE, 'Desktop', `${name}.lnk`)])];
-    const before = searchPath(everyone);
+    const before = searchPath(everyone); rmSync(stepLog, { force: true }); rmSync(serviceLog, { force: true });
     const make = async (version) => { const r = await machines({ op: 'setup-build', ...about, version }); must(r.ok, r.error); return r.value.target; };
     let setup = '', newer = '';
     await step(`${name}: made in two versions`, async () => { setup = await make('1.0.0'); newer = await make('1.1.0'); });
@@ -77,13 +107,17 @@ async function installers() {
       const id = `Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, run = reg(everyone, `Classes\\${id}\\shell\\open\\command`, ''); must(run.toLowerCase() === `"${join(into, 'demo.exe')}" "%1"`.toLowerCase(), `opens with: ${run}`);
       must(reg(everyone, `Classes\\${id}`, '') === 'A demo & 示範', 'the name of the kind'); const own = `Demo ${kind}\\Own`; must(reg(everyone, own, 'Level') === '7' && reg(everyone, own, 'Word') === 'a $b "c" {d} [e]', `values: ${reg(everyone, own, 'Word')}`);
     });
+    if (kind !== 'exe') await step(`${name}: its own steps ran, its variable is there${everyone ? ' and its service runs' : ''}`, async () => {
+      const once = ['in|x y|$z|{w}|[v]', 'again']; must(said(stepLog).join() === [...once, ...once].join(), `steps: ${said(stepLog).join(' / ')}`); must(variable(everyone) === '%TEMP%\\a $b {c} [d]', `variable: ${variable(everyone)}`);
+      if (everyone) { await until(() => service(`demo-${kind}`) === 'Running Demo & service', `service: ${service(`demo-${kind}`)}`); must(said(serviceLog).join() === 'start --say|a b|$c|{d},stop,start --say|a b|$c|{d}', `service: ${said(serviceLog).join(' / ')}`); }
+    });
     writeFileSync(join(into, 'mine.txt'), 'keep');
     await step(`${name}: is removed, and what a person added stays`, async () => {
       if (kind === 'msi') go('msiexec.exe', ['/x', newer, '/qn', '/norestart']);
       else go(join(into, kind === 'inno' ? 'unins000.exe' : 'uninstall.exe'), quiet[kind]);
       await until(() => !there(join(into, 'demo.exe')) && !links.some(there), 'something is left'); await until(() => !listed(name), 'it is still listed');
       must(readFileSync(join(into, 'mine.txt'), 'utf8') === 'keep' && !there(join(into, 'data')), 'the wrong things are left');
-      if (kind !== 'exe') { const end = (x) => (kind === 'msi' ? x.replace(/;+$/, '') : x); /* Windows Installer itself leaves out a ; at the very end. */ must(end(searchPath(everyone)) === end(before), `the search path was ${before.slice(-120)} and is ${searchPath(everyone).slice(-120)}`); must(!reg(everyone, `Demo ${kind}\\Own`, 'Level') && !reg(everyone, `Classes\\Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, ''), 'values are left'); }
+      if (kind !== 'exe') { const end = (x) => (kind === 'msi' ? x.replace(/;+$/, '') : x); /* Windows Installer itself leaves out a ; at the very end. */ must(end(searchPath(everyone)) === end(before), `the search path was ${before.slice(-120)} and is ${searchPath(everyone).slice(-120)}`); must(!reg(everyone, `Demo ${kind}\\Own`, 'Level') && !reg(everyone, `Classes\\Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, ''), 'values are left'); must(said(stepLog).at(-1) === 'out|x y' && said(stepLog).length === 5, `steps: ${said(stepLog).join(' / ')}`); must(!variable(everyone), 'the variable is left'); if (everyone) { must(!service(`demo-${kind}`), 'the service is left'); must(said(serviceLog).at(-1) === 'stop', 'the service was not stopped'); } }
     });
   }
   const ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
@@ -97,6 +131,7 @@ async function installers() {
   }
   const more = { ...one, path: true, types: [{ ext: '.demox', name: 'A demo' }] };
   await step('an MSI opens again as a project, with its search path and kind of file', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo again', kind: 'msi' })).target }); same(r.folder); must(r.name === 'Demo again' && r.version === '1.0.0' && r.publisher === 'Us & "them"' && r.main === 'demo.exe' && r.path && r.types[0]?.ext === '.demox' && r.types[0].name === 'A demo', JSON.stringify(r)); return r.missed.join(', ') || 'nothing left out'; });
+  await step('an MSI with a service and a variable opens again with both', async () => { const want = { vars: [{ name: 'DEMO_AGAIN', data: 'a {b} [c]' }], services: [{ name: 'demo-again', title: 'Again & again', program: 'service.exe', args: '--x [y]', auto: false }] }; const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, ...want, everyone: true, name: 'Demo served', kind: 'msi' })).target }); must(r.everyone === true && JSON.stringify(r.vars) === JSON.stringify(want.vars) && JSON.stringify(Object.entries(r.services[0]).sort()) === JSON.stringify(Object.entries(want.services[0]).sort()), JSON.stringify([r.vars, r.services, r.everyone])); });
   await step('an NSIS setup opens again as a folder', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo nsis again', kind: 'nsis' })).target }); same(r.folder); must(r.name === 'Demo nsis again' && r.version === '1.0.0' && r.publisher === 'Us & "them"', JSON.stringify(r)); });
   await step('an Inno setup is refused in words, since it cannot be read without running it', async () => { const r = await machines({ op: 'setup-open', file: (await ask('setup-build', { ...more, name: 'Demo inno again', kind: 'inno' })).target }); must(!r.ok && /without running it/.test(r.error), JSON.stringify(r)); });
   // A certificate made for this throwaway computer and trusted by nobody.
@@ -245,6 +280,6 @@ async function editors() {
 }
 
 const what = process.argv[2];
-await ({ boxes, disks, editors, installers, runner, ollama, llama })[what]();
+await ({ far, boxes, disks, editors, installers, runner, ollama, llama })[what]();
 await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 process.exit(bad ? 1 : 0);

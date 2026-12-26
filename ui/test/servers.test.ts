@@ -26,6 +26,11 @@ describe('the Minecraft server pages', () => {
     await show(`#/tools/servers/${server.id}/settings`, /Find a setting|Stopped/);
     await show(`#/tools/servers/${server.id}/players`, /Robin[\s\S]*Open the door/);
     await show(`#/tools/servers/${server.id}/backups`, /No backup yet/);
+    // On another computer: where players connect, and what to do when its files are still there.
+    Object.assign(server, { where: 'far', host: 'pat@192.168.1.20:2222', away: true });
+    await show(`#/tools/servers/${server.id}`, /newest files are still on 192\.168\.1\.20[\s\S]*Bring the files back/);
+    [...root.querySelectorAll('md-filled-button, button')].find((b) => b.textContent!.includes('Bring the files back'))!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await show(`#/tools/servers/${server.id}`, /The files are here again/); expect(asked).toContain('mc-bring');
     for (const op of ['mc-list', 'mc-view', 'mc-settings', 'mc-players', 'mc-backups', 'mc-versions']) expect(asked).toContain(op);
   });
 });

@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { dirname, join, resolve, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { HOST, sshEnv as sshEnvOf, sshWhy as whyOf, thereArgs } from './far.mjs';
 import { dataDir } from './where.mjs';
 
 const home = () => join(dataDir(), 'sites');
@@ -16,23 +17,13 @@ const exec = (file, args, o = {}) => new Promise((done) => execFile(file, args, 
 const git = (id, ...args) => exec('git', ['-c', 'user.name=Material Hugging Face', '-c', 'user.email=sites@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', ...args], { cwd: folder(id), env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_DIR: join(folder(id), '.git'), GIT_WORK_TREE: folder(id) } });
 /** Which Docker is meant: the one here, or one on another computer that SSH reaches with the person's own keys. */
 const place = new AsyncLocalStorage();
-const HOST = /^[a-z_][a-z0-9_.-]{0,31}@[a-z0-9](?:[a-z0-9.-]{0,250}[a-z0-9])?(?::\d{2,5})?$/i;
-const there = () => (place.getStore() ? ['-H', `ssh://${place.getStore()}`] : []);
-// A question for a password or an unknown computer would wait for ever, so SSH is told not to ask.
-const sshEnv = () => (place.getStore() ? { SSH_ASKPASS: '', SSH_ASKPASS_REQUIRE: 'never' } : {});
+const there = () => thereArgs(place.getStore());
+const sshEnv = () => sshEnvOf(place.getStore());
 const docker = (...args) => exec('docker', [...there(), ...args], { env: { ...process.env, ...sshEnv() }, timeout: place.getStore() ? 90_000 : 60_000 });
 const say = (args, words) => new Promise((done) => { const p = spawn('docker', [...there(), ...args], { windowsHide: true, env: { ...process.env, ...sshEnv() } }); let out = '', err = ''; const t = setTimeout(() => p.kill(), 60_000); p.stdout.on('data', (c) => { out += c; }); p.stderr.on('data', (c) => { err += c; }); p.stdin.on('error', () => {}); p.on('error', (e) => { clearTimeout(t); done({ ok: false, out, err: e.message }); }); p.on('close', (code) => { clearTimeout(t); done({ ok: code === 0, out, err }); }); p.stdin.end(words); });
 const hostsFile = () => join(home(), 'hosts.json');
 const readHosts = async () => { try { return JSON.parse(await readFile(hostsFile(), 'utf8')).filter((h) => HOST.test(h)); } catch { return []; } };
-/** What SSH said, in words that help. */
-function sshWhy(said) {
-  const where = place.getStore();
-  if (/host key verification failed|authenticity of host/i.test(said)) return `This computer does not know ${where} yet. Run ssh ${where.replace(/:(\d+)$/, ' -p $1')} once in a terminal and compare its fingerprint, then try again.`;
-  if (/permission denied/i.test(said)) return `${where} did not let this computer in. The builder uses your own SSH keys and never asks for a password.`;
-  if (/could not resolve|timed out|no route|connection refused/i.test(said)) return `${where} could not be reached.`;
-  if (/command not found|executable file not found/i.test(said)) return `Docker is not installed on ${where}.`;
-  return '';
-}
+const sshWhy = (said) => whyOf(place.getStore(), said);
 const exists = (p) => stat(p).then(() => true, () => false);
 const PROJECT = 'project.site.json';
 

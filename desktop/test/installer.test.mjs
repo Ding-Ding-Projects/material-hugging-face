@@ -143,3 +143,15 @@ test('signing names a certificate of this computer, and believes only what Windo
   await assert.rejects(sign(run({}), 'C:\\a.exe', { id: "x' ; y" }), /Choose a certificate/);
   assert.deepEqual(await certificates(run([{ id, name: 'Me', until: '2030-01-01', secret: 1 }, { id: 'no', name: '' }])), [{ id, name: 'Me', until: '2030-01-01' }]);
 });
+
+test('services, own steps, variables and pages are written for each compiler, and what is not safe is refused', async () => {
+  const { extras } = await import('../src/machines/installer.mjs');
+  const asked = { vars: [{ name: 'DEMO_HOME', data: '%TEMP%\\a $b {c}' }], services: [{ name: 'demo-svc', title: 'Demo service', program: 'tool.exe', args: '--say "a b" $c {d}' }], steps: [{ program: 'tool.exe', args: 'in "x y" $z {w}' }, { program: 'tool.exe', args: 'again' }, { program: 'tool.exe', args: 'out', leaving: true }], pages: { welcome: true, folder: false, finish: false } };
+  const more = { ...odd, everyone: true, open: false, ...extras(asked) }, inno = innoScript(more), nsis = nsisScript(more), wix = wixScript(more), has = (s, ...parts) => { for (const x of parts) assert.ok(s.includes(x), x); };
+  has(inno, 'DisableWelcomePage=no', 'DisableDirPage=yes', 'DisableFinishedPage=yes', String.raw`"create ""demo-svc"" binPath= ""\""{app}\tool.exe\"" --say \""a b\"" $c {{d}"" start= auto DisplayName= ""Demo service"""`, '"in ""x y"" $z {{w}"', 'RunOnceId: "step0"', 'ValueType: expandsz; ValueName: "DEMO_HOME"', "'delete \"demo-svc\"'");
+  has(nsis, 'MUI_PAGE_WELCOME', String.raw`create "demo-svc" binPath= "\"$INSTDIR\tool.exe\" --say \"a b\" $$c {d}" start= auto`, String.raw`'"$INSTDIR\tool.exe" in "x y" $$z {w}'`, 'WriteRegExpandStr HKLM', 'DeleteRegValue HKLM'); assert.doesNotMatch(nsis, /MUI_PAGE_DIRECTORY|MUI_PAGE_FINISH/);
+  assert.ok(nsis.indexOf('tool.exe" out') > nsis.indexOf('Section "Uninstall"') && nsis.indexOf('tool.exe" out') < nsis.indexOf('Delete "$INSTDIR\\tool.exe"'), 'the last step runs before its program is gone');
+  has(wix, '<ServiceInstall Id="service0" Name="demo-svc"', 'Arguments="--say &#34;a b&#34; $c [\\{]d[\\}]"', 'Before="after1">NOT REMOVE', 'Before="InstallFinalize">NOT REMOVE', 'After="InstallInitialize">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE');
+  assert.equal([...wix.matchAll(/<Component Id="(\w+)"/g)].length, [...wix.matchAll(/<ComponentRef Id="(\w+)"/g)].length);
+  for (const [o, why] of [[{ vars: [{ name: 'Path', data: 'x' }] }, /Windows itself/], [{ vars: [{ name: 'a b', data: 'x' }] }, /letters/], [{ services: [{ name: 'a"b', program: 'x.exe' }] }, /service needs/], [{ services: [{ name: 'a', title: 'a"' }] }, /no quotes/], [{ steps: [{ program: 'x.exe', args: 'a\nb' }] }, /one line/]]) assert.throws(() => extras(o), why);
+});

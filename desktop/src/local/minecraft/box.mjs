@@ -1,8 +1,12 @@
-// A server in a Docker container of this computer. The folder of the server is lent to the container, and
+// A server in a Docker container, of this computer or of another one that SSH reaches. On another computer its
+// files travel there before it starts and back when it has stopped. In between that computer has the newest ones.
+//
+// On this computer: The folder of the server is lent to the container, and
 // Docker's own program stands where Java would, so the console, stopping and backups work the same way.
 import { execFile, spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { nameOf, sshEnv, sshWhy, thereArgs } from '../far.mjs';
 import { refuse } from './say.mjs';
 
 /** The Java images that are published; a server gets the lowest one that is new enough. */
@@ -11,8 +15,15 @@ export const image = (java) => `eclipse-temurin:${JAVAS.find((v) => v >= java) ?
 export const boxName = (id) => `material-minecraft-${id}`;
 const NODE = 'node:24-alpine';
 
-export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell = () => {} } = {}) {
-  const ask = (args, timeout = 30_000) => new Promise((done) => execFile(docker.command, [...docker.prefix, ...args], { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out, err) => done({ ok: !e, out: String(out).trim(), err: e ? String(err || e.message).trim() : '', missing: e?.code === 'ENOENT' })));
+export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell = () => {}, far } = {}) {
+  docker = { ...docker, prefix: [...docker.prefix, ...thereArgs(far)] };
+  const env = () => ({ ...process.env, ...sshEnv(far) }), WAIT = far ? 60_000 : 30_000;
+  const ask = (args, timeout = WAIT) => new Promise((done) => execFile(docker.command, [...docker.prefix, ...args], { timeout, env: env(), windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out, err) => done({ ok: !e, out: String(out).trim(), err: e ? String(err || e.message).trim() : '', missing: e?.code === 'ENOENT' })));
+  /** The same for another computer, where what went wrong is mostly between the two. */
+  const must = async (args, timeout) => { const r = await ask(args, timeout); if (!r.ok) { const why = (far && sshWhy(far, r.err)) || r.err.slice(-400); refuse(why, why); } return r.out; };
+  const volume = (id) => boxName(id), mover = (id) => `${boxName(id)}-files`;
+  /** A container that never runs, only there so that Docker can copy into and out of the volume. */
+  async function withFiles(id, fn) { await ask(['rm', '-f', mover(id)]); await must(['create', '--name', mover(id), '--label', 'material-hugging-face.minecraft', '-v', `${volume(id)}:/server`, NODE, 'true']); try { return await fn(`${mover(id)}:/server/`); } finally { await ask(['rm', '-f', mover(id)]); } }
   const state = async () => { const r = await ask(['version', '--format', '{{.Server.Version}}'], 15_000); return r.ok && r.out ? 'running' : r.missing ? 'missing' : 'stopped'; };
   const runs = async (id) => { const r = await ask(['ps', '-q', '--filter', `name=^/?${boxName(id)}$`]); return r.ok && !!r.out; };
   let fetching;
@@ -23,15 +34,25 @@ export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell =
   }
   return {
     state, runs,
+    /** Puts the files of a server there, in place of what was there of it before. */
+    async send(id, files) { await must(['version', '--format', '{{.Server.Version}}']); await need(NODE); await ask(['rm', '-f', mover(id)]); await ask(['volume', 'rm', '-f', volume(id)]); await must(['volume', 'create', '--label', 'material-hugging-face.minecraft', volume(id)]); await withFiles(id, (to) => must(['cp', '-q', `${files}/.`, to], 6 * 3600_000)); },
+    /** Copies them into a new folder here. Also while the server runs there. */
+    async fetch(id, into) { await need(NODE); await withFiles(id, (from) => must(['cp', '-q', `${from}.`, into], 6 * 3600_000)); },
+    /** One small file of a server that runs, or undefined. */
+    async read(id, file) { const r = await ask(['exec', boxName(id), 'cat', `/server/${file}`]); return r.ok ? r.out : undefined; },
+    /** Asks a server nobody is connected to any more to save and stop. */
+    async end(id) { if (!(await must(['ps', '-q', '--filter', `name=^/?${boxName(id)}$`]))) return; await must(['stop', '-t', '120', boxName(id)], 150_000); },
+    async forget(id) { await ask(['volume', 'rm', '-f', volume(id)]); },
     async start({ id, files, java, memoryMb, port, args }) {
+      if (far) await must(['version', '--format', '{{.Server.Version}}']);
       const now = await state();
       if (now !== 'running') refuse(now === 'missing' ? 'Docker is not installed. Install Docker, or run this server without it.' : 'Docker is not running. Start it, then start the server.', now === 'missing' ? '未裝 Docker。裝咗先，或者唔用 Docker 行呢個伺服器。' : 'Docker 未開。開咗先再開伺服器。');
-      if (await runs(id)) refuse(`A container of this server still runs. Stop it first with: docker stop ${boxName(id)}`, `呢個伺服器嘅容器仲行緊。先停咗佢：docker stop ${boxName(id)}`);
+      if (await runs(id)) refuse(far ? `This server still runs on ${nameOf(far)}. Bring its files back first, which stops it.` : `A container of this server still runs. Stop it first with: docker stop ${boxName(id)}`, far ? `呢個伺服器仲喺 ${nameOf(far)} 行緊。先攞返啲檔案，咁會停埋佢。` : `呢個伺服器嘅容器仲行緊。先停咗佢：docker stop ${boxName(id)}`);
       const name = image(java); await need(name);
       await ask(['rm', '-f', boxName(id)]);
-      const who = process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
+      const who = !far && process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
       // Java takes more than its heap, so the container gets a quarter more and some room for threads.
-      return spawn(docker.command, [...docker.prefix, 'run', '--rm', '-i', '--name', boxName(id), '--label', 'material-hugging-face.minecraft', '--memory', `${Math.ceil(memoryMb * 1.25) + 512}m`, '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--stop-timeout', '60', ...who, '-p', `${port}:${port}`, '-v', `${files}:/server`, '-w', '/server', '-e', 'HOME=/server', name, 'java', `-Xmx${memoryMb}M`, ...args, 'nogui'], { stdio: 'pipe', windowsHide: true });
+      return spawn(docker.command, [...docker.prefix, 'run', '--rm', '-i', '--name', boxName(id), '--label', 'material-hugging-face.minecraft', '--memory', `${Math.ceil(memoryMb * 1.25) + 512}m`, '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--stop-timeout', '60', ...who, '-p', `${port}:${port}`, '-v', `${far ? volume(id) : files}:/server`, '-w', '/server', '-e', 'HOME=/server', name, 'java', `-Xmx${memoryMb}M`, ...args, 'nogui'], { stdio: 'pipe', windowsHide: true, env: env() });
     },
     kill: (id) => ask(['kill', boxName(id)]),
     /** The approval door in a container of its own. It has the same shape as the door that runs in the app. */

@@ -9,6 +9,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFakeHub } from '../desktop/test/fake-hub.mjs';
 
+/** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
+const clear = async (dir) => { for (let i = 0; i < 20; i++) { try { return rmSync(dir, { recursive: true, force: true }); } catch { await wait(300); } } console.log(`${dir} could not be cleared.`); };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = resolve(process.argv[2] ?? 'comparison'), only = process.argv.slice(3);
 const boards = Object.entries(JSON.parse(readFileSync(join(root, 'docs', 'design-parity.json'), 'utf8')).boards).filter(([k]) => !only.length || only.includes(k));
 const SETTINGS = 'material-hugging-face.settings.v1', wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -52,7 +54,7 @@ async function walk(part, list) {
       copyFileSync(join(root, 'design', 'preview', `${k}.svg`), join(out, `${k}.svg`));
       if (b.steps) await js(`document.querySelector('.scrim')?.remove();document.getElementById('app')?.removeAttribute('inert');location.hash='#/home';1`);
     }
-  } finally { app.kill('SIGKILL'); await hub.close?.(); await wait(400); rmSync(work, { recursive: true, force: true, maxRetries: 5 }); }
+  } finally { app.kill('SIGKILL'); await hub.close?.(); await wait(400); await clear(work); }
 }
 // Three apps at a time: the plain ones go last in their part, since a change of look opens the app again.
 const parts = [[], [], []];

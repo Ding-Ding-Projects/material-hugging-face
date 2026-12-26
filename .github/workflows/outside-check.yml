@@ -88,6 +88,7 @@ jobs:
           sudo /usr/sbin/sshd -p 2222 -h /tmp/sshd/host -o ListenAddress=127.0.0.1
           echo "[127.0.0.1]:2222 $(cut -d' ' -f1,2 /tmp/sshd/host.pub)" >> ~/.ssh/known_hosts
           MHF_TEST_DOCKER_HOST="$(whoami)@127.0.0.1:2222" node --test desktop/test/sites.test.mjs
+          MHF_TEST_DOCKER_HOST="$(whoami)@127.0.0.1:2222" node scripts/computer-check.mjs far
 
   # The browser extension in a real browser, with a public file of the real Hugging Face.
   extension:

@@ -33,3 +33,10 @@
 .m-code { font: 600 1.5rem var(--mono, ui-monospace, monospace); letter-spacing: .08em; padding: 8px 16px; border-radius: 14px; background: var(--sc, transparent); color: var(--onsc, inherit); }
 .m-jobs { list-style: none; margin: 0; } .m-jobs > li + li { border-top: 1px solid var(--md-sys-color-outline-variant); padding-top: 14px; }
 .m-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .m-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 160px); gap: 10px; align-items: center; min-height: 32px; opacity: .6; } .m-steps li.done, .m-steps li.running, .m-steps li.broken { opacity: 1; } .m-steps li.running, .m-steps li.broken { font-weight: 600; } .m-steps progress { width: 100%; accent-color: var(--p); }
+/* The pages of an installer, drawn small and in order. */
+.i-flow { display: grid; gap: 8px; } .i-flow ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; } .i-flow li { position: relative; }
+.i-flow li:not(:last-child)::after { content: ''; position: absolute; left: 100%; top: 50%; width: 14px; height: 2px; background: var(--md-sys-color-outline); }
+.i-page { font: inherit; color: inherit; width: 148px; height: 128px; padding: 0 10px 10px; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: center; align-items: center; gap: 4px; text-align: center; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 16px; overflow: hidden; background: var(--md-sys-color-surface-container-low); }
+button.i-page { cursor: pointer; } button.i-page:is(:hover, :focus-visible) { border-color: var(--md-sys-color-primary); }
+.i-page small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .i-bar { justify-self: stretch; margin: 0 -10px; padding: 3px 10px; font-size: .7rem; text-align: start; background: var(--md-sys-color-surface-container-highest); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.i-page.off { border-style: dashed; background: none; } .i-page.off > :not(small) { opacity: .45; }

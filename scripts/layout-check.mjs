@@ -10,6 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFakeHub } from '../desktop/test/fake-hub.mjs';
 
+/** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
+const clear = async (dir) => { for (let i = 0; i < 20; i++) { try { return rmSync(dir, { recursive: true, force: true }); } catch { await wait(300); } } console.log(`${dir} could not be cleared.`); };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SETTINGS = 'material-hugging-face.settings.v1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const list = /const ADDRESSES = \[([\s\S]*?)\];/.exec(readFileSync(join(root, 'ui/test/hub-pages.test.ts'), 'utf8'))[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
@@ -75,7 +77,7 @@ async function walk([look, o], at) {
       }
       for (const x of await js('window.__stopped.splice(0)')) (found[`stopped by the page policy: ${x}`] ??= []).push(`${address} ${look}`);
     }
-  } finally { app.kill(); if (process.platform !== 'win32') app.kill('SIGKILL'); await hub.close?.(); await wait(400); rmSync(work, { recursive: true, force: true, maxRetries: 5 }); }
+  } finally { app.kill(); if (process.platform !== 'win32') app.kill('SIGKILL'); await hub.close?.(); await wait(400); await clear(work); }
 }
 const at = LOOKS.findIndex(([n]) => n === process.argv[2]);
 if (at < 0) throw new Error('Say which look: English, Cantonese or plain.');
