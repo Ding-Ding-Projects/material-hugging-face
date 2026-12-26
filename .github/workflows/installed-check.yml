@@ -1,0 +1,27 @@
+name: Installed app check
+
+# Installs the published app on a clean Windows computer, lets it update itself, starts the portable
+# version and removes everything again. Runs after each desktop release.
+on:
+  workflow_run:
+    workflows: [Desktop release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Install, update, start the portable version, remove
+        shell: pwsh
+        run: node scripts/installed-check.mjs
