@@ -1,0 +1,146 @@
+- title: Get Started
+  sections:
+  - local: index
+    title: Inference Providers
+  - local: pricing
+    title: Pricing and Billing
+
+- title: Concepts
+  sections:
+  - local: routing
+    title: Routing and Providers
+  - local: hub-integration
+    title: Hub Integration and Settings
+  - local: security
+    title: Security
+
+- title: Capabilities
+  sections:
+  - local: tasks/chat-completion
+    title: Chat Completion
+  - local: guides/responses-api
+    title: Responses API (beta)
+  - local: guides/streaming
+    title: Streaming
+  - local: guides/image-inputs
+    title: Image Inputs
+  - local: guides/reasoning-controls
+    title: Reasoning Controls
+  - local: guides/messages-api
+    title: Messages API
+  - local: guides/function-calling
+    title: Tool Calling
+  - local: guides/structured-output
+    title: Structured Outputs
+  - local: prompt-caching
+    title: Prompt Caching
+  - local: guides/embeddings
+    title: Embeddings
+  - local: guides/text-to-image
+    title: Text to Image
+  - local: guides/text-to-video
+    title: Text to Video
+  - local: guides/speech-to-text
+    title: Speech to Text
+  - local: guides/text-to-speech
+    title: Text to Speech
+  - local: guides/decision-models
+    title: Decision Models
+  - title: Other Tasks
+    isExpanded: false
+    sections:
+    - local: tasks/audio-classification
+      title: Audio Classification
+    - local: tasks/automatic-speech-recognition
+      title: Automatic Speech Recognition
+    - local: tasks/fill-mask
+      title: Fill Mask
+    - local: tasks/feature-extraction
+      title: Feature Extraction (deprecated)
+    - local: tasks/image-classification
+      title: Image Classification
+    - local: tasks/image-segmentation
+      title: Image Segmentation
+    - local: tasks/image-text-to-text
+      title: Image-Text to Text
+    - local: tasks/image-to-image
+      title: Image to Image
+    - local: tasks/object-detection
+      title: Object Detection
+    - local: tasks/question-answering
+      title: Question Answering
+    - local: tasks/summarization
+      title: Summarization
+    - local: tasks/table-question-answering
+      title: Table Question Answering
+    - local: tasks/text-classification
+      title: Text Classification
+    - local: tasks/text-generation
+      title: Text Generation
+    - local: tasks/text-to-image
+      title: Text to Image
+    - local: tasks/text-to-video
+      title: Text to Video
+    - local: tasks/token-classification
+      title: Token Classification
+    - local: tasks/translation
+      title: Translation
+    - local: tasks/zero-shot-classification
+      title: Zero Shot Classification
+
+- title: Integrations
+  sections:
+  - local: integrations/index
+    title: Overview
+  - title: Coding Agents
+    sections:
+    - local: integrations/claude-code
+      title: Claude Code
+    - local: integrations/codex
+      title: Codex
+    - local: integrations/opencode
+      title: OpenCode
+    - local: integrations/pi
+      title: Pi
+    - local: integrations/hermes-agent
+      title: Hermes Agent
+    - local: integrations/vscode
+      title: VS Code with GitHub Copilot
+  - title: Apps and Libraries
+    isExpanded: false
+    sections:
+    - local: integrations/datadesigner
+      title: NeMo Data Designer
+    - local: integrations/macwhisper
+      title: MacWhisper
+    - local: integrations/visionagents
+      title: Vision Agents
+  - local: integrations/adding-integration
+    title: Add Your Integration
+
+- title: Tutorials
+  isExpanded: false
+  sections:
+  - local: guides/first-api-call
+    title: Your First API Call
+  - local: guides/building-first-app
+    title: Building Your First AI App
+  - local: guides/gpt-oss
+    title: How to use OpenAI gpt-oss
+  - local: guides/image-editor
+    title: Build an Image Editor
+  - local: guides/github-actions-code-review
+    title: Automating Code Review with GitHub Actions
+  - local: guides/coding-environment
+    title: Agentic Coding Environments with OpenEnv
+  - local: guides/evaluation-inspect-ai
+    title: Evaluating Models with Inspect
+
+- title: Reference
+  sections:
+  - local: tasks/index
+    title: API Reference
+  - local: hub-api
+    title: Hub API
+  - local: providers
+    title: Providers

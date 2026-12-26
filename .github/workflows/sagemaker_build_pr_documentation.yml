@@ -1,0 +1,23 @@
+name: Build SageMaker PR Documentation
+
+on:
+  pull_request:
+    paths:
+      - docs/sagemaker/**
+      - .github/workflows/sagemaker_build_pr_documentation.yaml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: huggingface/doc-builder/.github/workflows/build_pr_documentation.yml@a12846defd1f1e7963ebac98bda504fc64a6f767  # main
+    with:
+      commit_sha: ${{ github.event.pull_request.head.sha }}
+      pr_number: ${{ github.event.number }}
+      package: hub-docs
+      package_name: sagemaker
+      path_to_docs: hub-docs/docs/sagemaker/source
+      additional_args: --not_python_module
+      pre_command: cd hub-docs/docs/sagemaker && make docs
