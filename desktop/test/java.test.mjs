@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJava, fetchJava } from '../src/local/minecraft/java.mjs';
@@ -40,6 +40,14 @@ test('the right Java is fetched once, checked and found again', { skip: process.
     const n = asked.length;
     assert.ok((await javas.need(18)).version >= 18);
     assert.equal(asked.length, n, 'nothing is fetched a second time');
+    // Three at once, two of them for the same version: each version is fetched once.
+    const other = join(dir, 'other');
+    const calls = asked.length;
+    const three = createJava({ root: () => other, fetcher });
+    const alone = { ...process.env }; process.env.PATH = join(dir, 'only-tar');
+    await mkdir(process.env.PATH); for (const n of ['tar', 'gzip']) await symlink(execFileSync('/bin/sh', ['-c', `PATH=/usr/bin:/bin command -v ${n}`], { encoding: 'utf8' }).trim(), join(process.env.PATH, n));
+    try { await Promise.allSettled([three.need(21), three.need(18), three.need(21)]); } finally { process.env.PATH = alone.PATH; }
+    assert.ok(asked.length - calls <= 4, 'one download serves all that it fits');
     await assert.rejects(createJava({ root: () => root, fixed: { command: 'no-such-java', prefix: [] } }).need(21), /chosen one/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

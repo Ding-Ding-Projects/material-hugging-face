@@ -101,8 +101,13 @@ export function createJava({ root, fixed, fetcher, tell } = {}) {
       const now = await this.have(least);
       if (now.version && now.version >= least) return now;
       if (fixed) return refuse(`This version needs Java ${least}, and the chosen one is ${now.version ? `Java ${now.version}` : 'not Java'}.`, `呢個版本要 Java ${least}，而揀咗嗰個${now.version ? `係 Java ${now.version}` : '唔係 Java'}。`);
-      // Two servers that need it at once share one download.
-      fetching ??= fetchJava(least, root(), { fetcher, tell }).finally(() => { fetching = undefined; tell?.(null); });
+      // One download at a time. Whoever waited looks again, because the one before may have been another version.
+      do {
+        while (fetching) await fetching.catch(() => {});
+        const waited = await own(least);
+        if (waited) return waited;
+      } while (fetching);
+      fetching = fetchJava(least, root(), { fetcher, tell }).finally(() => { fetching = undefined; tell?.(null); });
       await fetching;
       return (await own(least)) ?? refuse(`Java ${least} could not be made ready.`, `準備唔到 Java ${least}。`);
     },
