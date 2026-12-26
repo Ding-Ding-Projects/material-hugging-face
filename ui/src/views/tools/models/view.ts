@@ -10,12 +10,13 @@ import { confirm, toast, record } from '../../../ui';
 import { askBridge } from '../../../bridge';
 import { go } from '../../../router';
 import { hasHost } from '../api/send';
+import { get as askHub } from '../../../hub/api';
 import { size } from '../api/view';
 
 const SECTIONS = [['runtime', 'memory'], ['get', 'download'], ['chat', 'chat']] as const;
 interface Model { name: string; size: number; params: string }
-interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number }; models: Model[]; loaded: { name: string; size: number }[] }
-interface Download { name: string; state: 'running' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; error: string }
+interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: { memory: number; free: number; threads: number; disk?: number }; models: Model[]; loaded: { name: string; size: number }[] }
+interface Download { name: string; state: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; error: string }
 interface Turn { role: 'user' | 'assistant'; content: string; tokens?: number; ms?: number; error?: string }
 
 let status: Status | null = null;
@@ -50,7 +51,7 @@ async function watchDownloads(): Promise<void> {
   downloads = next;
   draw();
   if (finished) void refresh();
-  if (next.some((d) => d.state === 'running') && location.hash.startsWith('#/tools/models')) timer = window.setTimeout(() => void watchDownloads(), 1000);
+  if (next.some((d) => d.state === 'running' || d.state === 'waiting') && location.hash.startsWith('#/tools/models')) timer = window.setTimeout(() => void watchDownloads(), 1000);
 }
 
 const fit = (m: Model) => {
@@ -100,20 +101,75 @@ function runtime(s: Status): TemplateResult {
 }
 
 let wanted = '';
+/** What is picked to download together. The size is asked from where the model is published. */
+interface Pick { name: string; size?: number; error?: string }
+let picks: Pick[] = [];
+async function addPick(name: string, known?: number): Promise<void> {
+  if (!name || picks.some((p) => p.name === name)) return;
+  const p: Pick = { name, size: known }; picks = [...picks, p]; draw();
+  if (known) return;
+  const r = await askBridge({ op: 'ollama-size', name }).catch((e) => ({ ok: false, output: '', error: String(e) }));
+  if (r.ok) p.size = JSON.parse(r.output).size; else p.error = r.error;
+  draw();
+}
+
+/** The sizes a repository offers, from its GGUF files. Files in parts count as one. */
+export function sizesOf(files: { path: string; size: number }[]): { tag: string; size: number }[] {
+  const out = new Map<string, number>();
+  for (const f of files) {
+    if (!/\.gguf$/i.test(f.path) || /mmproj|imatrix/i.test(f.path)) continue;
+    const file = f.path.split('/').pop()!.replace(/-\d{5}-of-\d{5}(?=\.gguf$)/i, '');
+    const quant = /(?:^|[-._])((?:UD-)?I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)(?=\.gguf$)/i.exec(file)?.[1]?.replace(/^UD-/i, '');
+    const tag = quant ?? file;
+    out.set(tag, (out.get(tag) ?? 0) + f.size);
+  }
+  return [...out].map(([tag, size]) => ({ tag, size })).sort((a, b) => a.size - b.size);
+}
+
+const hubSearch = { text: '', busy: false, error: '', found: undefined as { id: string; downloads?: number; gated?: unknown }[] | undefined, open: '', sizes: {} as Record<string, { tag: string; size: number }[] | string> };
+async function lookOnHub(): Promise<void> {
+  hubSearch.busy = true; hubSearch.error = ''; draw();
+  try { hubSearch.found = await askHub('models.list', { search: hubSearch.text.trim(), filter: ['gguf'], sort: 'downloads', limit: 30 }); } catch (e) { hubSearch.error = e instanceof Error ? e.message : String(e); }
+  hubSearch.busy = false; draw();
+}
+async function openSizes(id: string): Promise<void> {
+  hubSearch.open = hubSearch.open === id ? '' : id; draw();
+  if (hubSearch.sizes[id] && typeof hubSearch.sizes[id] !== 'string') return;
+  try { hubSearch.sizes[id] = sizesOf(await askHub('repo.tree', { repo_type: 'model', repo_id: id, recursive: true })); } catch (e) { hubSearch.sizes[id] = e instanceof Error ? e.message : String(e); }
+  draw();
+}
+function fromHub(): TemplateResult {
+  const h = hubSearch;
+  return html`<section class="card"><h2>${tp('From Hugging Face', '喺 Hugging Face 攞')}</h2><p class="muted">${tp('Every model there with GGUF files runs in Ollama.', '嗰度凡係有 GGUF 檔嘅模型，Ollama 都行到。')}</p>
+    <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); void lookOnHub(); }}>${textField(tp('Search', '搵'), h.text, (v) => { h.text = v; }, { id: 'ollama-hub' })}${btn(tp('Search', '搵'), () => void lookOnHub(), { kind: 'tonal', icon: 'search', disabled: h.busy })}</form>
+    ${h.error ? html`<p role="alert">${h.error}</p>` : nothing}
+    ${h.found ? (h.found.length ? html`<ul class="model-list">${h.found.map((m) => { const s = h.sizes[m.id]; return html`<li>
+        <span class="model-name" data-user-text><a href="#/repo/model/${encodeURIComponent(m.id)}"><strong>${m.id}</strong></a></span><span></span>${m.gated ? html`<span class="status-pill warn">${tp('Terms first', '要先接受條款')}</span>` : html`<span></span>`}
+        ${btn(h.open === m.id ? tp('Hide sizes', '收埋大細') : tp('Sizes', '大細'), () => void openSizes(m.id), { kind: 'text' })}
+        ${h.open === m.id ? (typeof s === 'string' ? html`<small role="alert">${s}</small>` : !s ? html`<small role="status">${tp('Asking', '問緊')}</small>` : s.length ? html`<ul class="size-list">${s.map((x) => { const name = `hf.co/${m.id}:${x.tag}`, on = picks.some((p) => p.name === name); return html`<li><span>${x.tag}</span><span>${size(x.size)}</span>${fit({ size: x.size } as Model)}${on ? iconBtn('check', tp(`${x.tag} is picked`, `揀咗 ${x.tag}`), () => { picks = picks.filter((p) => p.name !== name); draw(); }) : iconBtn('add', tp(`Pick ${x.tag}`, `揀 ${x.tag}`), () => void addPick(name, x.size))}</li>`; })}</ul>` : html`<small>${tp('It has no GGUF files Ollama can use.', '冇 Ollama 用到嘅 GGUF 檔。')}</small>`) : nothing}</li>`; })}</ul>`
+      : html`<p>${tp('Nothing found.', '搵唔到。')}</p>`) : nothing}</section>`;
+}
+
 function get(s: Status): TemplateResult {
+  const total = picks.reduce((n, p) => n + (p.size ?? 0), 0), disk = s.computer.disk, unknown = picks.some((p) => !p.size);
   const start = async () => {
-    if (!wanted.trim()) return;
-    if (await ask({ op: 'ollama-pull', name: wanted.trim() })) { record('models', `download ${wanted.trim()}`); wanted = ''; await watchDownloads(); }
+    for (const p of picks) if (await ask({ op: 'ollama-pull', name: p.name })) record('models', `download ${p.name}`);
+    picks = []; await watchDownloads();
   };
-  return html`<section class="card">
-      <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); void start(); }}>
-        ${textField(t('models.get.name'), wanted, (v) => { wanted = v; }, { supporting: t('models.get.hint') })}
-        ${btn(t('models.get.start'), () => void start(), { icon: 'download', disabled: !s.running, why: t(s.installed ? 'models.stopped' : 'models.missing') })}</form>
+  const add = () => { const names = wanted.split(/[\s,]+/).filter(Boolean); wanted = ''; draw(); names.forEach((n) => void addPick(n)); };
+  return html`<section class="card"><h2>${tp('From the Ollama library', '喺 Ollama library 攞')}</h2>
+      <form class="api-add" @submit=${(e: Event) => { e.preventDefault(); add(); }}>
+        ${textField(t('models.get.name'), wanted, (v) => { wanted = v; }, { supporting: tp('Such as name:tag. Several with spaces between them.', '例如 name:tag，幾個就用空格隔開。') })}
+        ${btn(tp('Pick', '揀'), add, { icon: 'add', kind: 'tonal' })}</form>
       <p><a href="https://ollama.com/library" target="_blank" rel="noreferrer">${t('models.get.library')}</a></p></section>
+    ${fromHub()}
+    ${picks.length ? html`<section class="card"><h2>${tp('To download', '準備下載')}</h2><ul class="model-list">${picks.map((p) => html`<li><span class="model-name" data-user-text><strong>${p.name}</strong></span><span>${p.size ? size(p.size) : p.error ? html`<small role="alert">${p.error}</small>` : tp('Asking', '問緊')}</span>${p.size ? fit({ size: p.size } as Model) : html`<span class="status-pill">${tp('Unknown', '未知')}</span>`}<span class="row">${iconBtn('close', tp(`Leave out ${p.name}`, `唔要 ${p.name}`), () => { picks = picks.filter((x) => x !== p); draw(); })}</span></li>`)}</ul>
+      <p class=${disk !== undefined && total > disk ? 'bad' : 'muted'} role=${disk !== undefined && total > disk ? 'alert' : nothing}>${tp(`${size(total)} in all${unknown ? ', and some of unknown size' : ''}.${disk === undefined ? '' : ` ${size(disk)} is free on the disk.`}`, `一共 ${size(total)}${unknown ? '，有啲未知大細' : ''}。${disk === undefined ? '' : `磁碟仲有 ${size(disk)}。`}`)}</p>
+      ${btn(tp('Download all', '全部下載'), () => void start(), { icon: 'download', disabled: !s.running || (disk !== undefined && total > disk), why: !s.running ? t(s.installed ? 'models.stopped' : 'models.missing') : tp('There is not enough room on the disk.', '磁碟唔夠位。') })}</section>` : nothing}
     <section class="card"><h2>${t('models.downloads')}</h2>
       ${downloads.length ? html`<ul class="download-list">${downloads.map((d) => html`<li>
           <span data-user-text><strong>${d.name}</strong></span><span class="status-pill ${d.state === 'done' ? 'ok' : d.state === 'failed' ? 'bad' : ''}">${t(`models.state.${d.state}`)}</span>
-          ${d.state === 'running' ? btn(t('models.stop'), () => void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads), { kind: 'text', icon: 'stop' }) : iconBtn('close', t('models.dismiss'), () => void ask({ op: 'ollama-clear', name: d.name }).then(watchDownloads))}
+          ${d.state === 'running' || d.state === 'waiting' ? btn(t('models.stop'), () => void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads), { kind: 'text', icon: 'stop' }) : iconBtn('close', t('models.dismiss'), () => void ask({ op: 'ollama-clear', name: d.name }).then(watchDownloads))}
           ${d.state === 'running' ? html`<progress max=${d.total || 1} value=${d.total ? d.done : nothing} aria-label=${d.name}></progress><small>${d.total ? `${size(d.done)} / ${size(d.total)}` : d.step}</small>` : d.error ? html`<small role="alert">${d.error}</small>` : nothing}</li>`)}</ul>`
         : html`<p class="muted">${t('models.downloads.none')}</p>`}</section>`;
 }

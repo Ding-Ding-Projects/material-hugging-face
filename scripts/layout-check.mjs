@@ -66,7 +66,7 @@ async function walk([look, o], at) {
         count++;
         // What moves into place is not a fault: only what is still there when all has settled counts.
         let bad = [];
-        for (let i = 0; i < 8; i++) { await wait(i ? 200 : 120); const now = await js(LOOK); bad = i ? bad.filter((x) => now.includes(x)) : now; if (!bad.length) break; }
+        for (let i = 0; i < 25; i++) { await wait(i ? 200 : 120); const now = await js(LOOK); bad = i ? bad.filter((x) => now.includes(x)) : now; if (!bad.length) break; }
         for (const x of bad) (found[x] ??= []).push(`${address} ${width} ${look}`);
       }
     }

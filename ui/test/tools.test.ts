@@ -218,3 +218,9 @@ describe('the Tools page', () => {
     await show('#/tools/json/check', /Lock the shape it has now/);
   }, 60_000);
 });
+import { sizesOf } from '../src/views/tools/models/view';
+describe('sizes of GGUF models', () => {
+  it('names them the way Ollama asks for them, and adds up files in parts', () => {
+    expect(sizesOf([{ path: 'm-Q4_K_M.gguf', size: 4 }, { path: 'big/m-Q8_0-00001-of-00002.gguf', size: 5 }, { path: 'big/m-Q8_0-00002-of-00002.gguf', size: 6 }, { path: 'mmproj-F16.gguf', size: 1 }, { path: 'README.md', size: 1 }, { path: 'm.UD-IQ1_S.gguf', size: 2 }])).toEqual([{ tag: 'IQ1_S', size: 2 }, { tag: 'Q4_K_M', size: 4 }, { tag: 'Q8_0', size: 11 }]);
+  });
+});

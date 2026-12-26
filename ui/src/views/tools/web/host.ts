@@ -14,8 +14,8 @@ import { act } from '../../../hub/form';
 import { send } from '../../../hub/upload';
 import { flush, pick, w } from './state';
 
-interface Here { docker: string; folder: string; here: { name: string; state: string; status: string; url: string; trial?: boolean }[]; job?: { step: string; done: boolean; error?: string; url?: string; log: string[] } }
-const form = { port: '', everyone: false, token: false, owner: '', space: '', visibility: 'private' };
+interface Here { why?: string; docker: string; folder: string; here: { name: string; state: string; status: string; url: string; trial?: boolean }[]; job?: { step: string; done: boolean; error?: string; url?: string; log: string[] } }
+const form = { port: '', everyone: false, token: false, owner: '', space: '', visibility: 'private', where: '', fresh: '' };
 const STEPS: Record<string, string> = { Starting: '開始緊', 'Building the image': '整緊映像', 'Trying it before it takes over': '接手之前試行緊', 'Taking over': '接手緊', Running: '行緊' };
 let timer: ReturnType<typeof setTimeout> | undefined, sending = false;
 const ask = async <T>(o: object): Promise<T> => { const r = await askBridge(o as never); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output) as T; };
@@ -23,32 +23,47 @@ const uses = (kind: string) => elements(w.site!).some((e) => e.kind === kind);
 
 function docker(): TemplateResult {
   if (!canAct()) return panel(tp('Docker on this computer', '呢部電腦嘅 Docker'), html`<p class="t-pad">${WHY_NO_BRIDGE}</p>`);
-  const id = w.id;
-  return panel(tp('Docker on this computer', '呢部電腦嘅 Docker'), load(`web:host:${id}`, () => ask<Here>({ op: 'site-state', id }), (s) => {
+  const id = w.id, where = form.where || undefined, key = `web:host:${id}:${form.where}`;
+  return panel(tp('Docker', 'Docker'), html`${places()}${load(key, () => ask<Here>({ op: 'site-state', id, where }), (s) => {
     const busy = !!s.job && !s.job.done, on = s.here.find((c) => c.state === 'running' && !c.trial);
-    clearTimeout(timer); if (busy) timer = setTimeout(() => refresh(`web:host:${id}`, true), 1200);
+    clearTimeout(timer); if (busy) timer = setTimeout(() => refresh(key, true), 1200);
     const start = async () => {
+      if (where && form.token && !(await confirm(tp(`Give your token to ${far}?`, `將你個 token 交畀 ${far}？`), tp('Whoever runs that computer can read it there and use your account with it.', '管理嗰部電腦嘅人睇到佢，亦都用到你個戶口。')))) return;
       if (form.everyone && !(await confirm(tp('Open it to the network?', '開放畀成個網絡？'), tp(`Everyone on the same network can open this site${form.token ? ' and ask the model with your account, which can cost credit' : ''}.`, `同一個網絡嘅人都開到呢個網站${form.token ? '，仲可以用你個戶口問模型，可能會用你嘅額度' : ''}。`)))) return;
       if (!(await flush())) return;
-      const r = await runBridge({ op: 'site-host', id, port: Number(form.port) || 0, everyone: form.everyone, withToken: form.token });
+      const r = await runBridge({ op: 'site-host', id, where, port: Number(form.port) || 0, everyone: form.everyone, withToken: form.token });
       if (!r.ok) toast(r.error ?? '', { tone: 'error' });
-      refresh(`web:host:${id}`, true);
+      refresh(key, true);
     };
-    const link = on?.url ? `http://${on.url.replace('0.0.0.0', 'localhost')}` : '';
+    const far = form.where.replace(/^.*@|:\d+$/g, ''), link = on?.url ? `http://${where && on.url.startsWith('0.0.0.0') ? on.url.replace('0.0.0.0', far) : on.url.replace('0.0.0.0', 'localhost')}` : '';
+    const hidden = !!where && !!on && !on.url.startsWith('0.0.0.0');
     return html`<div class="t-pad t-stack">
-      ${s.docker !== 'running' ? note('warn', s.docker === 'missing' ? tp('Docker is not installed on this computer. The files under it also run with Node alone.', '呢部電腦未裝 Docker。下面嘅檔案淨係用 Node 都行到。') : tp('Docker is not running. Start it, then look again.', 'Docker 未開，開咗再睇過。'), btn(tp('Look again', '再睇過'), () => refresh(`web:host:${id}`), { kind: 'text' })) : nothing}
-      ${busy ? note('plain', tp(s.job!.step, STEPS[s.job!.step] ?? s.job!.step), btn(tp('Stop', '停'), () => void ask({ op: 'site-host-stop', id }).then(() => refresh(`web:host:${id}`, true)), { kind: 'text' })) : s.job?.error ? note('bad', s.job.error) : nothing}
-      ${on ? note('ok', html`<a href=${link} target="_blank" rel="noreferrer">${link}</a>`, html`${btn(tp('Copy', '複製'), () => void copy(link, 'Link'), { kind: 'text' })}${btn(tp('Take down', '落架'), () => void ask({ op: 'site-host-stop', id }).then(() => refresh(`web:host:${id}`, true)), { kind: 'text' })}`) : nothing}
+      ${s.docker !== 'running' ? note('warn', s.why ? s.why : s.docker === 'missing' ? tp('Docker is not installed on this computer. The files under it also run with Node alone.', '呢部電腦未裝 Docker。下面嘅檔案淨係用 Node 都行到。') : tp('Docker is not running. Start it, then look again.', 'Docker 未開，開咗再睇過。'), btn(tp('Look again', '再睇過'), () => refresh(key), { kind: 'text' })) : nothing}
+      ${busy ? note('plain', tp(s.job!.step, STEPS[s.job!.step] ?? s.job!.step), btn(tp('Stop', '停'), () => void ask({ op: 'site-host-stop', id, where }).then(() => refresh(key, true)), { kind: 'text' })) : s.job?.error ? note('bad', s.job.error) : nothing}
+      ${on ? note('ok', hidden ? tp(`It runs on ${far}, and only that computer can open it (${link}).`, `喺 ${far} 行緊，淨係嗰部電腦開到（${link}）。`) : html`<a href=${link} target="_blank" rel="noreferrer">${link}</a>`, html`${btn(tp('Copy', '複製'), () => void copy(link, 'Link'), { kind: 'text' })}${btn(tp('Take down', '落架'), () => void ask({ op: 'site-host-stop', id, where }).then(() => refresh(key, true)), { kind: 'text' })}`) : nothing}
       ${textField(tp('Port (empty picks a free one)', '埠（留空會自己揀）'), form.port, (v) => { form.port = v; redraw(); }, { type: 'number' })}
       ${toggle(tp('Others on this network can open it', '同一個網絡嘅人都開到'), form.everyone, (v) => { form.everyone = v; redraw(); })}
       ${uses('chat') ? toggle(tp('Let it ask the model with my account', '用我個戶口問模型'), form.token, (v) => { form.token = v; redraw(); }, tp('The container gets your token. It is not written into the image or the files.', '容器會攞到你個 token，唔會寫入映像或者檔案。')) : nothing}
       <div class="row">${btn(on ? tp('Put up this version', '換上呢個版本') : tp('Build and start', '整好同開始'), () => void start(), { kind: 'filled', icon: 'rocket_launch', disabled: busy || s.docker !== 'running' })}</div>
       <p class="muted">${tp('The one running now stays up until the new one answers.', '新版本答到先會接手，之前嗰個會一直行。')}</p>
       ${s.job?.log.length ? html`<details><summary>${tp('What Docker said', 'Docker 講咗咩')}</summary><pre class="t-area">${s.job.log.join('\n')}</pre></details>` : nothing}
-      ${uses('form') && on ? html`<details @toggle=${(e: Event) => { if ((e.target as HTMLDetailsElement).open) refresh(`web:answers:${id}`); }}><summary>${tp('What people sent', '人哋送咗咩嚟')}</summary>${load(`web:answers:${id}`, () => ask<{ at: string; form: string; values: Record<string, string> }[]>({ op: 'site-answers', id }), (l) => (l.length ? html`<ul class="t-list">${l.map((a) => html`<li><div><span class="t-grow"><strong>${a.form}, ${new Date(a.at).toLocaleString(undefined, { hour12: false })}</strong><span class="muted">${Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></span></div></li>`)}</ul>` : html`<p>${tp('Nothing yet.', '未有。')}</p>`))}</details>` : nothing}
+      ${uses('form') && on ? html`<details @toggle=${(e: Event) => { if ((e.target as HTMLDetailsElement).open) refresh(`web:answers:${id}:${form.where}`); }}><summary>${tp('What people sent', '人哋送咗咩嚟')}</summary>${load(`web:answers:${id}:${form.where}`, () => ask<{ at: string; form: string; values: Record<string, string> }[]>({ op: 'site-answers', id, where }), (l) => (l.length ? html`<ul class="t-list">${l.map((a) => html`<li><div><span class="t-grow"><strong>${a.form}, ${new Date(a.at).toLocaleString(undefined, { hour12: false })}</strong><span class="muted">${Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></span></div></li>`)}</ul>` : html`<p>${tp('Nothing yet.', '未有。')}</p>`))}</details>` : nothing}
     </div>`;
-  }));
+  })}`);
 }
+/** This computer, or another one that SSH reaches with the person's own keys. */
+function places(): TemplateResult {
+  const add = async () => {
+    adding = tp('Asking that computer', '問緊嗰部電腦'); redraw();
+    try { const r = await ask<{ version: string }>({ op: 'site-host-add', where: form.fresh.trim() }); toast(tp(`Docker ${r.version} answered.`, `Docker ${r.version} 答咗。`)); form.where = form.fresh.trim(); form.fresh = ''; adding = ''; refresh('web:places'); }
+    catch (e) { adding = ''; toast((e as Error).message, { tone: 'error' }); }
+    redraw();
+  };
+  return html`<div class="t-pad t-stack">${load('web:places', () => ask<string[]>({ op: 'site-hosts' }), (l) => html`${select(tp('Where it runs', '喺邊度行'), form.where, [['', tp('This computer', '呢部電腦')], ...l.map((h): [string, string] => [h, h])], (v) => { form.where = v; form.port = ''; redraw(); }, 'web-where')}
+    <details><summary>${tp('Another computer with Docker', '另一部有 Docker 嘅電腦')}</summary><div class="t-stack">${textField(tp('Name and address', '名同地址'), form.fresh, (v) => { form.fresh = v; redraw(); }, { id: 'web-place', placeholder: 'pat@192.168.1.20', supporting: tp('It is reached over SSH with your own keys. The app never asks for a password.', '會用你自己嘅 SSH 鎖匙連過去，唔會問密碼。') })}
+      ${adding ? note('plain', adding) : nothing}<div class="row">${btn(tp('Try it and add it', '試吓再加'), () => void add(), { kind: 'tonal', disabled: !!adding || !form.fresh.includes('@') })}${form.where ? btn(tp(`Forget ${form.where}`, `唔要 ${form.where}`), () => void ask({ op: 'site-host-forget', where: form.where }).then(() => { form.where = ''; refresh('web:places'); redraw(); }), { kind: 'text' }) : nothing}</div></div></details>`)}</div>`;
+}
+let adding = '';
 
 /** What a Space gets: the plain pages when nothing needs the server, and the whole project otherwise. */
 export function spaceFiles(site = w.site!): { sdk: 'static' | 'docker'; files: Record<string, Uint8Array | string> } {

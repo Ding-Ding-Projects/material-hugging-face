@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'mhf-sites-'));
 process.env.MHF_DATA = dir;
 const { runSites } = await import('../src/local/sites.mjs');
-const ask = async (op, more = {}) => { const r = await runSites({ op, ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
+const ask = async (op, more = {}) => { const r = await runSites({ op, ...(process.env.MHF_TEST_DOCKER_HOST && { where: process.env.MHF_TEST_DOCKER_HOST }), ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
 const files = (name, more = {}) => ({ 'project.site.json': JSON.stringify({ v: 1, name }), 'site/index.html': `<h1>${name}</h1>`, ...more });
 test.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
@@ -26,6 +26,9 @@ test('a site is saved, listed, read back and deleted, and a removed page goes wi
 test('names that leave the folder, touch its history or cannot exist on Windows are refused', async () => {
   for (const name of ['../x', 'site/../../x', '.git/config', 'site/con/index.html', 'a:b', 'site\\..\\..\\x']) await assert.rejects(ask('site-save', { id: 'tea', files: files('x', { [name]: 'x' }) }), /cannot be used/, name);
   for (const id of ['..', '../tea', 'con', '', 'Tea']) await assert.rejects(ask('site-read', { id }), /not here/);
+});
+test('another computer is given as name@address and nothing else', async () => {
+  for (const where of ['-oProxyCommand=calc@x', 'pat', 'pat@', 'pat@a b', '@a', 'pat@a;b', 'pat@-a', 'ssh://pat@a']) await assert.rejects(ask('site-host-add', { where }), /name@address/, where);
 });
 test('versions are kept and an older one can be read', async () => {
   await ask('site-save', { id: 'tea', files: files('One') });

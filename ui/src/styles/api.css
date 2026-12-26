@@ -52,3 +52,4 @@
   .api-leaf, .api-list summary, .part-tabs button { min-height: 48px; }
   .kv li { flex-wrap: wrap; } .kv input:not([type='checkbox']) { flex-basis: 60%; }
 }
+.size-list { list-style: none; margin: 0 0 8px; padding: 0; flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 6px; } .size-list li { display: flex; align-items: center; gap: 8px; padding-inline-start: 12px; border-radius: 12px; background: var(--md-sys-color-surface-container); } .size-list li > :first-child { flex: 1; font-weight: 600; }

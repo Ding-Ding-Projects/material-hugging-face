@@ -149,6 +149,7 @@ export const API_COPY: Record<string, [string, string]> = {
   'models.get.library': ['Browse the Ollama library. Each model has its own licence, shown there.', '去 Ollama library 睇。每個模型有自己嘅授權條款，嗰邊寫明。'],
   'models.downloads': ['Downloads', '下載中'],
   'models.downloads.none': ['No downloads.', '冇下載。'],
+  'models.state.waiting': ['Waiting', '排緊隊'],
   'models.state.running': ['Downloading', '下載緊'],
   'models.state.done': ['Done', '搞掂'],
   'models.state.failed': ['Failed', '失敗'],

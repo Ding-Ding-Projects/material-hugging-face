@@ -2,12 +2,23 @@
 // unless the owner set another). When there is none, a person can have one fetched and started.
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { dataDir } from './where.mjs';
 import { createOwn } from './ollama-get.mjs';
 
 const MODEL = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){0,3}(:[a-z0-9._-]+)?$/i;
-const TEXT_LIMIT = 200_000;
+const TEXT_LIMIT = 200_000, AT_ONCE = 3;
+
+/** Where a model's list of parts is: Ollama's own library, or Hugging Face, which speaks the same way. */
+export function manifestOf(name) {
+  const at = name.lastIndexOf(':'), cut = at > name.lastIndexOf('/') ? at : -1;
+  const tag = cut < 0 ? 'latest' : name.slice(cut + 1), path = (cut < 0 ? name : name.slice(0, cut)).split('/');
+  const hub = /^(hf\.co|huggingface\.co)$/i.test(path[0]);
+  if (hub) path.shift(); else if (path.length > 2) { if (path[0] !== 'registry.ollama.ai') return undefined; path.shift(); }
+  if (hub ? path.length !== 2 : path.length > 2) return undefined;
+  return `https://${hub ? 'huggingface.co' : 'registry.ollama.ai'}/v2/${path.length === 1 ? `library/${path[0]}` : path.join('/')}/manifests/${tag}`;
+}
 
 export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434', fetcher = fetch, root = () => join(dataDir(), 'ollama') } = {}) {
   const here = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]):11434\/?$/.test(url);
@@ -38,29 +49,49 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
   }
 
   const installed = () => new Promise((ok) => execFile('ollama', ['--version'], { timeout: 5000, windowsHide: true }, (e) => ok(!e)));
-  const computer = () => ({ memory: os.totalmem(), free: os.freemem(), threads: os.cpus().length });
+  const computer = async () => ({ memory: os.totalmem(), free: os.freemem(), threads: os.cpus().length, disk: await statfs(process.env.OLLAMA_MODELS || os.homedir()).then((d) => d.bavail * d.bsize, () => undefined) });
+  /** What would be downloaded, added up from the published list of parts. */
+  async function sizeOf(name) {
+    const url = manifestOf(name);
+    if (!url) throw new Error('The size of that one is not published.');
+    let res; try { res = await fetcher(url, { headers: { accept: 'application/vnd.docker.distribution.manifest.v2+json' }, signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('The size could not be asked. Check the connection.'); }
+    if (res.status === 404 || res.status === 401 || res.status === 400) throw new Error('There is no model with that name and tag.');
+    if (!res.ok) throw new Error(`The library answered ${res.status}.`);
+    const m = await res.json(), size = [m.config, ...(m.layers ?? [])].reduce((n, l) => n + (Number(l?.size) || 0), 0);
+    if (!size) throw new Error('The size of that one is not published.');
+    return size;
+  }
   const needModel = (name) => { if (typeof name !== 'string' || name.length > 120 || !MODEL.test(name)) throw new Error('That is not a model name.'); return name; };
 
   async function status() {
     try {
       const [version, tags, ps] = await Promise.all(['/api/version', '/api/tags', '/api/ps'].map(async (p) => (await call(p)).json()));
       return {
-        running: true, installed: true, here, ...(await own.state()), url, version: String(version.version ?? ''), computer: computer(),
+        running: true, installed: true, here, ...(await own.state()), url, version: String(version.version ?? ''), computer: await computer(),
         models: (tags.models ?? []).map((m) => ({ name: m.name, size: m.size, modified: m.modified_at, params: m.details?.parameter_size ?? '' })),
         loaded: (ps.models ?? []).map((m) => ({ name: m.name, size: m.size, graphics: m.size_vram ?? 0, until: m.expires_at })),
       };
     } catch (e) {
       const mine = await own.state();
-      return { running: false, installed: mine.own || await installed(), here, ...mine, url, error: e.message, computer: computer(), models: [], loaded: [] };
+      return { running: false, installed: mine.own || await installed(), here, ...mine, url, error: e.message, computer: await computer(), models: [], loaded: [] };
     }
   }
 
   function pull(name) {
     needModel(name);
-    if (downloads.get(name)?.state === 'running') return;
-    if ([...downloads.values()].filter((d) => d.state === 'running').length >= 3) throw new Error('Three downloads are already running.');
-    const d = { name, state: 'running', step: 'Starting', done: 0, total: 0, error: '', stop: new AbortController() };
-    downloads.set(name, d);
+    if (['running', 'waiting'].includes(downloads.get(name)?.state)) return;
+    if (downloads.size >= 200) throw new Error('Two hundred downloads are listed. Clear some first.');
+    downloads.delete(name);
+    downloads.set(name, { name, state: 'waiting', step: 'Waiting', done: 0, total: 0, error: '', stop: new AbortController() });
+    nextPull();
+  }
+  /** Starts the next ones in line, so that a long list is worked through by itself. */
+  function nextPull() {
+    const all = [...downloads.values()], room = AT_ONCE - all.filter((d) => d.state === 'running').length;
+    for (const d of all.filter((x) => x.state === 'waiting').slice(0, Math.max(0, room))) begin(d);
+  }
+  function begin(d) {
+    const { name } = d; d.state = 'running'; d.step = 'Starting';
     call('/api/pull', { model: name, stream: true }, 'POST', d.stop.signal)
       .then((res) => lines(res, (l) => {
         if (l.error) throw new Error(l.error);
@@ -68,7 +99,8 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
         if (l.total) { d.total = l.total; d.done = l.completed ?? 0; }
       }))
       .then(() => { if (d.step !== 'success') throw new Error('The download ended early.'); d.state = 'done'; })
-      .catch((e) => { d.state = d.stop.signal.aborted ? 'stopped' : 'failed'; d.error = d.state === 'failed' ? e.message : ''; });
+      .catch((e) => { d.state = d.stop.signal.aborted ? 'stopped' : 'failed'; d.error = d.state === 'failed' ? e.message : ''; })
+      .finally(nextPull);
   }
 
   function chat(model, messages) {
@@ -105,8 +137,9 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
         case 'ollama-remove': await own.remove(); return ok();
         case 'ollama-downloads': return ok([...downloads.values()].map(({ stop, ...d }) => d));
         case 'ollama-pull': pull(op.name); return ok();
-        case 'ollama-cancel': downloads.get(op.name)?.stop.abort(); return ok();
-        case 'ollama-clear': if (downloads.get(op.name)?.state !== 'running') downloads.delete(op.name); return ok();
+        case 'ollama-cancel': { const d = downloads.get(op.name); if (d?.state === 'waiting') d.state = 'stopped'; else d?.stop.abort(); return ok(); }
+        case 'ollama-size': return ok({ size: await sizeOf(needModel(op.name)) });
+        case 'ollama-clear': if (!['running', 'waiting'].includes(downloads.get(op.name)?.state)) downloads.delete(op.name); return ok();
         case 'ollama-delete': await call('/api/delete', { model: needModel(op.name) }, 'DELETE'); return ok();
         case 'ollama-unload': await call('/api/generate', { model: needModel(op.name), keep_alive: 0 }); return ok();
         case 'ollama-chat': return ok(chat(op.model, op.messages));

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { blockedAddress, createSender, originOf } from '../src/local/api-send.mjs';
-import { createOllama } from '../src/local/ollama.mjs';
+import { createOllama, manifestOf } from '../src/local/ollama.mjs';
 import { runAction } from '../src/local/actions.mjs';
 import { mask } from '../src/local/api-build.mjs';
 
@@ -133,6 +133,27 @@ test('local models: status, a download with progress, and a chat', async (t) => 
   assert.deepEqual([c.text, c.done, c.tokens], ['Hello', true, 2]);
   const gone = createOllama({ url: 'http://127.0.0.1:1' });
   assert.equal(answer(await gone.run({ op: 'ollama-status' })).running, false);
+});
+
+test('several models wait in line, a waiting one can be stopped, and sizes come from the published lists', async (t) => {
+  let open = 0, most = 0; const order = [], held = [];
+  const base = await listen((q, res) => { let body = ''; q.on('data', (d) => { body += d; }); q.on('end', () => { if (q.url !== '/api/pull') return res.end('{}'); order.push(JSON.parse(body).model); most = Math.max(most, ++open); held.push(() => { open--; res.end('{"status":"success"}\n'); }); }); }, t);
+  const asked = [];
+  const o = createOllama({ url: base, fetcher: async (u, more) => { if (String(u).startsWith(base)) return fetch(u, more); asked.push(String(u)); return String(u).includes('nothing') ? new Response('', { status: 404 }) : Response.json({ config: { size: 5 }, layers: [{ size: 100 }, { size: 20 }] }); } });
+  for (const n of ['a', 'b', 'c', 'd', 'e']) await o.run({ op: 'ollama-pull', name: n });
+  const states = async () => Object.fromEntries(answer(await o.run({ op: 'ollama-downloads' })).map((d) => [d.name, d.state]));
+  assert.deepEqual(await states(), { a: 'running', b: 'running', c: 'running', d: 'waiting', e: 'waiting' });
+  await o.run({ op: 'ollama-cancel', name: 'd' });
+  const until = async (f) => { for (let i = 0; i < 100 && !(await f()); i++) await new Promise((r) => setTimeout(r, 20)); };
+  await until(() => held.length === 3); held.shift()(); await until(() => held.length === 3); while (held.length) held.shift()();
+  await until(async () => (await states()).e === 'done');
+  assert.deepEqual(await states(), { a: 'done', b: 'done', c: 'done', d: 'stopped', e: 'done' });
+  assert.equal(most, 3); assert.ok(!order.includes('d'));
+  assert.equal(answer(await o.run({ op: 'ollama-size', name: 'hf.co/some/model-GGUF:Q4_K_M' })).size, 125);
+  assert.match((await o.run({ op: 'ollama-size', name: 'nothing' })).error, /no model with that name/);
+  assert.deepEqual(asked, ['https://huggingface.co/v2/some/model-GGUF/manifests/Q4_K_M', 'https://registry.ollama.ai/v2/library/nothing/manifests/latest']);
+  assert.equal(manifestOf('someone/thing:1b'), 'https://registry.ollama.ai/v2/someone/thing/manifests/1b');
+  assert.equal(manifestOf('elsewhere.example/a/b'), undefined);
 });
 
 test('a secret does not come back encoded, inside a sign-in or in the status line', async (t) => {

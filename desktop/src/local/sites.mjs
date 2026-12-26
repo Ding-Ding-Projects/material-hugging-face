@@ -6,6 +6,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/p
 import { createServer } from 'node:net';
 import { dirname, join, resolve, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { dataDir } from './where.mjs';
 
 const home = () => join(dataDir(), 'sites');
@@ -13,7 +14,24 @@ const ID = /^(?!(?:con|prn|aux|nul|com\d|lpt\d)$)[a-z0-9][a-z0-9-]{0,50}$/;
 const folder = (id) => { if (!ID.test(id ?? '')) throw new Error('That site is not here.'); return join(home(), id); };
 const exec = (file, args, o = {}) => new Promise((done) => execFile(file, args, { timeout: 60_000, windowsHide: true, maxBuffer: 32 * 1024 * 1024, ...o }, (e, out, err) => done({ ok: !e, out: String(out), err: e ? String(err || e.message).trim() : '', missing: e?.code === 'ENOENT' })));
 const git = (id, ...args) => exec('git', ['-c', 'user.name=Material Hugging Face', '-c', 'user.email=sites@localhost', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.autocrlf=false', ...args], { cwd: folder(id), env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_DIR: join(folder(id), '.git'), GIT_WORK_TREE: folder(id) } });
-const docker = (...args) => exec('docker', args);
+/** Which Docker is meant: the one here, or one on another computer that SSH reaches with the person's own keys. */
+const place = new AsyncLocalStorage();
+const HOST = /^[a-z_][a-z0-9_.-]{0,31}@[a-z0-9](?:[a-z0-9.-]{0,250}[a-z0-9])?(?::\d{2,5})?$/i;
+const there = () => (place.getStore() ? ['-H', `ssh://${place.getStore()}`] : []);
+// A question for a password or an unknown computer would wait for ever, so SSH is told not to ask.
+const sshEnv = () => (place.getStore() ? { SSH_ASKPASS: '', SSH_ASKPASS_REQUIRE: 'never' } : {});
+const docker = (...args) => exec('docker', [...there(), ...args], { env: { ...process.env, ...sshEnv() }, timeout: place.getStore() ? 90_000 : 60_000 });
+const hostsFile = () => join(home(), 'hosts.json');
+const readHosts = async () => { try { return JSON.parse(await readFile(hostsFile(), 'utf8')).filter((h) => HOST.test(h)); } catch { return []; } };
+/** What SSH said, in words that help. */
+function sshWhy(said) {
+  const where = place.getStore();
+  if (/host key verification failed|authenticity of host/i.test(said)) return `This computer does not know ${where} yet. Run ssh ${where.replace(/:(\d+)$/, ' -p $1')} once in a terminal and compare its fingerprint, then try again.`;
+  if (/permission denied/i.test(said)) return `${where} did not let this computer in. The builder uses your own SSH keys and never asks for a password.`;
+  if (/could not resolve|timed out|no route|connection refused/i.test(said)) return `${where} could not be reached.`;
+  if (/command not found|executable file not found/i.test(said)) return `Docker is not installed on ${where}.`;
+  return '';
+}
 const exists = (p) => stat(p).then(() => true, () => false);
 const PROJECT = 'project.site.json';
 
@@ -39,11 +57,15 @@ const portFree = (host, port) => new Promise((ok) => { const s = createServer().
 const label = (id) => `material-hugging-face.site=${id}`;
 async function state(id) {
   const r = await docker('ps', '-a', '--filter', `label=${label(id)}`, '--format', '{{json .}}');
-  if (!r.ok) return { docker: r.missing ? 'missing' : 'stopped', here: [] };
+  if (!r.ok) return { docker: r.missing ? 'missing' : 'stopped', here: [], why: place.getStore() ? sshWhy(r.err) || r.err.slice(0, 300) : undefined };
   return { docker: 'running', here: r.out.split('\n').filter(Boolean).map((l) => JSON.parse(l)).map((c) => ({ name: c.Names, state: c.State, status: c.Status, trial: c.Names.endsWith('-trial'), url: /(?:^|, )([\d.]+):(\d+)->8080/.exec(c.Ports)?.slice(1, 3).join(':') ?? '' })) };
 }
 async function healthy(port, host, name) {
   const until = Date.now() + 40_000;
+  if (place.getStore()) { // Asked from inside: the port may be closed to this computer.
+    while (Date.now() < until) { if ((await docker('exec', name, 'wget', '-qO-', 'http://127.0.0.1:8080/healthz')).ok) return true; if ((await docker('inspect', '-f', '{{.State.Status}}', name)).out.trim() === 'exited') return false; await new Promise((r) => setTimeout(r, 700)); }
+    return false;
+  }
   while (Date.now() < until) { try { if ((await fetch(`http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}/healthz`, { signal: AbortSignal.timeout(2000) })).ok) return true; } catch { /* not yet */ } if ((await docker('inspect', '-f', '{{.State.Status}}', name)).out.trim() === 'exited') return false; await new Promise((r) => setTimeout(r, 400)); }
   return false;
 }
@@ -52,7 +74,8 @@ async function healthy(port, host, name) {
 async function drop(name) {
   for (let i = 0; i < 20; i++) {
     await docker('rm', '-f', name);
-    if (!(await docker('ps', '-aq', '--filter', `name=^/?${name}$`)).out.trim()) return;
+    const left = await docker('ps', '-aq', '--filter', `name=^/?${name}$`);
+    if (left.ok && !left.out.trim()) return;
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -63,12 +86,12 @@ async function dropImages(id, keep) {
 
 async function host(id, o, job) {
   const step = (text) => { job.step = text; job.log.push(text); };
-  const at = o.everyone === true ? '0.0.0.0' : '127.0.0.1', stamp = Date.now().toString(36), image = `mhf-site-${id}`;
+  const far = place.getStore(), at = o.everyone === true ? '0.0.0.0' : '127.0.0.1', stamp = Date.now().toString(36), image = `mhf-site-${id}`;
   const before = await state(id);
-  if (before.docker !== 'running') throw new Error(before.docker === 'missing' ? 'Docker is not installed on this computer.' : 'Docker is not running. Start it, then try again.');
+  if (before.docker !== 'running') throw new Error(before.why ? before.why : before.docker === 'missing' ? 'Docker is not installed on this computer.' : 'Docker is not running. Start it, then try again.');
   step('Building the image');
   await new Promise((ok, no) => {
-    const p = spawn('docker', ['build', '--progress', 'plain', '-t', `${image}:${stamp}`, '--label', label(id), folder(id)], { windowsHide: true });
+    const p = spawn('docker', [...there(), 'build', '--progress', 'plain', '-t', `${image}:${stamp}`, '--label', label(id), folder(id)], { windowsHide: true, env: { ...process.env, ...sshEnv() } });
     job.stop = () => p.kill();
     const hear = (c) => { for (const l of String(c).split('\n')) if (l.trim()) job.log.push(l.slice(0, 400)); if (job.log.length > 400) job.log.splice(0, job.log.length - 400); };
     p.stdout.on('data', hear); p.stderr.on('data', hear); p.on('error', no); p.on('close', (code) => (code === 0 ? ok() : no(new Error(job.stopped ? 'Stopped.' : `Docker could not build it: ${job.log.slice(-3).join(' ')}`))));
@@ -77,11 +100,11 @@ async function host(id, o, job) {
   const wanted = Number(o.port), old = before.here.filter((c) => c.state === 'running' && !c.trial);
   if (wanted && (!Number.isInteger(wanted) || wanted < 1024 || wanted > 65535)) throw new Error('Choose a port between 1024 and 65535.');
   const mine = old.some((c) => c.url.endsWith(`:${wanted}`));
-  if (wanted && !mine && !(await portFree(at, wanted))) throw new Error(`Port ${wanted} is in use by another program.`);
-  const run = (name, port, host, again = 'unless-stopped') => exec('docker', ['run', '-d', '--name', name, '--label', label(id), '--restart', again, '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', '512m', '-p', `${host}:${port}:8080`, '-v', `mhf-site-${id}:/data`, ...(o.token ? ['-e', 'HF_TOKEN'] : []), `${image}:${stamp}`], { env: { ...process.env, ...(o.token ? { HF_TOKEN: o.token } : {}) } });
+  if (wanted && !mine && !far && !(await portFree(at, wanted))) throw new Error(`Port ${wanted} is in use by another program.`);
+  const run = (name, port, host, again = 'unless-stopped') => exec('docker', [...there(), 'run', '-d', '--name', name, '--label', label(id), '--restart', again, '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', '512m', '-p', `${host}:${port || ''}:8080`, '-v', `mhf-site-${id}:/data`, ...(o.token ? ['-e', 'HF_TOKEN'] : []), `${image}:${stamp}`], { timeout: 90_000, env: { ...process.env, ...sshEnv(), ...(o.token ? { HF_TOKEN: o.token } : {}) } });
   // First somewhere quiet, to see that it answers. The one running now stays up until then.
   step('Trying it before it takes over');
-  const trial = `mhf-site-${id}-trial`, quiet = await freePort('127.0.0.1');
+  const trial = `mhf-site-${id}-trial`, quiet = far ? 0 : await freePort('127.0.0.1');
   await drop(trial);
   const t = await run(trial, quiet, '127.0.0.1', 'no');
   const good = t.ok && await healthy(quiet, '127.0.0.1', trial);
@@ -89,7 +112,7 @@ async function host(id, o, job) {
   await drop(trial);
   if (!good) { await docker('rmi', `${image}:${stamp}`); throw new Error(`The new version did not answer, so ${old.length ? 'the one before still runs' : 'nothing was started'}. ${t.err || said}`.trim()); }
   step('Taking over');
-  const port = wanted || Number(old[0]?.url.split(':')[1]) || await freePort(at);
+  const port = wanted || Number(old[0]?.url.split(':')[1]) || (far ? 0 : await freePort(at));
   for (const c of old) await docker('stop', '-t', '5', c.name);
   const name = `mhf-site-${id}-${stamp}`;
   const r = await run(name, port, at);
@@ -101,14 +124,22 @@ async function host(id, o, job) {
   for (const c of before.here) if (c.name !== name) await drop(c.name);
   // Images of this site alone, and never the one in use.
   await dropImages(id, `${image}:${stamp}`);
-  job.url = `http://localhost:${port}`; job.everyone = at === '0.0.0.0'; step('Running');
+  const real = (await state(id)).here.find((c) => c.name === name)?.url.split(':')[1] ?? port;
+  job.url = `http://${far ? far.replace(/^.*@|:\d+$/g, '') : 'localhost'}:${real}`; job.everyone = at === '0.0.0.0'; step('Running');
 }
 
 export async function runSites(o, { token } = {}) {
-  try { return { ok: true, output: JSON.stringify(await act(o, token) ?? null), changed: /save|delete|version$|host$/.test(o.op) }; } catch (e) { return { ok: false, output: '', error: e instanceof Error ? e.message : String(e) }; }
+  try {
+    const far = o.where ? String(o.where) : undefined;
+    if (far && !HOST.test(far)) throw new Error('Write the other computer as name@address, such as pat@192.168.1.20.');
+    return { ok: true, output: JSON.stringify(await place.run(far, () => act(o, token)) ?? null), changed: /save|delete|version$|host$/.test(o.op) }; } catch (e) { return { ok: false, output: '', error: e instanceof Error ? e.message : String(e) }; }
 }
 async function act(o, token) {
+  const spot = `${o.id} ${place.getStore() ?? ''}`;
   switch (o.op) {
+    case 'site-hosts': return readHosts();
+    case 'site-host-add': { const h = String(o.where ?? ''); if (!h) throw new Error('Write the other computer as name@address.'); const r = await docker('version', '--format', '{{.Server.Version}} {{.Server.Os}}'); if (!r.ok) throw new Error(sshWhy(r.err) || r.err.slice(0, 300)); await mkdir(home(), { recursive: true }); await put(hostsFile(), JSON.stringify([...new Set([...(await readHosts()), h])])); return { version: r.out.trim() }; }
+    case 'site-host-forget': await put(hostsFile(), JSON.stringify((await readHosts()).filter((h) => h !== o.where))); return null;
     case 'site-list': {
       const out = [];
       for (const d of await readdir(home(), { withFileTypes: true }).catch(() => [])) if (d.isDirectory() && ID.test(d.name)) { try { const p = join(home(), d.name, PROJECT); out.push({ id: d.name, name: JSON.parse(await readFile(p, 'utf8')).name, at: (await stat(p)).mtimeMs }); } catch { /* not a site */ } }
@@ -127,17 +158,17 @@ async function act(o, token) {
     });
     case 'site-versions': { if (!(await exists(join(folder(o.id), '.git')))) return []; const r = await git(o.id, 'log', '-n', '300', '--format=%H%x09%ct%x09%s'); return r.ok ? r.out.split('\n').filter(Boolean).map((l) => { const [hash, at, ...note] = l.split('\t'); return { hash, at: Number(at) * 1000, note: note.join(' ') }; }) : []; }
     case 'site-version-read': { if (!/^[0-9a-f]{40}$/.test(o.hash ?? '')) throw new Error('That version is not here.'); const r = await git(o.id, 'show', `${o.hash}:${PROJECT}`); if (!r.ok) throw new Error('That version could not be read.'); return JSON.parse(r.out); }
-    case 'site-state': { folder(o.id); const j = jobs.get(o.id); return { ...(await state(o.id)), folder: folder(o.id), job: j ? { step: j.step, done: j.done, error: j.error, url: j.url, log: j.log.slice(-40) } : undefined }; }
+    case 'site-state': { folder(o.id); const j = jobs.get(spot), job = j ? { step: j.step, done: j.done, error: j.error, url: j.url, log: j.log.slice(-40) } : undefined; return { ...(await state(o.id)), folder: folder(o.id), job }; } // the job first: a list that is older than "done" would show what is already gone
     case 'site-host': {
       folder(o.id);
-      if (jobs.get(o.id) && !jobs.get(o.id).done) throw new Error('This site is being started already.');
+      if (jobs.get(spot) && !jobs.get(spot).done) throw new Error('This site is being started already.');
       const key = o.withToken === true ? await token?.() : undefined;
       if (o.withToken === true && !key) throw new Error('Connect a Hugging Face account in the app first.');
-      const job = { step: 'Starting', log: [], done: false }; jobs.set(o.id, job);
+      const job = { step: 'Starting', log: [], done: false }; jobs.set(spot, job);
       void inTurn(o.id, () => host(o.id, { port: o.port, everyone: o.everyone, token: key }, job)).catch((e) => { job.error = e.message; }).finally(() => { job.done = true; });
       return { started: true };
     }
-    case 'site-host-stop': { folder(o.id); const j = jobs.get(o.id); if (j && !j.done && j.stop) { j.stopped = true; j.stop(); return { stopped: true }; } for (const c of (await state(o.id)).here) await drop(c.name); jobs.delete(o.id); return { stopped: true }; }
+    case 'site-host-stop': { folder(o.id); const j = jobs.get(spot); if (j && !j.done && j.stop) { j.stopped = true; j.stop(); return { stopped: true }; } for (const c of (await state(o.id)).here) await drop(c.name); jobs.delete(spot); return { stopped: true }; }
     case 'site-answers': { const c = (await state(o.id)).here.find((x) => x.state === 'running' && !x.trial); if (!c) throw new Error('The site is not running, so its answers cannot be read now.'); const r = await docker('exec', c.name, 'sh', '-c', 'tail -n 1000 /data/answers.jsonl 2>/dev/null || true'); if (!r.ok) throw new Error(r.err); return r.out.split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }).reverse(); }
     default: throw new Error('That action is not allowed.');
   }

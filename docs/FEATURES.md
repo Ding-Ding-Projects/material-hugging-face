@@ -73,11 +73,11 @@
 | Quick pack on a public GitHub Actions GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | The setup it makes is built, installed, updated and removed on Windows in GitHub Actions; other kinds of installer are missing |
-| Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, and real hosting in Docker on this computer; putting a site in a Space is not tried with an account; other computers, Amazon and sign-in pages are missing |
+| Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, and real hosting in Docker on this computer or on another one over SSH; putting a site in a Space is not tried with an account; Amazon and sign-in pages are missing |
 | Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
 | Minecraft whitelist-player Docker-hosted web app | Partly | The approval page and its codes run from the app itself; tested with a stand-in player and server, not in Docker |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
-| Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; the whole model catalogue, picking several models at once and starting coding agents with it are missing |
+| Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; several models can be picked with their sizes and wait in line, from the Ollama library by name or from the GGUF models on Hugging Face by search; a list of the whole Ollama library and starting coding agents with it are missing |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
 | Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium with the real Hugging Face, in GitHub Actions |

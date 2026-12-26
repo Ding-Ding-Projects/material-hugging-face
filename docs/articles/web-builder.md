@@ -20,10 +20,16 @@ Only this computer can open the site unless you let the network in. A page that 
 
 What people send through a form is kept in a Docker volume and shown under **Host it**.
 
+## On another computer
+
+Under **Where it runs**, add a computer that has Docker as `name@address`. It is reached over SSH with your own keys, and the app never asks for a password. Connect to it once in a terminal first, so that you can compare its fingerprint.
+
+The site is built there. Without **Others on this network can open it**, only that computer itself can. If you let the site use your account, your token goes to that computer, and the app asks first.
+
 ## Versions
 
 **Keep this version** needs Git on this computer. **Versions** shows any two side by side, with a list of what differs, and can bring an older one back. Bringing one back is a new step that you can undo.
 
 ## Not there yet
 
-Hosting on another computer, on Amazon or as a system image of its own; pages with a sign-in; and dragging a frame around several elements.
+Hosting on Amazon or as a system image of its own; pages with a sign-in; and dragging a frame around several elements.
