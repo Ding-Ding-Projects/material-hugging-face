@@ -75,6 +75,9 @@ test('what is typed is checked, and the token stays with Hugging Face', () => {
   assert.equal(mayHaveToken('https://me-tool.hf.space/mcp', 'https://huggingface.co'), true);
   assert.equal(mayHaveToken('https://huggingface.co.evil.example/mcp', 'https://huggingface.co'), false);
   assert.equal(mayHaveToken('https://evilhf.space/mcp', 'https://huggingface.co'), false);
-  assert.deepEqual(launch('npx', ['-y', 'a b'], 'win32').slice(0, 2), ['cmd.exe', ['/d', '/s', '/c', '"npx -y "a b""']]);
-  assert.throws(() => launch('npx', ['a&calc'], 'win32'), /safely/);
+  const pc = { PATH: 'C:\\Windows;"C:\\Program Files\\nodejs"', PATHEXT: '.EXE;.CMD' }, there = (f) => ['C:\\Program Files\\nodejs\\npx.CMD', 'C:\\Windows\\uvx.EXE'].includes(f);
+  assert.deepEqual(launch('npx', ['-y', 'a b'], 'win32', pc, there).slice(0, 2), ['cmd.exe', ['/d', '/s', '/c', '""C:\\Program Files\\nodejs\\npx.CMD" -y "a b""']]);
+  assert.deepEqual(launch('uvx', ['a&b'], 'win32', pc, there), ['C:\\Windows\\uvx.EXE', ['a&b']]);
+  assert.throws(() => launch('npx', ['a&calc'], 'win32', pc, there), /safely/);
+  assert.throws(() => launch('nothing', [], 'win32', pc, there), /not found/);
 });

@@ -43,6 +43,28 @@ jobs:
       - name: Type check and tests
         run: npm test
 
+  # The app's own half on Windows, where most people run it.
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Tests of the desktop half
+        run: npm test -w desktop
+
   # Reads public pages of the real Hugging Face with no account, so a change on their side shows here.
   live:
     runs-on: ubuntu-24.04

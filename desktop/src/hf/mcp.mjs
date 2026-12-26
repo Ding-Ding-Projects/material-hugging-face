@@ -3,7 +3,8 @@
 // descriptions and answers. Values a person typed for a program's environment stay here, encrypted.
 import { spawn as start } from 'node:child_process';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, win32 } from 'node:path';
 
 const VERSION = '2025-06-18';
 const KEEP = process.platform === 'win32' ? ['PATH', 'PATHEXT', 'SYSTEMROOT', 'SYSTEMDRIVE', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'PROCESSOR_ARCHITECTURE', 'TEMP', 'USERNAME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH'] : ['PATH', 'HOME', 'LANG', 'LOGNAME', 'SHELL', 'TERM', 'TMPDIR', 'USER'];
@@ -68,9 +69,21 @@ function overHttp(s, { fetch: send, token, hub, version }) {
   };
 }
 
+/** The whole path of a program on Windows, looked for the way Windows does. Nothing when it is not there. */
+export function onWindows(command, env, exists = existsSync) {
+  const ends = /\.[a-z0-9]+$/i.test(command) ? [''] : [];
+  ends.push(...String(env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean));
+  const places = /[\\/]/.test(command) ? [''] : String(env.PATH ?? env.Path ?? '').split(';').map((p) => p.trim().replace(/^"|"$/g, '')).filter(Boolean);
+  for (const p of places) for (const e of ends) { const full = p ? win32.join(p, command + e) : command + e; if (exists(full)) return full; }
+  return '';
+}
 /** npx and friends are command files on Windows, which only the command prompt can start. */
-export function launch(command, args, platform = process.platform) {
-  if (platform !== 'win32' || /\.(exe|com)$/i.test(command)) return [command, args];
+export function launch(command, args, platform = process.platform, env = process.env, exists = existsSync) {
+  if (platform !== 'win32') return [command, args];
+  const full = onWindows(command, env, exists);
+  if (!full) throw new Error(`"${command}" was not found on this computer.`);
+  if (/\.(exe|com)$/i.test(full)) return [full, args];
+  command = full;
   const bad = [command, ...args].find((a) => /["&|<>^%!\r\n]/.test(a));
   if (bad) throw new Error(`On Windows, ${JSON.stringify(bad)} cannot be passed on safely. Use the full path of an .exe file.`);
   return ['cmd.exe', ['/d', '/s', '/c', `"${[command, ...args].map((a) => (/[\s()]/.test(a) || !a ? `"${a}"` : a)).join(' ')}"`], { windowsVerbatimArguments: true }];
@@ -79,7 +92,7 @@ export function launch(command, args, platform = process.platform) {
 function overProgram(s, { spawn, env, onExit }) {
   let n = 0, rest = '', log = '', gone = '';
   const waiting = new Map();
-  const [command, args, extra] = launch(s.command, s.args);
+  const [command, args, extra] = launch(s.command, s.args, process.platform, env);
   const child = spawn(command, args, { ...extra, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...Object.fromEntries(KEEP.filter((k) => env[k] !== undefined).map((k) => [k, env[k]])), ...s.env } });
   const stop = (why) => { if (gone) return; gone = why; for (const w of waiting.values()) w.no(new Error(why)); waiting.clear(); onExit(why); };
   child.on('error', (e) => stop(e.code === 'ENOENT' ? `"${s.command}" was not found on this computer.` : e.message));
