@@ -1,5 +1,7 @@
 # Commands of hf
 
+![The form for hf upload beside the searchable list of all 168 commands](../pictures/commands.webp)
+
 **Commands** has a form for every command of **hf**, Hugging Face's own program: sandboxes, buckets, copying between places, skills for coding agents, extensions and the rest.
 
 1. Find the command and fill in what it needs. Press an example to see how one is written.

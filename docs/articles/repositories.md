@@ -1,5 +1,7 @@
 # Models, datasets and Spaces
 
+![The page of a model with its card, files, community and settings](../pictures/model.webp)
+
 Search on the Hub page, narrow with the filters on the left, and open a card to see it whole.
 
 - **Card** shows the text its makers wrote, the facts and the lines of code that use it.

@@ -1,5 +1,7 @@
 # Read what a coding agent did
 
+![The place to drop the session files of a coding agent](../pictures/sessions.webp)
+
 **Agents**, then **Sessions**, opens the session files of Claude Code, Codex, Pi and Factory Droid, and files in Hugging Face's own session format. Drop one or more there. Each step is listed: what you asked, what the agent thought and said, which tools it used and what came back. Hide a kind of step with its button, or search all of them. The files stay on this computer.
 
 A session in a repository opens the same way: open the file under **Files** and press **Read it as the session of an agent**.

@@ -1,5 +1,7 @@
 # Downloads and the cache
 
+![A finished download with its size and all of its files](../pictures/downloads.webp)
+
 A download goes to the cache folder that every Hugging Face tool shares, unless you choose a normal folder.
 
 1. Press **Download** on a repository.

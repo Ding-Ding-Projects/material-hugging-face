@@ -1,0 +1,46 @@
+// The browser extension in a real Chromium: it loads, its menus are there, its window opens, and a
+// download from huggingface.co is taken over once that is turned on. Give the browser's path.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), profile = mkdtempSync(join(tmpdir(), 'mhf-ext-')), port = 9444;
+const browser = spawn(process.argv[2], [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${resolve('browser-extension')}`, '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+let said = ''; browser.stderr.on('data', (d) => { said = (said + d).slice(-3000); });
+const targets = () => fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json(), () => []);
+async function connect(t) {
+  const ws = new WebSocket(t.webSocketDebuggerUrl), waiting = new Map(); let n = 0;
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
+  const send = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+  return { send, js: async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.error || r.result.exceptionDetails) throw new Error(r.error?.message ?? r.result.exceptionDetails.exception?.description); return r.result.result.value; } };
+}
+let bad = 0;
+const step = async (what, f) => { try { const r = await f(); console.log(`ok   ${what}${r === undefined ? '' : ` (${JSON.stringify(r)})`}`); return r; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
+const until = async (f, why) => { for (let i = 0; i < 80; i++) { const r = await f(); if (r) return r; await wait(250); } throw new Error(why); };
+try {
+  const worker = await step('the browser loads it', async () => { const t = await until(async () => (await targets()).find((x) => x.type === 'service_worker' && x.url.endsWith('/background.js')), `it did not start. ${said.slice(-600)}`); globalThis.id = new URL(t.url).host; return t; });
+  const w = await connect(worker);
+  await step('both menu lines are there', async () => { await wait(500); await w.js(`Promise.all(['link', 'page'].map((i) => new Promise((ok, no) => chrome.contextMenus.update(i, {}, () => (chrome.runtime.lastError ? no(new Error(chrome.runtime.lastError.message)) : ok())))))`); });
+  await step('a normal download is left alone', async () => {
+    await w.js(`chrome.downloads.download({ url: 'https://huggingface.co/openai-community/gpt2/resolve/main/config.json' })`);
+    return until(async () => (await w.js('chrome.downloads.search({}).then((l) => l.filter((d) => d.state === "complete").length)')) === 1 && 'complete', 'it did not finish');
+  });
+  await step('its window opens and turns taking over on', async () => {
+    const page = (await targets()).find((x) => x.type === 'page'), p = await connect(page);
+    await p.send('Page.navigate', { url: `chrome-extension://${globalThis.id}/popup.html` }); await wait(1200);
+    const words = await p.js('document.body.innerText'); if (!words.trim()) throw new Error('it is empty');
+    await p.js(`document.querySelector('input[type=checkbox]').click()`); await wait(400);
+    if (!(await w.js(`chrome.storage.local.get('capture').then((s) => s.capture)`))) throw new Error('it was not kept');
+    return words.replace(/\s+/g, ' ').slice(0, 90);
+  });
+  await step('a download is handed to the app', async () => {
+    await w.js(`globalThis.sent = []; const was = chrome.tabs.update; chrome.tabs.update = (i, o) => { sent.push(o.url); return Promise.resolve(); }; const make = chrome.tabs.create; chrome.tabs.create = (o) => { sent.push(o.url); return Promise.resolve(); }; chrome.downloads.download({ url: 'https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors' })`);
+    const link = await until(() => w.js('sent[0]'), 'nothing was handed over');
+    if (!link.startsWith('material-hugging-face://download?') || !link.includes('gpt2')) throw new Error(link);
+    if ((await w.js(`chrome.downloads.search({ state: 'in_progress' }).then((l) => l.length)`)) !== 0) throw new Error('the browser goes on downloading it');
+    return link;
+  });
+} finally { browser.kill('SIGKILL'); await wait(500); rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
+process.exit(bad ? 1 : 0);

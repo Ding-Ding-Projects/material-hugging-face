@@ -7,7 +7,7 @@ on:
     - cron: '20 7 * * 1'
   push:
     branches: [main]
-    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/machines/disk*.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', '.github/workflows/outside-check.yml']
+    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/machines/disk*.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
 
 permissions:
   contents: read
@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2022, what: 'disks --look' }
+          - { os: windows-2022, what: disks }
           - { os: windows-2022, what: ollama }
           - { os: ubuntu-24.04, what: ollama }
     runs-on: ${{ matrix.os }}
@@ -55,3 +55,18 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/computer-check.mjs ${{ matrix.what }}
+
+  # The browser extension in a real browser, with a public file of the real Hugging Face.
+  extension:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            browser-extension
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: xvfb-run -a node scripts/extension-check.mjs "$(command -v chromium || command -v chromium-browser)"

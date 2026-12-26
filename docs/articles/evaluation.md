@@ -1,5 +1,7 @@
 # Find out how good a model is
 
+![Your own questions on one side and the models that take the test on the other](../pictures/evaluation.webp)
+
 **Evaluate** has five parts.
 
 - **Leaderboards** shows the results gathered for official benchmarks.

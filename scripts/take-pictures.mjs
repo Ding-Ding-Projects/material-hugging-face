@@ -74,7 +74,12 @@ try {
   await js('void materialHuggingFace.hub.addAccount(); 1');
   await (await connect('app://prompt')).js(`setTimeout(()=>{const i=document.querySelector('input');i.value='${hub.TOKEN}';document.querySelector('form').requestSubmit()},300); 1`);
   await wait(1800);
-  for (const [name, address] of [['home', 'home'], ['models', 'hub/models'], ['model', 'repo/model/tiny%2Fchat-7b'], ['files', 'repo/model/tiny%2Fchat-7b/files'], ['rows', 'repo/dataset/tiny%2Fquestions/viewer'], ['jobs', 'compute/jobs'], ['training', 'train'], ['actions', 'actions/repo.create'], ['configuration', 'config'], ['settings', 'settings/appearance'], ['converter', 'tools/converter']]) { await go(address, 2000); await picture(name); }
+  for (const [name, address] of [['home', 'home'], ['models', 'hub/models'], ['model', 'repo/model/tiny%2Fchat-7b'], ['files', 'repo/model/tiny%2Fchat-7b/files'], ['rows', 'repo/dataset/tiny%2Fquestions/viewer'], ['jobs', 'compute/jobs'], ['training', 'train'], ['actions', 'actions/repo.create'], ['configuration', 'config'], ['settings', 'settings/appearance'], ['converter', 'tools/converter'],
+    ['agents', 'agents'], ['commands', 'commands/upload'], ['evaluation', 'evaluate/own'], ['organization', 'org/tiny'], ['publish', 'publish'], ['sessions', 'agents/sessions']]) { await go(address, 2000); await picture(name); }
+  // A download that is under way is worth more than an empty list.
+  await js(`materialHuggingFace.hub.download({ repo: 'tiny/chat-7b' }); 1`).catch(() => {}); await go('local/downloads', 2600); await picture('downloads');
+  await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
+  await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder');
   await go('chat/new'); await say('Hello there, who are you?'); await wait(3000); await say('Show me a short Python loop'); await wait(4000); await picture('chat');
   await set({ theme: 'dark' }); await go('home', 2000); await picture('home-dark'); await go('hub/models', 2000); await picture('models-dark');
   await shape(440, 860); await go('hub/models', 1800); await picture('narrow'); await shape(1280, 820);

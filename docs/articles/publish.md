@@ -1,5 +1,7 @@
 # Publish
 
+![A new repository, files for one you have, and a folder that is kept up to date](../pictures/publish.webp)
+
 1. Make a repository, or choose one of yours.
 2. Drop files on the box or choose them.
 3. Write what changed, then upload. You can open a pull request in place of a direct change.

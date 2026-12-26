@@ -1,5 +1,7 @@
 # The chat window
 
+![The chat window with the list of chats, a talk with a model and the model settings](../pictures/chat.webp)
+
 The list on the left holds your chats. The panel on the right holds the settings of the model in the open chat.
 
 ## Send and wait less

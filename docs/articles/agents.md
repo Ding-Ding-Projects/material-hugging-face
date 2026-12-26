@@ -1,5 +1,7 @@
 # Agents and tool servers
 
+![Three ready agents, each with the tools it may use and a Start button](../pictures/agents.webp)
+
 An agent is a model with instructions and tools. It uses the tools step by step, and the chat shows every step.
 
 - **Agents** has three to start from. Copy one and change it, or keep a chat you like as an agent. Download an agent as a file to give it to someone else. The file holds the instructions and the names of the tools, never a password.

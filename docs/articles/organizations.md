@@ -1,5 +1,7 @@
 # Look after an organization
 
+![The people of an organization with their roles, and tabs for groups, rules and money](../pictures/organization.webp)
+
 Open **Account** and press the name of an organization you belong to. What you can see and change there depends on your role and on the plan of the organization. When Hugging Face says no, its own reason is shown.
 
 - **People** lists the members. **Change role** also shows the resource groups a person is in, because Hugging Face replaces that list each time a role changes.

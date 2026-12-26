@@ -1,5 +1,7 @@
 # Train a model
 
+![The start of a training run, with the kinds of training to choose from](../pictures/training.webp)
+
 **Train** writes a command for the TRL library and runs it as a job at Hugging Face, or gives it to you for a computer of your own.
 
 1. Choose how the model learns. Learning from examples is the place to start.

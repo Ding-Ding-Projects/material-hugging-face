@@ -1,5 +1,7 @@
 # The web app builder
 
+![The web app builder: elements to drag, the page itself and the settings of the chosen heading](../pictures/web-builder.webp)
+
 Open **Tools**, then **Web app builder**. Put a site together by dragging, then run it.
 
 1. Start with a page about something, a page that asks a model, instructions or an empty page. You can also bring in an HTML page.
