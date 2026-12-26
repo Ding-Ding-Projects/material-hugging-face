@@ -109,7 +109,9 @@ export function createFakeHub() {
     }
     if (/^\/api\/jobs\/[^/]+\/[^/]+\/logs$/.test(path)) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('data: {"data":"===== Job started","timestamp":"2026-12-26T00:00:00Z"}\n\n'); res.write('data: {"data":"Hello from a made-up job","timestamp":"2026-12-26T00:00:01Z"}\n\n'); return res.end(); }
     if (/^\/api\/jobs\/[^/]+\/[^/]+(\/cancel)?$/.test(path)) return json(state.jobs[0] ?? {});
-    if (/^\/api\/scheduled-jobs\/[^/]+$/.test(path)) return json([]);
+    if (/^\/api\/scheduled-jobs\/[^/]+$/.test(path)) return json(state.schedules ?? []);
+    if (path === '/api/buckets/tester/store') return auth ? json({ id: 'tester/store', private: true, description: 'Made-up store', size: 123456, totalFiles: 3 }) : no(401, 'Sign in');
+    if (path.startsWith('/api/buckets/tester/store/tree')) return auth ? json([{ type: 'directory', path: 'run-1' }, { type: 'file', path: 'notes.txt', size: 456 }]) : no(401, 'Sign in');
     if (/^\/api\/buckets\/[^/]+$/.test(path)) return auth ? json([{ id: 'tester/store', private: true, createdAt: '2026-12-01T00:00:00.000Z', size: 123456, totalFiles: 3 }]) : no(401, 'Sign in');
     if (path === '/.well-known/openapi.json') return json({ openapi: '3.1.0', paths: { '/api/trending': { get: { summary: 'Get trending repositories', tags: ['repos'], parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }, { name: 'type', in: 'query', schema: { type: 'string', enum: ['all', 'model'] } }] } }, '/api/things/{id}': { delete: { summary: 'Delete a thing', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }] } } } });
     if (path === '/api/trending') return json({ recentlyTrending: [{ repoType: 'model', repoData: MODELS[0] }] });
@@ -120,6 +122,7 @@ export function createFakeHub() {
       const [, kind, id, rest = ''] = repo;
       const info = [...MODELS, ...DATASETS, ...SPACES].find((x) => x.id === id) ?? (state.made.has(id) ? { id, tags: [] } : undefined);
       if (!info) return no(404, 'Repository not found', 'RepoNotFound');
+      if (url.searchParams.getAll('expand[]').concat(url.searchParams.getAll('expand')).includes('inferenceProviderMapping') && id === 'tiny/painter') return json({ _id: 'p1', id, inference: 'warm', inferenceProviderMapping: { 'hf-inference': { status: 'live', providerId: id, task: 'text-to-image' } } });
       if (rest === '' || rest.startsWith('revision/')) return json({ ...info, cardData: info.cardData ?? { license: 'apache-2.0', language: ['en'], tags: ['demo'] }, siblings: Object.keys(files).filter((p) => id === 'tiny/questions' || !EXTRA.has(p)).map((f) => ({ rfilename: f })), config: { architectures: ['TinyForCausalLM'] }, inferenceProviderMapping: { together: { status: 'live', providerId: id, task: 'conversational' } }, ...(url.searchParams.getAll('expand').includes('evalResults') || url.searchParams.getAll('expand[]').includes('evalResults') ? { evalResults: state.results } : {}) });
       if (rest === 'duplicate') return state.noCopy ? no(400, 'This repository cannot be duplicated') : auth ? json({ url: `${base}/${body().repository}` }) : no(401, 'Sign in');
       if (rest === 'lfs-files') return auth ? json([{ fileOid: 'f1', filename: 'model.safetensors', oid: 'c'.repeat(64), size: 300000, pushedAt: '2026-12-02T10:00:00.000Z', ref: 'main', pusher: { user: 'ana' } }]) : no(401, 'Sign in first');
@@ -167,6 +170,12 @@ export function createFakeHub() {
     }
 
     // Chat
+    if (path.startsWith('/router/hf-inference/models/')) {
+      if (!auth) return no(401, 'Invalid token');
+      const say = JSON.parse(raw.toString() || '{}'), n = [...String(say.inputs ?? '') + JSON.stringify(say.parameters ?? {}) + (state.pictures = (state.pictures ?? 0) + 1)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), w = say.parameters?.width ?? 512, h = say.parameters?.height ?? 512;
+      res.writeHead(200, { 'content-type': 'image/svg+xml' });
+      return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect width="100" height="100" fill="hsl(${n % 360} 45% 24%)"/><circle cx="${30 + (n % 40)}" cy="30" r="13" fill="#ffc53d"/><path d="M0 74q25-9 50 0t50 0v26H0z" fill="hsl(${(n + 40) % 360} 45% 38%)"/></svg>`);
+    }
     if (path === '/router/v1/models') return json({ object: 'list', data: [{ id: 'tiny/chat-7b', object: 'model', owned_by: 'tiny', architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] }, reasoning: { supported_efforts: ['high', 'low', 'none'] }, providers: [{ provider: 'together', provider_name: 'Together', status: 'live', context_length: 131072, pricing: { input: 0.3, output: 1.2 }, supports_tools: true, supports_structured_output: true, first_token_latency_ms: 240, throughput: 210 }, { provider: 'groq', provider_name: 'Groq', status: 'live', context_length: 65536, pricing: { input: 0.5, output: 0.9 }, supports_tools: false, throughput: 800 }] }, { id: 'tiny/quick-1b', object: 'model', owned_by: 'tiny', architecture: { input_modalities: ['text'], output_modalities: ['text'] }, providers: [{ provider: 'groq', status: 'live', context_length: 8192, pricing: { input: 0, output: 0 }, is_free: true }] }] });
     if (path === '/router/v1/chat/completions' || path === '/v1/chat/completions') {
       if (path.startsWith('/router') && !auth) return no(401, 'Invalid token');
@@ -209,7 +218,11 @@ export function createFakeHub() {
     if (path === '/viewer/parquet') return json({ parquet_files: [{ dataset: 'tiny/questions', config: 'default', split: 'train', url: `${base}/datasets/tiny/questions/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet`, filename: '0000.parquet', size: ROWS.length }] });
 
     // Endpoints
-    if (/^\/endpoints\/endpoint\/[^/]+$/.test(path)) return auth ? json({ items: [{ name: 'my-endpoint', type: 'authenticated', status: { state: 'paused', url: null, message: '' }, model: { repository: 'tiny/chat-7b', task: 'text-generation' }, compute: { accelerator: 'gpu', instanceType: 'nvidia-a10g', instanceSize: 'x1', scaling: { minReplica: 0, maxReplica: 1 } }, provider: { vendor: 'aws', region: 'us-east-1' } }] }) : no(401, 'Sign in');
+    if (/^\/endpoints\/endpoint\/[^/]+(\/[^/]+)?$/.test(path) && req.method === 'GET') {
+      const one = { name: 'my-endpoint', type: 'authenticated', status: { state: 'paused', url: null, message: '' }, model: { repository: 'tiny/chat-7b', task: 'text-generation' }, compute: { accelerator: 'gpu', instanceType: 'nvidia-a10g', instanceSize: 'x1', scaling: { minReplica: 0, maxReplica: 1 } }, provider: { vendor: 'aws', region: 'us-east-1' } }, items = [one, { ...one, name: 'reader', status: { state: 'running', url: 'https://reader.example.test', readyReplica: 1, message: '' }, compute: { ...one.compute, instanceType: 'nvidia-t4' } }, { ...one, name: 'night-shift', status: { state: 'scaledToZero', url: 'https://night.example.test', readyReplica: 0, message: '' } }];
+      const name = path.split('/')[4]; return !auth ? no(401, 'Sign in') : !name ? json({ items }) : items.some((x) => x.name === name) ? json(items.find((x) => x.name === name)) : no(404, 'Not found');
+    }
+    if (/^\/endpoints\/compute\//.test(path)) return json({ vendors: [{ name: 'aws', regions: [{ name: 'us-east-1', computes: [{ instanceType: 'nvidia-a10g', instanceSize: 'x1', pricePerHour: 1 }, { instanceType: 'nvidia-t4', instanceSize: 'x1', pricePerHour: 0.5 }] }] }] });
     return no(404, `The stand-in does not know ${req.method} ${path}`);
   });
   return {

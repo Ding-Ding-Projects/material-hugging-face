@@ -1,6 +1,7 @@
 // Every kind of model that is not chat: pictures, sound, video, text tools and vision. The request
 // is made by Hugging Face's own library, so each provider gets it in the shape it expects.
 import { failure, explain } from './client.mjs';
+import { HOSTS } from './config.mjs';
 
 /** needs: what a person gives. gives: what comes back, so the page knows how to show it. */
 export const TASKS = [
@@ -78,6 +79,8 @@ async function plain(value) {
 
 export function createInfer({ token, config, fetch: send, load = () => import('../vendor/inference.mjs') }) {
   const running = new Map();
+  // The library knows only the usual addresses. Where the person named another one, requests go there.
+  const there = (url, init) => { const h = config.hosts?.() ?? HOSTS, u = String(url), k = ['router', 'hub'].find((x) => h[x] !== HOSTS[x] && (u === HOSTS[x] || u.startsWith(`${HOSTS[x]}/`))); return send(k ? h[k] + u.slice(HOSTS[k].length) : url, init); };
   return {
     tasks: TASKS,
     async run(request) {
@@ -91,7 +94,7 @@ export function createInfer({ token, config, fetch: send, load = () => import('.
       if (request.key) running.set(request.key, stop);
       try {
         const { InferenceClient } = await load();
-        const client = new InferenceClient(t, { fetch: send, ...(config.billTo() ? { billTo: config.billTo() } : {}), ...(request.server ? { endpointUrl: request.server } : {}) });
+        const client = new InferenceClient(t, { fetch: there, ...(config.billTo() ? { billTo: config.billTo() } : {}), ...(request.server ? { endpointUrl: request.server } : {}) });
         const out = await client[call[0]](call[1], { signal: stop.signal, ...(call[0] === 'textToImage' ? { outputType: 'blob' } : {}) });
         return { ok: true, value: await plain(out), ms: Date.now() - started };
       } catch (e) {
