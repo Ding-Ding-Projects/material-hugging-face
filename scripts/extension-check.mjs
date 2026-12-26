@@ -17,7 +17,29 @@ async function connect(t) {
   return { send, js: async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.error || r.result.exceptionDetails) throw new Error(r.error?.message ?? r.result.exceptionDetails.exception?.description); return r.result.result.value; } };
 }
 let bad = 0;
-const step = async (what, f) => { try { const r = await f(); console.log(`ok   ${what}${r === undefined ? '' : ` (${JSON.stringify(r)})`}`); return r; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
+const step = async (what, f) => { try { const r = await f(); console.log(`ok   ${what}${typeof r === 'string' || Array.isArray(r) ? ` (${r})` : ''}`); return r; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
+const until = async (f, why) => { for (let i = 0; i < 80; i++) { const r = await f(); if (r) return r; await wait(250); } throw new Error(why); };
+try {
+  const worker = await step('the browser loads it', async () => { const t = await until(async () => (await targets()).find((x) => x.type === 'service_worker' && x.url.endsWith('/background.js')), `it did not start. ${said.slice(-600)}`); globalThis.id = new URL(t.url).host; return t; });
+  // The extension's own page may use everything its worker may, and answers more readily.
+  const w = await step('its window opens', async () => {
+    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?chrome-extension://${globalThis.id}/popup.html`, { method: 'PUT', signal: AbortSignal.timeout(10_000) })).json();
+    const p = await connect(t); await wait(1200);
+    if (!(await p.js(`!!document.querySelector('#capture')`))) throw new Error(`it shows ${(await p.js('location.href + " " + document.body.innerText')).slice(0, 200)}`);
+    return p;
+  });
+  if (!w) throw new Error('nothing more can be checked without it');
+  await step('both menu lines are there', () => w.js(`Promise.all(['link', 'page'].map((i) => new Promise((ok, no) => chrome.contextMenus.update(i, {}, () => (chrome.runtime.lastError ? no(new Error(chrome.runtime.lastError.message)) : ok(i))))))`));
+  const get = (file) => w.js(`chrome.downloads.download({ url: 'https://huggingface.co/openai-community/gpt2/resolve/main/${file}' })`);
+  await step('a normal download is left alone', async () => { await get('config.json'); return until(() => w.js('chrome.downloads.search({}).then((l) => l.find((d) => d.state === "complete")?.url)'), 'it did not finish'); });
+  await step('taking over is turned on and kept', async () => { await w.js(`document.querySelector('#capture').click()`); return until(() => w.js(`chrome.storage.local.get('capture').then((s) => s.capture)`), 'it was not kept'); });
+  await step('the next download is taken from the browser', async () => {
+    await w.js(`globalThis.gone = []; chrome.downloads.onErased.addListener((id) => gone.push(id)); 1`);
+    const id = await get('model.safetensors');
+    await until(() => w.js(`gone.includes(${id})`), 'the browser kept it');
+    return w.js(`import('./link.js').then((m) => m.linkFor('https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors').link)`);
+  });
+} catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
 const until = async (f, why) => { for (let i = 0; i < 80; i++) { const r = await f(); if (r) return r; await wait(250); } throw new Error(why); };
 try {
   const worker = await step('the browser loads it', async () => { const t = await until(async () => (await targets()).find((x) => x.type === 'service_worker' && x.url.endsWith('/background.js')), `it did not start. ${said.slice(-600)}`); globalThis.id = new URL(t.url).host; return t; });
