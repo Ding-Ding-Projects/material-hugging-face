@@ -195,6 +195,8 @@ export function createFakeHub() {
       say({ role: 'assistant', content: '' });
       if (/think/i.test(asked)) say({ reasoning_content: 'Let me see. ' });
       if (/weather/i.test(asked) && b.tools) { say({ tool_calls: [{ index: 0, id: 't1', type: 'function', function: { name: 'get_weather', arguments: '{"city":' } }] }); say({ tool_calls: [{ index: 0, function: { arguments: '"Hong Kong"}' } }] }); }
+      const helper = b.tools?.find((t) => t.function.name.startsWith('helper_'))?.function.name;
+      if (/get help/i.test(asked) && helper) { say({ tool_calls: [{ index: 0, id: 't3', type: 'function', function: { name: helper, arguments: '{"task":"Count the dumplings"}' } }] }); say({}, { finish_reason: 'tool_calls' }); res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 9, completion_tokens: 5, total_tokens: 14 } })}\n\n`); res.write('data: [DONE]\n\n'); return res.end(); }
       const adder = b.tools?.find((t) => t.function.name.endsWith('__add'))?.function.name;
       if (/add up/i.test(asked) && adder) { say({ tool_calls: [{ index: 0, id: 't2', type: 'function', function: { name: adder, arguments: '{"a":2,"b":40}' } }] }); say({}, { finish_reason: 'tool_calls' }); res.write('data: [DONE]\n\n'); return res.end(); }
       const text = state.reply ?? `You said: "${asked}". This is a **stand-in** answer from a test server, with a list:\n\n- one\n- two\n\n\`\`\`python\nprint("hello")\n\`\`\`\n`;

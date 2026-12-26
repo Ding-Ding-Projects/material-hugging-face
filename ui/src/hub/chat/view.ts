@@ -22,7 +22,8 @@ import { again, answerTool, askForName, choose, isLive, liveMessage, lookAt, req
 import { Chat, chatDefaults, chats, drop, fromFile, keepDefaults, Message, newChat, Params, Picture, siblings, thread, toMarkdown, ToolCall } from './store';
 import { customTools, TOOLS } from './tools';
 import { serverTool, toolServers } from './servers';
-import { editAgent, fromChat } from './agents';
+import { editAgent, fromChat, helperFor } from './agents';
+import { choosePrompt, libraryView } from './library';
 
 const find = newSearch();
 let folder = '', filter: 'all' | 'unread' | 'archived' = 'all';
@@ -67,10 +68,10 @@ function current(params: string[]): Chat | undefined {
 const openChat = (id: string) => { location.hash = at('chat', id); };
 function fresh(): void { blank = start(); listOpen = false; location.hash = '#/chat/new'; redraw(); queueMicrotask(() => document.querySelector<HTMLElement>('.c-box textarea')?.focus()); }
 
-const clock = (ms: number) => { const d = new Date(ms); const today = new Date().toDateString() === d.toDateString(); return today ? formatTime(ms, { date: false, seconds: false, zone: false } as any).replace(/:\d\d(?= |$)/, (m, i, s) => (s.match(/:/g)!.length > 1 ? '' : m)) : d.toLocaleDateString(settings.effective().language === 'yue' ? 'zh-HK' : 'en', { month: 'short', day: 'numeric' }); };
+export const clock = (ms: number) => { const d = new Date(ms); const today = new Date().toDateString() === d.toDateString(); return today ? formatTime(ms, { date: false, seconds: false, zone: false } as any).replace(/:\d\d(?= |$)/, (m, i, s) => (s.match(/:/g)!.length > 1 ? '' : m)) : d.toLocaleDateString(settings.effective().language === 'yue' ? 'zh-HK' : 'en', { month: 'short', day: 'numeric' }); };
 const day = (ms: number) => { const d = new Date(ms), n = new Date(); const y = new Date(n); y.setDate(n.getDate() - 1); const text = d.toLocaleDateString(settings.effective().language === 'yue' ? 'zh-HK' : 'en', { day: 'numeric', month: 'long', ...(d.getFullYear() === n.getFullYear() ? {} : { year: 'numeric' }) }); return d.toDateString() === n.toDateString() ? say`Today, ${text}` : d.toDateString() === y.toDateString() ? say`Yesterday, ${text}` : text; };
 
-function rowMenu(c: Chat, x: number, y: number): void {
+export function rowMenu(c: Chat, x: number, y: number): void {
   const folders = [...new Set(chats.all().map((k) => k.folder).filter(Boolean))] as string[];
   contextMenu(x, y, [
     { label: c.pinned ? say('Unpin') : say('Pin'), run: () => { c.pinned = !c.pinned; void chats.save(c); redraw(); } },
@@ -85,7 +86,7 @@ function rowMenu(c: Chat, x: number, y: number): void {
     { label: say('Delete'), run: () => void remove([c]) },
   ]);
 }
-async function remove(list: Chat[]): Promise<void> {
+export async function remove(list: Chat[]): Promise<void> {
   if (!(await confirm(list.length === 1 ? say`Delete "${list[0].title}"?` : say`Delete ${list.length} chats?`, say('They are only kept on this computer, so they cannot be brought back. You can take back this step for a few seconds.'), say('Delete')))) return;
   const kept = list.map((c) => structuredClone(c));
   for (const c of list) { stopChat(c); chats.remove(c.id); selected.delete(c.id); }
@@ -93,18 +94,24 @@ async function remove(list: Chat[]): Promise<void> {
   redraw();
   toast(say('Deleted'), { action: say('Undo'), onAction: () => { for (const c of kept) chats.put(c); redraw(); } });
 }
-function exportChats(list: Chat[]): void {
-  let form = 'md', thought = false, tools = true;
-  openModal((m) => html`<h2>${say`Export ${list.length} chats`}</h2>${select(say('Format'), form, [['md', 'Markdown'], ['json', say('JSON, to bring back here')], ['jsonl', say('JSON Lines, for training')], ['txt', say('Text')]], (v) => { form = v; m.redraw(); })}
-    ${form !== 'json' ? html`${toggle(say('With the thinking'), thought, (v) => { thought = v; m.redraw(); })}${toggle(say('With the tool calls'), tools, (v) => { tools = v; m.redraw(); })}` : nothing}
-    <div class="row end">${btn(t('action.cancel'), () => m.close(), { kind: 'text' })}${btn(say('Save'), async () => {
-      const text = form === 'json' ? JSON.stringify({ app: 'material-hugging-face', chats: list }, null, 2) : form === 'jsonl' ? list.map((c) => JSON.stringify({ messages: [...(c.system ? [{ role: 'system', content: c.system }] : []), ...thread(c).filter((x) => x.text).map((x) => ({ role: x.role, content: x.text }))] })).join('\n') + '\n' : list.map((c) => toMarkdown(c, { thought, tools })).join('\n\n---\n\n');
-      const name = `${list.length === 1 ? (list[0].title || 'chat').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 50) : 'chats'}.${form}`;
-      const r = hub() ? await hub()!.save(name, text) : (await import('../../exports')).download(name, text, 'text/plain') as any;
-      if (!r || r.ok) { toast(say('Saved')); m.close(); }
-    }, { important: true })}</div>`, { label: say('Export'), className: 'sheet' });
+export interface Out { form: string; thought: boolean; tools: boolean }
+/** Which file, what goes in it, and the button that writes it. */
+export function exportForm(list: Chat[], o: Out, again: () => void, done: () => void = () => {}): TemplateResult {
+  const write = async () => {
+    const text = o.form === 'json' ? JSON.stringify({ app: 'material-hugging-face', chats: list }, null, 2) : o.form === 'jsonl' ? list.map((c) => JSON.stringify({ messages: [...(c.system ? [{ role: 'system', content: c.system }] : []), ...thread(c).filter((x) => x.text).map((x) => ({ role: x.role, content: x.text }))] })).join('\n') + '\n' : list.map((c) => toMarkdown(c, o)).join('\n\n---\n\n');
+    const name = `${list.length === 1 ? (list[0].title || 'chat').replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 50) : 'chats'}.${o.form}`;
+    const r = hub() ? await hub()!.save(name, text) : (await import('../../exports')).download(name, text, 'text/plain') as any;
+    if (!r || r.ok) { toast(say('Saved')); done(); }
+  };
+  return html`${select(say('Format'), o.form, [['md', 'Markdown'], ['json', say('JSON, to bring back here')], ['jsonl', say('JSON Lines, for training')], ['txt', say('Text')]], (v) => { o.form = v; again(); }, 'chat-export-form')}
+    ${o.form === 'md' || o.form === 'txt' ? html`${toggle(say('With the thinking'), o.thought, (v) => { o.thought = v; again(); })}${toggle(say('With the tool calls'), o.tools, (v) => { o.tools = v; again(); })}` : nothing}
+    ${btn(list.length === 1 ? tp('Export 1 chat', '匯出 1 個對話') : tp(`Export ${list.length} chats`, `匯出 ${list.length} 個對話`), () => void write(), { icon: 'download', disabled: !list.length })}`;
 }
-async function bring(files: FileList | File[]): Promise<void> {
+export function exportChats(list: Chat[]): void {
+  const o: Out = { form: 'md', thought: false, tools: true };
+  openModal((m) => html`<h2>${say`Export ${list.length} chats`}</h2><div class="h-form">${exportForm(list, o, () => m.redraw(), () => m.close())}</div><div class="row end">${btn(t('action.cancel'), () => m.close(), { kind: 'text' })}</div>`, { label: say('Export'), className: 'sheet' });
+}
+export async function bring(files: FileList | File[]): Promise<void> {
   let n = 0;
   for (const f of files) { try { for (const c of fromFile(await f.text())) { chats.put(c); n++; } } catch { toast(say`${f.name} holds no chats this app can read.`, { tone: 'error' }); } }
   if (n) toast(say`${n} chats added`);
@@ -118,7 +125,7 @@ function side(open: Chat | undefined): TemplateResult {
   const found = filterBy(find, shown, (c) => `${c.title}\n${c.model}\n${Object.values(c.messages).map((m) => m.text).join('\n')}`, redraw);
   const picks = all.filter((c) => selected.has(c.id));
   return html`<aside class="c-list ${listOpen ? 'open' : ''}" aria-label=${say('Chats')}>
-    <div class="row sb"><h2>${say('Chats')}</h2><span class="row">${iconBtn('compare_arrows', say('Compare models'), () => { location.hash = '#/chat/compare'; })}<button class="h-round tone" aria-label=${say('New chat')} title=${say('New chat')} @click=${fresh}>${plain() ? say('New chat') : icon('edit_square')}</button></span></div>
+    <div class="row sb"><h2>${say('Chats')}</h2><span class="row">${iconBtn('folder_open', tp('Chat library', '傾偈庫'), () => { location.hash = '#/chat/library'; })}${iconBtn('compare_arrows', say('Compare models'), () => { location.hash = '#/chat/compare'; })}<button class="h-round tone" aria-label=${say('New chat')} title=${say('New chat')} @click=${fresh}>${plain() ? say('New chat') : icon('edit_square')}</button></span></div>
     ${searchBox({ label: say('Search chats'), state: find, onChange: redraw, id: 'chat-search' })}
     <div class="c-seg" role="group" aria-label=${say('Show')}>${([['all', say('All')], ['unread', say('Unread')], ['archived', say('Archived')]] as const).map(([v, l]) => html`<button class=${filter === v ? 'on' : ''} aria-pressed=${String(filter === v)} @click=${() => { filter = v; redraw(); }}>${l}</button>`)}</div>
     ${folders.length ? html`<div class="row wrap h-chips">${folders.map((f) => chip(f, folder === f, () => { folder = folder === f ? '' : f; redraw(); }))}</div>` : nothing}
@@ -149,11 +156,11 @@ export function splitThought(m: Message): { thought: string; text: string } {
 const shownThoughts = new Set<string>();
 
 function toolRow(c: Chat, m: Message, x: ToolCall, waiting: boolean): TemplateResult {
-  const tool = TOOLS.find((k) => k.id === x.name), far = serverTool(x.name), ours = !!tool || !!far;
+  const tool = TOOLS.find((k) => k.id === x.name), far = serverTool(x.name), helper = helperFor(x.name), ours = !!tool || !!far || !!helper;
   let args = x.arguments; try { args = JSON.stringify(JSON.parse(x.arguments || '{}'), null, 2); } catch { /* shown as sent */ }
   const badge = { asking: say('Waits for you'), running: say('Working'), done: x.ms !== undefined ? say`Done, ${duration(x.ms)}` : say('Done'), failed: say('Did not work'), declined: say('Declined') }[x.state ?? 'running'];
-  return html`<div class="c-tool state-${x.state ?? 'running'}"><details><summary><span class="h-shape type-dataset">${icon(tool?.icon ?? 'extension')}</span><span class="f1"><strong>${tool ? tp(...tool.title) : far ? `${far.tool.title} · ${far.server.name}` : x.name}</strong><small>${args.replace(/\s+/g, ' ').slice(0, 90)}</small></span><span class="badge">${badge}</span></summary>${code(args)}${x.result ? code(x.result, x.result.startsWith('{') || x.result.startsWith('[') ? 'a.json' : 'a.txt') : nothing}</details>
-    ${waiting && x.state === 'asking' ? html`<div class="row wrap">${ours ? btn(say('Allow'), () => void answerTool(c, m, x, 'run'), { kind: 'tonal' }) : btn(say('Give the result'), async () => { const r = await promptText(say`What does ${x.name} answer?`); if (r !== null) void answerTool(c, m, x, { result: r }); }, { kind: 'tonal' })}${tool ? btn(say('Always here'), () => { c.auto = true; save(c); void answerTool(c, m, x, 'run'); }, { kind: 'text' }) : nothing}${btn(say('Decline'), () => void answerTool(c, m, x, 'no'), { kind: 'text' })}</div>` : nothing}</div>`;
+  return html`<div class="c-tool state-${x.state ?? 'running'}"><details><summary><span class="h-shape type-dataset">${icon(tool?.icon ?? (helper ? 'smart_toy' : 'extension'))}</span><span class="f1"><strong data-user-text>${helper ? helper.name : tool ? tp(...tool.title) : far ? `${far.tool.title} · ${far.server.name}` : x.name}</strong><small>${args.replace(/\s+/g, ' ').slice(0, 90)}</small></span><span class="badge">${badge}</span></summary>${code(args)}${x.result ? code(x.result, x.result.startsWith('{') || x.result.startsWith('[') ? 'a.json' : 'a.txt') : nothing}</details>
+    ${waiting && x.state === 'asking' ? html`<div class="row wrap">${ours ? btn(say('Allow'), () => void answerTool(c, m, x, 'run'), { kind: 'tonal' }) : btn(say('Give the result'), async () => { const r = await promptText(say`What does ${x.name} answer?`); if (r !== null) void answerTool(c, m, x, { result: r }); }, { kind: 'tonal' })}${tool ? btn(say('Always here'), () => { c.auto = true; c.ask = c.ask?.filter((k) => k !== x.name); save(c); void answerTool(c, m, x, 'run'); }, { kind: 'text' }) : nothing}${btn(say('Decline'), () => void answerTool(c, m, x, 'no'), { kind: 'text' })}</div>` : nothing}</div>`;
 }
 
 let speaking = '';
@@ -272,6 +279,7 @@ function composer(c: Chat): TemplateResult {
         @paste=${(e: ClipboardEvent) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); void attach(c, f); } }}></textarea>
       <div class="row wrap c-tools"><label class="h-round" title=${say('Add pictures or text files')}>${plain() ? say('Add files') : icon('add')}<span class="sr-only">${say('Add pictures or text files')}</span><input type="file" multiple hidden @change=${(e: Event) => { const i = e.target as HTMLInputElement; void attach(c, [...i.files!]); i.value = ''; }}></label>
         <button class="h-round ${recorder ? 'live' : ''}" aria-label=${recorder ? say('Stop and write it down') : say('Speak')} title=${recorder ? say('Stop and write it down') : say('Speak')} ?disabled=${hearing} @click=${() => void dictate(c)}>${plain() ? say('Speak') : icon(recorder ? 'stop_circle' : hearing ? 'hourglass_top' : 'mic')}</button>
+        <button class="h-round" aria-label=${tp('Your prompts', '你嘅提示')} title=${tp('Your prompts', '你嘅提示')} @click=${() => choosePrompt(d.text, (text) => { d.text = text; c.draft = text; redraw(); queueMicrotask(() => { const el = document.querySelector<HTMLTextAreaElement>('.c-box textarea'); if (el) { grow(el); el.focus(); } }); })}>${plain() ? tp('Prompts', '提示') : icon('edit_note')}</button>
         <button class="h-pill" @click=${() => openTools(c)}>${icon('extension')}${toolNames ? say`${toolNames} tools on` : say('Tools')}</button>
         <span class="f1"></span>${busy ? btn(say('Stop'), () => stopChat(c), { kind: 'tonal', icon: 'stop' }) : html`<span class="muted c-hint"><kbd>Enter</kbd> ${say('to send')}</span>`}
         ${btn(busy ? say('Send next') : say('Send'), go, { icon: 'send', important: !busy, disabled: !full })}</div>
@@ -349,6 +357,7 @@ export function chatView(params: string[]): TemplateResult {
   if (!ready) { ready = true; void chats.load().then(() => redraw()); }
   if (!chats.ready) return html`<div class="c-page">${progress()}</div>`;
   if (params[0] === 'compare') return compareView();
+  if (params[0] === 'library') return libraryView(params.slice(1));
   if (hub() && !known.length) queueMicrotask(() => load('router-models', async () => { known = await models(); redraw(); return known; }, () => html``));
   const c = current(params);
   if (!c) return html`<div class="c-page">${side(undefined)}<section class="c-main">${empty(say('That chat is not on this computer.'), 'forum', btn(say('New chat'), fresh))}</section></div>`;

@@ -1,9 +1,12 @@
+import { render } from 'lit';
+import { fill, holes, libraryView } from '../src/hub/chat/library';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { backend, until } from './hub-backend';
 import { startState, state } from '../src/hub/state';
 import { add, chats, fromFile, newChat, siblings, thread, toMarkdown, drop } from '../src/hub/chat/store';
 import { again, answerTool, choose, isLive, requestFor, rewrite, send } from '../src/hub/chat/engine';
 import { calculate, customTools } from '../src/hub/chat/tools';
+import { readAgent } from '../src/hub/chat/agents';
 import { readServers } from '../src/hub/chat/servers';
 import { resolve } from 'node:path';
 
@@ -27,6 +30,19 @@ describe('a conversation is a tree', () => {
     expect(thread(fromFile(JSON.stringify([c]))[0])[0].text).toBe('hi');
     expect(thread(fromFile('{"messages":[{"role":"system","content":"s"},{"role":"user","content":"u"},{"role":"assistant","content":"a"}]}')[0]).map((m) => m.text)).toEqual(['u', 'a']);
     expect(fromFile('[{"nope":1}]')).toEqual([]);
+  });
+  it('finds what a prompt leaves open and fills only that', () => {
+    expect(holes('Write about {topic} for {who}, then {topic} again. {} { "a": 1 }')).toEqual(['topic', 'who']);
+    expect(fill('Hi {who}, {x}', { who: 'Mei' })).toBe('Hi Mei, {x}');
+  });
+  it('moves, archives and counts many chats at once in the library', async () => {
+    await chats.load(); const made = ['Lib one', 'Lib two'].map((title) => { const c = newChat({ title, named: true, model: 'tiny/chat-7b' }); chats.put(c); return c; });
+    const box = document.createElement('div'), draw = () => render(libraryView([]), box); draw();
+    for (const c of made) { box.querySelector<HTMLInputElement>(`li[data-key="${c.id}"] input`)!.dispatchEvent(new Event('change')); draw(); }
+    expect(box.querySelector('.c-picked')!.textContent).toContain('2 picked'); expect(box.querySelector('.h-side')!.textContent).toContain('Export 2 chats');
+    [...box.querySelectorAll<HTMLElement>('.c-picked md-text-button, .c-picked button')].find((b) => /Archive/.test(b.textContent!))!.click(); draw();
+    expect(made.every((c) => c.archived)).toBe(true); expect(box.textContent).not.toContain('Lib one');
+    render(libraryView(['archived']), box); expect(box.textContent).toContain('Lib one'); for (const c of made) chats.remove(c.id);
   });
   it('calculates without running code', () => {
     expect(calculate('2 + 3 * (4 - 1)')).toBe(11);
@@ -79,6 +95,23 @@ describe('talking to a model', () => {
     await send(d, 'Please add up 2 and 40');
     await until(() => !isLive(d) && thread(d)[1]?.text, 'the answer without a question');
     expect(thread(d)[1].before![0].tools[0].result).toBe('42');
+  });
+  it('lets a helper do one part in a chat of its own, asks first where that is ticked, and stops at a limit', async () => {
+    const c = chat(); c.helpers = ['ready-data'];
+    await send(c, 'Please get help');
+    await until(() => !isLive(c) && thread(c)[1]?.text, 'the answer');
+    const step = thread(c)[1].before![0].tools[0], own = chats.all().find((x) => x.helper)!;
+    expect(step.state).toBe('done'); expect(step.result).toContain('Count the dumplings');
+    expect(own.archived).toBe(true); expect(thread(own)[0].text).toBe('Count the dumplings'); expect(requestFor(own).params.tools!.some((t) => t.function.name.startsWith('helper_'))).toBe(false);
+    const d = chat(); d.helpers = ['ready-data']; d.ask = ['ready-data'];
+    await send(d, 'Please get help'); await until(() => thread(d)[1]?.tools?.[0]?.state === 'asking', 'the question');
+    await answerTool(d, thread(d)[1], thread(d)[1].tools![0], 'no'); await until(() => !isLive(d) && thread(d)[1].text, 'an answer without help');
+    const e = chat(); e.helpers = ['ready-data']; e.tokens = 1;
+    await send(e, 'Please get help'); await until(() => !isLive(e) && thread(e)[1]?.error, 'the limit');
+    expect(thread(e)[1].error).toMatch(/tokens/); expect(thread(e)[1].before![0].tools[0].state).toBe('done');
+  });
+  it('reads an agent of an older version with the new settings empty', () => {
+    expect(readAgent({ name: 'Old', tools: ['clock'], rounds: 99 })).toMatchObject({ rounds: 50, ask: [], helpers: [], tokens: 0, minutes: 0, auto: true });
   });
   it('keeps the old version when a message is changed or asked again', async () => {
     const c = chat();

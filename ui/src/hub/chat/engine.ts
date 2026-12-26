@@ -1,11 +1,12 @@
 // Asks the model and keeps the conversation up to date while the answer arrives. Any number of
 // chats can be answering at once, and what is written meanwhile waits in line and goes by itself.
+import { helperFor, helperSpecs, settingsOf } from './agents';
 import { hub } from '../api';
 import { onStream } from '../state';
 import { redraw } from '../../load';
 import { provide } from '../../workbar';
 import { notifications } from '../../notifications';
-import { add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
+import { newChat, add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
 import { specs, TOOLS } from './tools';
 import { serverTool, wake } from './servers';
 
@@ -40,7 +41,7 @@ export function requestFor(c: Chat, upTo?: Message): { server?: string; model: s
     if (m.text) messages.push({ role: 'assistant', content: m.text });
   }
   for (const b of upTo?.before ?? []) messages.push({ role: 'assistant', content: b.text, tool_calls: b.tools.map(called) }, ...answered(b.tools));
-  const tools = specs(c.tools, c.custom, c.servers);
+  const tools = specs(c.tools, c.custom, c.servers, c.helper ? [] : helperSpecs(c.helpers));
   const { tool_choice, ...params } = c.params;
   return { ...(c.server ? { server: c.server } : {}), model: c.server || !c.provider ? c.model : `${c.model}:${c.provider}`, messages, params: { ...params, ...(tools.length ? { tools, ...(tool_choice && tool_choice !== 'auto' ? { tool_choice } : {}) } : {}) } };
 }
@@ -85,20 +86,37 @@ async function runTools(l: Live): Promise<void> {
   const m = l.message;
   await Promise.all(m.tools!.map(async (t) => {
     const tool = TOOLS.find((x) => x.id === t.name), far = serverTool(t.name);
-    if (far ? !far.server.trusted : !tool || !l.chat.auto) { t.state = 'asking'; return; }
-    await runTool(t);
+    const other = helperFor(t.name), key = far?.server.name ?? other?.id ?? t.name;
+    if (l.chat.ask?.includes(key) || (far ? !far.server.trusted : (!tool && !other) || !l.chat.auto)) { t.state = 'asking'; return; }
+    await runTool(l.chat, t);
   }));
   void chats.save(l.chat);
+  if (l.stopped) { m.stopped = true; end(l); return; }
   if (m.tools!.some((t) => t.state === 'asking')) { live.delete(m.id); redraw(); if (looking !== l.chat.id || document.hidden) notifications.add({ source: 'action', tone: 'info', title: `${l.chat.title || l.chat.model} waits for you`, href: `#/chat/${l.chat.id}` }); return; }
   await goOn(l.chat, m, l.rounds + 1, l.started);
 }
-async function runTool(t: ToolCall): Promise<void> {
+const helping = new Map<string, Chat[]>(); // the chats of helpers, by the chat that asked them
+const ended = new Map<string, (m: Message) => void>();
+/** Another agent does one part of the work in a chat of its own, which can be opened like any other. */
+async function runHelper(from: Chat, name: string, task: string): Promise<string> {
+  const a = helperFor(name)!, c = newChat({ ...settingsOf(a), ...(a.model ? {} : { model: from.model, provider: from.provider, server: from.server }), title: `${a.name}: ${task}`.replace(/\s+/g, ' ').slice(0, 80), named: true, helper: true, helpers: [], archived: true, folder: from.folder });
+  chats.put(c); helping.set(from.id, [...(helping.get(from.id) ?? []), c]);
+  try {
+    const done = new Promise<Message>((ok) => ended.set(c.id, ok));
+    await send(c, task); c.archived = true; void chats.save(c);
+    const m = await done;
+    if (m.error) throw new Error(m.error); if (m.stopped) throw new Error('It was stopped.');
+    return m.text || 'It gave no answer.';
+  } finally { ended.delete(c.id); helping.set(from.id, (helping.get(from.id) ?? []).filter((x) => x !== c)); }
+}
+async function runTool(c: Chat, t: ToolCall): Promise<void> {
   const tool = TOOLS.find((x) => x.id === t.name), far = serverTool(t.name);
   const from = Date.now();
   t.state = 'running'; soon();
   try {
     const args = JSON.parse(t.arguments || '{}');
     if (far) { const r = await hub()!.mcpCall(far.server.name, far.tool.name, args); if (!r.ok) throw new Error(r.error); t.result = r.text.slice(0, 60_000); t.state = r.failed ? 'failed' : 'done'; }
+    else if (helperFor(t.name)) { t.result = (await runHelper(c, t.name, String(args.task ?? ''))).slice(0, 60_000); t.state = 'done'; }
     else { const v = await tool!.run(args); t.result = (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 30_000); t.state = 'done'; }
   }
   catch (e) { t.result = `Error: ${(e as Error).message}`; t.state = 'failed'; }
@@ -106,7 +124,7 @@ async function runTool(t: ToolCall): Promise<void> {
 }
 /** Answers one waiting tool call: run it, give a result by hand, or say no. */
 export async function answerTool(c: Chat, m: Message, t: ToolCall, how: 'run' | 'no' | { result: string }): Promise<void> {
-  if (how === 'run') await runTool(t);
+  if (how === 'run') await runTool(c, t);
   else if (how === 'no') { t.state = 'declined'; t.result = 'The person declined this call.'; }
   else { t.state = 'done'; t.result = how.result; }
   void chats.save(c); redraw();
@@ -117,6 +135,8 @@ async function goOn(c: Chat, m: Message, rounds: number, started: number): Promi
   m.tools = undefined; m.text = ''; m.error = undefined;
   const most = c.rounds ?? MAX_ROUNDS;
   if (rounds > most) { m.error = `Stopped after ${most} rounds of tools.`; end({ chat: c, message: m, started, rounds }); return; }
+  const used = (m.tokens?.in ?? 0) + (m.tokens?.out ?? 0), over = c.tokens && used >= c.tokens ? `Stopped after ${used} tokens, because ${c.tokens} is the most it may use for one answer.` : c.minutes && Date.now() - started >= c.minutes * 60_000 ? `Stopped after ${c.minutes} minutes, the longest it may work on one answer.` : '';
+  if (over) { m.error = over; end({ chat: c, message: m, started, rounds }); return; }
   await start(c, m, rounds, started);
 }
 
@@ -124,6 +144,7 @@ function end(l: Live): void {
   const { chat: c, message: m } = l;
   live.delete(m.id);
   c.at = Date.now();
+  const told = ended.get(c.id); if (told) { ended.delete(c.id); void chats.save(c); told(m); redraw(); return; }
   if (looking !== c.id || document.hidden) { c.unread = (c.unread ?? 0) + 1; if (!m.stopped) notifications.add({ source: 'action', tone: m.error ? 'error' : 'info', title: m.error ? `${c.title || c.model} could not answer` : `${c.title || c.model} answered`, detail: m.error, href: `#/chat/${c.id}` }); }
   void chats.save(c);
   redraw();
@@ -178,7 +199,7 @@ export function rewrite(c: Chat, m: Message, text: string): void {
   answer(c);
 }
 export function choose(c: Chat, m: Message, to: Message): void { c.pick[m.parent ?? ROOT] = to.id; void chats.save(c); redraw(); }
-export function stopChat(c: Chat): void { for (const l of live.values()) if (l.chat.id === c.id) { l.stopped = true; if (l.stream) void hub()!.stopStream(l.stream); } }
+export function stopChat(c: Chat): void { for (const h of helping.get(c.id) ?? []) stopChat(h); for (const l of live.values()) if (l.chat.id === c.id) { l.stopped = true; if (l.stream) void hub()!.stopStream(l.stream); } }
 
 /** A chat is named after its first words; asking the model for a better name is up to the person. */
 async function name(c: Chat): Promise<void> { c.title ||= thread(c)[0]?.text.slice(0, 60) ?? ''; void chats.save(c); }
