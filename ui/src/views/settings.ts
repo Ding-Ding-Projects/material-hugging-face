@@ -3,9 +3,10 @@
 import { nothing, TemplateResult } from 'lit';
 import { html } from '../words';
 import { settings, Settings, defaults } from '../settings';
-import { t, tr, tf, hasKey } from '../i18n';
+import { t, tp, tr, tf, hasKey } from '../i18n';
 import { btn, icon, plain } from '../c';
-import { toast, record } from '../ui';
+import { formatTime, toast, record } from '../ui';
+import { theBuild } from '../build';
 import { pageHeader } from './parts';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { ITEMS, SECTIONS, SECTION_ICONS, SectionId, SettingItem, sectionTitle, isChanged, resetItem } from './settings-items';
@@ -81,6 +82,17 @@ function panel(id: SectionId, items: SettingItem[], s: Settings, update: () => v
   </section>`;
 }
 
+const PLACES: [string, string, string, string, string][] = [['#/appearance', 'palette', 'Look', '樣', 'Colours, logo and the look of any one thing'], ['#/settings/words', 'chat', 'Words and voice', '用字同聲', 'Language, funny level and reading aloud'], ['#/locks', 'lock', 'Locks', '鎖', 'Pages and settings that ask first'], ['#/notifications', 'notifications', 'Notifications', '通知', 'What finished and what went wrong'], ['#/history', 'history', 'History and export', '歷史同匯出', 'Every change, and taking it all along'], ['#/extensions', 'extension', 'Extensions', '擴充功能', 'Small programs that add to the app'], ['#/config', 'tune', 'Hugging Face settings', 'Hugging Face 設定', 'Folders, network and transfers of every tool']];
+const PLACES_YUE: Record<string, string> = { '#/appearance': '顏色、標誌同每樣嘢嘅樣', '#/settings/words': '語言、搞笑程度同朗讀', '#/locks': '要先問過嘅頁同設定', '#/notifications': '做完咩、邊度出事', '#/history': '每個改動，同埋帶走晒', '#/extensions': '幫個 app 加嘢嘅細程式', '#/config': '每個工具嘅資料夾、網絡同傳送' };
+/** What a person looks for most, beside the first section: the plain look, the version and the other places. */
+function beside(s: Settings): TemplateResult {
+  const b = theBuild(), isPlain = s.look === 'plain';
+  return html`<aside class="settings-more" aria-label=${tp('Often looked for', '成日搵嘅')}>
+    <section class="card h-warm"><h2>${icon('contrast')}${tp('Plain look', '簡單樣')}</h2><p>${tp('No fancy look, no motion, no web fonts. It needs less memory and keeps every feature.', '冇靚樣、冇動畫、冇網頁字型。慳記憶體，功能一樣唔少。')}</p><div class="row">${btn(isPlain ? tp('Back to the modern look', '用返現代樣') : tp('Use the plain look', '用簡單樣'), () => settings.set({ look: isPlain ? 'modern' : 'plain' }), { kind: 'tonal' })}</div></section>
+    <section class="card"><h2>${icon('system_update_alt')}${t('nav.updates')}</h2><dl class="h-facts"><div><dt>${tp('This version', '呢個版本')}</dt><dd>${b?.version ?? tp('Unknown', '唔知')}</dd></div>${b?.changed ? html`<div><dt>${tp('Updated', '更新')}</dt><dd>${formatTime(Date.parse(b.changed), { seconds: true })}</dd></div>` : nothing}</dl><p><a href="#/updates">${tp('Look for a newer one', '睇吓有冇新版')}</a></p></section>
+    <section class="card"><h2>${icon('apps')}${tp('More places to set things', '其他設定嘅地方')}</h2><ul class="h-rows small">${PLACES.map(([h, i, en, yue, about]) => html`<li>${icon(i)}<a href=${h}><strong>${tp(en, yue)}</strong><small class="muted">${tp(about, PLACES_YUE[h])}</small></a></li>`)}</ul></section></aside>`;
+}
+
 export function settingsView(params: string[], update: () => void) {
   if (params[0] === 'motion') return motionView(update);
   const s = settings.get();
@@ -108,7 +120,8 @@ export function settingsView(params: string[], update: () => void) {
     return html`<a href="#/settings/${id}" class=${current ? 'current' : ''} aria-current=${current ? 'page' : 'false'} @click=${() => { section = id; search.text = ''; scrolledTo = id; update(); }}>
       ${icon(SECTION_ICONS[id])}<span>${sectionTitle(id)}</span>${searching ? html`<span class="count-pill" aria-label=${tf('settings.matches', { count: n })}>${n}</span>` : dirty ? html`<span class="changed-dot" title=${t('settings.changed')}><span class="sr-only">${t('settings.changed')}</span></span>` : nothing}</a>`;
   };
-  return html`<div class="settings-page">${pageHeader(t('nav.settings'), t('settings.about'), html`<div class="settings-search">${searchBox({ label: t('settings.search'), state: search, onChange: update })}</div>`)}
+  const more = !searching && section === 'connection';
+  return html`<div class="settings-page ${more ? 'with-more' : ''}">${pageHeader(t('nav.settings'), t('settings.about'), html`<div class="settings-search">${searchBox({ label: t('settings.search'), state: search, onChange: update })}</div>`)}
     <div class="settings-layout">
       ${searching ? nothing : html`<details class="spick"><summary aria-label=${t('settings.pick')}>${icon(SECTION_ICONS[section])}<span>${sectionTitle(section)}</span><span class="muted">${tf('settings.of', { at: SECTIONS.indexOf(section) + 1, count: SECTIONS.length })}</span></summary>
         <nav aria-label=${t('settings.sections')} @click=${(e: Event) => (e.currentTarget as HTMLElement).closest('details')?.removeAttribute('open')}>${SECTIONS.map(link)}</nav></details>`}
@@ -116,5 +129,6 @@ export function settingsView(params: string[], update: () => void) {
       <div class="settings-body">${searching && !found.pending && shown.length ? html`<p class="settings-count" role="status">${tf('settings.matches', { count: found.items.length })}</p>` : nothing}${found.pending ? html`<p aria-busy="true">${t('regex.running')}</p>`
         : shown.length ? shown.map((id) => panel(id, found.items.filter((i) => i.section === id), s, update))
         : html`<div class="settings-none"><p role="status">${t('settings.noMatch')}</p>${btn(t('settings.clearSearch'), () => { search.text = ''; update(); }, { kind: 'text', icon: 'close' })}</div>`}</div>
+      ${more ? beside(s) : nothing}
     </div></div>`;
 }

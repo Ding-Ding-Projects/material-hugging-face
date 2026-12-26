@@ -98,6 +98,7 @@ function cacheView(): TemplateResult {
     };
     const verify = async (r: CacheRepo, commit: string) => { checks.set(commit, '…'); redraw(); const x = await hub()!.verifyCache(r.folder, commit); checks.set(commit, x.ok ? (x.bad.length ? say`${x.bad.length} files are damaged: ${x.bad.map((b) => b.path).join(', ')}` : x.good === 1 ? say('The file is as published') : say`All ${x.good} files are as published`) : x.error ?? ''); redraw(); };
     return html`<div class="h-numbers"><div class="card"><small>${say('In the cache')}</small><strong data-n="cache">${bytes(c.size)}</strong></div><div class="card"><small>${say('Repositories')}</small><strong>${c.repos.length}</strong></div><div class="card"><small>${say('Free on this drive')}</small><strong>${bytes(state.free)}</strong></div></div>
+      ${c.repos.length ? cacheMap(c.repos, c.size) : nothing}
       <p class="muted"><code>${c.path}</code> ${iconBtn('folder_open', say('Open the folder'), () => act(hub()!.openCache()))} <a href=${at('config', 'folders')}>${say('Move it')}</a></p>
       <div class="row wrap h-find">${searchBox({ label: say('Find in the cache'), state: find, onChange: redraw, id: 'cache-search' })}${select(say('Kind'), only, [['', say('All')], ['model', say('Models')], ['dataset', say('Datasets')], ['space', 'Spaces']], (v) => { only = v; redraw(); }, 'cache-kind')}${select(say('Sort by'), order, [['size', say('Largest first')], ['used', say('Used last')], ['name', say('Name')]], (v) => { order = v; redraw(); }, 'cache-sort')}
         ${partial ? btn(say`Clear ${bytes(partial)} of unfinished files`, async () => { const r = await hub()!.removePartial(); if (r.ok) toast(say`${bytes(r.freed)} freed`); else toast(r.error ?? '', { tone: 'error' }); again(); }, { kind: 'tonal' }) : nothing}${iconBtn('refresh', say('Look again'), again)}</div>
@@ -106,6 +107,13 @@ function cacheView(): TemplateResult {
         <details><summary>${say`${r.revisions.length} versions`}</summary><ul class="h-rows small">${r.revisions.map((v) => html`<li>${idChip(v.commit, 'Commit')}<span class="f1">${v.refs.map((x) => html`<span class="label-chip">${x}</span>`)} <small class="muted">${say`${v.files.length} files, ${bytes(v.size)}`}${checks.get(v.commit) ? html`. ${checks.get(v.commit)}` : nothing}</small></span>${iconBtn('verified', say('Check the files'), () => void verify(r, v.commit))}${iconBtn('delete', say('Delete this version'), () => void drop(r, [v.commit]))}</li>`)}</ul></details></li>`)}</ul>` : empty(c.repos.length ? say('Nothing matches.') : say('The cache is empty. What you download appears here.'), 'inventory_2')}
       ${c.problems.length ? html`<p class="h-error">${say`${c.problems.length} folders could not be read: ${c.problems.map((p) => p.folder).join(', ')}`}</p>` : nothing}`;
   });
+}
+
+/** The largest ones as a strip: the wider, the more room it takes. */
+function cacheMap(all: CacheRepo[], total: number): TemplateResult {
+  const big = [...all].sort((a, b) => b.size - a.size), top = big.filter((r, i) => i < 5 && r.size > total * 0.04), rest = big.slice(top.length), left = rest.reduce((n, r) => n + r.size, 0);
+  return html`<div class="h-map" role="list" aria-label=${tp('What takes the room', '咩佔咗位')}>${top.map((r, i) => html`<a role="listitem" class="hue-${i + 1}" style=${`flex:${Math.max(r.size, total * 0.09)}`} href=${repoHref(r.type, r.repo)} data-key=${r.folder}><strong>${r.repo.split('/').pop()}</strong><small>${bytes(r.size)}</small><small>${say('used')} ${when(r.used)}</small></a>`)}
+    ${rest.length ? html`<span role="listitem" class="rest" style=${`flex:${Math.max(left, total * 0.09)}`}><strong>${tp(rest.length === 1 ? '1 small one' : `${rest.length} small ones`, `${rest.length} 個細嘅`)}</strong><small>${bytes(left)}</small></span>` : nothing}</div>`;
 }
 
 function serversView(): TemplateResult {

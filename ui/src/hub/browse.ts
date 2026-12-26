@@ -92,10 +92,17 @@ export function repoRow(type: RepoType, r: any): TemplateResult {
 }
 
 const paramText = (m: any): string => count(m.safetensors?.total ?? m.gguf?.total);
+/** The colours a Space's own card may name. */
+const HUES = ['red', 'yellow', 'green', 'blue', 'indigo', 'purple', 'pink', 'gray'];
 export function repoCard(type: string, r: any): TemplateResult {
   const [owner, name] = String(r.id).includes('/') ? r.id.split('/') : ['', r.id];
   const tags: string[] = (r.tags ?? []).filter((x: string) => !/^(region:|endpoints_compatible|autotrain_compatible|model-index|arxiv:|doi:|dataset:|text-generation-inference|has_space|library:|modality:|format:)/.test(x));
   const lead = r.pipeline_tag ?? (type === 'space' ? r.sdk : undefined);
+  if (type === 'space') {
+    const hue = (c: unknown) => (HUES.includes(String(c)) ? String(c) : 'gray'), d = r.cardData ?? {}, stage = String(r.runtime?.stage ?? '');
+    return html`<li class="h-card h-spc" data-key=${`space/${r.id}`}><a href=${repoHref('space', r.id)} class="from-${hue(d.colorFrom)} to-${hue(d.colorTo ?? d.colorFrom)}"><span class="h-emoji" aria-hidden="true">${d.emoji ?? icon('widgets')}</span><span class="h-space-text"><strong>${d.title ?? name}</strong><span>${String(d.short_description ?? r.ai_short_description ?? '').trim().slice(0, 90) || owner}</span></span>
+      <span class="row h-stats">${stage ? html`<span class="h-state ${stage === 'RUNNING' ? 'on' : ''}">${stage.replace(/_/g, ' ').toLowerCase()}</span>` : nothing}${r.sdk ? html`<span>${r.sdk}</span>` : nothing}<span class="f1"></span>${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${stat('favorite', count(r.likes), say('Likes'))}</span></a></li>`;
+  }
   return html`<li class="h-card" data-key=${`${type}/${r.id}`}><a href=${repoHref(type, r.id)}>
     <span class="row"><span class="h-shape type-${type}">${type === 'space' && r.cardData?.emoji ? r.cardData.emoji : icon(TYPE_ICON[type])}</span><span class="f1"><small class="muted">${owner}</small><strong>${type === 'space' && r.cardData?.title ? r.cardData.title : name}</strong></span>
       ${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${r.gated ? html`<span title=${say('Asks for permission')}>${icon('key')}</span>` : nothing}</span>

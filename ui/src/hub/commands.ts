@@ -79,6 +79,14 @@ function form(c: Cmd): TemplateResult {
     ${c.json && !terminal ? html`<p class="muted">${say('It uses the account in use here. A command that only looks runs at once, and anything else is asked about first.')}</p>` : nothing}</section>${runList(`hf:${c.name}`)}`;
 }
 
+const GROUP_ICON: Record<string, string> = { auth: 'key', billing: 'payments', buckets: 'inventory_2', cache: 'cached', collections: 'collections_bookmark', cp: 'content_copy', datasets: 'database', discussions: 'forum', download: 'download', endpoints: 'dns', env: 'info', extensions: 'extension', jobs: 'terminal', models: 'deployed_code', papers: 'article', repos: 'folder', 'resource-groups': 'group', sandbox: 'science', skills: 'school', spaces: 'widgets', sync: 'sync', update: 'system_update_alt', upload: 'upload', version: 'info', webhooks: 'webhook' };
+/** Every group with its commands in it, so that the whole program can be seen at once. */
+function groups(l: Cmd[]): TemplateResult {
+  const by = new Map<string, Cmd[]>();
+  for (const c of l) { const g = c.name.split(' ')[0]; by.set(g, [...(by.get(g) ?? []), c]); }
+  return by.size ? html`<ul class="h-grid small h-groups">${[...by].map(([g, cs]) => html`<li class="card" data-key=${g}><h2>${icon(GROUP_ICON[g] ?? 'terminal')}<code>hf ${g}</code><small>${cs.length}</small></h2>${cs.length === 1 && cs[0].name === g ? html`<p><a href=${at('commands', g)}>${cs[0].about.split('\n')[0]}</a></p>` : html`<p class="h-words">${cs.map((c) => html`<a href=${at('commands', c.name)} title=${c.about.split('\n')[0]}>${c.name.slice(g.length + 1) || g}</a>`)}</p>`}</li>`)}</ul>` : empty(say('Nothing matches.'), 'search_off');
+}
+
 export function commandsView(params: string[]): TemplateResult {
   return load('cli', async () => (await import('./cli.json')).default as Cmd[], (all) => {
     const areas = [...new Set(all.map((c) => c.name.split(' ')[0]))].filter((a) => all.filter((c) => c.name.split(' ')[0] === a).length > 1);
@@ -87,6 +95,6 @@ export function commandsView(params: string[]): TemplateResult {
       <div class="h-split"><div class="h-side">${searchBox({ label: say('Find a command'), state: search, onChange: redraw, id: 'cli-search' })}
         <div class="row wrap h-chips" role="group" aria-label=${say('Groups')}>${chip(say('All'), !area, () => { area = ''; redraw(); })}${areas.map((a) => chip(a, area === a, () => { area = area === a ? '' : a; redraw(); }))}</div><p class="muted" role="status">${say`${items.length} found`}</p>
         <ul class="h-list">${items.map((x) => html`<li><a class=${c === x ? 'on' : ''} aria-current=${c === x ? 'true' : nothing} href=${at('commands', x.name)}><span class="f1"><strong>${x.name}</strong><small>${x.about.split('\n')[0]}</small></span></a></li>`)}</ul></div>
-      <div class="h-main">${c ? form(c) : params[0] ? empty(say('That command is not in the list.'), 'search_off') : empty(say('Choose a command to see its form.'), 'terminal')}</div></div>`;
+      <div class="h-main">${c ? form(c) : params[0] ? empty(say('That command is not in the list.'), 'search_off') : groups(items)}</div></div>`;
   });
 }
