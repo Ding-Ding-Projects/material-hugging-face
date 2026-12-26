@@ -42,6 +42,8 @@ const bin = join(home, 'bin'), command = join(bin, 'material-hugging-face.cmd');
 say(!!(await until(async () => existsSync(command), 60)), 'the command exists');
 say(!!(await until(async () => userPath().toLowerCase().includes(bin.toLowerCase()), 60)), 'the command is on PATH');
 say(existsSync(join(process.env.APPDATA, 'Microsoft/Windows/Start Menu/Programs')) && spawnSync('powershell.exe', ['-NoProfile', '-Command', "@(Get-ChildItem \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\" -Recurse -Filter '*Hugging Face*.lnk').Count"], { encoding: 'utf8' }).stdout.trim() !== '0', 'the Start menu has a shortcut');
+const linked = () => spawnSync('reg', ['query', 'HKCU\\Software\\Classes\\material-hugging-face\\shell\\open\\command', '/ve'], { encoding: 'utf8' }).stdout;
+if (/^0\.1\.([4-9]\d|\d{3,})$/.test(version(before.tag_name))) say(!!(await until(async () => linked().includes(NAME), 30)), 'links from the browser extension open the app');
 await endApp();
 // A window opened after Setup gets the PATH that is stored now.
 process.env.Path = `${userPath()};${process.env.Path}`;
@@ -67,5 +69,6 @@ await endApp();
 spawnSync(join(home, 'Update.exe'), ['--uninstall', '-s'], { stdio: 'ignore' });
 say(!!(await until(async () => !userPath().toLowerCase().includes(bin.toLowerCase()), 60)), 'removing it takes the command off PATH');
 say(!!(await until(async () => !folders().some((f) => existsSync(join(home, f, NAME))), 60)), 'removing it removes the app', folders().join(', '));
+say(!linked().includes(NAME), 'removing it takes the links away');
 console.log(bad ? `${bad} things went wrong.` : 'Everything held.');
 process.exit(bad ? 1 : 0);

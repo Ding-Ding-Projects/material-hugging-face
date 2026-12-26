@@ -37,6 +37,14 @@
       "app-ui/**",
       "package.json"
     ],
+    "protocols": [
+      {
+        "name": "Material Hugging Face download",
+        "schemes": [
+          "material-hugging-face"
+        ]
+      }
+    ],
     "win": {
       "target": [
         "squirrel",

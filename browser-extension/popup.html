@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Download with Material Hugging Face</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fffbf5; --fg: #231a0e; --soft: #6b5d4c; --main: #7a5900; --on: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #18120b; --fg: #efe0cf; --soft: #cdb9a2; --main: #f5bf48; --on: #402d00; } }
+  body { width: 300px; margin: 0; padding: 18px; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 16px; } p { margin: 0 0 14px; color: var(--soft); overflow-wrap: anywhere; }
+  button { width: 100%; min-height: 44px; border: 0; border-radius: 999px; background: var(--main); color: var(--on); font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; } input { width: 18px; height: 18px; accent-color: var(--main); }
+  :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+</style>
+<h1 id="name"></h1>
+<p id="about"></p>
+<button id="go" type="button">Download with the app</button>
+<label><input id="capture" type="checkbox"><span>Also hand over files the browser starts to download from huggingface.co</span></label>
+<script type="module" src="popup.js"></script>
+</html>

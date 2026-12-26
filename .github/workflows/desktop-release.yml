@@ -28,6 +28,7 @@ jobs:
         with:
           sparse-checkout: |
             .github
+            browser-extension
             design
             desktop
             docs
@@ -53,7 +54,9 @@ jobs:
           $sha = '${{ github.sha }}'
           $version = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
           $tag = "desktop-v$version-${{ github.run_number }}-$($sha.Substring(0, 12))"
-          $files = @(Get-ChildItem desktop/release/squirrel-windows -File) + @(Get-ChildItem desktop/release -Filter '*portable.exe' -File) + @(Get-Item desktop/release/SHA256SUMS.txt)
+          $helper = 'desktop/release/Material-Hugging-Face-browser-extension.zip'
+          Compress-Archive browser-extension/* $helper -Force
+          $files = @(Get-Item $helper) + @(Get-ChildItem desktop/release/squirrel-windows -File) + @(Get-ChildItem desktop/release -Filter '*portable.exe' -File) + @(Get-Item desktop/release/SHA256SUMS.txt)
           $took = [DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($env:STARTED)
           $sums = Get-Content desktop/release/SHA256SUMS.txt -Raw
           $dish = (Get-Content desktop/app-ui/build.json -Raw -Encoding utf8 | ConvertFrom-Json).name
@@ -64,7 +67,8 @@ jobs:
           $name
           - **Installer:** run ``Material-Hugging-Face-$version-Setup.exe``. Later versions install themselves from ``RELEASES`` and the ``.nupkg``.
           - **Portable:** run ``Material-Hugging-Face-$version-portable.exe`` from anywhere. It installs nothing.
-          - Both are **unsigned**, so Windows may show an unknown publisher or SmartScreen warning.
+          - **Browser extension** (optional): unpack ``Material-Hugging-Face-browser-extension.zip`` and load it in Chrome or Edge to hand over downloads.
+          - The installer and the portable app are **unsigned**, so Windows may show an unknown publisher or SmartScreen warning.
           - The Linux downloads are in the release named ``desktop-linux-v...`` of the same build.
 
           Source: $sha · build started $($env:STARTED), took $([int][Math]::Floor($took.TotalMinutes)) min $($took.Seconds) s
@@ -89,6 +93,7 @@ jobs:
         with:
           sparse-checkout: |
             .github
+            browser-extension
             design
             desktop
             docs

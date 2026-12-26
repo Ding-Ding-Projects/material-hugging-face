@@ -16,9 +16,10 @@ import { createMachines } from './machines/index.mjs';
 import { setUpDataFolders, registerRecords } from './records/register.mjs';
 import { createHub } from './hf/hub.mjs';
 import { takeFirstValues } from './first-values.mjs';
+import { createHandoff, linkIn, SCHEME } from './handoff.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const roots = { ui: join(here, '..', 'app-ui'), prompt: join(here, 'prompt') };
+const roots = { ui: join(here, '..', 'app-ui'), prompt: join(here, 'prompt'), handoff: join(here, 'handoff') };
 const step = setupStep(process.argv);
 if (process.env.MHF_PROFILE) app.setPath('userData', resolve(process.env.MHF_PROFILE)); // the app's own tests use a throwaway profile
 // Before the app is ready, so the chosen profile folder is the one that is opened.
@@ -41,7 +42,10 @@ function createWindow() {
   return win;
 }
 
-const main = () => BrowserWindow.getAllWindows().find((w) => !w.getParentWindow());
+const main = () => BrowserWindow.getAllWindows().find((w) => !w.getParentWindow() && w.webContents.getURL().startsWith('app://ui/'));
+let handoff; // downloads handed over by the browser extension
+let early = linkIn(process.argv); // a link that started the app waits until it can be answered
+const openLink = (link) => { if (handoff) handoff.open(link); else early = link; };
 
 async function start() {
   protocol.handle('app', async (req) => {
@@ -66,7 +70,7 @@ async function start() {
   local.startGameSchedules();
   const hub = await createHub({
     dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
-    emit: (channel, value) => { const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
+    emit: (channel, value) => { if (channel === 'downloads') handoff?.changed(value.list); const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
   });
   const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
   let stopped = false;
@@ -97,13 +101,18 @@ async function start() {
     if (what === 'close') w.close();
   });
   createWindow();
+  handoff = createHandoff({ BrowserWindow, ipcMain, hub, here, reveal: (path) => shell.openPath(path), words: () => main()?.webContents.executeJavaScript('document.documentElement.lang').then((l) => (/^(zh|yue)/.test(l) ? 'yue' : 'en'), () => 'en') ?? 'en' });
+  // Only a real installation answers links: a portable copy has no lasting place, and a trial profile is not the person's own.
+  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_FILE && !process.env.MHF_PROFILE) app.setAsDefaultProtocolClient(SCHEME);
+  if (early) handoff.open(early);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 }
 
 if (step) runSetupStep(step, { app, shell });
 else if (!process.env.MHF_PROFILE && !app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { const w = main(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  app.on('open-url', (e, link) => { e.preventDefault(); openLink(link); });
+  app.on('second-instance', (_e, argv) => { const link = linkIn(argv); if (link) { openLink(link); return; } const w = main(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(start).catch((e) => { dialog.showErrorBox('Material Hugging Face could not start', String(e?.stack ?? e)); app.exit(1); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

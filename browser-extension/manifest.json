@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Download with Material Hugging Face",
+  "version": "1.0.0",
+  "description": "Hands downloads from huggingface.co to the Material Hugging Face app on this computer, which checks, pauses and resumes them.",
+  "minimum_chrome_version": "116",
+  "permissions": ["contextMenus", "downloads", "storage"],
+  "host_permissions": ["https://huggingface.co/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Download this repository with Material Hugging Face", "default_popup": "popup.html" },
+  "icons": { "48": "icon-48.png", "128": "icon-128.png" }
+}

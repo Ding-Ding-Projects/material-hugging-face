@@ -40,6 +40,10 @@ Or take the newest release from the [Releases page](https://github.com/Ding-Ding
 
 Nothing is signed, so Windows may show an unknown publisher.
 
+### Hand over downloads from the browser
+
+`Material-Hugging-Face-browser-extension.zip` in each release works in Chrome, Edge and other browsers made from Chromium. Unpack it, open the browser's extensions page, turn on developer mode and load the folder. Then right-click a repository or a file on huggingface.co and choose **Download with Material Hugging Face**. The installed app shows the name, the size and the folder, and starts only when you say so.
+
 ## What it looks like
 
 <img src="docs/pictures/tour.webp" alt="A recording: the models list, a model, the rows of a dataset, a chat answered word by word, and jobs" width="100%">

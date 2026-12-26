@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-75 done, 20 partly, 6 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+75 done, 21 partly, 2 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -80,7 +80,7 @@
 | Universal local Ollama suite manager | Partly | Built; not run against a real Ollama here |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
-| Browser-extension download hand-off surfaces | Not yet |  |
+| Browser-extension download hand-off surfaces | Partly | The windows are tested in the running app; the extension itself has not been tried in a browser |
 | Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
 | Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |
@@ -94,9 +94,9 @@
 | Complete, scripted font vendoring | Done |  |
 | Private vocabulary only after authentication | Done | The app and its files use ordinary words; your own words come only from a file you open |
 | Status Hub registration and status surface | Partly | A status list of the project’s own checks is under Updates; the app is not registered on a hub |
-| Discord status bridge | Not yet |  |
-| Verified panic dispatch | Not yet |  |
-| Tidbyt status frames | Not yet |  |
+| Discord status bridge | Not needed here | It belongs to the status hub, which is another app |
+| Verified panic dispatch | Not needed here | It belongs to the status hub, which is another app |
+| Tidbyt status frames | Not needed here | It belongs to the status hub, which is another app |
 | One-command setup with an interactive TUI for every value | Done |  |
 | Every application bundles its dependencies and prerequisites | Partly | Everything but Java and Ollama |
 | Genuine Squirrel.Windows installers | Done |  |
