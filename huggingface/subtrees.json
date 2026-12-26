@@ -1,0 +1,193 @@
+{
+  "subtrees": [
+    {
+      "name": "huggingface.js",
+      "area": "hub",
+      "license": "MIT",
+      "url": "https://github.com/huggingface/huggingface.js",
+      "branch": "main"
+    },
+    {
+      "name": "huggingface_hub",
+      "area": "hub",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/huggingface_hub",
+      "branch": "main",
+      "omit": [
+        "tests/testing_constants.py"
+      ]
+    },
+    {
+      "name": "hub-docs",
+      "area": "hub",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/hub-docs",
+      "branch": "main"
+    },
+    {
+      "name": "xet-core",
+      "area": "hub",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/xet-core",
+      "branch": "main"
+    },
+    {
+      "name": "hf-mount",
+      "area": "hub",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/hf-mount",
+      "branch": "main"
+    },
+    {
+      "name": "chat-ui",
+      "area": "chat",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/chat-ui",
+      "branch": "main"
+    },
+    {
+      "name": "responses.js",
+      "area": "chat",
+      "license": "MIT",
+      "url": "https://github.com/huggingface/responses.js",
+      "branch": "main"
+    },
+    {
+      "name": "hf-mcp-server",
+      "area": "chat",
+      "license": "MIT",
+      "url": "https://github.com/huggingface/hf-mcp-server",
+      "branch": "main"
+    },
+    {
+      "name": "smolagents",
+      "area": "chat",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/smolagents",
+      "branch": "main"
+    },
+    {
+      "name": "transformers.js",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/transformers.js",
+      "branch": "main"
+    },
+    {
+      "name": "tokenizers.js",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/tokenizers.js",
+      "branch": "main"
+    },
+    {
+      "name": "diffusers.js",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/diffusers.js",
+      "branch": "main"
+    },
+    {
+      "name": "transformers",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/transformers",
+      "branch": "main"
+    },
+    {
+      "name": "tokenizers",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/tokenizers",
+      "branch": "main"
+    },
+    {
+      "name": "diffusers",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/diffusers",
+      "branch": "main"
+    },
+    {
+      "name": "accelerate",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/accelerate",
+      "branch": "main"
+    },
+    {
+      "name": "sentence-transformers",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/sentence-transformers",
+      "branch": "main"
+    },
+    {
+      "name": "pytorch-image-models",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "branch": "main"
+    },
+    {
+      "name": "optimum",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/optimum",
+      "branch": "main"
+    },
+    {
+      "name": "optimum-onnx",
+      "area": "local",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/optimum-onnx",
+      "branch": "main"
+    },
+    {
+      "name": "peft",
+      "area": "training",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/peft",
+      "branch": "main"
+    },
+    {
+      "name": "trl",
+      "area": "training",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/trl",
+      "branch": "main"
+    },
+    {
+      "name": "evaluate",
+      "area": "training",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/evaluate",
+      "branch": "main"
+    },
+    {
+      "name": "datasets",
+      "area": "data",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/datasets",
+      "branch": "main",
+      "omit": [
+        "tests/fixtures/hub.py"
+      ]
+    },
+    {
+      "name": "dataset-viewer",
+      "area": "data",
+      "license": "Apache-2.0",
+      "url": "https://github.com/huggingface/dataset-viewer",
+      "branch": "main",
+      "omit": [
+        "e2e/Makefile",
+        "e2e/tests/constants.py",
+        "jobs/cache_maintenance/tests/constants.py",
+        "libs/libcommon/tests/constants.py",
+        "services/admin/tests/fixtures/hub.py",
+        "services/worker/tests/constants.py"
+      ]
+    }
+  ]
+}
