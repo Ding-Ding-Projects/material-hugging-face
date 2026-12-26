@@ -16,15 +16,6 @@ async function disks() {
   const machines = createMachines({ appData: root, documents: root });
   const ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
   const at = (n) => join(root, n);
-  if (process.argv.includes('--look')) {
-    // What diskpart itself says to the same words, for finding out why it refuses.
-    const { diskpartScript } = await import('../desktop/src/machines/disk-change.mjs');
-    const { execFileSync } = await import('node:child_process');
-    for (const lines of [[`create vdisk file="${at('look.vhd')}" maximum=1024 type=fixed`], [`create vdisk file="${at('look2.vhdx')}" maximum=1024 type=expandable`]]) {
-      const script = diskpartScript(lines).replace(' | Out-Null; $code', '; $code');
-      try { console.log(String(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')]))); } catch (e) { console.log('diskpart failed', e.status, String(e.stdout), String(e.stderr)); }
-    }
-  }
   const made = await step('a growing disk is made', () => ask('disk-create', { folder: root, name: 'grow', gigabytes: 1 }));
   const vhd = made?.path ?? made?.target ?? at('grow.vhd');
   await step('Windows attaches it', async () => { await ask('disk-attach', { path: vhd }); must((await ask('disk-state', { path: vhd })).attached === true, 'it is not attached'); });
@@ -32,7 +23,24 @@ async function disks() {
   await step('it grows to 2 GB', async () => { await ask('disk-resize', { path: vhd, name: 'bigger', gigabytes: 2 }); return ask('disk-inspect', { path: at('bigger.vhd') }); });
   await step('it becomes a VHDX', () => ask('disk-convert', { path: vhd, name: 'other', format: 'vhdx', fixed: false }));
   await step('it is made as small as it can be', () => ask('disk-compact', { path: vhd, name: 'small' }));
-  await step('a fixed disk is made', async () => { const f = await ask('disk-create', { folder: root, name: 'fixed', gigabytes: 1, fixed: true }); const p = f?.path ?? f?.target ?? at('fixed.vhdx'); if (existsSync(p)) must((await stat(p)).size >= 1024 ** 3, 'it does not take its whole size'); return f; });
+  await step('a fixed disk is made', async () => { const f = await ask('disk-create', { folder: root, name: 'fixed', gigabytes: 1, fixed: true }); must((await stat(f.path)).size >= 1024 ** 3, 'it does not take its whole size'); return f; });
+  const { execFileSync } = await import('node:child_process'), ps = (x) => String(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', x])).trim();
+  const x = await step('a VHDX with large sectors is made', () => ask('disk-make', { folder: root, name: 'data 資料', kind: 'vhdx', gigabytes: 1, block: 2, sector: 512 }));
+  await step('it says what it is', async () => { const d = await ask('disk-details', { path: x.path }); must(d.size === 1024 ** 3 && d.type === 3 && d.block === 2 * 1024 ** 2 && /^[0-9a-f-]{36}$/.test(d.id) && d.whole, JSON.stringify(d)); return d; });
+  let letter = '';
+  await step('it gets a partition, a file system and a letter', async () => { letter = (await ask('disk-prepare', { path: x.path, system: 'ntfs', label: 'Test 1' })).letter; must(/^[D-Z]$/.test(letter), `letter ${letter}`); const s = await ask('disk-state', { path: x.path }); must(s.attached && s.parts.some((p) => p.system === 'NTFS' && p.label === 'Test 1' && p.letter === letter), JSON.stringify(s)); return s; });
+  await step('a disk with something on it is not prepared again', async () => { let said = ''; try { await ask('disk-prepare', { path: x.path }); } catch (e) { said = e.message; } must(/something on it already/.test(said), said || 'it went ahead'); });
+  ps(`Set-Content -LiteralPath '${letter}:\\hello.txt' -Value 'still here'`);
+  await ask('disk-detach', { path: x.path });
+  await step('it is made as small as its files allow, and they are still there', async () => { const s = await ask('disk-smallest', { path: x.path, name: 'tiny' }); must(s.size < 900 * 1024 ** 2, `${s.size}`); await ask('disk-attach', { path: s.path, readOnly: true }); const st = await ask('disk-state', { path: s.path }), l = st.parts.find((p) => p.system === 'NTFS')?.letter; must(l && ps(`Get-Content -LiteralPath '${l}:\\hello.txt'`) === 'still here', JSON.stringify(st)); must(st.readOnly !== false, 'it can be written to'); await ask('disk-detach', { path: s.path }); return `${Math.round(s.size / 1024 ** 2)} MB`; });
+  await step('a grown disk gives its room to the last partition', async () => { const g = await ask('disk-resize', { path: x.path, name: 'large', gigabytes: 3 }); await ask('disk-fit', { path: g.path }); await ask('disk-attach', { path: g.path }); const s = await ask('disk-state', { path: g.path }); must(s.parts.some((p) => p.size > 2.8 * 1024 ** 3), JSON.stringify(s)); await ask('disk-detach', { path: g.path }); });
+  const kid = await step('a disk that builds on another is made', () => ask('disk-make', { folder: root, name: 'kid', kind: 'vhdx', parent: x.path }));
+  await step('its chain is followed', async () => { const c = await ask('disk-chain', { path: kid.path }); must(c.length === 2 && c[1].path.toLowerCase() === x.path.toLowerCase(), JSON.stringify(c)); });
+  await step('what was written into it goes into the parent', async () => { await ask('disk-attach', { path: kid.path }); const l = (await ask('disk-state', { path: kid.path })).parts.find((p) => p.system === 'NTFS').letter; ps(`Set-Content -LiteralPath '${l}:\\kid.txt' -Value 'from the kid'`); await ask('disk-detach', { path: kid.path }); const whole = await ask('disk-convert', { path: kid.path, name: 'whole', format: 'vhdx' }); must(!whole.child, 'the copy still has a parent'); await ask('disk-merge', { path: kid.path }); must(!existsSync(kid.path), 'the spent disk is still there'); await ask('disk-attach', { path: x.path }); const m = (await ask('disk-state', { path: x.path })).parts.find((p) => p.system === 'NTFS').letter; must(ps(`Get-Content -LiteralPath '${m}:\\kid.txt'`) === 'from the kid', 'the file is not in the parent'); await ask('disk-detach', { path: x.path }); });
+  await step('a moved parent is found again', async () => { const { rename } = await import('node:fs/promises'); const k = await ask('disk-make', { folder: root, name: 'kid2', kind: 'vhdx', parent: x.path }), to = at('moved.vhdx'); await rename(x.path, to); must(!(await ask('disk-details', { path: k.path })).whole, 'the gap was not seen'); must((await ask('disk-parent', { path: k.path, parent: to })).whole, 'it is not whole again'); });
+  await step('it gets a new identifier', async () => { const p = at('moved.vhdx'), before = (await ask('disk-details', { path: p })).id; await ask('disk-details', { path: p }); const n = await ask('disk-new-id', { path: at('whole.vhdx') }); must(n.id !== before, 'it is the same'); });
+  await step('a disk set keeps a point and goes back to it', async () => { const s = await ask('disk-make', { folder: root, name: 'set', kind: 'vhds', gigabytes: 1 }); const [p] = await ask('disk-point', { path: s.path, what: 'take', name: 'first' }); await ask('disk-point', { path: s.path, what: 'apply', id: p.id }); must((await ask('disk-point', { path: s.path, what: 'delete', id: p.id })).length === 0, 'it is still listed'); await ask('disk-attach', { path: s.path }); await ask('disk-detach', { path: s.path }); });
+  await step('it is attached at each sign-in only while that is on', async () => { const p = at('whole.vhdx'); await ask('disk-sign-in', { path: p, on: true }); must((await ask('disk-sign-in', { path: p })).on, 'Windows has no such task'); await ask('disk-sign-in', { path: p, on: false }); must(!(await ask('disk-sign-in', { path: p })).on, 'the task is still there'); });
 }
 
 async function ollama() {

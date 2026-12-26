@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { release, version } from 'node:os';
 import { run as runProgram } from './run.mjs';
-import { attached, createVhd, inspect, listFolder, setAttached } from './disks.mjs';
-import { compact, convert, createFixed, resize } from './disk-change.mjs';
+import { createVhd, inspect, listFolder, seen, setAttached } from './disks.mjs';
+import * as change from './disk-change.mjs';
 import { pack, preview } from './pack.mjs';
 import { build as buildSetup, preview as previewSetup } from './installer.mjs';
 import { createMachine } from './new-vm.mjs';
@@ -31,12 +31,26 @@ export function createMachines({ run = runProgram, platform = process.platform, 
     check,
     'disk-inspect': ({ path }) => inspect(path),
     'disk-list': ({ folder }) => listFolder(folder),
-    'disk-create': ({ folder, name, gigabytes, fixed }) => (fixed ? createFixed(run, folder, name, gigabytes) : createVhd(folder, name, gigabytes)),
-    'disk-resize': ({ path, name, gigabytes }) => resize(run, path, name, gigabytes),
-    'disk-convert': ({ path, name, format, fixed }) => convert(run, path, name, format, !!fixed),
-    'disk-compact': ({ path, name }) => compact(run, path, name),
-    'disk-state': async ({ path }) => ({ attached: await attached(run, path) }),
-    'disk-attach': ({ path }) => setAttached(run, path, true),
+    'disk-create': ({ folder, name, gigabytes, fixed }) => (fixed ? change.createFixed(run, folder, name, gigabytes) : createVhd(folder, name, gigabytes)),
+    'disk-make': (request) => change.make(run, request),
+    'disk-resize': ({ path, name, gigabytes }) => change.resize(run, path, name, gigabytes),
+    'disk-smallest': ({ path, name }) => change.smallest(run, path, name),
+    'disk-fit': ({ path }) => change.fitLast(run, path, 'grow'),
+    'disk-convert': ({ path, name, format, fixed, block }) => change.convert(run, path, name, format, !!fixed, block),
+    'disk-compact': ({ path, name }) => change.compact(run, path, name),
+    'disk-details': ({ path }) => change.details(run, path),
+    'disk-chain': ({ path }) => change.chain(run, path),
+    'disk-siblings': ({ path }) => change.siblings(run, path),
+    'disk-merge': ({ path }) => change.merge(run, path),
+    'disk-parent': ({ path, parent }) => change.setParent(run, path, parent),
+    'disk-new-id': ({ path }) => change.newId(run, path),
+    'disk-track': ({ path, on }) => change.track(run, path, on),
+    'disk-points': ({ path }) => change.points(path),
+    'disk-point': ({ path, what, name, id }) => change.point(run, path, what, { name, id }),
+    'disk-prepare': (request) => change.prepare(run, request),
+    'disk-sign-in': ({ path, on }) => change.atSignIn(run, path, on),
+    'disk-state': ({ path }) => seen(run, path),
+    'disk-attach': ({ path, readOnly, noLetter }) => setAttached(run, path, true, { readOnly, noLetter }),
     'disk-detach': ({ path }) => setAttached(run, path, false),
     'pack-preview': ({ folder, kind }) => preview(folder, kind),
     'pack-make': ({ folder, kind }) => pack(run, env, folder, kind),

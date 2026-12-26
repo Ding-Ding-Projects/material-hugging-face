@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { extname, isAbsolute, join, resolve } from 'node:path';
 import { problem } from './problem.mjs';
 
-export const KINDS = ['.vhd', '.vhdx', '.iso'];
+export const KINDS = ['.vhd', '.vhdx', '.vhds', '.avhd', '.avhdx', '.iso'];
 export const MAX_GB = 2040;
 const GB = 1024 ** 3;
 const BLOCK = 2 * 1024 * 1024;
@@ -68,14 +68,15 @@ export async function inspect(path) {
   const info = await stat(path);
   if (!info.isFile()) throw problem('That is not a file.', '呢個唔係檔案。');
   const ext = extname(path).toLowerCase();
-  if (!KINDS.includes(ext)) throw problem('Only VHD, VHDX and ISO files are read here.', '呢度淨係讀 VHD、VHDX 同 ISO 檔。');
+  if (!KINDS.includes(ext)) throw problem('Only VHD, VHDX, VHD Set and ISO files are read here.', '呢度淨係讀 VHD、VHDX、VHD Set 同 ISO 檔。');
   const handle = await open(path, 'r');
   try {
     // A cut-off or damaged header can point anywhere; that file is simply unknown.
     let got = null;
     try {
-      got = ext === '.vhd' ? await vhd(handle, info.size)
-        : ext === '.vhdx' ? await vhdx(handle)
+      got = ext === '.vhd' || ext === '.avhd' ? await vhd(handle, info.size)
+        : ext === '.vhds' ? { ...(await vhdx(handle) ?? {}), kind: 'VHD Set', grows: undefined, child: false }
+        : ext === '.vhdx' || ext === '.avhdx' ? await vhdx(handle)
         : (await read(handle, 0x8001, 5)).toString('latin1') === 'CD001' ? { kind: 'ISO', size: info.size, grows: false, child: false } : null;
     } catch { /* unknown */ }
     return { path, onDisk: info.size, ...(got ?? { kind: 'unknown' }) };
@@ -179,18 +180,18 @@ const prompted = (inner) => `$ErrorActionPreference='Stop'; $p = Start-Process p
 export const elevatedPowershell = (run, inner, timeoutMs) => run('powershell.exe', [...POWERSHELL, encoded(prompted(inner))], { timeoutMs });
 
 /** The exact command for attaching or detaching. `elevated` ones open the Windows prompt. */
-export function attachCommand(path, attach) {
+export function attachCommand(path, attach, { readOnly = false, noLetter = false } = {}) {
   const elevated = extname(path).toLowerCase() !== '.iso';
-  const inner = `$ErrorActionPreference='Stop'; ${attach ? 'Mount-DiskImage' : 'Dismount-DiskImage'} -ImagePath ${quoted(path)} | Out-Null`;
+  const inner = `$ErrorActionPreference='Stop'; ${attach ? 'Mount-DiskImage' : 'Dismount-DiskImage'} -ImagePath ${quoted(path)}${attach && elevated && readOnly ? ' -Access ReadOnly' : ''}${attach && noLetter ? ' -NoDriveLetter' : ''} | Out-Null`;
   const script = elevated ? prompted(inner) : inner;
   return { elevated, file: 'powershell.exe', args: [...POWERSHELL, encoded(script)], shown: inner };
 }
 
 /** Attaches or detaches, then asks Windows what is true now instead of trusting the exit code. */
-export async function setAttached(run, path, attach) {
+export async function setAttached(run, path, attach, how) {
   const image = await inspect(path);
   if (image.kind === 'unknown') throw problem('This file does not read as a disk image.', '呢個檔案讀落唔似磁碟映像。');
-  const command = attachCommand(path, attach);
+  const command = attachCommand(path, attach, how);
   const done = await run(command.file, command.args, { timeoutMs: 10 * 60_000 });
   const now = await attached(run, path);
   if (now === attach) return { ok: true, attached: now };
@@ -204,4 +205,11 @@ export async function attached(run, path) {
   const r = await run('powershell.exe', [...POWERSHELL, encoded(`(Get-DiskImage -ImagePath ${quoted(path)}).Attached`)], { timeoutMs: 60_000 });
   const text = r.output.trim().toLowerCase();
   return r.ok && (text === 'true' || text === 'false') ? text === 'true' : null;
+}
+
+/** Whether it is attached and, if so, what Windows sees on it. Reading this asks for no permission. */
+export async function seen(run, path) {
+  const script = `$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $i=Get-DiskImage -ImagePath ${quoted(fullPath(path))}; $o=@{attached=$i.Attached}; if($i.Attached){ $ErrorActionPreference='SilentlyContinue'; $v=@($i|Get-Volume); $d=$i|Get-Disk; if($d){ $o.number=$d.Number; $o.table=[string]$d.PartitionStyle; $o.readOnly=$d.IsReadOnly; $o.parts=@($d|Get-Partition|ForEach-Object{ $f=$_|Get-Volume; @{letter=[string]$_.DriveLetter;size=$_.Size;kind=[string]$_.Type;system=[string]$f.FileSystem;label=[string]$f.FileSystemLabel;free=$f.SizeRemaining} }) } else { $o.parts=@($v|ForEach-Object{ @{letter=[string]$_.DriveLetter;size=$_.Size;system=[string]$_.FileSystem;label=[string]$_.FileSystemLabel;free=$_.SizeRemaining} }) } }; $o|ConvertTo-Json -Depth 4 -Compress`;
+  const r = await run('powershell.exe', [...POWERSHELL, encoded(script)], { timeoutMs: 60_000 });
+  try { const o = JSON.parse(r.output.trim()); return { ...o, parts: (o.parts ?? []).map((p) => ({ ...p, letter: String(p.letter ?? '').replace(/\0/g, '').trim() })) }; } catch { return { attached: null, parts: [] }; }
 }
