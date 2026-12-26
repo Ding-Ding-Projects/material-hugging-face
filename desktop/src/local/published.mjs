@@ -19,6 +19,10 @@ export async function get(who, fetcher, address, signal) {
     let res;
     try { res = await fetcher(url.href, { redirect: 'manual', headers: { 'user-agent': 'material-hugging-face' }, signal }); } catch (e) { if (signal?.aborted) throw e; throw new Error(`The publisher of ${who} could not be reached. Check the connection and try again.`); }
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { url = new URL(res.headers.get('location'), url); continue; }
+    if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
+      const at = Number(res.headers.get('x-ratelimit-reset')) * 1000, mins = Math.max(1, Math.ceil((at - Date.now()) / 60_000));
+      throw new Error(`GitHub answers only so many questions an hour from one address, and yours is used up. Try again ${at > 0 ? `in ${mins} minute${mins === 1 ? '' : 's'}` : 'later'}.`);
+    }
     if (!res.ok) throw new Error(`The publisher of ${who} answered ${res.status}.`);
     return res;
   }

@@ -68,7 +68,7 @@ WizardStyle=modern
 UninstallDisplayIcon={app}\\${own(back(p.main))}
 ${p.licence ? `LicenseFile=${p.licence}\n` : ''}
 [Files]
-${p.files.map((f) => `Source: ${q(own(f.from))}; DestDir: ${q(`{app}${folderOf(f.name) ? `\\${own(folderOf(f.name))}` : ''}`)}; DestName: ${q(own(last(f.name)))}; Flags: ignoreversion`).join('\n')}
+${/* A path read while building is taken as it is; only what is read while installing has constants in it. */ p.files.map((f) => `Source: ${q(f.from)}; DestDir: ${q(`{app}${folderOf(f.name) ? `\\${own(folderOf(f.name))}` : ''}`)}; DestName: ${q(own(last(f.name)))}; Flags: ignoreversion`).join('\n')}
 
 [Icons]
 Name: ${q(`{autoprograms}\\${own(p.name)}`)}; Filename: ${q(`{app}\\${own(back(p.main))}`)}
@@ -109,7 +109,7 @@ Function un.onInit
 FunctionEnd
 
 Section "Install"
-${folders.map((d) => `  SetOutPath ${inst(d)}\n${p.files.filter((f) => folderOf(f.name) === d).map((f) => `  File ${q(`/oname=${last(f.name)}`)} ${q(f.from)}`).join('\n')}`).join('\n')}
+${/* The first name is read while installing, the path behind it while building, where a dollar sign is only itself. */ folders.map((d) => `  SetOutPath ${inst(d)}\n${p.files.filter((f) => folderOf(f.name) === d).map((f) => `  File ${q(`/oname=${last(f.name)}`)} "${f.from}"`).join('\n')}`).join('\n')}
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\\${p.name}.lnk" ${inst(main)}
@@ -199,14 +199,16 @@ export async function compile(kind, p, work, { run, env, dir, fetch }) {
   }
   const script = join(work, SCRIPT_NAMES[kind]);
   await writeFile(script, `${kind === 'msi' ? '' : '\uFEFF'}${scriptFor(kind, { ...p, licence })}`);
-  const say = (r) => { if (!r.ok) throw problem(`${TOOLS[kind].name} could not make it: ${(r.output || r.error || '').trim().split(/\r?\n/).filter((l) => /error/i.test(l)).slice(-3).join(' ').slice(0, 400) || r.error}`, `${TOOLS[kind].name} 整唔到：${(r.error ?? '').slice(0, 300)}`); }, t = { timeoutMs: 30 * 60_000 };
+  const say = (r) => { if (!r.ok) throw problem(`${TOOLS[kind].name} could not make it: ${(r.output || r.error || '').trim().split(/\r?\n/).filter((l) => l.trim() && (kind === 'nsis' || /error/i.test(l))).slice(-3).join(' ').slice(0, 400) || r.error}`, `${TOOLS[kind].name} 整唔到：${(r.error ?? '').slice(0, 300)}`); }, t = { timeoutMs: 30 * 60_000 };
   if (kind === 'inno') say(await run(join(tools, 'ISCC.exe'), ['/Qp', `/O${work}`, script], t));
   if (kind === 'nsis') say(await run(join(tools, 'makensis.exe'), ['/V2', script], t));
   if (kind === 'msi') {
-    const obj = join(work, 'setup.wixobj');
+    // Without this, the words of its own pages set a code page that holds no Chinese.
+    const obj = join(work, 'setup.wixobj'), words = join(work, 'setup.wxl');
+    await writeFile(words, '<?xml version="1.0" encoding="utf-8"?>\n<WixLocalization Culture="en-us" Codepage="65001" xmlns="http://schemas.microsoft.com/wix/2006/localization" />\n');
     say(await run(join(tools, 'candle.exe'), ['-nologo', '-arch', 'x64', '-out', obj, script], t));
     // The three notes left out are about files in a person's own folder, which is where this one is meant to go.
-    say(await run(join(tools, 'light.exe'), ['-nologo', '-ext', join(tools, 'WixUIExtension.dll'), '-cultures:en-us', '-sice:ICE38', '-sice:ICE64', '-sice:ICE91', '-spdb', '-out', join(work, 'setup.msi'), obj], t));
+    say(await run(join(tools, 'light.exe'), ['-nologo', '-ext', join(tools, 'WixUIExtension.dll'), '-cultures:en-us', '-loc', words, '-sice:ICE38', '-sice:ICE64', '-sice:ICE91', '-spdb', '-out', join(work, 'setup.msi'), obj], t));
   }
   return join(work, kind === 'msi' ? 'setup.msi' : 'setup.exe');
 }

@@ -7,7 +7,7 @@ on:
     - cron: '20 7 * * 1'
   push:
     branches: [main]
-    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/published.mjs', 'desktop/src/machines/disk*.mjs', 'desktop/src/machines/installer*.mjs', 'desktop/src/local/sites.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
+    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/published.mjs', 'desktop/src/machines/disk*.mjs', 'desktop/src/machines/installer*.mjs', 'desktop/src/local/sites.mjs', 'desktop/src/editors.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
 
 permissions:
   contents: read
@@ -42,6 +42,7 @@ jobs:
         include:
           - { os: windows-2022, what: disks }
           - { os: windows-2022, what: installers }
+          - { os: windows-2022, what: editors }
           - { os: ubuntu-24.04, what: boxes }
           - { os: windows-2022, what: ollama }
           - { os: ubuntu-24.04, what: ollama }
@@ -59,6 +60,8 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/computer-check.mjs ${{ matrix.what }}
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # A site put on "another" computer: the runner's own Docker, reached over SSH.
   far:

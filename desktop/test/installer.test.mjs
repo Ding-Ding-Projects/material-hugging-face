@@ -69,9 +69,9 @@ const odd = { name: 'Demo Tool', version: '1.2.0', publisher: 'A & "B" {c} $d', 
 test('the scripts for the other kinds keep odd names as they are', () => {
   const inno = innoScript(odd), nsis = nsisScript(odd), wix = wixScript(odd);
   assert.match(inno, /AppPublisher=A & "B" \{\{c\} \$d/);
-  assert.match(inno, /Source: "C:\\in\\da\{\{ta\\\$a & b\.txt"; DestDir: "\{app\}\\da\{\{ta\\deep"; DestName: "\$a & b\.txt"/);
+  assert.match(inno, /Source: "C:\\in\\da\{ta\\\$a & b\.txt"; DestDir: "\{app\}\\da\{\{ta\\deep"; DestName: "\$a & b\.txt"/);
   assert.match(inno, /PrivilegesRequired=lowest/);
-  assert.match(nsis, /File "\/oname=\$\$a & b\.txt" "C:\\in\\da\{ta\\\$\$a & b\.txt"/);
+  assert.match(nsis, /File "\/oname=\$\$a & b\.txt" "C:\\in\\da\{ta\\\$a & b\.txt"/);
   assert.match(nsis, /"Publisher" "A & \$\\"B\$\\" \{c\} \$\$d"/);
   // Never a removal of a folder with what is in it.
   assert.doesNotMatch(nsis, /RMDir \/r/i);

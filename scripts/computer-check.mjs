@@ -8,6 +8,9 @@ import { join } from 'node:path';
 if (!process.env.CI) { console.log('This changes the computer it runs on, so it only runs in GitHub Actions.'); process.exit(1); }
 const root = await mkdtemp(join(tmpdir(), 'mhf-check-'));
 let bad = 0;
+// Runners share their addresses, so GitHub's limit for strangers is often used up; the run's own token is sent to that address alone.
+const plain = globalThis.fetch;
+if (process.env.GH_TOKEN) globalThis.fetch = (u, o = {}) => (new URL(String(u?.url ?? u)).origin === 'https://api.github.com' ? plain(u, { ...o, headers: { ...Object.fromEntries(new Headers(o.headers)), authorization: `Bearer ${process.env.GH_TOKEN}` } }) : plain(u, o));
 const step = async (what, f) => { const at = Date.now(); try { const r = await f(); console.log(`ok   ${what}${r === undefined ? '' : ` (${typeof r === 'string' ? r : JSON.stringify(r)})`} ${((Date.now() - at) / 1000).toFixed(1)}s`); return r; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); return undefined; } };
 const must = (x, why) => { if (!x) throw new Error(why); };
 
@@ -143,7 +146,29 @@ async function llama() {
   await step('it is removed', async () => { await ask('remove'); must(!(await ask('state')).own, 'it is still there'); });
 }
 
+// A real editor of the family of VS Code, under the MIT licence: found, opened on a folder and on a file at a line.
+async function editors() {
+  const { createHash } = await import('node:crypto'), { mkdirSync, readFileSync, writeFileSync } = await import('node:fs'), { execFileSync } = await import('node:child_process');
+  const home = join(process.env.LOCALAPPDATA, 'Programs', 'VSCodium'), zip = join(root, 'editor.zip'), exe = join(home, 'VSCodium.exe');
+  const ps = (x) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; ${x}`], { encoding: 'utf8' }).trim();
+  await step('the editor is fetched and is what its maker published', async () => {
+    const r = await (await fetch('https://api.github.com/repos/VSCodium/vscodium/releases/latest', { headers: { 'user-agent': 'check' } })).json(), file = r.assets?.find((a) => /^VSCodium-win32-x64-[\d.]+\.zip$/.test(a.name)); must(file, 'no file for Windows');
+    const get = async (u) => { const x = await fetch(u); must(x.ok, `status ${x.status}`); return Buffer.from(await x.arrayBuffer()); }, body = await get(file.browser_download_url), sum = String(await get(`${file.browser_download_url}.sha256`)).slice(0, 64);
+    must(createHash('sha256').update(body).digest('hex') === sum, 'the sum differs'); writeFileSync(zip, body); mkdirSync(home, { recursive: true });
+    execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xf', zip, '-C', home]); must(existsSync(exe), 'no program in it');
+    const user = join(home, 'data', 'user-data', 'User'); mkdirSync(user, { recursive: true }); writeFileSync(join(user, 'settings.json'), JSON.stringify({ 'security.workspace.trust.enabled': false, 'workbench.startupEditor': 'none', 'update.mode': 'none', 'window.title': '[${rootName}] [${activeEditorShort}]' })); return r.tag_name;
+  });
+  const workspace = join(root, 'My models & 模型'); mkdirSync(join(workspace, 'tea $x'), { recursive: true }); writeFileSync(join(workspace, 'tea $x', 'read me 點心.md'), 'one\ntwo\nthree\n');
+  const { createEditors } = await import('../desktop/src/editors.mjs'), e = createEditors({ file: join(root, 'editors.json'), exportDir: join(root, 'exports'), workspace, isInside: (a, b) => b === a || b.startsWith(a) });
+  const title = async (want) => { let t = ''; for (let i = 0; i < 90; i++) { t = ps("Get-Process VSCodium -ErrorAction SilentlyContinue | ForEach-Object { $_.MainWindowTitle }"); if (t.includes(want)) return t.split(/\r?\n/).find((x) => x.includes(want)); await new Promise((r) => setTimeout(r, 1000)); } throw new Error(`the window says: ${t}`); };
+  await step('it is found without being told where it is', () => { const l = e.list(); must(l.editors.some((x) => x.id === 'vscodium' && x.program === exe), JSON.stringify(l)); const r = e.choose('vscodium'); must(r.ok, r.message); });
+  await step('it opens a folder', async () => { const r = await e.open({ path: '' }); must(r.ok, r.message); return title('[My models & 模型]'); });
+  await step('it opens a file whose name has spaces and Chinese', async () => { const r = await e.open({ path: 'tea $x/read me 點心.md', line: 3 }); must(r.ok, r.message); return title('[read me 點心.md]'); });
+  await step('it opens an export', async () => { const r = await e.openExport({ name: 'my runs.csv', text: 'a,b\n1,2\n' }); must(r.ok, r.message); must(readFileSync(join(root, 'exports', 'my runs.csv'), 'utf8').startsWith('a,b'), 'not written'); return title('[my runs.csv]'); });
+  ps(`Get-Process VSCodium -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${exe}' } | Stop-Process -Force`);
+}
+
 const what = process.argv[2];
-await ({ boxes, disks, installers, ollama, llama })[what]();
+await ({ boxes, disks, editors, installers, ollama, llama })[what]();
 await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 process.exit(bad ? 1 : 0);

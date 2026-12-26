@@ -50,3 +50,10 @@ test('it is fetched, runs a model, answers, tells its speed and stops', { skip: 
   await ask('stop', { id: r.id }); assert.equal((await ask('state')).list.length, 1);
   await ask('remove'); assert.equal(existsSync(join(dir, 'own', 'now')), false);
 });
+
+test('GitHub’s limit for an hour is told as what it is, with the minutes left', async () => {
+  const { get } = await import('../src/local/published.mjs');
+  const said = (headers, status = 403) => get('Tea', async () => new Response('', { status, headers }), 'https://api.github.com/x');
+  await assert.rejects(said({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600) }), /used up\. Try again in (10|11) minutes/);
+  await assert.rejects(said({}), /The publisher of Tea answered 403/);
+});
