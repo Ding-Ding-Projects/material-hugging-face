@@ -67,6 +67,7 @@ Pictures of the real app against the made-up Hub of its tests, so the models, an
 <img src="docs/pictures/training.webp" alt="The training page with nine ways to teach a model" width="49%">
 <img src="docs/pictures/actions.webp" alt="A form for one of the documented actions, here a new repository" width="49%">
 <img src="docs/pictures/configuration.webp" alt="Each setting of the Hugging Face tools as a control, with drop targets for folders" width="49%">
+<img src="docs/pictures/web-builder.webp" alt="The web app builder: elements to drag, the page itself and the settings of the chosen heading" width="49%">
 <img src="docs/pictures/settings.webp" alt="The appearance settings: look, theme, colours, density, text size and motion" width="49%">
 <img src="docs/pictures/converter.webp" alt="The file converter and the kinds of file that work on this computer" width="49%">
 

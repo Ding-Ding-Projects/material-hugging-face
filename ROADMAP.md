@@ -34,6 +34,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 
 ## App
 - [x] Windows installer and portable app, Linux packages, built and started once on GitHub Actions
-- [ ] Installed and used on a real Windows computer
-- [ ] An update from one version to the next
+- [x] Installed, opened, updated by itself and removed on a real Windows machine by GitHub Actions
+- [x] A web app builder; its sites ran in a real Docker
+- [ ] A site of the builder in a real Space
+- [ ] Used by a person on a Windows computer
 - [ ] The shared features marked partly or not yet in [docs/FEATURES.md](docs/FEATURES.md)

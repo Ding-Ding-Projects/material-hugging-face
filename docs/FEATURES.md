@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-79 done, 18 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+80 done, 17 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -80,7 +80,7 @@
 | Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; the whole model catalogue, picking several models at once and starting coding agents with it are missing |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
-| Browser-extension download hand-off surfaces | Partly | The windows are tested in the running app; the extension is being tried in a real Chromium |
+| Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium with the real Hugging Face, in GitHub Actions |
 | Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
 | Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |
