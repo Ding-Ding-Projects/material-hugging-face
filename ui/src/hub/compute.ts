@@ -1,13 +1,16 @@
 // Work that runs on Hugging Face's machines: jobs, schedules, endpoints, buckets and webhooks.
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
-import { btn, icon, iconBtn, select } from '../c';
+import { btn, icon, iconBtn, select, textField } from '../c';
+import { t } from '../i18n';
+import { openWeb } from './paper';
+import { runList, startProgram } from './programs';
 import { load, redraw, refresh } from '../load';
 import { card, empty, idChip, pageHeader, when } from '../views/parts';
-import { copy } from '../ui';
+import { copy, toast } from '../ui';
 import { get, hub, WHY_NO_HUB } from './api';
 import { at, bytes, duration, money, repoHref } from './format';
-import { act, openAction } from './form';
+import { act, code, openAction } from './form';
 import { me, namespaces } from './state';
 import { follow, logView } from './space';
 
@@ -69,6 +72,24 @@ function buckets(params: string[]): TemplateResult {
   return html`<div class="row wrap">${whose()}${btn(say('New bucket'), () => openAction('bucket.create', { bucket_id: `${ns()}/`, visibility: 'private' }, { done: () => refresh(key) }), { icon: 'add', important: true })}</div>
     ${load(key, () => get<any[]>('buckets.list', { namespace: ns() }), (l) => (l.length ? html`<ul class="h-rows">${l.map((b) => html`<li data-key=${b.id}>${icon('inventory_2')}<a class="f1" href=${at('compute', 'buckets', b.id)}><strong>${b.id}</strong><small class="muted">${say`${b.totalFiles ?? 0} files`}</small></a><small>${bytes(b.size)}</small>${b.private ? icon('lock') : nothing}</li>`)}</ul>` : empty(say('No buckets yet. A bucket stores files that change often.'), 'inventory_2')))}`;
 }
+// Containers: Hugging Face's own registry, used with the hf command or with Docker
+const box = { name: '', tag: 'v1', from: '' };
+const REGISTRY = 'cr.hf.co';
+export const containerLines = (id: string, tag: string, from: string): [string, string][] => {
+  const image = `${REGISTRY}/${id}:${tag || 'latest'}`;
+  return [[say('Sign in once'), `docker login ${REGISTRY} -u ${me()?.name ?? 'name'}`], [say('Build and send'), `hf containers build -t ${image} .`], [say('Send one you have'), `docker tag ${id.split('/').pop()} ${image}\ndocker push ${image}`], [say('Fetch and start'), `docker run --rm ${image}`], ...(from.trim() ? [[say('Copy from another place'), `hf containers copy ${from.trim()} ${REGISTRY}/${id}`] as [string, string]] : [])];
+};
+function containers(): TemplateResult {
+  const id = box.name.includes('/') ? box.name.trim() : `${ns()}/${box.name.trim()}`, good = /^[\w.-]+\/[a-z0-9][a-z0-9._-]*$/.test(id);
+  const field = (k: keyof typeof box, l: string, o: object) => textField(l, box[k], (v) => { box[k] = v; redraw(); }, { id: `box-${k}`, ...o });
+  return html`<div class="h-two-col"><div class="h-main">${card(html`<h2>${say('Containers')}</h2><p>${say('Docker images beside your models, sent and fetched from Hugging Face. Only changed parts travel.')}</p><div class="row wrap">${whose()}</div>
+      <div class="h-two">${field('name', say('Name'), { placeholder: 'my-app', supporting: `${REGISTRY}/${id}` })}${field('tag', say('Version'), { placeholder: 'v1' })}</div>${field('from', say('Copy from another place'), { placeholder: 'vllm/vllm-openai:v0.11.0' })}
+      <div class="row wrap">${btn(say('Make the repository'), () => openAction('container.create', { container_id: id, private: true }, { done: () => toast(say('It is ready for your first image.')) }), { icon: 'add', important: true, disabled: !good, why: say('Use small letters, numbers, dots and dashes') })}${btn(say('Resource group'), () => openAction('container.group', { container_id: id }, {}), { kind: 'text', disabled: !good })}${openWeb(good ? `containers/${id}` : 'containers', say('See the images on the website'))}</div>
+      <p class="muted">${say('Turn on container repositories in your settings on the website first.')} ${openWeb('settings/account#container-repos', say('Open that setting'))}</p>`)}
+    ${good ? card(html`<h2>${say('Commands')}</h2>${containerLines(id, box.tag.trim(), box.from).map(([l, x]) => html`<h3>${l}</h3>${code(x, 'a.sh')}<div class="row">${btn(t('action.copy'), () => void copy(x, 'Command'), { kind: 'tonal', icon: 'content_copy' })}</div>`)}`) : nothing}</div>
+    <div class="h-side">${card(html`<h2>${say('The hf command for containers')}</h2><p class="muted">${say('It sends less than Docker does. It needs Docker, on Linux or macOS.')}</p>${btn(say('Add it to hf'), () => void startProgram({ kind: 'hf', args: ['extensions', 'install', 'hf-containers'], title: say('Add hf containers'), place: 'containers' }), { kind: 'tonal', icon: 'extension' })}${runList('containers')}`)}</div></div>`;
+}
+
 function webhooks(): TemplateResult {
   const again = () => refresh('webhooks');
   return html`<div class="row wrap">${btn(say('New webhook'), () => openAction('webhook.create', { url: 'https://', watched: JSON.stringify([{ type: 'user', name: me()?.name }]), domains: 'repo' }, { done: again, about: say('Hugging Face calls this address whenever something you watch changes.') }), { icon: 'add', important: true })}</div>
@@ -80,10 +101,10 @@ function hardware(): TemplateResult {
 
 export function computeView(params: string[]): TemplateResult {
   const tab = params[0] ?? 'jobs';
-  const tabs: [string, string, string][] = [['jobs', say('Jobs'), 'terminal'], ['schedules', say('Schedules'), 'schedule'], ['endpoints', say('Endpoints'), 'dns'], ['buckets', say('Buckets'), 'inventory_2'], ['webhooks', say('Webhooks'), 'webhook'], ['hardware', say('Hardware and prices'), 'memory']];
+  const tabs: [string, string, string][] = [['jobs', say('Jobs'), 'terminal'], ['schedules', say('Schedules'), 'schedule'], ['endpoints', say('Endpoints'), 'dns'], ['buckets', say('Buckets'), 'inventory_2'], ['containers', say('Containers'), 'deployed_code'], ['webhooks', say('Webhooks'), 'webhook'], ['hardware', say('Hardware and prices'), 'memory']];
   const open = tab === 'hardware' || !!me();
   return html`${pageHeader(say('Compute'), say('Machines at Hugging Face that work for you'))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('compute', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : !open ? empty(say('This part works with your account.'), 'account_circle', btn(say('Add an account'), () => { location.hash = '#/account'; })) : tab === 'schedules' ? schedules() : tab === 'endpoints' ? endpoints() : tab === 'buckets' ? buckets(params.slice(1)) : tab === 'webhooks' ? webhooks() : tab === 'hardware' ? hardware() : jobs(params.slice(1))}`;
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : !open ? empty(say('This part works with your account.'), 'account_circle', btn(say('Add an account'), () => { location.hash = '#/account'; })) : tab === 'schedules' ? schedules() : tab === 'endpoints' ? endpoints() : tab === 'buckets' ? buckets(params.slice(1)) : tab === 'containers' ? containers() : tab === 'webhooks' ? webhooks() : tab === 'hardware' ? hardware() : jobs(params.slice(1))}`;
 }
 

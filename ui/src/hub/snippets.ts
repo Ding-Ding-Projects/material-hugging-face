@@ -34,6 +34,7 @@ export function snippets(type: RepoType, id: string, info: any = {}): Snippet[] 
     out.push({ title: 'pandas', name: 'use.py', text: `from huggingface_hub import list_repo_files\nimport pandas as pd\n\nfiles = [f for f in list_repo_files(${q(id)}, repo_type="dataset") if f.endswith(".parquet")]\nframe = pd.read_parquet("hf://datasets/${id}/" + files[0])` });
     out.push({ title: 'DuckDB', name: 'use.sql', text: `SELECT * FROM 'hf://datasets/${id}/**/*.parquet' LIMIT 10;` });
   }
+  if (type === 'kernel') out.push({ title: 'kernels', name: 'use.py', text: `# pip install kernels\nfrom kernels import get_kernel\n\nkernel = get_kernel("${id}")\nprint(dir(kernel))` });
   if (type === 'space') {
     out.push({ title: 'gradio_client', name: 'use.py', text: `from gradio_client import Client\n\nclient = Client(${q(id)})\nclient.view_api()` });
     if (info.sdk === 'docker') out.push({ title: 'Docker', name: 'use.sh', text: `docker run -it -p 7860:7860 --platform=linux/amd64 registry.hf.space/${id.toLowerCase().replace(/[/._]/g, '-')}:latest` });

@@ -26,8 +26,8 @@ export function duration(ms: number): string {
 }
 export const money = (n: number): string => (n === 0 ? say('Free') : `$${n < 0.01 ? n.toPrecision(2) : n.toFixed(2)}`);
 
-export const TYPE_ICON: Record<string, string> = { model: 'deployed_code', dataset: 'database', space: 'widgets', paper: 'article', collection: 'collections_bookmark', user: 'person' };
-export const TYPE_NAME: Record<RepoType, [string, string]> = { model: ['Model', '模型'], dataset: ['Dataset', '數據集'], space: ['Space', 'Space'] };
+export const TYPE_ICON: Record<string, string> = { model: 'deployed_code', dataset: 'database', space: 'widgets', kernel: 'memory', paper: 'article', collection: 'collections_bookmark', user: 'person' };
+export const TYPE_NAME: Record<RepoType, [string, string]> = { model: ['Model', '模型'], dataset: ['Dataset', '數據集'], space: ['Space', 'Space'], kernel: ['Kernel', '核心程式'] };
 export const typeName = (t: string): string => (TYPE_NAME[t as RepoType] ? tp(...TYPE_NAME[t as RepoType]) : t);
 
 /** An address in the app. Ids hold a slash, so they are kept as one part. */
@@ -44,9 +44,11 @@ export function fromWeb(url: string): string | null {
   if (p[0] === 'papers') return p[1] ? at('paper', p[1]) : at('hub', 'papers');
   if (p[0] === 'collections') return p[2] ? at('collection', `${p[1]}/${p[2]}`) : at('hub', 'collections');
   if (['models', 'datasets', 'spaces'].includes(p[0]) && !p[1]) return at('hub', p[0]);
+  if (p[0] === 'kernels' && !p[2]) return null;
+  if (p[0] === 'containers') return at('compute', 'containers');
   if (p[0] === 'chat') return '#/chat';
   if (['docs', 'blog', 'settings', 'join', 'login', 'pricing', 'learn', 'tasks', 'posts', 'enterprise', 'organizations', 'new', 'new-dataset', 'new-space', 'support', 'privacy', 'terms-of-service', 'api', 'support', 'inference', 'storage', 'jobs'].includes(p[0])) return null;
-  const type: RepoType = p[0] === 'datasets' ? 'dataset' : p[0] === 'spaces' ? 'space' : 'model';
+  const type: RepoType = p[0] === 'datasets' ? 'dataset' : p[0] === 'spaces' ? 'space' : p[0] === 'kernels' ? 'kernel' : 'model';
   const rest = type === 'model' ? p : p.slice(1);
   if (rest.length === 1) return type === 'model' ? at('user', rest[0]) : repoHref(type, rest[0]);
   const id = `${rest[0]}/${rest[1]}`;

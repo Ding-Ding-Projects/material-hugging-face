@@ -72,7 +72,7 @@ function cardPage(type: RepoType, id: string, info: any): TemplateResult {
       ${info.gated ? card(html`<div class="row">${icon('key')}<div class="f1"><h2>${say('This one asks for permission')}</h2><p>${say('Its owner wants to know who uses it. You agree to the terms on the website, then the files open here too.')}</p></div></div><div class="row wrap">${openWeb(`${type === 'model' ? '' : `${type}s/`}${id}`, say('Read the terms on the website'))}${btn(say('Look again whether I may'), async () => { try { await get('repo.access', { repo_type: type, repo_id: id }); toast(say('You may use it.')); } catch (e) { toast((e as Error).message, { tone: 'error' }); } }, { kind: 'text' })}</div>`, 'h-warm') : nothing}
       ${card(load(`repo:${type}:${id}:readme`, () => readText(type, id, 'main', 'README.md').catch((e) => { if (e.status === 404) return { text: '', cut: false, size: 0 }; throw e; }), (f) => (f.text
         ? html`${me() && !f.cut ? html`<div class="h-corner">${btn(namespaces().includes(id.split('/')[0]) ? say('Edit the card') : say('Suggest a change'), () => editFile(type, id, 'README.md', f.text), { kind: 'text', icon: 'edit' })}</div>` : nothing}${rendered(f.text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, ''), { label: say('Card'), base, pictures: base.replace('/blob/', '/resolve/'), link: inApp(base) })}`
-        : empty(say('This repository has no card yet.'), 'article', me() ? btn(say('Write one'), () => editFile(type, id, 'README.md', OUTLINE[type as 'model'].replace('{}', id.split('/').pop()!).trimStart()), { kind: 'tonal' }) : nothing as any))))}
+        : empty(say('This repository has no card yet.'), 'article', me() ? btn(say('Write one'), () => editFile(type, id, 'README.md', OUTLINE[(type === 'kernel' ? 'model' : type) as 'model'].replace('{}', id.split('/').pop()!).trimStart()), { kind: 'tonal' }) : nothing as any))))}
       ${useIt(type, id, info)}</div>
     <aside class="h-side facts">${facts(type, id, info)}</aside></div>`;
 }
@@ -87,6 +87,7 @@ function settingsPage(type: RepoType, id: string, info: any): TemplateResult {
     ${info.gated ? card(html`<h2>${say('Who asked for permission')}</h2>${requests(type, id)}`) : nothing}
     ${type === 'space' ? spaceControls(id) : nothing}
     ${card(html`<h2>${say('Large files')}</h2>${load(`repo:${type}:${id}:lfs`, () => get<any[]>('lfs.list', base), (l) => (l.length ? html`<ul class="h-rows small">${l.slice(0, 200).map((f) => html`<li>${icon('draft')}<span class="f1"><code>${f.filename ?? f.fileOid ?? f.oid}</code></span><small>${bytes(f.size)}</small></li>`)}</ul>` : html`<p class="muted">${say('None.')}</p>`))}<div class="row wrap">${btn(say('Delete large files for good'), () => openAction('lfs.delete', base, { hidden: ['repo_type', 'repo_id'], done: again }), { kind: 'text' })}${btn(say('Squash the history'), () => openAction('repo.squash', { ...base, branch: 'main' }, { hidden: ['repo_type', 'repo_id'], done: again }), { kind: 'text' })}</div>`)}
+    ${type === 'model' || type === 'dataset' ? card(html`<h2>${say('A lasting number for citing it')}</h2><p>${say('A DOI names this version for good. Your full name goes to DataCite, and afterwards it can no longer be deleted or renamed freely, so you agree to that on the website.')}</p>${openWeb(`${type === 'dataset' ? 'datasets/' : ''}${id}/settings`, say('Ask for a DOI on the website'))}`) : nothing}
     ${card(html`<h2>${say('Name and owner')}</h2><div class="row wrap">${btn(say('Move or rename'), () => openAction('repo.move', { fromRepo: id, toRepo: id, type }, { hidden: ['fromRepo', 'type'], done: () => { location.hash = at('hub', `${type}s`); } }), { kind: 'tonal' })}${btn(say('Resource group'), () => openAction('repo.group', base, { hidden: ['repo_type', 'repo_id'] }), { kind: 'text' })}
       ${btn(say('Delete this repository'), async () => { if (await act('repo.delete', { name, organization: owner, type })) { toast(say('It is gone.')); location.hash = at('user', owner); } }, { kind: 'tonal', icon: 'delete' })}</div>`, 'h-danger')}`;
 }
@@ -100,7 +101,7 @@ function requests(type: RepoType, id: string): TemplateResult {
 }
 
 export function repoView(params: string[]): TemplateResult {
-  const type = (['model', 'dataset', 'space'].includes(params[0]) ? params[0] : 'model') as RepoType;
+  const type = (['model', 'dataset', 'space', 'kernel'].includes(params[0]) ? params[0] : 'model') as RepoType;
   const id = params[1] ?? '';
   const section = params[2] ?? 'card';
   const rest = params.slice(3);

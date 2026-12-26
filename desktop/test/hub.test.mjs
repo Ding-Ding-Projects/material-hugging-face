@@ -348,3 +348,11 @@ test('the limits Hugging Face tells are read and explained', async () => {
   assert.equal(r.retryAfter, 42); assert.match(r.error, /42 seconds/);
   assert.equal(c.limits()[0].left, 0); c.forgetLimits(); assert.deepEqual(c.limits(), []);
 });
+
+test('kernels and containers go to their own addresses', async () => {
+  const { build } = await import('../src/hf/request.mjs'), { opById } = await import('../src/hf/ops.mjs').then((m) => ({ opById: (id) => m.OPS.find((o) => o.id === id) }));
+  const hosts = { hub: 'https://huggingface.co' };
+  assert.equal(build(opById('repo.info'), { repo_type: 'kernel', repo_id: 'a/b' }, hosts).url, 'https://huggingface.co/api/kernels/a/b');
+  const c = build(opById('container.create'), { container_id: 'a/my-app', private: true }, hosts);
+  assert.equal(c.url, 'https://huggingface.co/api/containers/a/my-app'); assert.deepEqual(typeof c.body === 'string' ? JSON.parse(c.body) : c.body, { private: true });
+});

@@ -32,7 +32,7 @@ function op(id, group, route, title, params = [], o = {}) {
   });
 }
 
-const RT = 'repo_type[model|dataset|space]=model';
+const RT = 'repo_type[model|dataset|space|kernel]=model';
 const SORT = 'sort[trendingScore|likes|downloads|createdAt|lastModified]';
 const R = '/api/{repo_type}s/{repo_id}';
 const VIS = 'visibility[public|private|protected]';
@@ -83,7 +83,7 @@ op('paper.read', 'search', 'GET /papers/{id}.md', ['Read a paper as Markdown', '
 // Repositories
 op('repo.info', 'repo', `GET ${R}`, ['About a repository', '倉庫資料'], [RT, 'expand:list', 'blobs:bool', 'securityStatus:bool']);
 op('repo.revision', 'repo', `GET ${R}/revision/{revision}`, ['About one revision', '某個版本嘅資料'], [RT, 'revision=main', 'expand:list', 'blobs:bool', 'securityStatus:bool']);
-op('repo.create', 'repo', 'POST /api/repos/create', ['Create a repository', '開新倉庫'], ['name*', 'organization', 'type[model|dataset|space]=model', VIS, 'sdk[gradio|docker|static]', 'template', 'hardware', 'sleepTimeSeconds:int', 'resourceGroupId', 'region[us|eu]', 'secrets:json', 'variables:json'], { note: 'A Space needs an SDK. Paid hardware is charged while it runs.' });
+op('repo.create', 'repo', 'POST /api/repos/create', ['Create a repository', '開新倉庫'], ['name*', 'organization', 'type[model|dataset|space|kernel]=model', VIS, 'sdk[gradio|docker|static]', 'template', 'hardware', 'sleepTimeSeconds:int', 'resourceGroupId', 'region[us|eu]', 'secrets:json', 'variables:json'], { note: 'A Space needs an SDK. Paid hardware is charged while it runs.' });
 op('repo.delete', 'repo', 'DELETE /api/repos/delete', ['Delete a repository', '刪除倉庫'], ['name*', 'organization', 'type[model|dataset|space]=model']);
 op('repo.move', 'repo', 'POST /api/repos/move', ['Rename or transfer a repository', '改名或者轉移倉庫'], ['fromRepo*:repo', 'toRepo*:repo', 'type[model|dataset|space]=model']);
 op('repo.settings', 'repo', `PUT ${R}/settings`, ['Change visibility or gating', '改公開程度或者存取限制'], [RT, VIS, 'gated[auto|manual|false]', 'discussionsDisabled:bool'], { risk: 'share' });
@@ -177,6 +177,8 @@ op('schedule.labels', 'jobs', `PUT ${C}/{schedule_id}/labels`, ['Change the labe
 
 // Buckets
 const B = '/api/buckets/{bucket_id}';
+op('container.create', 'repo', 'POST /api/containers/{container_id}', ['Create a container repository', '開新 container 倉庫'], ['container_id*:repo', 'private:bool=true', 'description', 'resourceGroupId'], { auth: true });
+op('container.group', 'repo', 'POST /api/containers/{container_id}/resource-group', ['Put a container in a resource group', '將 container 放入資源組'], ['container_id*:repo', 'resourceGroupId*'], { auth: true });
 op('buckets.list', 'buckets', 'GET /api/buckets/{namespace}', ['Your buckets', '你嘅儲存桶'], ['namespace=me', 'search'], { paged: true, auth: true });
 op('bucket.get', 'buckets', `GET ${B}`, ['About a bucket', '儲存桶資料'], ['bucket_id*:repo']);
 op('bucket.create', 'buckets', `POST ${B}`, ['Create a bucket', '開儲存桶'], ['bucket_id*:repo', 'visibility[public|private]=private', 'description', 'region[us|eu]', 'resourceGroupId'], { note: 'Storage above your plan is charged.' });

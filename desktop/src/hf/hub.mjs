@@ -16,7 +16,7 @@ import { createTracker } from './tracker.mjs';
 import { createPrograms } from './programs.mjs';
 import * as cache from './cache.mjs';
 
-const prefix = { model: '', dataset: 'datasets/', space: 'spaces/' };
+const prefix = { model: '', dataset: 'datasets/', space: 'spaces/', kernel: 'kernels/' };
 
 export async function createHub({ dir, home, safeStorage, fetch: send = fetch, version = '0', emit = () => {}, env = process.env }) {
   const config = await createConfig({ file: join(dir, 'configuration.json'), home, env });

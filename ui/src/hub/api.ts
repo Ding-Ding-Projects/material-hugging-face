@@ -6,7 +6,7 @@ import { offerNext } from '../momentum';
 import { reported } from '../motion/events';
 import type { Op } from '../../../desktop/src/hf/ops.mjs';
 
-export type RepoType = 'model' | 'dataset' | 'space';
+export type RepoType = 'model' | 'dataset' | 'space' | 'kernel';
 export interface Answer<T = any> { ok: boolean; data: T; status: number; ms: number; next?: string; total?: number; error?: string; needs?: 'token' | 'terms' | 'access' | 'network'; code?: string; requestId?: string; retryAfter?: number; url?: string; stopped?: boolean }
 export interface Account { id: string; name: string; fullname: string; avatar?: string; type: string; role: string; tokenName?: string; orgs: { name: string; fullname?: string; avatar?: string; role?: string }[]; pro: boolean; last4: string; kept: boolean; active: boolean; broken: boolean; scopes?: { global: string[]; scoped: { on: string; may: string[] }[] } }
 export interface Variable { name: string; type: string; group: string; en: string; yue: string; default?: string; min?: number; max?: number; options?: string[]; value: string; fromEnv: string; used: string }

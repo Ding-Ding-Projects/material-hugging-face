@@ -7,7 +7,7 @@ import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { explain, errorText, failure } from './client.mjs';
 
-const prefix = { model: '', dataset: 'datasets/', space: 'spaces/' };
+const prefix = { model: '', dataset: 'datasets/', space: 'spaces/', kernel: 'kernels/' };
 const INLINE = 10 * 1024 * 1024;
 const badPath = (p) => !p || p.startsWith('/') || p.includes('\\') || p.includes('\0') || p.split('/').some((x) => !x || x === '.' || x === '..' || x === '.git');
 

@@ -63,15 +63,18 @@ function form(op: Op): TemplateResult {
 }
 
 /** What the Hub lists for organizations, ready for this one. */
-export function orgActions(org: string): TemplateResult {
+/** What the Hub lists about itself in one corner, and which actions this app already has a page for. */
+function moreActions(id: string, title: string, corner: RegExp, own: Op[], fill: (o: Op) => Values, ownTitle: string): TemplateResult {
   if (!live && !liveBusy && !liveError) queueMicrotask(() => void readLive(false));
-  const own = OPS.filter((o) => o.path.includes('/{organization}')), known = new Set(own.map((o) => `${o.method} ${o.path.replace(/\{[^}]+\}/g, '{}')}`));
-  const more = (live?.ops ?? []).filter((o) => /^\/api\/organizations\/\{/.test(o.path) && !known.has(`${o.method} ${o.path.replace(/\{[^}]+\}/g, '{}')}`));
-  const open = (o: Op) => { const values: Values = {}; for (const p of o.params) if (p.in === 'path' && (p.name === 'organization' || o.path.startsWith(`/api/organizations/{${p.name}}`))) values[p.name] = org; else if (p.required && p.value !== undefined) values[p.name] = p.value; runs.set(o.id, { values, as: 'table' }); location.hash = at('actions', o.id); };
-  const list = (l: Op[]) => html`<ul class="h-rows small">${l.map((o) => html`<li><button class="h-link f1" @click=${() => open(o)}><strong>${opTitle(o)}</strong><small class="muted">${o.method} ${o.path}</small></button>${riskChip(o)}</li>`)}</ul>`;
+  const plain = (o: Op) => `${o.method} ${o.path.replace(/\{[^}]+\}/g, '{}')}`, known = new Set(OPS.map(plain));
+  const more = (live?.ops ?? []).filter((o) => corner.test(o.path) && !known.has(plain(o)));
+  const open = (o: Op) => { const values: Values = fill(o); for (const p of o.params) if (!(p.name in values) && p.required && p.value !== undefined) values[p.name] = p.value; runs.set(o.id, { values, as: 'table' }); location.hash = at('actions', o.id); };
+  const list = (l: Op[]) => html`<ul class="h-rows small h-long-list">${l.map((o) => html`<li><button class="h-link f1" @click=${() => open(o)}><strong>${opTitle(o)}</strong><small class="muted">${o.method} ${o.path}</small></button>${riskChip(o)}</li>`)}</ul>`;
   const found = filterBy(search, more, (o) => `${o.title} ${o.path}`, redraw).items;
-  return html`<section class="card"><h2>${say('More that Hugging Face takes for an organization')}</h2>${searchBox({ label: say('Find an action'), state: search, onChange: redraw, id: 'org-actions' })}${liveBusy ? progress() : nothing}${liveError ? html`<p class="h-error" role="alert">${liveError}</p>${btn(say('Try again'), () => void readLive(true), { kind: 'tonal' })}` : nothing}${live ? html`<p class="muted" role="status">${say`${found.length} found`}</p>${list(found)}` : nothing}</section><section class="card"><h2>${say('What the other pages here use')}</h2>${list(own)}</section>`;
+  return html`<section class="card"><h2>${title}</h2>${searchBox({ label: say('Find an action'), state: search, onChange: redraw, id })}${liveBusy ? progress() : nothing}${liveError ? html`<p class="h-error" role="alert">${liveError}</p>${btn(say('Try again'), () => void readLive(true), { kind: 'tonal' })}` : nothing}${live ? html`<p class="muted" role="status">${say`${found.length} found`}</p>${list(found)}` : nothing}</section>${own.length ? html`<section class="card"><h2>${ownTitle}</h2>${list(own)}</section>` : nothing}`;
 }
+export const orgActions = (org: string): TemplateResult => moreActions('org-actions', say('More that Hugging Face takes for an organization'), /^\/api\/organizations\/\{/, OPS.filter((o) => o.path.includes('/{organization}')), (o) => Object.fromEntries(o.params.filter((p) => p.in === 'path' && (p.name === 'organization' || o.path.startsWith(`/api/organizations/{${p.name}}`))).map((p) => [p.name, org])), say('What the other pages here use'));
+export const ownActions = (name: string): TemplateResult => moreActions('own-actions', say('More that Hugging Face takes for your account'), /^\/api\/(settings|users|notifications|user|posts|blog|collections|sql-console|recent-activity)\b/, [], (o) => Object.fromEntries(o.params.filter((p) => p.in === 'path' && ['username', 'user', 'namespace'].includes(p.name)).map((p) => [p.name, name])), '');
 
 export function actionsView(params: string[]): TemplateResult {
   const all: Op[] = [...OPS, ...(live?.ops ?? [])];

@@ -7,8 +7,8 @@ import { once } from 'node:events';
 import { folderName, hashFile, inside, place, writeRef } from './cache.mjs';
 import { failure, explain } from './client.mjs';
 
-const TYPES = ['model', 'dataset', 'space'];
-const prefix = { model: '', dataset: 'datasets/', space: 'spaces/' };
+const TYPES = ['model', 'dataset', 'space', 'kernel'];
+const prefix = { model: '', dataset: 'datasets/', space: 'spaces/', kernel: 'kernels/' };
 
 /** "*.safetensors" and "data/**": * stays inside a folder unless it is the whole start or doubled. */
 export function matcher(patterns) {
