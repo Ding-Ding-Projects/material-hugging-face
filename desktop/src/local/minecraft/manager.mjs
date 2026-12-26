@@ -4,7 +4,7 @@ import { spawn, execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, writeFile, rename, rm, stat, open } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { networkInterfaces } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import * as catalogue from './catalogue.mjs';
 import * as backup from './backup.mjs';
@@ -13,6 +13,7 @@ import * as addons from './addons.mjs';
 import * as schedule from './schedule.mjs';
 import { facts, shown } from './facts.mjs';
 import { createJava } from './java.mjs';
+import { createDoor } from './door.mjs';
 import * as generate from './generate.mjs';
 import { KNOWN, parse, change, worldInside } from './settings.mjs';
 import { Refusal, refuse } from './say.mjs';
@@ -235,6 +236,94 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     if (!PLAYER.test(name ?? '')) refuse('A player name is 3 to 16 letters, digits or underscores.', '玩家名係 3 至 16 個英文字母、數字或者底線。');
     if (running.get(id)?.state !== 'running') refuse('Start the server first: it keeps the player lists.', '要開咗伺服器先，玩家名單係佢管嘅。');
     send(id, `${PLAYER_ACTIONS[action]} ${name}`);
+  }
+
+  /** Turns the server's own whitelist on or off, now when it runs and otherwise for the next start. */
+  async function whitelist(id, on) {
+    await meta(id);
+    if (running.get(id)?.state === 'running') {
+      send(id, `whitelist ${on ? 'on' : 'off'}`);
+      for (let i = 0; i < 40; i++) { if (parse((await properties(id)).text)['white-list'] === String(on)) return; await new Promise((d) => setTimeout(d, 100)); }
+      refuse('The server did not confirm it. The console shows what it said.', '伺服器冇確認，睇下主控台佢講咗乜。');
+    }
+    await setSettings(id, { 'white-list': String(on) });
+  }
+
+  /* The approval door: a second port that gives a one-time code to someone who is not on the whitelist. */
+  const doors = new Map(); // id -> { door, at, tunnel, address }
+  const doorFile = async (id) => { try { return JSON.parse(await readFile(at(id, 'door.json'), 'utf8')); } catch { return { on: false, port: 25566, pagePort: 25580, history: [] }; } };
+  const people = async (id, file) => { try { return JSON.parse(await readFile(at(id, 'files', file), 'utf8')).filter((p) => p?.name); } catch { return []; } };
+  const lists = async (id) => ({ allowed: await people(id, 'whitelist.json'), ops: await people(id, 'ops.json'), banned: await people(id, 'banned-players.json') });
+
+  async function openDoor(id) {
+    const m = await meta(id);
+    const d = await doorFile(id);
+    const door = createDoor({
+      port: m.port, name: () => m.name, lists: () => lists(id), fetcher,
+      note: (n) => { void only_(id, async () => { const now = await doorFile(id); now.history = [{ at: new Date().toISOString(), what: n.what, name: n.name }, ...now.history].slice(0, 200); await write(at(id, 'door.json'), JSON.stringify(now, null, 1)); }); },
+      // The server looks the name up itself. It counts only when its own file holds this very account.
+      approve: async (who) => {
+        if (running.get(id)?.state !== 'running') throw new Error('not running');
+        send(id, `whitelist add ${who.name}`);
+        for (let i = 0; i < 80; i++) { if ((await people(id, 'whitelist.json')).some((p) => p.uuid?.toLowerCase() === who.id)) return true; await new Promise((r) => setTimeout(r, 100)); }
+        return false;
+      },
+    });
+    doors.set(id, { door, at: await door.start(d.port, d.pagePort) });
+  }
+  // One write at a time to the door's own file.
+  let writing = Promise.resolve();
+  const only_ = (_id, fn) => (writing = writing.then(fn, fn).catch(() => {}));
+
+  async function closeTunnel(id) { const o = doors.get(id); o?.tunnel?.kill(); if (o) { o.tunnel = undefined; o.address = undefined; } }
+  async function closeDoor(id) { await closeTunnel(id); const o = doors.get(id); doors.delete(id); await o?.door.stop(); }
+
+  async function doorView(id) {
+    const m = await meta(id);
+    const d = await doorFile(id);
+    const o = doors.get(id);
+    const values = parse((await properties(id)).text);
+    const near = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
+    return {
+      on: d.on, open: Boolean(o), problem: d.on && !o ? d.problem ?? null : null, problemZh: d.problemZh, port: d.port, pagePort: d.pagePort, serverPort: m.port, near, codes: o?.door.codes.count() ?? 0,
+      tunnel: Boolean(o?.tunnel), address: o?.address, whitelist: values['white-list'] === 'true', verified: values['online-mode'] !== 'false', history: d.history,
+    };
+  }
+  async function setDoor(id, { on, port, pagePort }) {
+    const m = await meta(id);
+    const v = await doorView(id);
+    for (const p of [port, pagePort]) if (!(Number.isInteger(p) && p >= 1024 && p <= 65535)) refuse('The port is a number from 1024 to 65535.', '埠號要喺 1024 至 65535 之間。');
+    if (new Set([m.port, port, pagePort]).size < 3) refuse('The server, the door and the page each need a port of their own.', '伺服器、個門同網頁要各自用唔同嘅埠。');
+    if (on && !v.verified) refuse('This server does not check accounts with Mojang, so a name proves nothing and codes stay off. Add players by hand instead.', '呢個伺服器唔同 Mojang 核對帳戶，個名證明唔到係邊個，所以用唔到碼。請自己加玩家。');
+    if (on && !v.whitelist) refuse('Turn the whitelist on first.', '開咗白名單先。');
+    await closeDoor(id);
+    let problem, zh;
+    if (on) try { await write(at(id, 'door.json'), JSON.stringify({ ...(await doorFile(id)), port, pagePort }, null, 1)); await openDoor(id); } catch (e) { problem = e.code === 'EADDRINUSE' ? `Port ${e.port} is used by something else.` : e.message; zh = e.code === 'EADDRINUSE' ? `埠 ${e.port} 已經有嘢用緊。` : undefined; }
+    await only_(id, async () => write(at(id, 'door.json'), JSON.stringify({ ...(await doorFile(id)), on: on && !problem, port, pagePort }, null, 1)));
+    if (problem) refuse(problem, zh ?? problem);
+    return doorView(id);
+  }
+  async function openDoors() {
+    for (const id of await readdir(root()).catch(() => [])) {
+      if (!ID.test(id) || doors.has(id) || !(await doorFile(id)).on) continue;
+      await openDoor(id).catch((e) => only_(id, async () => write(at(id, 'door.json'), JSON.stringify({ ...(await doorFile(id)), problem: e.message }, null, 1))));
+    }
+  }
+  /** Cloudflare's free quick tunnel, only when asked. It reaches the visitor page and nothing else. */
+  async function setTunnel(id, on) {
+    const o = doors.get(id) ?? refuse('Open the door first.', '開咗個門先。');
+    await closeTunnel(id);
+    if (!on) return;
+    const child = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${o.at.page}`], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    o.tunnel = child;
+    const address = await new Promise((done) => {
+      let said = '';
+      child.stderr.setEncoding('utf8').on('data', (d) => { said = (said + d).slice(-20_000); const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(said); if (m) done(m[0]); });
+      child.on('error', () => done(null)); child.on('close', () => { if (o.tunnel === child) { o.tunnel = undefined; o.address = undefined; } done(null); });
+      setTimeout(done, 40_000, null).unref();
+    });
+    if (!address) { await closeTunnel(id); refuse('cloudflared is not installed here, or it gave no address. Install it from Cloudflare, or share the page another way.', '呢部電腦冇裝 cloudflared，或者佢冇畀到地址。去 Cloudflare 裝，或者用第二個方法分享個網頁。'); }
+    o.address = address;
   }
 
   const backupNow = (id, why) => only(id, 'backup', async () => {
@@ -481,6 +570,11 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
       case 'mc-new-world': return newWorld(op.id, op.world);
       case 'mc-new-world-view': await meta(op.id); return newWorldView(op.id);
       case 'mc-new-world-stop': await meta(op.id); making.get(op.id)?.stopper.abort(new Error('Stopped.')); return null;
+      case 'mc-whitelist': return whitelist(op.id, op.on === true);
+      case 'mc-door': return doorView(op.id);
+      case 'mc-door-set': return setDoor(op.id, op);
+      case 'mc-door-forget': await meta(op.id); doors.get(op.id)?.door.codes.forget(); return null;
+      case 'mc-door-tunnel': await meta(op.id); return setTunnel(op.id, op.on === true);
       case 'mc-addons': return addons.list(await meta(op.id), at(op.id));
       case 'mc-addon-search': return addons.search(await meta(op.id), op.query, fetcher);
       case 'mc-addon-install': return changeAddons(op.id, (m) => addons.plan(m, at(m.id), op.project, fetcher));
@@ -508,6 +602,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     startSchedules(every = 30_000) {
       timer ??= setInterval(() => void tick().catch((e) => console.error(`Scheduled server jobs: ${e.message}`)), every);
       timer.unref();
+      void openDoors();
     },
     piece: (id, offset, data) => receive(id, offset, data),
     /** Takes a download ticket (once), or null. */
@@ -520,6 +615,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     async shutdown() {
       clearInterval(timer);
       timer = undefined;
+      await Promise.all([...doors.keys()].map((id) => closeDoor(id).catch(() => {})));
       for (const w of making.values()) w.stopper.abort(new Error('Stopped.'));
       const all_ = [...running.entries()];
       for (const [id] of all_) await stop(id).catch(() => {});

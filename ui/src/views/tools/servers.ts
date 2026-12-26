@@ -11,6 +11,7 @@ import { askBridge, canAct } from '../../bridge';
 import { newSearch, searchBox, filterBy } from '../../regex/search-box';
 import { head, note, panel, tabs } from './parts';
 import { newWorldPage } from './new-world';
+import { doorPanel } from './door';
 
 interface Server { id: string; name: string; version: string; kind: Kind; build?: number; loader?: string; port: number; memoryMb: number; java: number | null; eula: boolean; state: 'stopped' | 'starting' | 'running' | 'stopping' | 'unknown'; downloaded: boolean; busy?: string; players: string[] }
 interface Live extends Server { since?: string; stopAsked?: number; forceAfter: number; crashed: boolean; log: string[]; fetchingJava?: Fetching | null }
@@ -205,7 +206,7 @@ function playersPage(s: Live): TemplateResult {
       ${names(tp('Whitelist', '白名單'), p.allowed, ['disallow', tp('Take off', '剔除')])}
       ${names(tp('Operators', '管理員'), p.ops, ['deop', tp('Take back', '收返')])}
       ${names(tp('Banned', '封鎖名單'), p.banned, ['pardon', tp('Unban', '解封')])}
-    </div>`)}`;
+    </div>`)}${doorPanel(s, !!busy, ask, act, (text) => void navigator.clipboard.writeText(text).then(() => { said = { tone: 'ok', text: tp('Copied.', '複製咗。') }; redraw(); }))}`;
 }
 
 function backupsPage(s: Live): TemplateResult {

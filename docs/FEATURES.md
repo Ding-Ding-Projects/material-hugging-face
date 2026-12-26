@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-72 done, 20 partly, 9 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+73 done, 20 partly, 8 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -75,7 +75,7 @@
 | Universal visual installer builder | Partly | First version, only run against stand-ins |
 | Universal Docker-hosted web app builder studio | Not yet |  |
 | Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
-| Minecraft whitelist-player Docker-hosted web app | Not yet |  |
+| Minecraft whitelist-player Docker-hosted web app | Partly | The approval page and its codes run from the app itself; tested with a stand-in player and server, not in Docker |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
 | Universal local Ollama suite manager | Partly | Built; not run against a real Ollama here |
 | API running machine with Postman parity | Done |  |
@@ -84,7 +84,7 @@
 | Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
 | Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |
-| Drawing and annotation with Drawesome | Partly | Drawing works with its own tools, not with Drawesome |
+| Drawing and annotation with Drawesome | Done | The same seven pens, eraser, shape-changing toolbar and exports, built natively; any picture in the app can be drawn on from its right-click menu |
 | Per-surface completeness inventory and parity | Partly | This list |
 | Front-screen version and updated-at provenance | Done | On the first page, the welcome steps and Updates, from facts written when the build is made |
 | Real screenshots wherever a surface is described | Not yet |  |

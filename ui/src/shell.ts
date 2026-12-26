@@ -230,11 +230,13 @@ export function startShell(el: HTMLElement): void {
     if (tab) { contextMenu(x, y, dockMenu(tab.dataset.key!)); return; }
     const link = target.closest('a') as HTMLAnchorElement | null;
     const sel = getSelection()?.toString();
+    const picture = target.closest('img');
     const setting = target.closest<HTMLElement>('.setting-item')?.id.replace('setting-', '');
     contextMenu(x, y, [
       ...(setting ? [{ label: t('menu.settingLink'), run: () => copy(`${location.href.split('#')[0]}#/settings/${ITEMS.find((i) => i.id === setting)?.section}/${setting}`, 'Link') }] : []),
       ...(sel ? [{ label: t('menu.copySelection'), shortcut: 'Ctrl+C', run: () => copy(sel, 'Selection') }] : []),
       ...(link ? [{ label: t('action.open'), run: () => link.click() }, { label: t('menu.copyLink'), run: () => copy(link.href, 'Link') }] : []),
+      ...(picture?.naturalWidth ? [{ label: t('draw.onThis'), run: () => void import('./views/draw').then((m) => m.drawOn(picture)) }] : []),
       ...elementMenu(target),
       { label: t('palette.placeholder'), shortcut: shortcut('palette'), run: openPalette },
       { label: t('tabs.new'), run: openCatalog },

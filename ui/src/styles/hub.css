@@ -27,7 +27,7 @@ md-icon svg.drawn { width: 100%; height: 100%; } svg.drawn .line { fill: none; s
 :is(md-filled-button, md-filled-tonal-button, .h-pill, .h-round.tone) svg.drawn .soft { fill: currentColor; }
 
 /* Frame */
-.app { height: 100vh; min-height: 0; position: relative; overflow: hidden; background: var(--bg); }
+.app { height: 100vh; min-height: 0; position: relative; overflow: clip; background: var(--bg); }
 .app::before, .app::after { content: ''; position: absolute; z-index: 0; border-radius: 50%; filter: blur(70px); opacity: .5; pointer-events: none; }
 .app::before { width: 520px; height: 300px; right: 4%; top: -150px; background: var(--gl); }
 .app::after { width: 480px; height: 280px; left: -80px; bottom: -120px; background: rgb(111 224 192 / .16); }

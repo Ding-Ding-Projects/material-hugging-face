@@ -4,7 +4,7 @@ import { startShell } from '../src/shell';
 
 const server = { id: 'abc123abc123', name: 'Garden', version: '1.21.4', port: 25565, memoryMb: 2048, java: 21, eula: false, state: 'stopped', downloaded: true, players: [], log: [], forceAfter: 60000, crashed: false };
 const asked: string[] = [];
-const answers: Record<string, unknown> = { 'mc-list': [server], 'mc-status': { java: 21, folder: 'servers' }, 'mc-view': server, 'mc-settings': { values: { motd: 'Hello' }, known: { motd: { type: 'text' } } }, 'mc-players': { online: [], allowed: ['Robin'], ops: [], banned: [] }, 'mc-backups': [], 'mc-versions': [{ id: '1.21.4', type: 'release', released: '' }] };
+const answers: Record<string, unknown> = { 'mc-list': [server], 'mc-status': { java: 21, folder: 'servers' }, 'mc-view': server, 'mc-door': { on: false, open: false, port: 25566, pagePort: 25580, serverPort: 25565, near: [], codes: 0, tunnel: false, whitelist: true, verified: true, history: [] }, 'mc-settings': { values: { motd: 'Hello' }, known: { motd: { type: 'text' } } }, 'mc-players': { online: [], allowed: ['Robin'], ops: [], banned: [] }, 'mc-backups': [], 'mc-versions': [{ id: '1.21.4', type: 'release', released: '' }] };
 
 describe('the Minecraft server pages', () => {
   let root: HTMLElement;
@@ -24,7 +24,7 @@ describe('the Minecraft server pages', () => {
     await show(`#/tools/servers/${server.id}`, /Minecraft licence/);
     await show(`#/tools/servers/${server.id}/console`, /One command|Nothing yet/);
     await show(`#/tools/servers/${server.id}/settings`, /Find a setting|Stopped/);
-    await show(`#/tools/servers/${server.id}/players`, /Robin/);
+    await show(`#/tools/servers/${server.id}/players`, /Robin[\s\S]*Open the door/);
     await show(`#/tools/servers/${server.id}/backups`, /No backup yet/);
     for (const op of ['mc-list', 'mc-view', 'mc-settings', 'mc-players', 'mc-backups', 'mc-versions']) expect(asked).toContain(op);
   });

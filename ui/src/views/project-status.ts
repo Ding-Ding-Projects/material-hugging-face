@@ -15,7 +15,7 @@ export function checksOf(runs: any[]): Check[] {
   const out = new Map<string, Check>();
   for (const r of [...(runs ?? [])].sort((a, b) => Date.parse(b.run_started_at) - Date.parse(a.run_started_at))) {
     // A run that decided there was nothing to do says nothing about how things are.
-    if (r.conclusion === 'skipped' || !r.name || r.name.startsWith('.github/')) continue;
+    if (r.conclusion === 'skipped' || !r.name || r.name.startsWith('.github/') || !String(r.path).startsWith('.github/workflows/')) continue; // GitHub's own runs are left out
     const c: Check = out.get(r.name) ?? { name: r.name, state: 'none', running: false };
     out.set(r.name, c);
     if (r.status !== 'completed') { c.running = true; c.runningUrl ??= r.html_url; continue; }

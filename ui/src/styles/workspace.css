@@ -1,5 +1,5 @@
 /* The docked workspace. The window itself never scrolls; each panel scrolls on its own. */
-.app { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.app { height: 100vh; height: 100dvh; min-height: 0; overflow: clip; }
 .rail { position: static; height: auto; min-height: 0; overflow-y: auto; }
 .main { min-height: 0; }
 main.dock-main { flex: 1; min-height: 0; padding: 0; position: relative; animation: none; }

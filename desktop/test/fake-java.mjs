@@ -32,7 +32,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (line.startsWith('data get block ')) { const [x, , z] = line.split(' ').slice(3).map(chunk); return say(loaded.has(`${x} ${z}`) ? 'The target block is not a block entity' : 'That position is not loaded'); }
   if (line === 'stop') { say('Stopping the server'); process.exit(0); }
   else if (line.startsWith('save-all')) say('Saved the game');
-  else if (line.startsWith('whitelist add ')) { writeFileSync('whitelist.json', JSON.stringify([{ name: line.split(' ')[2] }])); say('Added'); }
+  else if (line.startsWith('whitelist add ')) { writeFileSync('whitelist.json', JSON.stringify([{ name: line.split(' ')[2], uuid: process.env.FAKE_UUID }])); say('Added'); }
+  else if (line === 'whitelist on') appendFileSync('server.properties', 'white-list=true\n');
   else if (line === 'join') say('Robin joined the game');
   else if (line === 'fake') console.log('[12:00:00] [Server thread/INFO]: <Robin> Kim joined the game\n[12:00:00] [Server thread/INFO]: <Robin> ]: Kim joined the game');
 });

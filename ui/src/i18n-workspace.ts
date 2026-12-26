@@ -125,6 +125,7 @@ Object.assign(WORKSPACE_COPY, {
   'draw.boardLabel': ['Drawing board, {n} lines. Arrows move, Space draws.', '畫板，{n} 條線。箭咀移動，空白鍵落筆。'],
   'draw.kept': ['Kept on this device. Lines: {n}. Chosen: {tool}.', '已經存喺呢部機。線條：{n}。而家用緊：{tool}。'],
   'draw.keys': ['Keys on the board: a pen key picks it, Shift keeps lines straight, arrows and Space draw without a mouse, Ctrl+Z undoes.', '畫板快捷鍵：撳筆嘅字母轉筆，按住 Shift 畫直線，箭咀加空白鍵唔使滑鼠都畫到，Ctrl+Z 復原。'],
+  'draw.onThis': ['Draw on this picture', '喺呢張圖上面畫'], 'draw.cannotRead': ['This picture may not be copied to the drawing board.', '呢張圖唔畀抄去畫板。'],
   'draw.badPicture': ['That is not a PNG, JPEG, GIF or WebP picture under 3 MB.', '要細過 3 MB 嘅 PNG、JPEG、GIF 或者 WebP 圖先得。'],
   'draw.notSaved': ['The drawing could not be kept on this device. It is still on the page.', '呢部機儲唔到幅畫，不過仲喺版面上。'],
   'draw.saveCopy': ['Save a copy', '另存'],

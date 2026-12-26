@@ -121,6 +121,23 @@ export async function openPicture(file: Blob): Promise<boolean> {
   return true;
 }
 
+/** Any picture the app shows, brought to the drawing board. A very large one is made smaller first. */
+export async function drawOn(img: HTMLImageElement): Promise<void> {
+  try {
+    let source: CanvasImageSource = img;
+    if (/^https:/.test(img.src)) source = await createImageBitmap(await (await fetch(img.src)).blob()); // read again, so its pixels may be copied
+    const [w, h] = [img.naturalWidth, img.naturalHeight];
+    const scale = Math.min(1, 2400 / Math.max(w, h));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+    canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const as = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.9));
+    let blob = await as('image/png');
+    if (!blob || blob.size > 3 * 1024 * 1024) blob = await as('image/jpeg');
+    if (blob && (await openPicture(blob))) location.hash = '#/draw';
+  } catch { toast(t('draw.cannotRead'), { tone: 'error' }); }
+}
+
 export function saveCopy(format: 'svg' | 'png1' | 'png2' | 'png3'): void {
   const svg = toSvg(drawing);
   record('drawing', `exported ${format}`);
