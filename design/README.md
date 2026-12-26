@@ -8,5 +8,6 @@ Design source for Material Hugging Face, in Material Design 3.
 - `tokens.json`: colour roles for dark, light and the four accents.
 - `material.css`: the shared look: tokens, controls and motion.
 - `icons.json`: the icon set and the expressive shapes.
+- `coverage.json`: every Hugging Face feature and the screen that holds it.
 
 A screen here is a design, not finished app behaviour. Names, prices and numbers inside the screens are examples, apart from command names, settings names and hardware names, which come from the Hugging Face documentation.
