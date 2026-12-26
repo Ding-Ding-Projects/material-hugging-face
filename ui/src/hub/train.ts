@@ -8,10 +8,11 @@ import { html, say } from '../words';
 import { btn, icon, select, textField, toggle } from '../c';
 import { load, redraw } from '../load';
 import { copy } from '../ui';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { card, empty, pageHeader } from '../views/parts';
 import { get, hub, WHY_NO_HUB } from './api';
-import { at } from './format';
+import { at, repoHref } from './format';
+import { peek } from './peek';
 import { act, code, openAction } from './form';
 import { me } from './state';
 import { mixPart, shapeTabs, shrinkPart } from './shape-model';
@@ -108,42 +109,77 @@ function dataCheck(m: Method): TemplateResult {
   }, () => html`<p class="muted">${say('Looking into the dataset…')}</p>`);
 }
 
-export function trainView(params: string[] = []): TemplateResult {
-  if (!hub()) return html`${pageHeader(say('Train'))}${empty(WHY_NO_HUB, 'desktop_windows')}`;
-  if (params[0] === 'runs') return html`${pageHeader(say('Train'), say('Follow what your models learn.'))}${shapeTabs('runs')}${runsPart(params.slice(1))}`;
-  if (params[0] === 'merge') return html`${pageHeader(say('Train'), say('Mix finished models into a new one.'))}${shapeTabs('merge')}${mixPart()}`;
-  if (params[0] === 'shrink') return html`${pageHeader(say('Train'), say('Make a model small enough for a home computer.'))}${shapeTabs('shrink')}${shrinkPart(params[1])}`;
+/** The parts of the form, used by the full page and by the steps. */
+function parts() {
   const m = METHODS.find((x) => x.id === plan.method) ?? METHODS[0], wrong = problems(plan), text = (k: keyof Plan, label: string, o: object = {}) => textField(label, String(plan[k] ?? ''), (v) => set({ [k]: v } as Partial<Plan>), { id: `train-${k}`, ...o });
   const start = async () => {
     const values = { namespace: me()?.name, dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: trainCommand(plan).join('\n'), flavor: plan.flavor, timeoutSeconds: String(Math.round(Number(plan.hours) * 3600)), secrets: 'HF_TOKEN=', labels: `made-with=material-hugging-face\nmethod=${plan.method}`, ...(plan.report ? { environment: `TRACKIO_SPACE_ID=${me()?.name}/trackio` } : {}) };
     const r = await act('job.run', values, say`Train ${plan.name}`);
     if (r) { started = r.data?.id ?? ''; if (started) location.hash = at('compute', 'jobs', me()!.name, started); }
   };
-  return html`${pageHeader(say('Train'), say('Teach a language model something new. The result is saved to your account.'))}${shapeTabs('')}
-    <h2>${say('How it learns')}</h2>
-    <ul class="h-grid small">${METHODS.map((x) => html`<li class="h-card ${x.id === m.id ? 'on' : ''}"><button aria-pressed=${String(x.id === m.id)} @click=${() => set({ method: x.id, ...(METHODS.some((k) => k.data === plan.data) ? { data: x.data } : {}) })}><span class="row"><strong class="f1">${say(x.name)}</strong><span class="badge">${x.id.toUpperCase()}</span></span><p>${say(x.about)}</p></button></li>`)}</ul>
-    <div class="h-two-col"><div class="h-main">
-      ${card(html`<h2>${say('What it learns from')}</h2><div class="h-two">${text('model', say('Model to start from'), { placeholder: 'owner/name' })}${text('data', say('Dataset'), { placeholder: 'owner/name' })}</div>${m.id === 'distillation' ? text('teacher', say('Bigger model to copy')) : nothing}
+  return { m, wrong,
+    learn: () => html`<ul class="h-grid small">${METHODS.map((x) => html`<li class="h-card ${x.id === m.id ? 'on' : ''}"><button aria-pressed=${String(x.id === m.id)} @click=${() => set({ method: x.id, ...(METHODS.some((k) => k.data === plan.data) ? { data: x.data } : {}) })}><span class="row"><strong class="f1">${say(x.name)}</strong><span class="badge">${x.id.toUpperCase()}</span></span><p>${say(x.about)}</p></button></li>`)}</ul>`,
+    data: () => html`${card(html`<h2>${say('What it learns from')}</h2><div class="h-two">${text('model', say('Model to start from'), { placeholder: 'owner/name' })}${text('data', say('Dataset'), { placeholder: 'owner/name' })}</div>${m.id === 'distillation' ? text('teacher', say('Bigger model to copy')) : nothing}
         <div class="h-two">${text('subset', say('Subset'), { placeholder: say('The first one') })}${text('split', say('Split'))}</div>${dataCheck(m)}
-        ${['grpo', 'rloo'].includes(m.id) ? html`<h3>${say('What is rewarded')}</h3>${([['accuracy_reward', say('The right answer to a problem')], ['reasoning_accuracy_reward', say('The right answer after thinking')], ['think_format_reward', say('Thinking in the expected form')]] as const).map(([k, l]) => toggle(l, plan.rewards.includes(k), (v) => set({ rewards: v ? [...plan.rewards, k] : plan.rewards.filter((q) => q !== k) }), k))}` : nothing}`)}
-      ${card(html`<h2>${say('How long and how fast')}</h2><div class="h-two">${text('epochs', say('Times through the data'), { type: 'number', supporting: plan.steps ? say('Not used, because steps are set') : '' })}${text('steps', say('Or a number of steps'), { type: 'number' })}${text('rate', say('Learning rate'), { placeholder: '2e-5' })}${text('batch', say('Examples at once'), { type: 'number', placeholder: '8' })}</div>
+        ${['grpo', 'rloo'].includes(m.id) ? html`<h3>${say('What is rewarded')}</h3>${([['accuracy_reward', say('The right answer to a problem')], ['reasoning_accuracy_reward', say('The right answer after thinking')], ['think_format_reward', say('Thinking in the expected form')]] as const).map(([k, l]) => toggle(l, plan.rewards.includes(k), (v) => set({ rewards: v ? [...plan.rewards, k] : plan.rewards.filter((q) => q !== k) }), k))}` : nothing}`)}`,
+    long: () => html`${card(html`<h2>${say('How long and how fast')}</h2><div class="h-two">${text('epochs', say('Times through the data'), { type: 'number', supporting: plan.steps ? say('Not used, because steps are set') : '' })}${text('steps', say('Or a number of steps'), { type: 'number' })}${text('rate', say('Learning rate'), { placeholder: '2e-5' })}${text('batch', say('Examples at once'), { type: 'number', placeholder: '8' })}</div>
         <details class="h-more"><summary>${say('More choices')}</summary><div class="h-fields"><div class="h-two">${text('gather', say('Steps gathered before an update'), { type: 'number', placeholder: '1' })}${text('length', ['grpo', 'rloo', 'distillation'].includes(m.id) ? say('Longest answer') : say('Longest example'), { type: 'number' })}${['grpo', 'rloo'].includes(m.id) ? text('tries', say('Answers tried for each question'), { type: 'number', placeholder: '8' }) : nothing}${['dpo', 'kto', 'grpo', 'rloo', 'distillation'].includes(m.id) ? text('beta', 'Beta', { type: 'number' }) : nothing}${text('seed', say('Seed'), { type: 'number', placeholder: '42' })}</div>
           ${select(say('Number format'), plan.precision, [['', say('Usual one')], ['auto', 'auto'], ['bfloat16', 'bfloat16'], ['float16', 'float16'], ['float32', 'float32']], (v) => set({ precision: v }), 'train-precision')}
           <div class="h-two">${select(say('How numbers are changed'), plan.optim, [['', say('Usual one')], ['adamw_torch', 'AdamW'], ['adamw_bnb_8bit', 'AdamW, 8 bit'], ['adafactor', 'Adafactor'], ['lion_8bit', 'Lion, 8 bit'], ['sgd', 'SGD']], (v) => set({ optim: v }), 'train-optim')}${select(say('How the rate falls'), plan.schedule, [['', say('Usual one')], ['linear', say('In a straight line')], ['cosine', say('Along a curve')], ['constant_with_warmup', say('Not at all, after a slow start')], ['cosine_with_restarts', say('Along a curve, again and again')]], (v) => set({ schedule: v }), 'train-schedule')}${text('warmup', say('Steps of slow start'), { type: 'number', placeholder: '0' })}${text('keep', say('Saved steps to keep'), { type: 'number', supporting: say('Leave empty for all of them') })}${m.id === 'sft' ? text('noise', say('Noise in the examples'), { type: 'number', placeholder: '5', supporting: say('A little can make answers better') }) : nothing}</div>
           ${select(say('Graphics cards at once'), plan.cards, ['1', '2', '4', '8'].map((x): [string, string] => [x, x]), (v) => set({ cards: v }), 'train-cards')}${many(plan) ? toggle(say('Split the model over the cards'), plan.split_model, (v) => set({ split_model: v }), say('For models too large for one card. Otherwise each card holds all of it, which is faster.')) : nothing}
           ${m.id === 'sft' ? toggle(say('Put short examples together'), plan.packing, (v) => set({ packing: v }), say('Faster when examples are short')) : nothing}${toggle(say('Use less memory, take longer'), plan.saveMemory, (v) => set({ saveMemory: v }))}
           ${toggle(say('Draw curves while it learns'), plan.report, (v) => set({ report: v }), say('Makes a Space named trackio in your account. It is public.'))}
-          ${text('more', say('Other options'), { multiline: true, rows: 3, supporting: say('One part on each line, for example --warmup_steps, then 100 on the next') })}</div></details>`)}
-      ${card(html`<h2>${say('Train a small part only')}</h2>${toggle(say('Use an adapter (LoRA)'), plan.peft, (v) => set({ peft: v }), say('Much less memory, and the result is a small file that goes with the model'))}
+          ${text('more', say('Other options'), { multiline: true, rows: 3, supporting: say('One part on each line, for example --warmup_steps, then 100 on the next') })}</div></details>`)}`,
+    small: () => html`${card(html`<h2>${say('Train a small part only')}</h2>${toggle(say('Use an adapter (LoRA)'), plan.peft, (v) => set({ peft: v }), say('Much less memory, and the result is a small file that goes with the model'))}
         ${plan.peft ? html`${select(say('Kind of adapter'), plan.kind, ADAPTERS.map(([k, n, about]): [string, string] => [k, `${n}: ${say(about)}`]), (v) => set({ kind: v }), 'train-kind')}<div class="h-two">${text('r', say('Size (r)'), { type: 'number' })}${plan.kind === 'lora' ? text('alpha', say('Strength (alpha)'), { type: 'number' }) : nothing}</div>${plan.kind === 'lora' ? html`${toggle('DoRA', plan.dora, (v) => set({ dora: v }), say('Often a little better, and slower'))}${toggle('rsLoRA', plan.rslora, (v) => set({ rslora: v }), say('Steadier with a large size'))}` : nothing}${['ia3', 'prompt'].includes(plan.kind) ? nothing : text('layers', say('Parts of the model to teach'), { placeholder: 'q_proj v_proj', supporting: say('Leave empty for the usual ones') })}` : nothing}
-        ${select(say('Load the model in fewer bits'), plan.bits, [['', say('No')], ['8', '8 bit'], ['4', '4 bit']], (v) => set({ bits: v }), 'train-bits')}`)}
-    </div><div class="h-side">
-      ${card(html`<h2>${say('Where it goes')}</h2>${text('name', say('Name of the new model'), { supporting: `${me()?.name ?? say('you')}/${plan.name || '…'}` })}${toggle(say('Only I can see it'), plan.private, (v) => set({ private: v }))}`)}
-      ${card(html`<h2>${say('Run it at Hugging Face')}</h2>${load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => html`${select(say('Hardware'), plan.flavor, [...(l.some((h) => h.name === plan.flavor) ? [] : [[plan.flavor, plan.flavor] as [string, string]]), ...l.map((h): [string, string] => [h.name, `${h.prettyName ?? h.name}${h.unitCostUSD ? `, $${(h.unitCostUSD * (h.unitLabel === 'minute' ? 60 : 1)).toFixed(2)}/h` : ''}`])], (v) => set({ flavor: v }), 'train-flavor')}`)}
+        ${select(say('Load the model in fewer bits'), plan.bits, [['', say('No')], ['8', '8 bit'], ['4', '4 bit']], (v) => set({ bits: v }), 'train-bits')}`)}`,
+    goes: () => html`${card(html`<h2>${say('Where it goes')}</h2>${text('name', say('Name of the new model'), { supporting: `${me()?.name ?? say('you')}/${plan.name || '…'}` })}${toggle(say('Only I can see it'), plan.private, (v) => set({ private: v }))}`)}`,
+    run: () => html`${card(html`<h2>${say('Run it at Hugging Face')}</h2>${load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => html`${select(say('Hardware'), plan.flavor, [...(l.some((h) => h.name === plan.flavor) ? [] : [[plan.flavor, plan.flavor] as [string, string]]), ...l.map((h): [string, string] => [h.name, `${h.prettyName ?? h.name}${h.unitCostUSD ? `, $${(h.unitCostUSD * (h.unitLabel === 'minute' ? 60 : 1)).toFixed(2)}/h` : ''}`])], (v) => set({ flavor: v }), 'train-flavor')}`)}
         ${text('hours', say('Stop after this many hours at the latest'), { type: 'number' })}<p class="muted">${say('You pay for each minute it runs. It stops by itself when it is done.')}</p>
         ${wrong.length > 1 ? html`<ul class="h-notes">${wrong.map((x) => html`<li>${x}</li>`)}</ul>` : nothing}
         ${btn(say('Start training'), () => void start(), { icon: 'play_arrow', important: true, disabled: !me() || !!wrong.length, why: !me() ? say('Add an account first') : wrong[0] })}
-        ${btn(say('Look over the job first'), () => openAction('job.run', { namespace: me()?.name, dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: trainCommand(plan).join('\n'), flavor: plan.flavor, timeoutSeconds: String(Math.round(Number(plan.hours) * 3600)), secrets: 'HF_TOKEN=' }), { kind: 'text', disabled: !me(), why: say('Add an account first') })}`)}
-      ${card(html`<h2>${say('Or on your own computer')}</h2><p class="muted">${say('It needs a graphics card with enough memory. The app fetches what else it needs and uses the account in use here.')}</p>${code(asLine(plan), 'a.sh')}${btn(t('action.copy'), () => copy(asLine(plan), 'Command'), { icon: 'content_copy', kind: 'tonal' })}${runHere(trainCommand(plan).slice(1), say`Train ${plan.name}`, 'train', wrong[0])}`)}
-    </div></div>`;
+        ${btn(say('Look over the job first'), () => openAction('job.run', { namespace: me()?.name, dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: trainCommand(plan).join('\n'), flavor: plan.flavor, timeoutSeconds: String(Math.round(Number(plan.hours) * 3600)), secrets: 'HF_TOKEN=' }), { kind: 'text', disabled: !me(), why: say('Add an account first') })}`)}`,
+    own: () => html`${card(html`<h2>${say('Or on your own computer')}</h2><p class="muted">${say('It needs a graphics card with enough memory. The app fetches what else it needs and uses the account in use here.')}</p>${code(asLine(plan), 'a.sh')}${btn(t('action.copy'), () => copy(asLine(plan), 'Command'), { icon: 'content_copy', kind: 'tonal' })}${runHere(trainCommand(plan).slice(1), say`Train ${plan.name}`, 'train', wrong[0])}`)}`,
+  };
+}
+const STEPS = (): [string, string, string][] => [['learn', tp('What to learn', '學咩'), 'school'], ['model', tp('Starting model', '起步模型'), 'deployed_code'], ['data', tp('Your data', '你嘅數據'), 'database'], ['where', tp('Where to run', '喺邊度行'), 'memory'], ['start', tp('Check and start', '睇清楚就開始'), 'play_arrow']];
+const STARTERS: [string, [string, string]][] = [['Qwen/Qwen2.5-0.5B', ['Tiny, for a first try', '好細，試水溫']], ['Qwen/Qwen3-1.7B', ['Small, knows many languages', '細，識好多語言']], ['google/gemma-3-1b-it', ['Small, asks for permission first', '細，要先申請']], ['meta-llama/Llama-3.2-3B-Instruct', ['Middle, asks for permission first', '中，要先申請']], ['Qwen/Qwen3-8B', ['Large, needs a big card', '大，要好大張卡']]];
+/** The same form, one question at a time. Everything chosen here is in the full settings too. */
+function guide(where: string): TemplateResult {
+  const l = STEPS(), n = Math.max(0, l.findIndex(([k]) => k === where)), x = parts(), repo = /^[\w.-]+\/[\w.-]+$/, go = (i: number) => { location.hash = at('train', 'guide', l[i][0]); };
+  const ok = [true, repo.test(plan.model.trim()) && (plan.method !== 'distillation' || repo.test(plan.teacher.trim())), repo.test(plan.data.trim()), !!plan.flavor, !x.wrong.length];
+  const note = [say(x.m.name), plan.model, plan.data, plan.flavor, x.wrong.length ? tp('Something is missing', '仲欠啲嘢') : tp('Ready', '準備好')];
+  const body = (): TemplateResult => {
+    switch (l[n][0]) {
+      case 'learn': return x.learn();
+      case 'model': return html`<section class="card h-form"><h2>${tp('Which model does it start from?', '由邊個模型開始？')}</h2><ul class="h-pick" role="radiogroup" aria-label=${tp('Starting model', '起步模型')}>${STARTERS.map(([id, about]) => html`<li><button role="radio" aria-checked=${String(plan.model === id)} class=${plan.model === id ? 'on' : ''} @click=${() => set({ model: id })}><span class="f1"><strong>${id}</strong><small>${tp(...about)}</small></span></button></li>`)}</ul>${textField(tp('Or any other one', '或者第二個'), plan.model, (v) => set({ model: v }), { id: 'guide-model', placeholder: 'owner/name' })}${plan.method === 'distillation' ? textField(say('Bigger model to copy'), plan.teacher, (v) => set({ teacher: v }), { id: 'guide-teacher' }) : nothing}</section>${x.small()}`;
+      case 'data': return html`${x.data()}<section class="card"><h2>${icon('visibility')}${tp('A look at the first rows', '睇下頭幾行')}</h2>${repo.test(plan.data.trim()) ? peek({ id: plan.data.trim() }) : html`<p class="muted">${tp('Choose a dataset to see it.', '揀咗數據集就睇到。')}</p>`}<p><a href=${repoHref('dataset', plan.data.trim(), 'viewer')}>${tp('See all of it', '睇晒佢')}</a></p></section>`;
+      case 'where': return html`<div class="h-half">${x.goes()}${card(html`<h2>${say('Hardware')}</h2>${hardware()}${textField(say('Stop after this many hours at the latest'), plan.hours, (v) => set({ hours: v }), { id: 'guide-hours', type: 'number' })}${cost()}`)}</div>${x.long()}`;
+      default: {
+        const facts: [string, string][] = [[tp('Learns by', '學法'), say(x.m.name)], [tp('Starts from', '由呢個開始'), plan.model], [tp('Reads', '讀'), plan.data], [tp('Becomes', '變成'), `${me()?.name ?? say('you')}/${plan.name || '…'}`], [tp('Seen by', '邊個見到'), plan.private ? tp('Only you', '淨係你') : say('Everyone')], [say('Hardware'), plan.flavor]];
+        return html`<section class="card"><h2>${tp('What will happen', '會做啲咩')}</h2><dl class="h-facts">${facts.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>${cost()}</section><div class="h-half">${x.run()}${x.own()}</div>`;
+      }
+    }
+  };
+  return html`<div class="h-guide"><nav class="card" aria-label=${tp('Steps', '步驟')}><ol>${l.map(([k, name, i], j) => html`<li><a href=${at('train', 'guide', k)} class=${j === n ? 'on' : ''} aria-current=${j === n ? 'step' : nothing}><span class="h-shape ${j < n && ok[j] ? 'tone' : ''}">${icon(j < n && ok[j] ? 'check' : i)}</span><span class="f1"><strong>${name}</strong><small>${note[j]}</small></span></a></li>`)}</ol><p class="muted">${tp('Every choice is kept as you make it.', '揀咗乜都會即刻記住。')}</p></nav>
+    <div class="h-main">${body()}<div class="row sb">${n ? btn(tp('Back', '返轉頭'), () => go(n - 1), { kind: 'tonal', icon: 'arrow_back' }) : html`<span></span>`}${n < l.length - 1 ? btn(tp(`Next: ${l[n + 1][1].toLowerCase()}`, `下一步：${l[n + 1][1]}`), () => go(n + 1), { icon: 'arrow_forward', disabled: !ok[n], why: tp('Fill this in first.', '填埋呢度先。') }) : nothing}</div></div></div>`;
+}
+const priced = (h: any): number | undefined => (h?.unitCostUSD ? h.unitCostUSD * (h.unitLabel === 'minute' ? 60 : 1) : undefined);
+const hardware = (): TemplateResult => load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => html`<ul class="h-pick h-long-list" role="radiogroup" aria-label=${say('Hardware')}>${l.filter((h) => h.accelerator).map((h) => html`<li><button role="radio" aria-checked=${String(plan.flavor === h.name)} class=${plan.flavor === h.name ? 'on' : ''} @click=${() => set({ flavor: h.name })}><span class="f1"><strong>${h.prettyName ?? h.name}</strong><small>${`${h.accelerator.quantity} × ${h.accelerator.model}, ${h.accelerator.vram}`}</small></span>${priced(h) === undefined ? nothing : html`<span>$${priced(h)!.toFixed(2)}/h</span>`}</button></li>`)}</ul>`);
+/** The most it can cost: the price of an hour times the hours after which it is stopped. */
+const cost = (): TemplateResult => load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => {
+  const each = priced(l.find((h) => h.name === plan.flavor)), h = Number(plan.hours);
+  return each && h > 0 ? html`<p><strong>${tp(`At most $${(each * h).toFixed(2)}`, `最多 $${(each * h).toFixed(2)}`)}</strong> <span class="muted">${tp(`It stops after ${h} hours, and earlier when it is done.`, `${h} 個鐘就會停，做完就早啲停。`)}</span></p>` : html``;
+}, () => html``);
+export function trainView(params: string[] = []): TemplateResult {
+  if (!hub()) return html`${pageHeader(say('Train'))}${empty(WHY_NO_HUB, 'desktop_windows')}`;
+  if (params[0] === 'runs') return html`${pageHeader(say('Train'), say('Follow what your models learn.'))}${shapeTabs('runs')}${runsPart(params.slice(1))}`;
+  if (params[0] === 'merge') return html`${pageHeader(say('Train'), say('Mix finished models into a new one.'))}${shapeTabs('merge')}${mixPart()}`;
+  if (params[0] === 'shrink') return html`${pageHeader(say('Train'), say('Make a model small enough for a home computer.'))}${shapeTabs('shrink')}${shrinkPart(params[1])}`;
+  if (params[0] === 'guide') return html`${pageHeader(tp('Teach a model something', '教模型啲嘢'), tp('One question at a time.', '一步一步嚟。'), btn(tp('Open full settings', '打開全部設定'), () => { location.hash = '#/train'; }, { kind: 'tonal', icon: 'tune' }))}${guide(params[1] ?? 'learn')}`;
+  const x = parts();
+  return html`${pageHeader(say('Train'), say('Teach a language model something new. The result is saved to your account.'), btn(tp('Step by step', '一步一步'), () => { location.hash = at('train', 'guide'); }, { kind: 'tonal', icon: 'route' }))}${shapeTabs('')}
+    <h2>${say('How it learns')}</h2>
+    ${x.learn()}
+    <div class="h-two-col"><div class="h-main">${x.data()}${x.long()}${x.small()}</div><div class="h-side">${x.goes()}${x.run()}${x.own()}</div></div>`;
 }

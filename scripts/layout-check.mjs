@@ -13,7 +13,7 @@ import { createFakeHub } from '../desktop/test/fake-hub.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SETTINGS = 'material-hugging-face.settings.v1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const list = /const ADDRESSES = \[([\s\S]*?)\];/.exec(readFileSync(join(root, 'ui/test/hub-pages.test.ts'), 'utf8'))[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
-const more = ['settings', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/machines/disks', 'tools/machines/vms', 'tools/servers'];
+const more = ['settings', 'settings/voice', 'help/faq', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/machines/disks', 'tools/machines/vms', 'tools/servers'];
 const only = process.argv[3], pages = [...new Set([...list, ...more])].filter((a) => !only || a.includes(only));
 const LOOKS = [['English', { language: 'en', look: 'modern' }], ['Cantonese', { language: 'yue', look: 'modern' }], ['plain', { language: 'en', look: 'plain' }]];
 const WIDTHS = [1500, 960, 560];

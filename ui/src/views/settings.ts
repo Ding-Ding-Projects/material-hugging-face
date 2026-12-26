@@ -82,8 +82,10 @@ function panel(id: SectionId, items: SettingItem[], s: Settings, update: () => v
   </section>`;
 }
 
-const PLACES: [string, string, string, string, string][] = [['#/appearance', 'palette', 'Look', '樣', 'Colours, logo and the look of any one thing'], ['#/settings/words', 'chat', 'Words and voice', '用字同聲', 'Language, funny level and reading aloud'], ['#/locks', 'lock', 'Locks', '鎖', 'Pages and settings that ask first'], ['#/notifications', 'notifications', 'Notifications', '通知', 'What finished and what went wrong'], ['#/history', 'history', 'History and export', '歷史同匯出', 'Every change, and taking it all along'], ['#/extensions', 'extension', 'Extensions', '擴充功能', 'Small programs that add to the app'], ['#/config', 'tune', 'Hugging Face settings', 'Hugging Face 設定', 'Folders, network and transfers of every tool']];
-const PLACES_YUE: Record<string, string> = { '#/appearance': '顏色、標誌同每樣嘢嘅樣', '#/settings/words': '語言、搞笑程度同朗讀', '#/locks': '要先問過嘅頁同設定', '#/notifications': '做完咩、邊度出事', '#/history': '每個改動，同埋帶走晒', '#/extensions': '幫個 app 加嘢嘅細程式', '#/config': '每個工具嘅資料夾、網絡同傳送' };
+/** The parts that decide how the app speaks. */
+const VOICE: SectionId[] = ['language', 'wording', 'sound', 'schedules', 'access', 'school'];
+const PLACES: [string, string, string, string, string][] = [['#/appearance', 'palette', 'Look', '樣', 'Colours, logo and the look of any one thing'], ['#/settings/voice', 'chat', 'Words and voice', '用字同聲', 'Language, funny level and reading aloud'], ['#/locks', 'lock', 'Locks', '鎖', 'Pages and settings that ask first'], ['#/notifications', 'notifications', 'Notifications', '通知', 'What finished and what went wrong'], ['#/history', 'history', 'History and export', '歷史同匯出', 'Every change, and taking it all along'], ['#/extensions', 'extension', 'Extensions', '擴充功能', 'Small programs that add to the app'], ['#/config', 'tune', 'Hugging Face settings', 'Hugging Face 設定', 'Folders, network and transfers of every tool']];
+const PLACES_YUE: Record<string, string> = { '#/appearance': '顏色、標誌同每樣嘢嘅樣', '#/settings/voice': '語言、搞笑程度同朗讀', '#/locks': '要先問過嘅頁同設定', '#/notifications': '做完咩、邊度出事', '#/history': '每個改動，同埋帶走晒', '#/extensions': '幫個 app 加嘢嘅細程式', '#/config': '每個工具嘅資料夾、網絡同傳送' };
 /** What a person looks for most, beside the first section: the plain look, the version and the other places. */
 function beside(s: Settings): TemplateResult {
   const b = theBuild(), isPlain = s.look === 'plain';
@@ -96,6 +98,8 @@ function beside(s: Settings): TemplateResult {
 export function settingsView(params: string[], update: () => void) {
   if (params[0] === 'motion') return motionView(update);
   const s = settings.get();
+  if (params[0] === 'voice') return html`<div class="settings-page"><p>${btn(tp('All settings', '所有設定'), () => { location.hash = '#/settings'; }, { kind: 'text', icon: 'arrow_back' })}</p>${pageHeader(tp('Words and voice', '用字同聲'), tp('How the app speaks to you, aloud and in writing.', '個 app 點樣同你講嘢，用聲同用字。'), ITEMS.find((i) => i.id === 'narratorTest')?.control(s, update))}
+    <div class="h-panels settings-cards">${VOICE.map((id) => panel(id, ITEMS.filter((i) => i.section === id), s, update))}</div></div>`;
   const want = params.slice(0, 2).join('/');
   const [asked, item] = params;
   if (want !== scrolledTo) {

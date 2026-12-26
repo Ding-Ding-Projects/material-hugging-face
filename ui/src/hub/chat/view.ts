@@ -21,6 +21,7 @@ import { shapeAvatar } from '../shape';
 import { again, answerTool, askForName, choose, isLive, liveMessage, lookAt, requestFor, rewrite, send, stopChat } from './engine';
 import { Chat, chatDefaults, chats, drop, fromFile, keepDefaults, Message, newChat, Params, Picture, siblings, thread, toMarkdown, ToolCall } from './store';
 import { customTools, TOOLS } from './tools';
+import { requestCode } from './request-code';
 import { serverTool, toolServers } from './servers';
 import { editAgent, fromChat, helperFor } from './agents';
 import { choosePrompt, libraryView } from './library';
@@ -303,29 +304,32 @@ const PRESET_KEY = 'material-hugging-face.chat-presets.v1';
 const ownPresets = (): Preset[] => { try { return JSON.parse(localStorage.getItem(PRESET_KEY) ?? '[]'); } catch { return []; } };
 const number = (v: string): number | undefined => (v.trim() === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
-export function allSettings(c: Chat): void {
-  let schema = c.params.response_format?.json_schema ? JSON.stringify(c.params.response_format.json_schema, null, 2) : '', schemaError = '';
-  openModal((m) => {
+/** The request as it goes, with pictures cut short. */
+const sent = (c: Chat): any => (({ server, ...r }) => ({ ...(server ? { server } : {}), ...r, messages: r.messages.map((x: any) => (Array.isArray(x.content) ? { ...x, content: x.content.map((k: any) => (k.image_url ? { type: 'image_url', image_url: { url: '…' } } : k)) } : x)) }))(requestFor(c));
+const schemas = new Map<string, { text: string; error: string }>();
+let asCode: 'json' | 'python' | 'js' | 'curl' = 'json';
+/** Everything about how this chat asks, on one page. */
+function generation(c: Chat): TemplateResult {
+    const schema = schemas.get(c.id) ?? { text: '', error: '' };
     const p = c.params;
-    const set = (x: Partial<Params>) => { Object.assign(p, x); for (const k of Object.keys(p) as (keyof Params)[]) if (p[k] === undefined) delete p[k]; save(c); m.redraw(); };
+    const set = (x: Partial<Params>) => { Object.assign(p, x); for (const k of Object.keys(p) as (keyof Params)[]) if (p[k] === undefined) delete p[k]; save(c); redraw(); };
     const kind = p.response_format?.type ?? 'text';
     const own = ownPresets();
-    return html`<div class="sheet-head"><h2>${say('All settings of this chat')}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${() => m.close()}>×</button></div>
-      <div class="row wrap h-chips">${PRESETS().map((x) => chip(x.name, Object.entries(x.params).every(([k, v]) => (p as any)[k] === v) && Object.keys(x.params).length > 0, () => set({ temperature: undefined, top_p: undefined, max_tokens: undefined, ...x.params })))}${own.map((x) => html`<span class="row">${chip(x.name, false, () => { c.system = x.system ?? c.system; c.params = { ...x.params }; save(c); m.redraw(); })}${iconBtn('close', say`Delete ${x.name}`, () => { localStorage.setItem(PRESET_KEY, JSON.stringify(own.filter((k) => k.name !== x.name))); m.redraw(); })}</span>`)}
-        ${btn(say('Keep this mix'), async () => { const n = await promptText(say('Name of the mix')); if (n) { localStorage.setItem(PRESET_KEY, JSON.stringify([...own.filter((k) => k.name !== n), { name: n, params: p, system: c.system }])); m.redraw(); } }, { kind: 'text' })}</div>
-      <div class="h-grid wide"><section class="card"><h3>${say('How it chooses words')}</h3>
-        ${slider(say('Temperature'), p.temperature ?? 0.7, 0, 2, 0.1, (v) => set({ temperature: v }))}${slider('Top P', p.top_p ?? 1, 0.05, 1, 0.05, (v) => set({ top_p: v }))}
-        ${slider(say('Avoid repeating words'), p.frequency_penalty ?? 0, -2, 2, 0.1, (v) => set({ frequency_penalty: v || undefined }))}${slider(say('Look for new subjects'), p.presence_penalty ?? 0, -2, 2, 0.1, (v) => set({ presence_penalty: v || undefined }))}
+    return html`<p>${btn(tp('Back to the chat', '返去對話'), () => { location.hash = at('chat', c.id === blank?.id ? 'new' : c.id); }, { kind: 'text', icon: 'arrow_back' })}</p>${pageHeader(tp('Generation settings', '生成設定'), c.model ? tp(`How ${short(c.model)} answers in this chat.`, `${short(c.model)} 喺呢個對話點樣答。`) : say('Choose a model'), btn(say('Usual settings'), () => { c.params = {}; schemas.delete(c.id); save(c); }, { kind: 'tonal', icon: 'restart_alt' }))}
+      <div class="row wrap h-chips">${PRESETS().map((x) => chip(x.name, Object.entries(x.params).every(([k, v]) => (p as any)[k] === v) && Object.keys(x.params).length > 0, () => set({ temperature: undefined, top_p: undefined, max_tokens: undefined, ...x.params })))}${own.map((x) => html`<span class="row">${chip(x.name, false, () => { c.system = x.system ?? c.system; c.params = { ...x.params }; save(c); redraw(); })}${iconBtn('close', say`Delete ${x.name}`, () => { localStorage.setItem(PRESET_KEY, JSON.stringify(own.filter((k) => k.name !== x.name))); redraw(); })}</span>`)}
+        ${btn(say('Keep this mix'), async () => { const n = await promptText(say('Name of the mix')); if (n) { localStorage.setItem(PRESET_KEY, JSON.stringify([...own.filter((k) => k.name !== n), { name: n, params: p, system: c.system }])); redraw(); } }, { kind: 'text' })}</div>
+      <div class="h-panels wide"><section class="card h-form"><h3>${say('How it chooses words')}</h3>
+        ${slider(`${say('Temperature')}: ${p.temperature ?? 0.7}`, p.temperature ?? 0.7, 0, 2, 0.1, (v) => set({ temperature: v }))}${slider(`Top P: ${p.top_p ?? 1}`, p.top_p ?? 1, 0.05, 1, 0.05, (v) => set({ top_p: v }))}
+        ${slider(`${say('Avoid repeating words')}: ${p.frequency_penalty ?? 0}`, p.frequency_penalty ?? 0, -2, 2, 0.1, (v) => set({ frequency_penalty: v || undefined }))}${slider(`${say('Look for new subjects')}: ${p.presence_penalty ?? 0}`, p.presence_penalty ?? 0, -2, 2, 0.1, (v) => set({ presence_penalty: v || undefined }))}
         ${textField(say('Seed'), String(p.seed ?? ''), (v) => set({ seed: number(v) }), { type: 'number', supporting: say('The same number gives the same answer where the provider allows it') })}</section>
-      <section class="card"><h3>${say('Length')}</h3>${textField(say('Longest answer, in tokens'), String(p.max_tokens ?? ''), (v) => set({ max_tokens: number(v) }), { type: 'number', placeholder: say('The model decides') })}${textField(say('Stop at these words'), (p.stop ?? []).join('\n'), (v) => set({ stop: v.split('\n').filter(Boolean).slice(0, 4) }), { multiline: true, rows: 3, supporting: say('Up to four, one on each line') })}
-        ${slider(say('Messages it remembers'), c.keep, 2, 200, 2, (v) => { c.keep = v; save(c); m.redraw(); })}
+      <section class="card h-form"><h3>${say('Length')}</h3>${textField(say('Longest answer, in tokens'), String(p.max_tokens ?? ''), (v) => set({ max_tokens: number(v) }), { type: 'number', placeholder: say('The model decides') })}${textField(say('Stop at these words'), (p.stop ?? []).join('\n'), (v) => set({ stop: v.split('\n').filter(Boolean).slice(0, 4) }), { multiline: true, rows: 3, supporting: say('Up to four, one on each line') })}
+        ${slider(`${say('Messages it remembers')}: ${c.keep}`, c.keep, 2, 200, 2, (v) => { c.keep = v; save(c); redraw(); })}
         <h3>${say('Thinking')}</h3>${select(say('How hard it thinks'), p.reasoning_effort ?? '', [['', say('The model decides')], ['none', say('Not at all')], ['low', say('A little')], ['medium', say('Some')], ['high', say('A lot')]], (v) => set({ reasoning_effort: v || undefined }))}</section>
-      <section class="card"><h3>${say('Shape of the answer')}</h3>${select(say('Shape'), kind, [['text', say('Text')], ['json_object', 'JSON'], ['json_schema', say('JSON that fits a schema')]], (v) => set({ response_format: v === 'text' ? undefined : v === 'json_object' ? { type: v } : { type: v, json_schema: { name: 'answer', strict: true, schema: { type: 'object', properties: {}, required: [] } } } }))}
-        ${kind === 'json_schema' ? html`${textField(say('Schema'), schema || JSON.stringify(p.response_format.json_schema, null, 2), (v) => { schema = v; try { const s = JSON.parse(v); schemaError = ''; set({ response_format: { type: 'json_schema', json_schema: s } }); } catch (e) { schemaError = (e as Error).message; m.redraw(); } }, { multiline: true, rows: 9 })}${schemaError ? html`<p class="h-error">${schemaError}</p>` : nothing}` : nothing}</section>
-      <section class="card"><h3>${say('What is sent')}</h3>${code(JSON.stringify((({ server, ...r }) => ({ ...r, messages: r.messages.map((x: any) => (Array.isArray(x.content) ? { ...x, content: x.content.map((k: any) => (k.image_url ? { type: 'image_url', image_url: '…' } : k)) } : x)) }))(requestFor(c)), null, 2))}</section></div>
-      <div class="row end">${btn(say('Usual settings'), () => { c.params = {}; save(c); m.redraw(); }, { kind: 'text' })}${btn(say('Done'), () => m.close(), { important: true })}</div>`;
-  }, { label: say('All settings of this chat'), className: 'sheet wide' });
+      <section class="card h-form"><h3>${say('Shape of the answer')}</h3>${select(say('Shape'), kind, [['text', say('Text')], ['json_object', 'JSON'], ['json_schema', say('JSON that fits a schema')]], (v) => set({ response_format: v === 'text' ? undefined : v === 'json_object' ? { type: v } : { type: v, json_schema: { name: 'answer', strict: true, schema: { type: 'object', properties: {}, required: [] } } } }))}
+        ${kind === 'json_schema' ? html`${textField(say('Schema'), schema.text || JSON.stringify(p.response_format.json_schema, null, 2), (v) => { schema.text = v; schemas.set(c.id, schema); try { const s = JSON.parse(v); schema.error = ''; set({ response_format: { type: 'json_schema', json_schema: s } }); } catch (e) { schema.error = (e as Error).message; redraw(); } }, { multiline: true, rows: 9 })}${schema.error ? html`<p class="h-error">${schema.error}</p>` : nothing}` : nothing}</section>
+      <section class="card h-form"><h3>${say('What is sent')}</h3>${select(tp('As', '寫做'), asCode, [['json', 'JSON'], ['python', 'Python'], ['js', 'JavaScript'], ['curl', 'curl']], (v) => { asCode = v as typeof asCode; redraw(); }, 'chat-code')}${code(requestCode(sent(c), asCode), { json: 'request.json', python: 'request.py', js: 'request.js', curl: 'request.sh' }[asCode])}</section></div>`;
 }
+export const allSettings = (c: Chat): void => { if (!chats.get(c.id) && c !== blank) blank = c; location.hash = at('chat', 'settings', c.id); };
 
 function settingsSide(c: Chat): TemplateResult {
   const m = modelOf(c);
@@ -357,6 +361,7 @@ export function chatView(params: string[]): TemplateResult {
   if (!ready) { ready = true; void chats.load().then(() => redraw()); }
   if (!chats.ready) return html`<div class="c-page">${progress()}</div>`;
   if (params[0] === 'compare') return compareView();
+  if (params[0] === 'settings') { const c = params[1] ? current([params[1]]) : current(['new']); return c ? generation(c) : empty(say('That chat is not on this computer.'), 'forum'); }
   if (params[0] === 'library') return libraryView(params.slice(1));
   if (hub() && !known.length) queueMicrotask(() => load('router-models', async () => { known = await models(); redraw(); return known; }, () => html``));
   const c = current(params);
