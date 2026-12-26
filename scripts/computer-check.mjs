@@ -52,13 +52,19 @@ async function installers() {
   writeFileSync(join(from, 'data', '點心 $x', 'a {b} & c.txt'), 'words'); writeFileSync(join(root, 'licence.txt'), 'You may use it. 你可以用。');
   const kept = `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall`;
   const listed = (name) => ps(`Get-ChildItem 'HKCU:\\${kept}','HKLM:\\${kept}' | Get-ItemProperty | Where-Object { $_.DisplayName -like '${name}*' } | ForEach-Object { $_.DisplayVersion }`);
+  // What an install does besides files: the search path, a kind of file and two values. Looked at as it is written, with nothing expanded.
+  const searchPath = (all) => ps(`$k = ${all ? "[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment')" : "[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')"}; [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')`);
+  const reg = (all, key, name) => ps(`$k = [Microsoft.Win32.Registry]::${all ? 'LocalMachine' : 'CurrentUser'}.OpenSubKey('Software\\${key}'); if ($k) { [string]$k.GetValue('${name}') }`);
+  // A path of a person's own, with a name in % signs and a ; at its end, has to come back just so.
+  ps("$k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $k.SetValue('Path', '%USERPROFILE%\\own tools;C:\\two;', 'ExpandString')");
   const quiet = { exe: ['/quiet'], inno: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], nsis: ['/S'] };
   const go = (file, args) => { const r = spawnSync(file, args, { encoding: 'utf8', timeout: 180_000 }); must(r.status === 0, `${file} ended with ${r.status} ${r.stderr ?? ''}`); };
   const until = async (f, why) => { for (let i = 0; i < 60; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 500)); } throw new Error(why); };
   for (const kind of ['exe', 'inno', 'nsis', 'msi']) for (const everyone of kind === 'exe' ? [false] : [false, true]) {
-    const name = `Demo ${kind} ${everyone ? 'all' : 'me'}`, about = { folder: from, name, publisher: 'Us & "them"', main: 'demo.exe', kind, everyone, desktop: true, open: true, licence: join(root, 'licence.txt') };
+    const name = `Demo ${kind} ${everyone ? 'all' : 'me'}`, about = { folder: from, name, publisher: 'Us & "them"', main: 'demo.exe', kind, everyone, desktop: true, open: true, ...(kind === 'exe' ? {} : { path: true, types: [{ ext: `.demo${kind}`, name: 'A demo & 示範' }], values: [{ key: `Software\\Demo ${kind}\\Own`, name: 'Level', data: '7', number: true }, { key: `Software\\Demo ${kind}\\Own`, name: 'Word', data: 'a $b "c" {d} [e]' }] }), licence: join(root, 'licence.txt') };
     const base = kind === 'nsis' || kind === 'inno' || kind === 'msi' || kind === 'exe' ? (everyone ? process.env.ProgramFiles : join(process.env.LOCALAPPDATA, 'Programs')) : '', into = join(base, name), file = join(into, 'data', '點心 $x', 'a {b} & c.txt');
     const links = [join(everyone ? process.env.ProgramData : process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${name}.lnk`), ...(kind === 'exe' ? [] : [join(everyone ? process.env.PUBLIC : process.env.USERPROFILE, 'Desktop', `${name}.lnk`)])];
+    const before = searchPath(everyone);
     const make = async (version) => { const r = await machines({ op: 'setup-build', ...about, version }); must(r.ok, r.error); return r.value.target; };
     let setup = '', newer = '';
     await step(`${name}: made in two versions`, async () => { setup = await make('1.0.0'); newer = await make('1.1.0'); });
@@ -66,14 +72,39 @@ async function installers() {
     const install = (f) => (kind === 'msi' ? go('msiexec.exe', ['/i', f, '/qn', '/norestart']) : go(f, quiet[kind]));
     await step(`${name}: installs its files, shortcuts and entry`, () => { install(setup); must(readFileSync(file, 'utf8') === 'words', 'the file is not there'); for (const l of links) must(there(l), `no ${l}`); must(listed(name) === '1.0.0', `listed: ${listed(name)}`); must(String(execFileSync(join(into, 'demo.exe'))).includes('\\'), 'it does not run'); });
     await step(`${name}: the newer one takes its place`, () => { install(newer); must(listed(name) === '1.1.0', `listed: ${listed(name)}`); });
+    if (kind !== 'exe') await step(`${name}: the search path, the kind of file and the values are there`, () => {
+      const now = searchPath(everyone), tail = now.slice(before.length).replace(/^;+|[;\\]+$/g, ''); must(now.startsWith(before) && tail.toLowerCase() === into.toLowerCase(), `the path: ${now.slice(-200)}`);
+      const id = `Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, run = reg(everyone, `Classes\\${id}\\shell\\open\\command`, ''); must(run.toLowerCase() === `"${join(into, 'demo.exe')}" "%1"`.toLowerCase(), `opens with: ${run}`);
+      must(reg(everyone, `Classes\\${id}`, '') === 'A demo & 示範', 'the name of the kind'); const own = `Demo ${kind}\\Own`; must(reg(everyone, own, 'Level') === '7' && reg(everyone, own, 'Word') === 'a $b "c" {d} [e]', `values: ${reg(everyone, own, 'Word')}`);
+    });
     writeFileSync(join(into, 'mine.txt'), 'keep');
     await step(`${name}: is removed, and what a person added stays`, async () => {
       if (kind === 'msi') go('msiexec.exe', ['/x', newer, '/qn', '/norestart']);
       else go(join(into, kind === 'inno' ? 'unins000.exe' : 'uninstall.exe'), quiet[kind]);
       await until(() => !there(join(into, 'demo.exe')) && !links.some(there), 'something is left'); await until(() => !listed(name), 'it is still listed');
       must(readFileSync(join(into, 'mine.txt'), 'utf8') === 'keep' && !there(join(into, 'data')), 'the wrong things are left');
+      if (kind !== 'exe') { must(searchPath(everyone) === before, `the search path was ${before.slice(-120)} and is ${searchPath(everyone).slice(-120)}`); must(!reg(everyone, `Demo ${kind}\\Own`, 'Level') && !reg(everyone, `Classes\\Demo${kind}${everyone ? 'all' : 'me'}.demo${kind}`, ''), 'values are left'); }
     });
   }
+  const ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
+  const same = (folder) => { must(readFileSync(join(folder, 'data', '點心 $x', 'a {b} & c.txt'), 'utf8') === 'words', 'the file is not the same'); must(there(join(folder, 'demo.exe')), 'no program'); };
+  const one = { folder: from, name: 'Demo squirrel', version: '1.0.0', publisher: 'Us & "them"', main: 'demo.exe', kind: 'squirrel' }, home = join(process.env.LOCALAPPDATA, 'Demosquirrel');
+  const out = await step('Squirrel: made', async () => (await ask('setup-build', one)).target);
+  if (out) {
+    await step('Squirrel: installs for one account', async () => { go(join(out, 'Setup.exe'), ['--silent']); await until(() => there(join(home, 'app-1.0.0', 'demo.exe')) && there(join(home, 'Update.exe')), 'it is not installed'); same(join(home, 'app-1.0.0')); await until(() => listed('Demo') !== '', 'it is not listed'); });
+    await step('Squirrel: is removed', async () => { go(join(home, 'Update.exe'), ['--uninstall', '-s']); await until(() => !there(join(home, 'app-1.0.0', 'demo.exe')), 'the program is left'); });
+    await step('its package opens again as a project', async () => { const { readdirSync } = await import('node:fs'), r = await ask('setup-open', { file: join(out, readdirSync(out).find((n) => n.endsWith('.nupkg'))) }); same(r.folder); must(r.name === 'Demo squirrel' && r.version === '1.0.0', JSON.stringify(r)); });
+  }
+  const more = { ...one, path: true, types: [{ ext: '.demox', name: 'A demo' }] };
+  await step('an MSI opens again as a project, with its search path and kind of file', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo again', kind: 'msi' })).target }); same(r.folder); must(r.name === 'Demo again' && r.version === '1.0.0' && r.publisher === 'Us & "them"' && r.main === 'demo.exe' && r.path && r.types[0]?.ext === '.demox' && r.types[0].name === 'A demo', JSON.stringify(r)); return r.missed.join(', ') || 'nothing left out'; });
+  await step('an NSIS setup opens again as a folder', async () => { const r = await ask('setup-open', { file: (await ask('setup-build', { ...more, name: 'Demo nsis again', kind: 'nsis' })).target }); same(r.folder); return JSON.stringify(r).slice(0, 200); });
+  await step('an Inno setup is refused in words, since it cannot be read without running it', async () => { const r = await machines({ op: 'setup-open', file: (await ask('setup-build', { ...more, name: 'Demo inno again', kind: 'inno' })).target }); must(!r.ok && /without running it/.test(r.error), JSON.stringify(r)); });
+  // A certificate made for this throwaway computer and trusted by nobody.
+  ps("New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Demo check' -CertStoreLocation Cert:\\CurrentUser\\My | Out-Null");
+  await step('setups are signed with a certificate of the computer, and Windows says by whom', async () => {
+    const c = (await ask('setup-certs')).find((x) => x.name === 'Demo check'); must(c, 'the certificate is not in the list');
+    for (const kind of ['exe', 'inno', 'msi']) { const r = await ask('setup-build', { ...one, name: `Demo signed ${kind}`, kind, sign: { id: c.id } }); must(r.signed === 'untrusted', `${kind}: ${r.signed}`); must(ps(`(Get-AuthenticodeSignature -LiteralPath '${r.target.replaceAll("'", "''")}').SignerCertificate.Thumbprint`) === c.id, `${kind}: signed by another`); }
+  });
 }
 
 async function disks() {

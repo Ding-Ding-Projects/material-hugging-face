@@ -112,7 +112,7 @@ for (const where of ['here', 'docker']) test(`the manager opens the door only fo
     assert.deepEqual(v.history.map((x) => [x.what, x.name]), [['approved', 'Kim_B'], ['code', 'Kim_B']]);
     if (where === 'docker') {
       const run = (await readFile(log, 'utf8')).trim().split('\n').map((l) => JSON.parse(l)).find((l) => l.includes('/door/door-run.mjs')); assert.ok(run, 'the door ran in a container');
-      for (const x of ['--read-only', '--cap-drop']) assert.ok(run.includes(x)); assert.ok(run.filter((x, i) => run[i - 1] === '-v').every((x) => x.endsWith('/door:/door:ro')), 'only its own program is lent to it');
+      for (const x of ['--read-only', '--cap-drop']) assert.ok(run.includes(x)); assert.ok(run.filter((x, i) => run[i - 1] === '-v').every((x) => /[\\/]door:\/door:ro$/.test(x)), 'only its own program is lent to it');
     }
     assert.equal((await ask('mc-door-set', { id, on: false, ...ports })).open, false);
     await assert.rejects(fetch(`http://127.0.0.1:${ports.pagePort}/`));

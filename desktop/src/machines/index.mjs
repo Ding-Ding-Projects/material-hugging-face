@@ -6,6 +6,8 @@ import { run as runProgram } from './run.mjs';
 import { allAttached, createVhd, inspect, listFolder, seen, setAttached } from './disks.mjs';
 import * as change from './disk-change.mjs';
 import { pack, preview } from './pack.mjs';
+import { certificates } from './installer-sign.mjs';
+import { openInstaller } from './installer-open.mjs';
 import { build as buildSetup, preview as previewSetup, script as setupScript } from './installer.mjs';
 import { createMachine } from './new-vm.mjs';
 import { createVms, findVmrun, machineFiles } from './vms.mjs';
@@ -57,6 +59,8 @@ export function createMachines({ run = runProgram, platform = process.platform, 
     'pack-make': ({ folder, kind }) => pack(run, env, folder, kind),
     'setup-preview': ({ folder }) => previewSetup(folder),
     'setup-script': (request) => setupScript(request),
+    'setup-certs': () => certificates(run),
+    'setup-open': (request) => openInstaller(run, env, request, { dir: tools, fetch: fetcher }),
     'setup-build': (request) => buildSetup(run, env, request, { dir: tools, fetch: fetcher }),
     'vm-list': () => vms.list(),
     'vm-create': (request) => createMachine({ run, vmrun, documents, fetcher }, request),

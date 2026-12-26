@@ -1,5 +1,6 @@
 // The installer builder: choose the folder with a program in it, look at what goes in, then build
-// it in one or more kinds: a small setup exe, Inno Setup, NSIS, MSI or a portable zip.
+// it in one or more kinds: a small setup exe, Inno Setup, NSIS, MSI, Squirrel or a portable zip.
+// A project can also start from an installer that exists already.
 import { TemplateResult, nothing } from 'lit';
 import { html } from '../../words';
 import { tp } from '../../i18n';
@@ -13,28 +14,53 @@ import { note, panel } from './parts';
 interface Plan { folder: string; count: number; bytes: number; programs: string[]; left: { name: string }[]; leftCount: number }
 type Act = <T>(what: string, request: object, done: (value: T) => string) => Promise<void>;
 
-type Kind = 'exe' | 'inno' | 'nsis' | 'msi' | 'zip';
+type Kind = 'exe' | 'inno' | 'nsis' | 'msi' | 'squirrel' | 'zip';
+interface FileType { ext: string; name: string }
+interface Value { key: string; name: string; data: string; number: boolean }
+interface Certificate { id: string; name: string; until: string }
+interface Opened { folder: string; name: string; version: string; publisher: string; main?: string; path?: boolean; types?: FileType[]; missed: string[] }
 const KINDS: [Kind, string, [string, string]][] = [
   ['exe', 'Setup.exe', ['Small and quick, made with what Windows has', '細同快，用 Windows 自己有嘅嘢整']],
   ['inno', 'Inno Setup', ['An exe with pages, packed small', '有版面嘅 exe，壓得好細']],
   ['nsis', 'NSIS', ['An exe with pages, starts fast', '有版面嘅 exe，開得快']],
   ['msi', 'MSI', ['What companies roll out to many computers', '公司派去好多部電腦嗰種']],
+  ['squirrel', 'Squirrel', ['Installs with no questions, and can update itself', '唔使問就裝好，仲可以自己更新']],
   ['zip', 'Portable zip', ['Nothing to install, unpack and run', '唔使裝，解開就用']]];
 // The project stays on this computer, so it is there the next time.
-const KEY = 'material-hugging-face.installer.v1', blank = { folder: '', name: '', version: '1.0.0', publisher: '', main: '', licence: '', kinds: ['exe'] as Kind[], everyone: false, desktop: false, open: true };
+const KEY = 'material-hugging-face.installer.v1', blank = { folder: '', name: '', version: '1.0.0', publisher: '', main: '', licence: '', kinds: ['exe'] as Kind[], everyone: false, desktop: false, open: true, path: false, types: [] as FileType[], values: [] as Value[], sign: '', stamp: true };
 const form: typeof blank = (() => { try { return { ...blank, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...blank }; } })();
 const change = (o: Partial<typeof blank>) => { Object.assign(form, o); try { localStorage.setItem(KEY, JSON.stringify(form)); } catch { /* kept for this visit */ } redraw(); };
 const set = (key: 'folder' | 'name' | 'version' | 'publisher' | 'main' | 'licence') => (v: string) => change({ [key]: v });
 let script: { name: string; text: string } | undefined;
-let shown = '';
+let shown = '', from = '';
+const MISSED: Record<string, [string, string]> = { environment: ['its environment variables', '環境變數'], registry: ['its registry values', '登錄值'], service: ['its Windows services', 'Windows 服務'], action: ['programs it runs while installing', '安裝途中會行嘅程式'], settings: ['its shortcuts, registry values and other steps', '捷徑、登錄值同其他步驟'] };
+
+/** The search path, kinds of file and registry values, for the kinds whose compilers can do them. */
+function extras(): TemplateResult {
+  const type = (i: number, o: Partial<FileType>) => change({ types: form.types.map((t, n) => (n === i ? { ...t, ...o } : t)) }), value = (i: number, o: Partial<Value>) => change({ values: form.values.map((v, n) => (n === i ? { ...v, ...o } : v)) });
+  return html`<h3>${tp('What else it does', '仲會做啲咩')}</h3>
+    ${toggle(tp('Make the program findable in a terminal', '喺終端機打名就開到'), form.path, (v) => change({ path: v }), tp('Adds its folder to the search path (PATH), and takes out just that when it is removed.', '將佢個資料夾加入搜尋路徑（PATH），移除嗰陣淨係攞返走呢一項。'))}
+    ${form.types.map((t, i) => html`<div class="t-options">${textField(tp('Files ending in', '結尾係'), t.ext, (v) => type(i, { ext: v }), { placeholder: '.hf' })}${textField(tp('What they are', '係咩檔案'), t.name, (v) => type(i, { name: v }))}
+      ${iconBtn('delete', tp(`Take out ${t.ext || 'this kind of file'}`, `拎走 ${t.ext || '呢種檔案'}`), () => change({ types: form.types.filter((_, n) => n !== i) }))}</div>`)}
+    ${form.values.map((v, i) => html`<div class="t-options">${textField(tp('Place in the registry', '登錄檔位置'), v.key, (x) => value(i, { key: x }), { placeholder: 'Software\\My App' })}${textField(tp('Name of the value', '值嘅名'), v.name, (x) => value(i, { name: x }))}${textField(v.number ? tp('Number', '數字') : tp('Text', '文字'), v.data, (x) => value(i, { data: x }))}
+      <div class="row">${toggle(tp('It is a number', '係數字'), v.number, (x) => value(i, { number: x }))}
+      ${iconBtn('delete', tp(`Take out ${v.name || 'this value'}`, `拎走 ${v.name || '呢個值'}`), () => change({ values: form.values.filter((_, n) => n !== i) }))}</div></div>`)}
+    <div class="row wrap">${btn(tp('Add a kind of file it opens', '加一種佢開到嘅檔案'), () => change({ types: [...form.types, { ext: '', name: '' }] }), { kind: 'tonal', icon: 'add' })}
+      ${btn(tp('Add a registry value', '加一個登錄值'), () => change({ values: [...form.values, { key: `Software\\${form.name.trim() || 'My App'}`, name: '', data: '', number: false }] }), { kind: 'tonal', icon: 'add' })}</div>
+    ${form.types.length ? html`<p class="muted">${tp('Windows offers the program for these files, and asks which one to use the first time. Whatever opens them now keeps working.', 'Windows 會將個程式列入選擇，第一次會問用邊個。而家開緊佢哋嗰個程式照用得。')}</p>` : nothing}`;
+}
+const signing = (ask: <T>(request: object) => Promise<T>): TemplateResult => load<Certificate[]>('machines:setup-certs', () => ask({ op: 'setup-certs' }), (list) => html`
+    ${select(tp('Signature', '簽名'), list.some((c) => c.id === form.sign) ? form.sign : '', [['', tp('Not signed', '唔簽')], ...list.map((c): [string, string] => [c.id, tp(`${c.name}, until ${c.until}`, `${c.name}，去到 ${c.until}`)])], (v) => change({ sign: v }), 'setup-sign')}
+    ${form.sign && list.some((c) => c.id === form.sign) ? toggle(tp('Add the time', '加時間'), form.stamp, (v) => change({ stamp: v }), tp('A time server at DigiCert gets a sum of the file, not the file. With it the signature holds after the certificate has ended.', '會將檔案嘅核對碼（唔係檔案）寄去 DigiCert 嘅時間伺服器。噉證書過咗期簽名都仲有效。'))
+      : html`<p class="muted">${list.length ? tp('Signing is optional. Unsigned, Windows may warn whoever runs it.', '簽唔簽都得。唔簽嘅話，行嘅人可能會見到 Windows 警告。') : tp('Signing is optional. This Windows account has no certificate for signing programs; one that you install shows up here.', '簽唔簽都得。呢個 Windows 帳戶冇簽程式用嘅證書，裝咗就會喺度見到。')}</p>`}`);
 
 function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>): TemplateResult {
   if (!p.programs.length) return note('bad', tp('This folder has no program (.exe) to install.', '呢個資料夾冇程式（.exe）可以裝。'));
   const main = p.programs.includes(form.main) ? form.main : p.programs[0];
-  const request = (kind: Kind) => ({ folder: p.folder, name: form.name.trim(), version: form.version.trim(), publisher: form.publisher.trim(), main, kind, licence: form.licence.trim() || undefined, everyone: form.everyone, desktop: form.desktop, open: form.open });
+  const request = (kind: Kind) => ({ folder: p.folder, name: form.name.trim(), version: form.version.trim(), publisher: form.publisher.trim(), main, kind, licence: form.licence.trim() || undefined, everyone: form.everyone, desktop: form.desktop, open: form.open, ...(['inno', 'nsis', 'msi'].includes(kind) ? { path: form.path, types: form.types, values: form.values } : {}), ...(form.sign && kind !== 'zip' ? { sign: { id: form.sign, stamp: form.stamp } } : {}) });
   const named = (k: Kind) => KINDS.find(([id]) => id === k)![1];
   // Each kind is a job of its own, so one that fails holds back none of the others.
-  const build = () => { for (const k of KINDS.map(([id]) => id).filter((id) => form.kinds.includes(id))) void act<{ target: string }>(tp(`Making ${named(k)} for ${form.name.trim()}`, `整緊 ${form.name.trim()} 嘅 ${named(k)}`), { op: 'setup-build', ...request(k) }, (r) => tp(`Ready: ${r.target}. It was not run.`, `整好喇：${r.target}。冇行過佢。`)); };
+  const build = () => { for (const k of KINDS.map(([id]) => id).filter((id) => form.kinds.includes(id))) void act<{ target: string; signed?: string }>(tp(`Making ${named(k)} for ${form.name.trim()}`, `整緊 ${form.name.trim()} 嘅 ${named(k)}`), { op: 'setup-build', ...request(k) }, (r) => `${tp(`Ready: ${r.target}. It was not run.`, `整好喇：${r.target}。冇行過佢。`)}${r.signed === 'valid' ? tp(' It is signed.', '簽咗名。') : r.signed ? tp(' It is signed, but this computer does not trust the certificate, so others will be warned too.', '簽咗名，但係呢部電腦唔信呢張證書，其他人都會見到警告。') : ''}`); };
   const read = (k: Kind) => void ask<{ name: string; text: string }>({ op: 'setup-script', ...request(k) }).then((r) => { script = r; redraw(); }, (e: Error) => toast(e.message, { tone: 'error' }));
   const pages = form.kinds.some((k) => ['inno', 'nsis', 'msi'].includes(k)), able = !!form.name.trim() && !!form.version.trim() && form.kinds.length > 0;
   return panel(tp('The installer', '安裝程式'), html`<div class="t-pad t-stack">
@@ -49,13 +75,13 @@ function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>): Temp
       ${form.kinds.some((k) => k === 'inno' || k === 'nsis') ? toggle(tp('Offer to open it at the end', '裝完問開唔開'), form.open, (v) => change({ open: v })) : nothing}` : nothing}</div>
     <div class="t-stack"><h3>${tp('Kinds', '種類')}</h3>
     <ul class="h-pick">${KINDS.map(([k, name, about]) => html`<li><button role="checkbox" aria-checked=${String(form.kinds.includes(k))} class=${form.kinds.includes(k) ? 'on' : ''} @click=${() => change({ kinds: form.kinds.includes(k) ? form.kinds.filter((x) => x !== k) : [...form.kinds, k] })}><span class="f1"><strong>${k === 'zip' ? tp('Portable zip', '免安裝 zip') : name}</strong><small>${tp(...about)}</small></span>${form.kinds.includes(k) ? icon('check') : nothing}</button></li>`)}</ul>
-    </div></div>
-    ${pages ? html`
+    ${signing(ask)}</div></div>
+    ${pages ? html`${extras()}
       ${pathField({ id: 'setup-licence', label: tp('Licence to show, a text file (optional)', '要顯示嘅授權文字檔（可以唔填）'), value: form.licence, kind: 'file', onChange: set('licence'), update: redraw })}
-      <p class="muted">${tp('These three are made by their own free compilers. Each is fetched from nuget.org the first time and checked before use. The choices above are for them; Setup.exe installs for one account with a Start menu entry.', '呢三種用佢哋自己嘅免費編譯器整，第一次會由 nuget.org 攞，核對過先用。上面嘅選擇係俾佢哋用；Setup.exe 淨係裝俾一個帳戶，有開始功能表。')}</p>
+      <p class="muted">${tp('These three are made by their own free compilers. Each is fetched from nuget.org the first time and checked before use. The choices above are for them; Setup.exe and Squirrel install for one account with a Start menu entry.', '呢三種用佢哋自己嘅免費編譯器整，第一次會由 nuget.org 攞，核對過先用。上面嘅選擇係俾佢哋用；Setup.exe 淨係裝俾一個帳戶，有開始功能表。')}</p>
       <div class="row wrap">${form.kinds.filter((k) => ['inno', 'nsis', 'msi'].includes(k)).map((k) => btn(tp(`See the ${named(k)} script`, `睇 ${named(k)} 腳本`), () => read(k), { kind: 'text', icon: 'code', disabled: !able }))}</div>
       ${script ? html`<div class="row sb"><strong>${script.name}</strong>${iconBtn('close', tp('Close the script', '閂咗腳本'), () => { script = undefined; redraw(); })}</div>${code(script.text)}` : nothing}` : nothing}
-    <p class="muted">${tp('None of them is signed, so Windows may warn whoever runs one. They are saved beside the folder and replace nothing.', '全部都冇簽名，行嘅人可能會見到 Windows 警告。檔案放喺資料夾隔籬，唔會蓋過任何嘢。')}</p>
+    <p class="muted">${tp('They are saved beside the folder and replace nothing.', '會放喺資料夾隔籬，唔會蓋過任何嘢。')}</p>
     <div class="row">${btn(form.kinds.length > 1 ? tp(`Build ${form.kinds.length} kinds`, `整 ${form.kinds.length} 種`) : tp('Build the installer', '整安裝程式'), build, { kind: 'filled', icon: 'deployed_code', disabled: !able, why: !form.kinds.length ? tp('Choose a kind.', '揀一種。') : tp('Give it a name and a version.', '改返個名同版本。') })}</div></div>`);
 }
 
@@ -65,10 +91,21 @@ export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: A
     if (!form.name) change({ name: shown.split(/[\\/]/).filter(Boolean).pop() ?? '' });
     refresh('machines:setup');
   };
+  const open = () => void act<Opened>(tp(`Opening ${from.split(/[\\/]/).pop()}`, `開緊 ${from.split(/[\\/]/).pop()}`), { op: 'setup-open', file: from.trim() }, (o) => {
+    shown = o.folder;
+    change({ folder: o.folder, name: o.name.replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 40).trim(), version: o.version || '1.0.0', publisher: o.publisher.slice(0, 60), main: o.main ?? '', path: o.path === true, types: o.types ?? [], values: [] });
+    refresh('machines:setup');
+    const left = o.missed.map((m) => MISSED[m]).filter(Boolean);
+    return left.length ? tp(`Its files are in ${o.folder}. Not taken along: ${left.map((m) => m[0]).join(', ')}.`, `檔案喺 ${o.folder}。冇跟過嚟嘅有：${left.map((m) => m[1]).join('、')}。`) : tp(`Its files are in ${o.folder}, and the form is filled in.`, `檔案喺 ${o.folder}，表格都填好咗。`);
+  });
   return html`<div class="t-col">
     ${panel(tp('Installer builder', '安裝程式製作'), html`<div class="t-pad t-stack">
       ${pathField({ id: 'setup-folder', label: tp('Folder with the program', '放程式嘅資料夾'), value: form.folder, kind: 'folder', onChange: set('folder'), update: redraw })}
-      <div class="row">${btn(tp('See what goes in', '睇下有乜'), look, { kind: shown === form.folder.trim() && shown ? 'outlined' : 'filled', icon: 'search', disabled: !form.folder.trim() })}</div></div>`)}
+      <div class="row">${btn(tp('See what goes in', '睇下有乜'), look, { kind: shown === form.folder.trim() && shown ? 'outlined' : 'filled', icon: 'search', disabled: !form.folder.trim() })}</div>
+      <details class="t-more"><summary>${tp('Start from an installer you have', '由你已經有嘅安裝程式開始')}</summary><div class="t-stack">
+        <p>${tp('An MSI, a Squirrel package (.nupkg), a zip, or an NSIS setup when 7-Zip is installed. It is unpacked beside itself and never run.', 'MSI、Squirrel 套件（.nupkg）、zip，或者裝咗 7-Zip 就連 NSIS 安裝程式都得。會解開喺佢隔籬，唔會行佢。')}</p>
+        ${pathField({ id: 'setup-from', label: tp('The installer', '個安裝程式'), value: from, kind: 'file', onChange: (v) => { from = v; redraw(); }, update: redraw })}
+        <div class="row">${btn(tp('Open it as a project', '當項目咁打開'), open, { kind: 'tonal', icon: 'folder_open', disabled: !from.trim() })}</div></div></details></div>`)}
     ${shown ? load<Plan>(`machines:setup:${shown}`, () => ask({ op: 'setup-preview', folder: shown }), (p) => setUp(p, act, ask)) : nothing}
   </div>`;
 }

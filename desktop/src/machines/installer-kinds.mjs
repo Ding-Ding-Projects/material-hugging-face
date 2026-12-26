@@ -6,13 +6,15 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { problem } from './problem.mjs';
+import { writeZip } from './zip.mjs';
 
 export const TOOLS = {
   inno: { name: 'Inno Setup', pack: 'tools.innosetup', version: '6.7.3', sum: 'f780898e402ff80612cc8d9fcb8c6e02932bd1cb4c900ffdaa31f9341cfb49f4', programs: ['tools/ISCC.exe'] },
   nsis: { name: 'NSIS', pack: 'nsis-tool', version: '3.13.0', sum: '11b9880836e6d25389a63d2d3f547fd8638c094e5bed4b7ae436e252f8511e3c', programs: ['tools/makensis.exe'] },
-  msi: { name: 'WiX Toolset', pack: 'wix', version: '3.14.1', sum: '15d50463c73dce31fbea5440ac33af47e92d54d4188166d207e9e39577b8fe0f', programs: ['tools/candle.exe', 'tools/light.exe'] },
+  squirrel: { name: 'Squirrel', pack: 'squirrel.windows', version: '2.0.1', sum: '923e18abb4fd50b5a4878a39dbcd042ed3f7eb68fc0f82c0955cd5380c921ac7', programs: ['tools/Squirrel.exe', 'tools/Setup.exe'] },
+  msi: { name: 'WiX Toolset', pack: 'wix', version: '3.14.1', sum: '15d50463c73dce31fbea5440ac33af47e92d54d4188166d207e9e39577b8fe0f', programs: ['tools/candle.exe', 'tools/light.exe', 'tools/dark.exe'] },
 };
-export const KINDS = { exe: '.exe', inno: '.exe', nsis: '.exe', msi: '.msi', zip: '.zip' };
+export const KINDS = { exe: '.exe', inno: '.exe', nsis: '.exe', msi: '.msi', squirrel: '', zip: '.zip' };
 const LIMIT = 80 * 1024 * 1024;
 
 const getting = new Map();
@@ -48,6 +50,19 @@ export function idFor(name, publisher) {
 }
 const back = (s) => s.replaceAll('/', '\\'), folderOf = (n) => (n.includes('/') ? back(n.slice(0, n.lastIndexOf('/'))) : ''), last = (n) => n.slice(n.lastIndexOf('/') + 1);
 
+/** The id a kind of file gets in the registry, such as DemoTool.hf. */
+const typeId = (p, t) => `${p.name.replace(/[^A-Za-z0-9]/g, '')}${t.ext}`;
+/** Changes one folder on the search path and nothing else there: what is written with %names% stays that way. */
+export const PATH_SCRIPT = `param([string]$what, [string]$dir, [string]$all)
+$ErrorActionPreference = 'Stop'
+if ($all -eq '1') { $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', $true) } else { $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment') }
+$old = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+$rest = ";$old;"; $at = $rest.IndexOf(";$dir;", [StringComparison]::OrdinalIgnoreCase)
+if ($what -eq 'add') { if ($at -ge 0) { exit 0 }; if ($old) { $new = "$old;$dir" } else { $new = $dir } }
+else { if ($at -lt 0) { exit 0 }; $rest = $rest.Remove($at, $dir.Length + 1); if ($rest.Length -gt 2) { $new = $rest.Substring(1, $rest.Length - 2) } else { $new = '' } }
+if ($new) { $key.SetValue('Path', $new, 'ExpandString') } else { $key.DeleteValue('Path', $false) }
+`;
+
 export function innoScript(p) {
   // In a quoted value a quote is doubled; a brace starts a constant, so it is doubled where it is meant as itself.
   const q = (s) => `"${s.replaceAll('"', '""')}"`, own = (s) => s.replaceAll('{', '{{');
@@ -58,7 +73,7 @@ AppName=${own(p.name)}
 AppVersion=${p.version}
 ${p.publisher ? `AppPublisher=${own(p.publisher)}\n` : ''}DefaultDirName={autopf}\\${own(p.name)}
 DisableProgramGroupPage=yes
-PrivilegesRequired=${p.everyone ? 'admin' : 'lowest'}
+${p.types.length ? 'ChangesAssociations=yes\n' : ''}${p.path ? 'ChangesEnvironment=yes\n' : ''}PrivilegesRequired=${p.everyone ? 'admin' : 'lowest'}
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=.
 OutputBaseFilename=setup
@@ -75,6 +90,44 @@ Name: ${q(`{autoprograms}\\${own(p.name)}`)}; Filename: ${q(`{app}\\${own(back(p
 ${p.desktop ? `Name: ${q(`{autodesktop}\\${own(p.name)}`)}; Filename: ${q(`{app}\\${own(back(p.main))}`)}\n` : ''}${p.open ? `
 [Run]
 Filename: ${q(`{app}\\${own(back(p.main))}`)}; Description: ${q(`Open ${own(p.name)}`)}; Flags: nowait postinstall skipifsilent
+` : ''}${p.types.length || p.values.length ? `
+[Registry]
+${[...p.types.flatMap((t) => { const id = typeId(p, t), root = 'Root: HKA; Subkey: '; return [
+    `${root}"Software\\Classes\\${t.ext}\\OpenWithProgids"; ValueType: string; ValueName: ${q(id)}; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty`,
+    `${root}"Software\\Classes\\${id}"; ValueType: string; ValueData: ${q(own(t.name))}; Flags: uninsdeletekey`,
+    `${root}"Software\\Classes\\${id}\\DefaultIcon"; ValueType: string; ValueData: ${q(`{app}\\${own(back(p.main))},0`)}`,
+    `${root}"Software\\Classes\\${id}\\shell\\open\\command"; ValueType: string; ValueData: ${q(`"{app}\\${own(back(p.main))}" "%1"`)}`]; }),
+  ...p.values.map((v) => `Root: HKA; Subkey: ${q(own(v.key))}; ValueType: ${v.number ? 'dword' : 'string'}; ValueName: ${q(own(v.name))}; ValueData: ${q(own(v.data))}; Flags: uninsdeletevalue uninsdeletekeyifempty`)].join('\n')}
+` : ''}${p.path ? `
+[Code]
+procedure ChangePath(Add: Boolean);
+var Key, Old, Dir, Rest: String; Root, At: Integer;
+begin
+  if IsAdminInstallMode then begin Root := HKEY_LOCAL_MACHINE; Key := 'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'; end
+  else begin Root := HKEY_CURRENT_USER; Key := 'Environment'; end;
+  if not RegQueryStringValue(Root, Key, 'Path', Old) then Old := '';
+  Dir := ExpandConstant('{app}');
+  Rest := ';' + Old + ';';
+  At := Pos(';' + Lowercase(Dir) + ';', Lowercase(Rest));
+  if Add then begin
+    if At > 0 then exit;
+    if Old <> '' then Old := Old + ';';
+    Old := Old + Dir;
+  end else begin
+    if At = 0 then exit;
+    Delete(Rest, At, Length(Dir) + 1);
+    Old := Copy(Rest, 2, Length(Rest) - 2);
+  end;
+  if Old <> '' then RegWriteExpandStringValue(Root, Key, 'Path', Old) else RegDeleteValue(Root, Key, 'Path');
+end;
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then ChangePath(True);
+end;
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then ChangePath(False);
+end;
 ` : ''}`;
 }
 
@@ -83,9 +136,19 @@ export function nsisScript(p) {
   const inst = (s) => `"$INSTDIR${s ? `\\${s.replaceAll('$', '$$$$')}` : ''}"`;
   const folders = [...new Set(p.files.map((f) => folderOf(f.name)))].sort(), hive = 'SHCTX', key = `"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${p.name}"`, main = back(p.main);
   const all = new Set(); for (const f of folders) for (let d = f; d; d = d.includes('\\') ? d.slice(0, d.lastIndexOf('\\')) : '') all.add(d);
+  const types = p.types.map((t) => ({ ...t, id: typeId(p, t) })), classes = (x) => `SHCTX "Software\\Classes\\${x}"`, told = types.length ? "  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'\n" : '';
+  const path = (what) => (p.path ? `  InitPluginsDir
+  File "/oname=$PLUGINSDIR\\path.ps1" "path.ps1"
+  nsExec::ExecToLog '"$SYSDIR\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\\path.ps1" ${what} "$INSTDIR" ${p.everyone ? 1 : 0}'
+  Pop $0
+  StrCmp $0 "0" +2
+    DetailPrint "The search path could not be changed."
+  SendMessage \${HWND_BROADCAST} \${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=2000
+` : '');
   return `; Made by Material Hugging Face for NSIS ${TOOLS.nsis.version}
 Unicode true
 !include "MUI2.nsh"
+!include "WinMessages.nsh"
 Name ${q(p.name)}
 OutFile "setup.exe"
 RequestExecutionLevel ${p.everyone ? 'admin' : 'user'}
@@ -122,7 +185,11 @@ ${p.desktop ? `  CreateShortcut "$DESKTOP\\${p.name}.lnk" ${inst(main)}\n` : ''}
   WriteRegStr ${hive} ${key} "QuietUninstallString" "$\\"$INSTDIR\\uninstall.exe$\\" /S"
   WriteRegDWORD ${hive} ${key} "NoModify" 1
   WriteRegDWORD ${hive} ${key} "NoRepair" 1
-SectionEnd
+${types.map((t) => `  WriteRegStr ${classes(`${t.ext}\\OpenWithProgids`)} "${t.id}" ""
+  WriteRegStr ${classes(t.id)} "" ${q(t.name)}
+  WriteRegStr ${classes(`${t.id}\\DefaultIcon`)} "" "$INSTDIR\\${main.replaceAll('$', '$$$$')},0"
+  WriteRegStr ${classes(`${t.id}\\shell\\open\\command`)} "" '"$INSTDIR\\${main.replaceAll('$', '$$$$').replaceAll("'", "$\\'")}" "%1"'
+`).join('')}${told}${p.values.map((v) => `  WriteReg${v.number ? 'DWORD' : 'Str'} SHCTX ${q(v.key)} ${q(v.name)} ${v.number ? v.data : q(v.data)}\n`).join('')}${path('add')}SectionEnd
 
 ; Only what was installed is removed. Files a person added stay.
 Section "Uninstall"
@@ -132,7 +199,11 @@ ${[...all].sort((a, b) => b.length - a.length).map((d) => `  RMDir ${inst(d)}`).
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\\${p.name}.lnk"
 ${p.desktop ? `  Delete "$DESKTOP\\${p.name}.lnk"\n` : ''}  DeleteRegKey ${hive} ${key}
-SectionEnd
+${types.map((t) => `  DeleteRegValue ${classes(`${t.ext}\\OpenWithProgids`)} "${t.id}"
+  DeleteRegKey /ifempty ${classes(`${t.ext}\\OpenWithProgids`)}
+  DeleteRegKey /ifempty ${classes(t.ext)}
+  DeleteRegKey ${classes(t.id)}
+`).join('')}${told}${p.values.map((v) => `  DeleteRegValue SHCTX ${q(v.key)} ${q(v.name)}\n  DeleteRegKey /ifempty SHCTX ${q(v.key)}\n`).join('')}${path('remove')}SectionEnd
 `;
 }
 
@@ -151,6 +222,12 @@ export function wixScript(p) {
     ...[...t.dirs].map(([d, c]) => `${pad}<Directory Id="d${++n}" Name="${x(d)}">\n${branch(c, `${pad}  `)}\n${pad}</Directory>`),
   ].join('\n');
   const body = branch(tree, '            '), link = (id, dir) => { refs.push(id); return `      <Directory Id="${dir}"><Component Id="${id}" Guid="${idFor(`${p.name}/${id}`, p.publisher)}"><Shortcut Id="${id}Link" Name="${x(p.name)}" Target="[#main]" WorkingDirectory="INSTALLFOLDER" /><RegistryValue Root="HKCU" Key="Software\\${x(p.name)}\\Setup" Name="${id}" Type="integer" Value="1" KeyPath="yes" /></Component></Directory>`; };
+  const f = (v) => x(v.replace(/[[\]{}]/g, (c) => `[\\${c}]`)), own = (id, inside) => { refs.push(id); return `            <Component Id="${id}" Guid="${idFor(`${p.name}/${id}`, p.publisher)}"${bits}>${inside}</Component>`; }, reg = (key, name, value, more = '') => `<RegistryValue Root="HKMU" Key="${x(key)}"${name ? ` Name="${x(name)}"` : ''} Type="string" Value="${value}"${more} />`;
+  const extras = [
+    ...(p.path ? [own('path', `<Environment Id="searchPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" Permanent="no" System="${p.everyone ? 'yes' : 'no'}" />${reg(`Software\\${p.name}\\Setup`, 'path', '1', ' KeyPath="yes"')}`)] : []),
+    ...p.types.map((t, i) => { const id = typeId(p, t), c = 'Software\\Classes'; return own(`type${i}`, `<RegistryKey Root="HKMU" Key="${c}\\${id}" ForceDeleteOnUninstall="yes"><RegistryValue Type="string" Value="${f(t.name)}" KeyPath="yes" /></RegistryKey>${reg(`${c}\\${t.ext}\\OpenWithProgids`, id, x(id))}${reg(`${c}\\${id}\\DefaultIcon`, '', '[#main],0')}${reg(`${c}\\${id}\\shell\\open\\command`, '', '&#34;[#main]&#34; &#34;%1&#34;')}`); }),
+    ...p.values.map((v, i) => own(`value${i}`, `<RegistryValue Root="HKMU" Key="${f(v.key)}"${v.name ? ` Name="${f(v.name)}"` : ''} Type="${v.number ? 'integer' : 'string'}" Value="${v.number ? v.data : f(v.data)}" KeyPath="yes" />`)),
+  ].join('\n');
   const links = [link('menu', 'ProgramMenuFolder'), ...(p.desktop ? [link('desk', 'DesktopFolder')] : [])].join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>
 <!-- Made by Material Hugging Face for WiX Toolset ${TOOLS.msi.version} -->
@@ -168,7 +245,7 @@ ${p.licence ? `    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
       <Directory Id="${p.everyone ? 'ProgramFiles64Folder' : 'LocalAppDataFolder'}">
         ${p.everyone ? '' : '<Directory Id="programs" Name="Programs">'}
           <Directory Id="INSTALLFOLDER" Name="${x(p.name)}">
-${body}
+${body}${extras && `\n${extras}`}
           </Directory>
         ${p.everyone ? '' : '</Directory>'}
       </Directory>
@@ -181,6 +258,17 @@ ${refs.map((r) => `      <ComponentRef Id="${r}" />`).join('\n')}
 </Wix>
 `;
 }
+/** The package Squirrel wants: the files under one folder, each part of a name written the way packages write it. */
+export async function squirrelPack(p, work) {
+  const x = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), id = p.name.replace(/[^A-Za-z0-9]/g, ''), version = msiVersion(p.version), at = (n) => join(work, n);
+  await writeFile(at('own.nuspec'), `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd"><metadata><id>${id}</id><version>${version}</version><title>${x(p.name)}</title><authors>${x(p.publisher || p.name)}</authors><description>${x(p.name)}</description></metadata></package>\n`);
+  await writeFile(at('own.rels'), `<?xml version="1.0" encoding="utf-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="http://schemas.microsoft.com/packaging/2010/07/manifest" Target="/${id}.nuspec" Id="R1" /></Relationships>\n`);
+  const ends = new Set(['rels', 'nuspec', ...p.files.map((f) => /\.([A-Za-z0-9]+)$/.exec(f.name)?.[1]?.toLowerCase()).filter(Boolean)]), whole = (n) => `lib/net45/${n.split('/').map(encodeURIComponent).join('/')}`;
+  await writeFile(at('own.types'), `<?xml version="1.0" encoding="utf-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${[...ends].map((e) => `<Default Extension="${e}" ContentType="application/octet" />`).join('')}${p.files.filter((f) => !/\.[A-Za-z0-9]+$/.test(f.name)).map((f) => `<Override PartName="/${x(whole(f.name))}" ContentType="application/octet" />`).join('')}</Types>\n`);
+  const now = new Date(), file = at(`${id}.${version}.nupkg`);
+  await writeZip(file, [{ from: at('own.types'), name: '[Content_Types].xml', modified: now }, { from: at('own.rels'), name: '_rels/.rels', modified: now }, { from: at('own.nuspec'), name: `${id}.nuspec`, modified: now }, ...p.files.map((f) => ({ ...f, name: whole(f.name) }))]);
+  return file;
+}
 /** Plain text as the kind of document the MSI pages can show. */
 export const asRtf = (text) => `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}}\\fs18 ${[...text.replace(/\r\n?/g, '\n')].map((c) => (c === '\n' ? '\\par\n' : '\\{}'.includes(c) ? `\\${c}` : c.charCodeAt(0) < 128 ? c : [...Array(c.length).keys()].map((i) => { const n = c.charCodeAt(i); return `\\u${n > 32767 ? n - 65536 : n}?`; }).join(''))).join('')}}`;
 
@@ -190,6 +278,15 @@ export const SCRIPT_NAMES = { inno: 'setup.iss', nsis: 'setup.nsi', msi: 'setup.
 /** Compiles one kind in a folder of its own and answers where the result is. */
 export async function compile(kind, p, work, { run, env, dir, fetch }) {
   const tools = await toolFor(kind, { run, env, dir, fetch });
+  const say = (r) => { if (!r.ok) throw problem(`${TOOLS[kind].name} could not make it: ${(r.output || r.error || '').trim().split(/\r?\n/).filter((l) => l.trim() && (kind === 'nsis' || /error/i.test(l))).slice(-3).join(' ').slice(0, 400) || r.error}`, `${TOOLS[kind].name} 整唔到：${(r.error ?? '').slice(0, 300)}`); }, t = { timeoutMs: 30 * 60_000 };
+  if (kind === 'squirrel') {
+    const out = join(work, 'out'), pack = await squirrelPack(p, work);
+    say(await run(join(tools, 'Squirrel.exe'), ['--releasify', pack, '--releaseDir', out, '--no-msi', '--no-delta'], t));
+    // It answers before its own work has ended when it was started without a console, so what it made is looked at.
+    if (!existsSync(join(out, 'Setup.exe')) || !existsSync(join(out, 'RELEASES'))) throw problem('Squirrel ended without making a setup.', 'Squirrel 停咗，但係冇整到安裝程式。');
+    return out;
+  }
+  if (kind === 'nsis' && p.path) await writeFile(join(work, 'path.ps1'), `\uFEFF${PATH_SCRIPT}`);
   let licence;
   if (p.licence) {
     const text = await readFile(p.licence); if (text.length > 1024 * 1024) throw problem('The licence text is larger than 1 MB.', '授權文字大過 1 MB。');
@@ -199,7 +296,6 @@ export async function compile(kind, p, work, { run, env, dir, fetch }) {
   }
   const script = join(work, SCRIPT_NAMES[kind]);
   await writeFile(script, `${kind === 'msi' ? '' : '\uFEFF'}${scriptFor(kind, { ...p, licence })}`);
-  const say = (r) => { if (!r.ok) throw problem(`${TOOLS[kind].name} could not make it: ${(r.output || r.error || '').trim().split(/\r?\n/).filter((l) => l.trim() && (kind === 'nsis' || /error/i.test(l))).slice(-3).join(' ').slice(0, 400) || r.error}`, `${TOOLS[kind].name} 整唔到：${(r.error ?? '').slice(0, 300)}`); }, t = { timeoutMs: 30 * 60_000 };
   if (kind === 'inno') say(await run(join(tools, 'ISCC.exe'), ['/Qp', `/O${work}`, script], t));
   if (kind === 'nsis') say(await run(join(tools, 'makensis.exe'), ['/V2', script], t));
   if (kind === 'msi') {

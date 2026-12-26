@@ -1,0 +1,34 @@
+// The form of the installer builder: what it asks the computer for.
+import { render } from 'lit';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const PLAN = { folder: 'C:\\Work\\tea', count: 3, bytes: 2048, programs: ['tea.exe'], left: [], leftCount: 0 };
+let box: HTMLElement, asked: Record<string, unknown>[], done: string[];
+const answers: Record<string, unknown> = { 'setup-preview': PLAN, 'setup-certs': [{ id: 'AB'.repeat(20), name: 'Tea house', until: '2030-01-01' }], 'setup-build': { target: 'C:\\Work\\tea-setup.exe', signed: 'untrusted' }, 'setup-open': { folder: 'C:\\Work\\old-files', name: 'Old & tea', version: '2.1.0', publisher: 'Us', main: 'tea.exe', path: true, types: [{ ext: '.tea', name: 'Tea leaves' }], missed: ['service', 'registry'] } };
+const ask = async <T,>(r: object) => { asked.push(r as Record<string, unknown>); return structuredClone(answers[(r as { op: string }).op]) as T; };
+const act = async <T,>(_w: string, r: object, end: (v: T) => string) => { done.push(end(await ask<T>(r))); };
+async function open(saved: object) {
+  localStorage.setItem('material-hugging-face.installer.v1', JSON.stringify(saved)); vi.resetModules();
+  const { setRerender } = await import('../src/load'), { installerBuilder } = await import('../src/views/tools/installer-builder');
+  const draw = () => render(installerBuilder(ask, act), box); setRerender(draw); draw(); return draw;
+}
+const settle = async (draw: () => void) => { for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r)); draw(); } };
+const press = (words: string) => { const b = [...box.querySelectorAll<HTMLElement>('md-filled-button,md-filled-tonal-button,md-outlined-button,md-text-button,button')].find((x) => x.textContent!.includes(words)); if (!b) throw new Error(`no ${words}`); b.click(); };
+beforeEach(() => { box = document.createElement('div'); document.body.replaceChildren(box); asked = []; done = []; });
+
+describe('the installer builder', () => {
+  const filled = { folder: 'C:\\Work\\tea', name: 'Tea', version: '1.0.0', main: 'tea.exe', kinds: ['exe', 'inno', 'zip'], path: true, types: [{ ext: '.tea', name: 'Tea leaves' }], values: [{ key: 'Software\\Tea', name: 'Level', data: '3', number: true }], sign: 'AB'.repeat(20), stamp: false };
+  it('sends each kind what that kind can do, and says when a signature is not trusted', async () => {
+    const draw = await open(filled); press('See what goes in'); await settle(draw); press('Build 3 kinds'); await settle(draw);
+    const [exe, inno, zip] = asked.filter((r) => r.op === 'setup-build');
+    expect(inno).toMatchObject({ kind: 'inno', path: true, types: filled.types, values: filled.values, sign: { id: filled.sign, stamp: false } });
+    expect(exe).toMatchObject({ kind: 'exe', sign: { id: filled.sign } }); expect(exe.types).toBeUndefined(); expect(zip.sign).toBeUndefined();
+    expect(done[0]).toContain('does not trust the certificate');
+  });
+  it('starts a project from an installer and says what was not taken along', async () => {
+    const draw = await open({}); const field = box.querySelector<HTMLInputElement>('#setup-from, [id^="setup-from"]')!; field.value = 'C:\\Work\\old.msi'; field.dispatchEvent(new Event('input', { bubbles: true })); await settle(draw);
+    press('Open it as a project'); await settle(draw);
+    expect(asked[0]).toEqual({ op: 'setup-open', file: 'C:\\Work\\old.msi' }); expect(done[0]).toContain('Not taken along: its Windows services, its registry values.');
+    expect(JSON.parse(localStorage.getItem('material-hugging-face.installer.v1')!)).toMatchObject({ folder: 'C:\\Work\\old-files', name: 'Old  tea', version: '2.1.0', path: true, types: [{ ext: '.tea', name: 'Tea leaves' }], values: [] });
+  });
+});

@@ -65,7 +65,7 @@ test('the branded program carries the mark that makes Setup run its install step
   assert.equal(values.ProductName, 'The App');
 });
 
-const odd = { name: 'Demo Tool', version: '1.2.0', publisher: 'A & "B" {c} $d', main: 'tool.exe', desktop: true, open: true, everyone: false, files: [{ from: 'C:\\in\\tool.exe', name: 'tool.exe' }, { from: 'C:\\in\\da{ta\\$a & b.txt', name: 'da{ta/deep/$a & b.txt' }] };
+const odd = { name: 'Demo Tool', version: '1.2.0', publisher: 'A & "B" {c} $d', main: 'tool.exe', desktop: true, open: true, everyone: false, path: false, types: [], values: [], files: [{ from: 'C:\\in\\tool.exe', name: 'tool.exe' }, { from: 'C:\\in\\da{ta\\$a & b.txt', name: 'da{ta/deep/$a & b.txt' }] };
 test('the scripts for the other kinds keep odd names as they are', () => {
   const inno = innoScript(odd), nsis = nsisScript(odd), wix = wixScript(odd);
   assert.match(inno, /AppPublisher=A & "B" \{\{c\} \$d/);
@@ -99,4 +99,47 @@ test('the portable zip and the scripts are made without a compiler', async (t) =
   assert.equal(zip.value?.target, `${root}-portable-1.2.0.zip`, zip.error); assert.equal((await readFile(zip.value.target)).subarray(0, 2).toString(), 'PK');
   const s = await machines({ op: 'setup-script', folder: root, ...about, kind: 'msi' }); assert.equal(s.value?.name, 'setup.wxs', s.error); assert.ok(!s.value.text.includes('.env'));
   for (const more of [{ kind: 'other' }, { kind: 'exe' }, { kind: 'inno', licence: 'C:\\x.exe' }]) assert.equal((await machines({ op: 'setup-script', folder: root, ...about, ...more })).ok, false);
+});
+test('the search path, kinds of file and registry values are written, and taken back when it is removed', () => {
+  const more = { ...odd, path: true, types: [{ ext: '.dish', name: 'A "dish" {1}' }], values: [{ key: 'Software\\Demo {x}', name: 'Level', data: '5', number: true }, { key: 'Software\\Demo {x}', name: 'Word', data: 'a $b "c" [d]', number: false }] };
+  const inno = innoScript(more), nsis = nsisScript(more), wix = wixScript(more), has = (s, ...parts) => { for (const x of parts) assert.ok(s.includes(x), x); };
+  has(inno, 'ChangesEnvironment=yes', 'ValueData: "A ""dish"" {{1}"; Flags: uninsdeletekey', 'ValueType: dword; ValueName: "Level"; ValueData: "5"; Flags: uninsdeletevalue uninsdeletekeyifempty', 'ValueData: """{app}\\tool.exe"" ""%1"""', 'ChangePath(False)', 'Software\\Classes\\.dish\\OpenWithProgids');
+  has(nsis, 'WriteRegDWORD SHCTX "Software\\Demo {x}" "Level" 5', 'WriteRegStr SHCTX "Software\\Demo {x}" "Word" "a $$b $\\"c$\\" [d]"', 'path.ps1" add "$INSTDIR" 0', 'path.ps1" remove "$INSTDIR" 0', 'SendMessage ${HWND_BROADCAST}', `"" '"$INSTDIR\\tool.exe" "%1"'`);
+  has(wix, '<Environment Id="searchPath" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" Permanent="no" System="no"', 'Value="a $b &#34;c&#34; [\\[]d[\\]]"', 'ForceDeleteOnUninstall="yes"');
+  assert.equal([...wix.matchAll(/<Component Id="(\w+)"/g)].length, [...wix.matchAll(/<ComponentRef Id="(\w+)"/g)].length);
+  for (const s of [innoScript, nsisScript, wixScript].map((f) => f(odd))) assert.doesNotMatch(s, /OpenWithProgids|path\.ps1|ChangePath|<Environment/);
+});
+test('what cannot be registered safely is refused in words', async () => {
+  const { extras } = await import('../src/machines/installer.mjs');
+  assert.deepEqual(extras({ types: [{ ext: 'HF', name: ' x ' }] }).types, [{ ext: '.hf', name: 'x' }]);
+  for (const [o, why] of [[{ types: [{ ext: '.exe', name: 'x' }] }, /Windows itself/], [{ types: [{ ext: '.a', name: '' }] }, /few words/], [{ types: [{ ext: 'a', name: 'x' }, { ext: '.A', name: 'y' }] }, /twice/], [{ values: [{ key: 'SYSTEM\\x', name: 'a', data: '' }] }, /starts with Software/], [{ values: [{ key: 'Software', name: 'a', data: '' }] }, /starts with Software/], [{ values: [{ key: 'Software\\x', name: 'a', data: 'b\nc' }] }, /one line/], [{ values: [{ key: 'Software\\x', name: 'a', data: '-1', number: true }] }, /number/]]) assert.throws(() => extras(o), why);
+});
+test('a Squirrel package holds the files under names it can read, and opens again as a folder and a project', async (t) => {
+  const { squirrelPack } = await import('../src/machines/installer-kinds.mjs'), { openInstaller } = await import('../src/machines/installer-open.mjs');
+  const dir = await mkdtemp(join(tmpdir(), 'mr-sq-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const names = ['tool.exe', '點心 $x/a {b} & 100%.txt', 'LICENSE'], files = [];
+  for (const n of names) { const from = join(dir, `in${files.length}`); await writeFile(from, n); files.push({ from, name: n, modified: new Date() }); }
+  const pack = await squirrelPack({ ...odd, name: 'Demo Tool', publisher: 'A & "B"', files }, dir), silent = async () => ({ ok: false, output: '' });
+  assert.equal(pack, join(dir, 'DemoTool.1.2.0.nupkg'));
+  const r = await openInstaller(silent, {}, { file: pack });
+  assert.deepEqual([r.name, r.version, r.publisher], ['Demo Tool', '1.2.0', 'A & "B"']);
+  for (const n of names) assert.equal(await readFile(join(r.folder, ...n.split('/')), 'utf8'), n);
+  await assert.rejects(openInstaller(silent, {}, { file: join(dir, 'x.exe') }), /install 7-Zip/);
+  await assert.rejects(openInstaller(silent, {}, { file: join(dir, 'x.txt') }), /Choose an MSI/);
+});
+test('an MSI is read from the text WiX makes of it, without a name that leads out of the folder', async () => {
+  const { readWix } = await import('../src/machines/installer-open.mjs');
+  const xml = '<?xml version="1.0"?><!-- <File/> --><Wix><Product Name="Tea &amp; Co" Version="2.1.0" Manufacturer="Us"><CustomAction Id="x" /><Directory Id="TARGETDIR" Name="SourceDir"><Directory Id="ProgramFiles64Folder"><Directory Id="A" Name="Tea"><Component Id="c1"><File Id="f1" Name="tea.exe" Source="C:\\w\\File\\f1" /><Environment Id="e" Name="PATH" Value="[A]" /></Component><Directory Id="B" Name="data"><Component Id="c2"><File Id="f2" Name="a &gt; b" Source="C:\\w\\File\\f2" /><File Id="f3" Name="ok.txt" Source="C:\\w\\File\\f3" /><File Id="f4" Name="../../out.txt" Source="C:\\w\\File\\f4" /></Component></Directory></Directory></Directory><Directory Id="ProgramMenuFolder" Name="M"><Component Id="c3"><Shortcut Id="s" Name="Tea" Target="[#f1]" /><RegistryValue Key="Software\\Classes\\.tea\\OpenWithProgids" Name="Tea.tea" Value="x" /><RegistryKey Key="Software\\Classes\\Tea.tea"><RegistryValue Value="Tea leaves" /></RegistryKey></Component></Directory></Directory></Product></Wix>';
+  const r = readWix(xml);
+  assert.deepEqual([r.name, r.version, r.publisher, r.main, r.path], ['Tea & Co', '2.1.0', 'Us', 'tea.exe', true]);
+  assert.deepEqual(r.files.map((f) => f.name), ['tea.exe', 'data/ok.txt']); assert.deepEqual(r.types, [{ ext: '.tea', name: 'Tea leaves' }]); assert.deepEqual(r.missed, ['action']);
+});
+test('signing names a certificate of this computer, and believes only what Windows says afterwards', async () => {
+  const { sign, certificates } = await import('../src/machines/installer-sign.mjs'), id = 'AB'.repeat(20), said = [];
+  const run = (answer) => async (_f, args) => { said.push(Buffer.from(args.at(-1), 'base64').toString('utf16le')); return { ok: true, output: JSON.stringify(answer) }; };
+  assert.equal(await sign(run({ status: 'UnknownError', by: id, stamped: false }), "C:\\it's.exe", { id }), 'untrusted'); assert.ok(said[0].includes("-LiteralPath 'C:\\it''s.exe'")); assert.doesNotMatch(said[0], /TimestampServer/);
+  assert.equal(await sign(run({ status: 'Valid', by: id, stamped: true }), 'C:\\a.exe', { id, stamp: true }), 'valid');
+  await assert.rejects(sign(run({ status: 'Valid', by: id, stamped: false }), 'C:\\a.exe', { id, stamp: true }), /could not be signed/); await assert.rejects(sign(run({ status: 'NotSigned', by: null, says: 'no' }), 'C:\\a.exe', { id }), /could not be signed: no/);
+  await assert.rejects(sign(run({}), 'C:\\a.exe', { id: "x' ; y" }), /Choose a certificate/);
+  assert.deepEqual(await certificates(run([{ id, name: 'Me', until: '2030-01-01', secret: 1 }, { id: 'no', name: '' }])), [{ id, name: 'Me', until: '2030-01-01' }]);
 });

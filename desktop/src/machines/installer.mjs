@@ -1,7 +1,7 @@
 // The installer builder: one folder with a program in it becomes one setup exe for the current
 // account. It needs no administrator rights, lists itself under installed apps and can remove
 // itself. It is not signed.
-import { constants, copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { constants, copyFile, cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compiler, freeName, plan } from './pack.mjs';
@@ -9,6 +9,7 @@ import { fullPath } from './disks.mjs';
 import { writeZip } from './zip.mjs';
 import { problem } from './problem.mjs';
 import { compile, KINDS, SCRIPT_NAMES, scriptFor } from './installer-kinds.mjs';
+import { sign } from './installer-sign.mjs';
 
 export function product({ name, version, publisher = '' }) {
   if (typeof name !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9 ._-]{0,38}[A-Za-z0-9_-])?$/.test(name) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
@@ -16,6 +17,26 @@ export function product({ name, version, publisher = '' }) {
   if (typeof version !== 'string' || !/^\d{1,5}(\.\d{1,5}){0,3}$/.test(version)) throw problem('Write the version as numbers and dots, such as 1.0.0.', '版本用數字同點，例如 1.0.0。');
   if (typeof publisher !== 'string' || publisher.length > 60 || /[\x00-\x1f\u2028\u2029]/.test(publisher)) throw problem('The publisher name is up to 60 characters on one line.', '出版者名最多 60 個字，一行。');
   return { name, version, publisher };
+}
+
+const line = (v, most) => typeof v === 'string' && v.length <= most && !/[\x00-\x1f\u2028\u2029]/.test(v);
+/** What an install does besides putting files there: the search path, kinds of file, values in the registry. */
+export function extras({ path, types = [], values = [] }) {
+  if (!Array.isArray(types) || !Array.isArray(values) || types.length > 40 || values.length > 200) throw problem('There are too many entries.', '項目太多。');
+  const ts = types.map((t) => ({ ext: String(t?.ext ?? '').trim().toLowerCase().replace(/^(?!\.)/, '.'), name: String(t?.name ?? '').trim() }));
+  for (const t of ts) {
+    if (!/^\.[a-z0-9_-]{1,20}$/.test(t.ext)) throw problem('Write a kind of file by its ending, such as .hf.', '檔案種類寫佢嘅結尾，例如 .hf。');
+    if (/^\.(exe|com|bat|cmd|lnk|dll|sys|msi|scr|reg|ps1)$/.test(t.ext)) throw problem(`Windows itself needs ${t.ext} files. Choose another ending.`, `${t.ext} 係 Windows 自己要用嘅，揀第二個結尾。`);
+    if (!t.name || !line(t.name, 80)) throw problem('Say in a few words what that kind of file is.', '用幾個字講呢種係咩檔案。');
+  }
+  if (new Set(ts.map((t) => t.ext)).size < ts.length) throw problem('The same kind of file is there twice.', '有種檔案出現咗兩次。');
+  const vs = values.map((v) => ({ key: String(v?.key ?? '').trim().replace(/^\\+|\\+$/g, ''), name: String(v?.name ?? '').trim(), data: String(v?.data ?? ''), number: v?.number === true }));
+  for (const v of vs) {
+    if (!/^Software\\[^\\]+/i.test(v.key) || !line(v.key, 200)) throw problem('A place in the registry starts with Software\\, such as Software\\My App.', '登錄檔嘅位置要由 Software\\ 開始，例如 Software\\My App。');
+    if (!v.name || !line(v.name, 100) || !line(v.data, 2000)) throw problem('Each registry value needs a name, and its text goes on one line.', '每個登錄值要有個名，內容寫一行。');
+    if (v.number && !(/^\d{1,10}$/.test(v.data) && Number(v.data) <= 0x7fffffff)) throw problem('A number in the registry is from 0 to 2147483647.', '登錄檔嘅數字由 0 至 2147483647。');
+  }
+  return { path: path === true, types: ts, values: vs };
 }
 
 const text = (value) => JSON.stringify(value);
@@ -143,13 +164,14 @@ export async function preview(folder) {
 
 /** What every kind needs to know, checked before anything is written. */
 async function checked(request) {
-  const about = product(request), kind = request.kind ?? 'exe';
+  const about = product(request), kind = request.kind ?? 'exe', more = extras(request);
   if (!Object.hasOwn(KINDS, kind)) throw problem('That kind of installer is not known.', '唔識呢種安裝程式。');
   const p = await plan(request.folder);
   if (!p.files.some((f) => f.name === request.main && /\.exe$/i.test(f.name))) throw problem('Choose the program that the Start menu opens.', '揀開始功能表要開邊個程式。');
-  if (kind !== 'zip' && kind !== 'inno' && kind !== 'msi' && p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
+  if (kind === 'squirrel' && request.main.includes('/')) throw problem('Squirrel starts only a program at the top of the folder.', 'Squirrel 淨係開到資料夾最外層嘅程式。');
+  if (kind !== 'zip' && kind !== 'squirrel' && kind !== 'inno' && kind !== 'msi' && p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
   if (request.licence && !/\.txt$/i.test(request.licence)) throw problem('Choose the licence as a text file (.txt).', '授權文字要揀 .txt 檔。');
-  return { kind, p, all: { ...about, main: request.main, everyone: request.everyone === true, desktop: request.desktop === true, open: request.open === true, licence: request.licence ? fullPath(request.licence) : undefined, files: p.files } };
+  return { kind, p, all: { ...about, ...more, main: request.main, everyone: request.everyone === true, desktop: request.desktop === true, open: request.open === true, licence: request.licence ? fullPath(request.licence) : undefined, files: p.files } };
 }
 /** The script a compiler would be given, to read or to take along. */
 export async function script(request) {
@@ -160,21 +182,23 @@ export async function script(request) {
 
 export async function build(run, env, request, { dir, fetch } = {}) {
   const { kind, p, all } = await checked(request);
-  const target = await freeName(kind === 'zip' ? `${p.root}-portable-${all.version}` : `${p.root}-setup-${all.version}${kind === 'inno' || kind === 'nsis' ? `-${kind}` : ''}`, KINDS[kind]);
+  const target = await freeName(kind === 'squirrel' ? `${p.root}-squirrel-${all.version}` : kind === 'zip' ? `${p.root}-portable-${all.version}` : `${p.root}-setup-${all.version}${kind === 'inno' || kind === 'nsis' ? `-${kind}` : ''}`, KINDS[kind]);
   const work = await mkdtemp(join(tmpdir(), 'mr-setup-'));
   try {
     if (kind !== 'exe') {
       let made = join(work, 'portable.zip');
       if (kind === 'zip') await writeZip(made, p.files); else made = await compile(kind, all, work, { run, env, dir, fetch });
-      await copyFile(made, target, constants.COPYFILE_EXCL);
-      return { target, count: p.files.length, leftCount: p.left.length };
+      const signed = request.sign && kind !== 'zip' ? await sign(run, kind === 'squirrel' ? join(made, 'Setup.exe') : made, request.sign) : undefined;
+      if (kind === 'squirrel') await cp(made, target, { recursive: true, errorOnExist: true, force: false }); else await copyFile(made, target, constants.COPYFILE_EXCL);
+      return { target, count: p.files.length, leftCount: p.left.length, signed };
     }
     const [zip, source, exe] = ['payload.zip', 'setup.cs', 'setup.exe'].map((n) => join(work, n));
     await writeZip(zip, p.files);
     await writeFile(source, setupSource(all));
     const r = await run(compiler(env), ['/nologo', '/target:winexe', `/out:${exe}`, `/resource:${zip},payload`, '/reference:System.IO.Compression.dll', '/reference:System.IO.Compression.FileSystem.dll', '/reference:System.Windows.Forms.dll', source], { timeoutMs: 10 * 60_000 });
     if (!r.ok) throw problem('The Windows C# compiler could not make the installer.', 'Windows 嘅 C# 編譯器整唔到個安裝程式。');
+    const signed = request.sign ? await sign(run, exe, request.sign) : undefined;
     await copyFile(exe, target, constants.COPYFILE_EXCL);
-    return { target, count: p.files.length, leftCount: p.left.length };
+    return { target, count: p.files.length, leftCount: p.left.length, signed };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
