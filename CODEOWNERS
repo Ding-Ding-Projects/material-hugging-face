@@ -1,0 +1,37 @@
+# Ownership for the Inference Package
+
+/packages/inference/ @julien-c @hanouticelina @SBrandeis
+
+# Ownership for the Tasks Package
+
+/packages/tasks/ @SBrandeis @gary149 @Wauplin @julien-c @pcuenca @ngxson
+/packages/tasks/src/eval.ts @krampstudio @NathanHB @gary149 @julien-c @pcuenca
+/packages/tasks/src/agent-harnesses.ts @Wauplin @hanouticelina @davanstrien @gary149 @julien-c @pcuenca
+
+# Ownership for the Hub Package
+
+/packages/hub/ @coyotte508
+
+# Ownership for the Jinja Package
+
+/packages/jinja/ @xenova
+
+# Ownership for the gguf Package
+
+/packages/gguf @mishig25 @ngxson @julien-c
+
+# Ownership for the space-header Package
+
+/packages/space-header @enzostvs
+
+# Ownership for the ollama-utils Package
+
+/packages/ollama-utils @ngxson
+
+# Ownership for the usd-web-viewer Package
+
+/packages/usd-web-viewer/ @cfahlgren1
+
+# Ownership for the lerobot Package
+
+/packages/lerobot/ @mishig25

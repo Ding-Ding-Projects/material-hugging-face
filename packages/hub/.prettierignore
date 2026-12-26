@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+# In order to avoid code samples to have tabs, they don't display well on npm
+README.md
+dist
+sha256.js
+src/vendor/xet-chunk/chunker_wasm_bg.js
+src/vendor/xet-chunk/chunker_wasm_bg.d.ts
