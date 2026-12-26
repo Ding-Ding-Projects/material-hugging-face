@@ -1,0 +1,254 @@
+image:
+  repository: huggingface
+  name: chat-ui
+
+nodeSelector:
+  role-huggingchat: "true"
+
+tolerations:
+  - key: "huggingface.co/huggingchat"
+    operator: "Equal"
+    value: "true"
+    effect: "NoSchedule"
+
+serviceAccount:
+  enabled: true
+  create: true
+  name: huggingchat-prod
+
+ingress:
+  path: "/chat"
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: "/chat/healthcheck"
+    alb.ingress.kubernetes.io/listen-ports: "[{\"HTTP\": 80}, {\"HTTPS\": 443}]"
+    alb.ingress.kubernetes.io/load-balancer-name: "hub-utils-int-prod-cloudfront"
+    alb.ingress.kubernetes.io/group.name: "hub-utils-int-prod-cloudfront"
+    alb.ingress.kubernetes.io/scheme: "internal"
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/tags: "Env=prod,Project=hub-utils,Terraform=true"
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+    alb.ingress.kubernetes.io/target-type: "ip"
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:707930574880:certificate/5b25b145-75db-4837-b9f3-7f238ba8a9c7,arn:aws:acm:us-east-1:707930574880:certificate/bfdf509c-f44b-400f-b9e1-6f7a861abe91"
+    kubernetes.io/ingress.class: "alb"
+
+ingressInternal:
+  enabled: false
+  path: "/chat"
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: "/chat/healthcheck"
+    alb.ingress.kubernetes.io/listen-ports: "[{\"HTTP\": 80}, {\"HTTPS\": 443}]"
+    alb.ingress.kubernetes.io/group.name: "hub-prod-internal-public"
+    alb.ingress.kubernetes.io/load-balancer-name: "hub-prod-internal-public"
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/tags: "Env=prod,Project=hub-utils,Terraform=true"
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+    alb.ingress.kubernetes.io/target-type: "ip"
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:707930574880:certificate/5b25b145-75db-4837-b9f3-7f238ba8a9c7,arn:aws:acm:us-east-1:707930574880:certificate/bfdf509c-f44b-400f-b9e1-6f7a861abe91"
+    kubernetes.io/ingress.class: "alb"
+
+envVars:
+  COUPLE_SESSION_WITH_COOKIE_NAME: "token-hash"
+  OPENID_SCOPES: "openid profile inference-api read-mcp read-billing contribute-repos gated-repos jobs"
+  USE_USER_TOKEN: "true"
+  MCP_FORWARD_HF_USER_TOKEN: "true"
+  AUTOMATIC_LOGIN: "false"
+
+  SLACK_ML_ENABLED: "true"
+  SLACK_ML_ACCOUNT_MODE: "user"
+  SLACK_ML_TEAM_ID: "T1RCG4490"
+  SLACK_ML_VIEWER_ORIGIN: "https://huggingface.co"
+  SLACK_ML_VIEWER_CLIENT_ID: "59424140306.12287993699043"
+  SLACK_ML_PUBLIC_INSTALL: "true"
+
+  ADDRESS_HEADER: "X-Forwarded-For"
+  APP_BASE: "/chat"
+  ALLOW_IFRAME: "false"
+  COOKIE_SAMESITE: "lax"
+  COOKIE_SECURE: "true"
+  EXPOSE_API: "true"
+  METRICS_ENABLED: "true"
+  LOG_LEVEL: "debug"
+  NODE_LOG_STRUCTURED_DATA: "true"
+
+  OPENAI_BASE_URL: "https://router.huggingface.co/v1"
+  PUBLIC_APP_ASSETS: "huggingchat"
+  PUBLIC_APP_NAME: "HuggingChat"
+  PUBLIC_APP_DESCRIPTION: "Making the community's best AI chat models available to everyone"
+  PUBLIC_ORIGIN: "https://huggingface.co"
+  PUBLIC_PLAUSIBLE_SCRIPT_URL: "https://plausible.io/js/pa-Io_oigECawqdlgpf5qvHb.js"
+  PUBLIC_FEATURE_ANNOUNCEMENTS: >
+    [{"title": "Kimi K3 is here", "description": "Moonshot's 2.8T open-weight MoE, with native vision and a 1M-token context window.", "link": "/models/moonshotai/Kimi-K3", "cta": "Chat with Kimi K3", "maxDate": "2026-09-15"}, {"title": "New GLM-5.3-Flash", "description": "Z.ai's natively multimodal 320B MoE, outperforming GLM-5.2 at one-tenth the price.", "link": "/models/zai-org/GLM-5.3-Flash", "cta": "Chat with GLM-5.3-Flash", "maxDate": "2026-09-30"}, {"title": "New DeepSeek V4.1 Flash", "description": "DeepSeek's natively multimodal 552B MoE, with frontier-level agentic coding and a 1M-token context window.", "link": "/models/deepseek-ai/DeepSeek-V4.1-Flash", "cta": "Chat with V4.1 Flash", "maxDate": "2026-10-10"}]
+
+  TASK_MODEL: "meta-llama/Llama-3.1-8B-Instruct"
+  # Tombstone: unread by current code, kept so any old pod still on the pre-#2265
+  # image (which gated Omni on LLM_ROUTER_ARCH_BASE_URL) keeps registering the alias
+  # during rollout. Safe to remove once every replica is on the new image.
+  LLM_ROUTER_ARCH_BASE_URL: "https://router.huggingface.co/v1"
+  LLM_ROUTER_ROUTES_PATH: "build/client/chat/huggingchat/routes.chat.json"
+  LLM_ROUTER_ENABLE_MULTIMODAL: "true"
+  LLM_ROUTER_MULTIMODAL_MODEL: "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+  LLM_ROUTER_ENABLE_TOOLS: "true"
+  LLM_ROUTER_TOOLS_MODEL: "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+  TRANSCRIPTION_MODEL: "openai/whisper-large-v3-turbo"
+  # ML Intern model set: provider pinned per model from scripts/probe-model.ts runs.
+  # Standard suite: tool@100k, recall@300k, recall@75%, recall@90% of the window.
+  # 2026-11-30 re-pin (novita left the router; deepinfra no longer serves Kimi-K3.1-Pro).
+  # together and fireworks-ai bill normally again.
+  # - GLM-5.3-Flash on deepinfra: 1/1 @299k, 3/4 @795k, 5/5 @956k. together (the
+  #   2026-09-02 winner) and fireworks-ai now miss at 300k and 956k.
+  # - Kimi-K3 on baseten 6/6 at 1,046k (2026-09-02; fireworks-ai the alternate).
+  # - Kimi-K3.1-Pro on together: 1/1 @289k, 4/4 @766k, 5/5 @920k; fireworks-ai and
+  #   nebius score the same at 766k/920k.
+  # - GLM-5.3 degrades above ~800k on every provider; fireworks-ai is the best of
+  #   them: 1/1 @299k, 3/4 @795k, 2/5 @956k (together 2/4 and 2/5, deepinfra 2/4
+  #   and 2/5, baseten rate-limited).
+  # - DeepSeek-V4-Flash-0731 on digitalocean: 1/1 @300k, 4/4 @796k, 3/5 @956k. Not
+  #   pinned: parasail (0/1 @300k) and nebius (0/1 @300k, 0/4 @796k).
+  # - DeepSeek-V4.1-Flash-1017 on together: 1/1 @300k, 4/4 @795k, 5/5 @955k
+  #   (deepinfra 4/4 and 4/5; fireworks-ai 1/4 @795k).
+  # - DeepSeek-V4-Pro-0813 is still out: together passed 5/5 at 911k on 2026-09-02
+  #   but has not been re-probed since billing came back.
+  # - DeepSeek-V4.1-Flash-1214 on cloudflare (2026-12-14): 1/1 @301k, 4/4 @795k,
+  #   5/5 @956k (crusoe 3/4 and 5/5; relace 3/4 and 4/5; inferact-vllm has no
+  #   tool support, so it was not probed).
+  ML_ASSISTANT_MODELS: >
+    [{"id": "zai-org/GLM-5.3-Flash", "provider": "deepinfra"}, {"id": "moonshotai/Kimi-K3", "provider": "baseten"}, {"id": "moonshotai/Kimi-K3.1-Pro", "provider": "together"}, {"id": "zai-org/GLM-5.3", "provider": "fireworks-ai"}, {"id": "deepseek-ai/DeepSeek-V4-Flash-0731", "provider": "digitalocean"}, {"id": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "provider": "together"}, {"id": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "provider": "cloudflare"}]
+  MCP_SERVERS: >
+    [{"name": "Web Search (Exa)", "url": "https://mcp.exa.ai/mcp?tools=web_search_exa,get_code_context_exa,crawling_exa"}, {"name": "Hugging Face", "url": "https://hf.co/mcp?login"}]
+  MCP_TOOL_TIMEOUT_MS: "120000"
+  PUBLIC_LLM_ROUTER_DISPLAY_NAME: "Omni"
+  PUBLIC_LLM_ROUTER_LOGO_URL: "https://cdn-uploads.huggingface.co/production/uploads/5f17f0a0925b9863e28ad517/C5V0v1xZXv6M7FXsdJH9b.png"
+  PUBLIC_LLM_ROUTER_ALIAS_ID: "omni"
+  MODELS: >
+    [
+      { "id": "omni", "supportsArtifacts": true },
+      { "id": "zai-org/GLM-5.4", "description": "Flagship 754B Loop Transformer for generalized coding with 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "tencent/Hy4.1-flash", "description": "Updated 220B vision MoE with stronger knowledge work, frontend, and computer use.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "Motif-Technologies/Motif-3", "description": "314B MoE with 13B active for agentic tool use, Korean and English.", "supportsArtifacts": true },
+      { "id": "PrimeIntellect/INTELLECT-4", "description": "284B MoE post-trained from DeepSeek V4 Flash for long-horizon agentic work.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "meta-models/Muse-Glimmer-1.5-30B", "description": "Dense 30B vision-language model for agentic coding with 1M context.", "supportsReasoning": true },
+      { "id": "mistralai/NemoChonk-Flash-422B-A24B-Preview", "description": "Mistral 5 Flash preview, multimodal 422B MoE for agentic coding, 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "mistralai/NemoChonk-Nano-95B-A7B-Preview", "description": "Mistral 5 Nano preview, multimodal 95B MoE with 7B active, 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "CohereLabs/c4ai-command-a-03-2025", "description": "111B Command A for enterprise agents, tool use, and multilingual RAG.", "supportsArtifacts": true },
+      { "id": "CohereLabs/c4ai-command-r-plus-08-2024", "description": "104B Command R+ for multilingual RAG and multi-step tool use.", "supportsArtifacts": true },
+      { "id": "CohereLabs/c4ai-command-r7b-12-2024", "description": "Compact 7B Command R for multilingual RAG, tool use, and agents." },
+      { "id": "deepseek-ai/DeepSeek-V3-0324", "description": "Updated 685B V3 MoE with stronger coding, math, and front-end generation.", "supportsArtifacts": true },
+      { "id": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "description": "Upgraded V4.1-Flash with parallel tool calling for faster long-horizon agentic coding.", "parameters": { "max_tokens": 49152 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "Qwen/Qwen4-35B-A3B", "description": "Hybrid-attention Qwen4 MoE with 3B active, vision, and 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "zai-org/GLM-5", "description": "Flagship 744B MoE for agentic reasoning, coding, and creative writing.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "Amazon-FMR/Ergo", "description": "Amazon's 1.1T MoE with 55B active for agentic coding and 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "tencent/Hy4-flash", "description": "Cost-efficient 220B vision MoE with 12B active and 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "inclusionAI/LingSante-3.1-air-VL", "description": "Medical vision-language MoE for imaging reports, health assessment, and GUI agents.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "XiaomiMiMo/MiMo-V2.6-Flash-MOPD", "description": "MOPD-distilled MiMo-V2.6-Flash with fewer repeated tool calls in agentic work.", "supportsArtifacts": true },
+      { "id": "tngtech/DeepSeek-TNG-R1T2-Chimera", "description": "671B Chimera merging R1, R1-0528, and V3-0324 for faster reasoning.", "supportsArtifacts": true },
+      { "id": "ByteDance-Seed/UI-TARS-1.5-7B", "description": "Vision-language GUI agent for screen understanding and computer control." },
+      { "id": "CohereLabs/command-a-plus-05-2026-bf16", "description": "Flagship 218B Command A+ for enterprise agents, vision, and tool use.", "supportsArtifacts": true },
+      { "id": "Gryphe/MythoMax-L2-13b", "description": "Llama 2 13B merge for creative writing and roleplay storytelling." },
+      { "id": "LiquidAI/LFM2.5-24B-A2B", "description": "Liquid 24B MoE with 2B active, always reasoning, built for tool agents." },
+      { "id": "LiquidAI/LFM3-1.7B", "description": "Compact 1.7B reasoning model with 256K context for agents and tools." },
+      { "id": "Qwen/Qwen2.5-VL-72B-Instruct", "description": "72B vision-language Qwen for document parsing, charts, video, and visual agents.", "supportsArtifacts": true },
+      { "id": "Qwen/Qwen3-30B-A3B-Instruct-2507", "description": "Non-thinking 30B MoE with 3B active params and 256K context." },
+      { "id": "Qwen/Qwen3-Coder-30B-A3B-Instruct", "description": "Compact 30B MoE coder with 3B active params for agentic coding." },
+      { "id": "Qwen/Qwen3-Coder-480B-A35B-Instruct", "description": "Flagship 480B MoE coder with 35B active for repository-scale agentic coding.", "supportsArtifacts": true },
+      { "id": "Qwen/Qwen3-Coder-Next", "description": "80B hybrid-attention MoE coder with 3B active, built for coding agents.", "supportsArtifacts": true },
+      { "id": "Qwen/Qwen3-VL-8B-Instruct", "description": "Compact vision-language Qwen for OCR, video understanding, and GUI agents." },
+      { "id": "RadixArk/DaisyRose-27B", "description": "Multimodal Qwen3.8-27B reasoner trained with RL on long-horizon agent tasks.", "supportsReasoning": true },
+      { "id": "RekaAI/reka-edge-2603", "description": "Efficient 7B vision-language model for image and video understanding." },
+      { "id": "Sao10K/L3-8B-Lunaris-v1", "description": "Llama 3 8B merge for roleplay and creative storytelling." },
+      { "id": "dphn/Dolphin-Mistral-24B-Venice-Edition", "description": "Uncensored Mistral Small 24B fine-tune steerable through system prompts." },
+      { "id": "google/gemma-2-27b-it", "description": "Gemma 2 27B open model for chat, writing, and summarization." },
+      { "id": "meta-llama/Llama-3.1-70B-Instruct", "description": "Llama 3.1 70B multilingual assistant with 128K context and tool use.", "supportsArtifacts": true },
+      { "id": "meta-llama/Llama-3.2-3B-Instruct", "description": "Lightweight 3B Llama for on-device chat, summarization, and rewriting." },
+      { "id": "meta-llama/Llama-4-Maverick-17B-128E-Instruct", "description": "Native multimodal 400B MoE with 17B active and 128 experts.", "supportsArtifacts": true },
+      { "id": "mistralai/Mistral-Large-4-1T-A52B", "description": "Multimodal 1T MoE with 52B active, 1M context, and adjustable reasoning.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-FP8", "description": "FP8 Nemotron 3 Super 120B MoE with 12B active for multi-agent workloads.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16", "description": "BF16 30B MoE with 3B active for high-throughput agentic workloads.", "supportsReasoning": true },
+      { "id": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16", "description": "BF16 vision-language Nemotron 120B MoE with 12B active for documents and GUIs.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "tencent/Hy4", "description": "770B MoE with deep thinking, 1M context, and stronger long-horizon agents.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "thinkingmachines/Inkling-2-Mini", "description": "Multimodal looped-transformer 26B MoE with 3.4B active params.", "supportsReasoning": true },
+      { "id": "thinkingmachines/Inkling-2-Small", "description": "Multimodal 594B MoE reasoning model with 17B active params.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "MiniMaxAI/MiniMax-M3.1-Flash", "description": "Sparse-attention multimodal MoE with 23B active for agentic coding and computer use.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "reflection/Beam-1.0-501B-A23B", "description": "Token-efficient 501B MoE with 23B active for agentic coding and tools.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "XiaomiMiMo/MiMo-V2.6-Pro-RL", "description": "Flagship 1T MoE with 42B active, RL-scaled for agentic coding and tools.", "supportsArtifacts": true },
+      { "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "description": "Updated V4.1-Flash with stronger agentic coding, vision, and shorter outputs.", "defaultProvider": "novita", "parameters": { "max_tokens": 49152 }, "providerMaxTokens": { "scaleway": 32768 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "meta-models/Muse-Spark-Open-816B-A42B", "description": "Open-weight 816B Meta MoE with 42B active for multimodal agents.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "XiaomiMiMo/MiMo-V2.6-Flash-RL", "description": "Fast 310B MoE with 15B active, RL-scaled for agentic coding.", "supportsArtifacts": true },
+      { "id": "deepseek-ai/DeepSeek-V4.1-Flash", "description": "Native multimodal 552B MoE for agentic coding, adjustable thinking, and 1M context.", "parameters": { "max_tokens": 49152 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "deepseek-ai/DeepSeek-V4-Flash-Vision-Exp", "description": "Experimental vision-language V4-Flash for multimodal agents and adjustable thinking.", "parameters": { "max_tokens": 49152 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "zai-org/GLM-5.3", "description": "Post-trained 744B MoE for complex coding and long-horizon agentic tasks.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "Qwen/Qwen3.8-27B", "description": "Dense 27B vision-language Qwen with thinking control and 262K context.", "supportsReasoning": true },
+      { "id": "zai-org/GLM-5.3-Flash", "description": "Natively multimodal 320B MoE with 18B active params for coding and agents.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "ibm-granite/granite-4.2-8b", "description": "Mid-size 8B Granite with built-in thinking and reasoning-augmented tool calling.", "supportsReasoning": true },
+      { "id": "deepseek-ai/DeepSeek-V4-Pro-0813", "description": "Updated V4-Pro flagship with stronger agentic coding and adjustable thinking.", "parameters": { "max_tokens": 98304 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "Qwen/Qwen3.8-2.4T-A95B", "description": "Flagship 2.4T MoE with 95B active params, always-on thinking, and 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "meta-models/Muse-Glimmer-30B", "description": "Vision-language 30B agent for local tool use, coding, and screenshot understanding.", "supportsReasoning": true },
+      { "id": "deepseek-ai/DeepSeek-V4-Flash-0731", "description": "Updated V4-Flash with adjustable thinking, stronger coding, and agentic tool use.", "defaultProvider": "novita", "parameters": { "max_tokens": 49152 }, "providerMaxTokens": { "scaleway": 32768 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "Qwen/Qwen3-30B-A3B", "description": "Efficient hybrid 30B MoE with 3B active params and switchable thinking mode." },
+      { "id": "moonshotai/Kimi-K3.1-Pro", "description": "2.8T MoE post-trained from Kimi K3 for agentic work, with native vision and 1M context.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "moonshotai/Kimi-K3", "description": "2.8T MoE with native vision, 1M context, and always-on thinking.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "thinkingmachines/Inkling", "description": "Multimodal 975B MoE with 41B active params and adjustable reasoning effort.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16", "description": "BF16 hybrid Mamba-Transformer 550B MoE with 55B active params for agentic reasoning.", "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "google/gemma-3-12b-it", "description": "Dense 12B multimodal Gemma with 128K context and multilingual support." },
+      { "id": "google/gemma-3-4b-it", "description": "Compact 4B multimodal Gemma with 128K context for lightweight tasks." },
+      { "id": "microsoft/phi-4", "description": "Dense 14B model with strong math, reasoning, and coding density." },
+      { "id": "zai-org/GLM-5.2", "description": "Flagship 744B MoE for agentic engineering with 1M context and thinking modes.", "parameters": { "max_tokens": 98304 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "moonshotai/Kimi-K2.7-Code", "description": "1T MoE coding agent with persistent thinking across long tool workflows." , "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 98304 } },
+      { "id": "MiniMaxAI/MiniMax-M3", "description": "Natively multimodal 428B MoE with 1M context for frontier coding and agents." , "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 98304 } },
+      { "id": "Qwen/Qwen3.6-27B", "description": "Dense 27B hybrid with DeltaNet attention and 1M context.", "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 49152 } },
+      { "id": "meta-llama/Llama-4-Scout-17B-16E-Instruct", "description": "Native multimodal 17B MoE with 16 experts and very long context."},
+      { "id": "deepseek-ai/DeepSeek-V4-Pro", "description": "Frontier 1.6T MoE with 49B active params, hybrid attention, and 1M context.", "parameters": { "max_tokens": 98304 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "deepseek-ai/DeepSeek-V4-Flash", "description": "Compact 284B MoE with 13B active params, hybrid attention, and 1M context.", "parameters": { "max_tokens": 49152 }, "supportsReasoning": true, "supportsArtifacts": true },
+      { "id": "deepseek-ai/DeepSeek-V3.2", "description": "Stable 671B MoE with sparse attention for agentic reasoning and long contexts.", "supportsArtifacts": true, "parameters": { "max_tokens": 49152 } },
+      { "id": "Qwen/Qwen3.6-35B-A3B", "description": "Hybrid 35B MoE with 3B active params, DeltaNet attention, and 1M context.", "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 49152 } },
+      { "id": "zai-org/GLM-4.7-Flash", "description": "Compact 30B MoE for agentic coding with 128K context and tool use.", "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 98304 } },
+      { "id": "moonshotai/Kimi-K2.6", "description": "Native multimodal 1T MoE for long-horizon coding and 300-sub-agent swarms.", "supportsArtifacts": true, "parameters": { "max_tokens": 65536 } },
+      { "id": "MiniMaxAI/MiniMax-M2.7", "description": "Self-evolving 230B MoE agent for frontier coding, reasoning, and tool use." , "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 98304 } },
+      { "id": "google/gemma-4-31B-it", "description": "Dense multimodal Gemma with 256K context, reasoning, and function calling.", "supportsArtifacts": true},
+      { "id": "google/gemma-4-26B-A4B-it", "description": "Efficient multimodal MoE Gemma with 4B active params and 256K context."},
+      { "id": "Qwen/Qwen3.5-9B", "description": "Dense multimodal hybrid with 262K context excelling at reasoning on-device."},
+      { "id": "Qwen/Qwen3.5-35B-A3B", "description": "Compact multimodal MoE with hybrid DeltaNet, 1M context, and 201 languages.", "supportsArtifacts": true, "parameters": { "max_tokens": 49152 } },
+      { "id": "Qwen/Qwen3.5-27B", "description": "Dense multimodal hybrid with top-tier reasoning density and 1M context."},
+      { "id": "Qwen/Qwen3.5-397B-A17B", "description": "Native multimodal MoE with hybrid attention, 1M context, and 201 languages.", "parameters": { "max_tokens": 32768 } },
+      { "id": "MiniMaxAI/MiniMax-M2.5", "description": "Frontier 230B MoE agent for top-tier coding, tool calling, and fast inference." , "supportsReasoning": true },
+      { "id": "Qwen/Qwen3-VL-235B-A22B-Instruct", "description": "Flagship Qwen3 vision-language MoE for visual agents, documents, and GUI automation." },
+      { "id": "moonshotai/Kimi-K2.5", "description": "Native multimodal agent with agent swarms for parallel tool orchestration." },
+      { "id": "zai-org/GLM-4.7", "description": "Flagship GLM MoE for coding, reasoning, and agentic tool use." , "supportsReasoning": true },
+      { "id": "Qwen/Qwen3-VL-30B-A3B-Instruct", "description": "Flagship Qwen3 vision-language model for high-accuracy image, text, and video reasoning." },
+      { "id": "openai/gpt-oss-safeguard-20b", "description": "Safety-focused gpt-oss variant for content classification, policy enforcement, and LLM output filtering." , "supportsReasoning": true },
+      { "id": "zai-org/GLM-4.6", "description": "Next-gen GLM with very long context and solid multilingual reasoning; good for agents and tools."},
+      { "id": "Qwen/Qwen3-Next-80B-A3B-Instruct", "description": "Instruction tuned Qwen for multilingual reasoning, coding, long contexts." },
+      { "id": "openai/gpt-oss-20b", "description": "Efficient open model for reasoning and tool use, runs locally." , "supportsReasoning": true },
+      { "id": "openai/gpt-oss-120b", "description": "High performing open model suitable for large scale applications." , "supportsReasoning": true, "supportsArtifacts": true, "parameters": { "max_tokens": 65536 } },
+      { "id": "meta-llama/Llama-3.1-8B-Instruct", "description": "Instruction tuned Llama efficient conversational assistant with improved alignment." },
+      { "id": "deepseek-ai/DeepSeek-V3.1", "description": "Supports direct and thinking style reasoning within one model."},
+      { "id": "google/gemma-3-27b-it", "description": "Multimodal Gemma long context strong text and image understanding." },
+      { "id": "Qwen/Qwen3-32B", "description": "General purpose Qwen strong for complex queries and dialogues." },
+      { "id": "Qwen/Qwen3-235B-A22B-Instruct-2507", "description": "Flagship instruction Qwen near state of the art across domains." },
+      { "id": "meta-llama/Llama-3.3-70B-Instruct", "description": "Improved Llama alignment and structure powerful complex conversations." },
+      { "id": "Qwen/Qwen2.5-Coder-32B-Instruct", "description": "Code model strong generation and tool use bridges sizes." },
+      { "id": "deepseek-ai/DeepSeek-V3", "description": "General language model direct answers strong creative and knowledge tasks." },
+      { "id": "deepseek-ai/DeepSeek-R1-0528", "description": "R1 update improved reasoning, fewer hallucinations, adds function calling.", "parameters": { "max_tokens": 32000 }},
+      { "id": "Qwen/Qwen3-14B", "description": "Balanced Qwen good performance and efficiency for assistants." },
+      { "id": "Qwen/Qwen2.5-72B-Instruct", "description": "Accurate detailed instruction model supports tools and long contexts." },
+      { "id": "meta-llama/Llama-Guard-4-12B", "description": "Safety guardrail model filters and enforces content policies." }
+    ]
+
+infisical:
+  enabled: true
+  env: "prod-us-east-1"
+  operatorSecretNamespace: "chat-ui"
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 30
+  targetMemoryUtilizationPercentage: "50"
+  targetCPUUtilizationPercentage: "50"
+
+resources:
+  requests:
+    cpu: 2
+    memory: 4Gi
+  limits:
+    cpu: 4
+    memory: 8Gi
