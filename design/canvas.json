@@ -1700,7 +1700,7 @@
    "x": 5320,
    "y": 1640,
    "w": 320,
-   "text": "Big cheap storage that is not a Lo Mo repository. A two-pane file view, sync with a plan you can read before anything changes, S3 keys, and pre-warming near your Jobs.",
+   "text": "Big cheap storage that is not a Git repository. A two-pane file view, sync with a plan you can read before anything changes, S3 keys, and pre-warming near your Jobs.",
    "page": "compute",
    "fill": "orange",
    "size": "l"
