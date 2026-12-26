@@ -50,7 +50,7 @@ function form(op: Op): TemplateResult {
   return html`<section class="card h-op" aria-label=${opTitle(op)}>
     <div class="row sb"><h2>${opTitle(op)}</h2>${riskChip(op)}</div>
     <p class="h-path"><span class="h-method">${op.method}</span><code>${op.path}</code></p>
-    ${op.note ? html`<p class="muted">${op.note}</p>` : nothing}
+    ${op.note ? html`<p class="muted">${say(op.note)}</p>` : nothing}
     ${fields(op, r.values, (k, v) => { run0.values[k] = v; redraw(); })}
     <div class="row wrap">${btn(say('Run'), () => void run(op, run0), { icon: 'play_arrow', important: true, disabled: r.busy || !!need.length || !hub(), why: !hub() ? WHY_NO_HUB : need.length ? say`Still needed: ${need.join(', ')}` : undefined })}
       ${op.id.startsWith('live:') ? nothing : btn(say('Copy as a command'), async () => { const c = await hub()?.curl(op.id, run0.values); if (c?.ok) void copy(c.text, 'Command'); else toast(c?.error ?? WHY_NO_HUB, { tone: 'error' }); }, { kind: 'tonal', icon: 'terminal' })}</div>

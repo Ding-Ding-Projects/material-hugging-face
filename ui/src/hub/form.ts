@@ -96,7 +96,7 @@ export function openAction(id: string, preset: Values = {}, o: { title?: string;
       catch (e) { error = (e as Error).message; busy = false; modal.redraw(); }
     };
     return html`<div class="sheet-head"><h2>${title}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${() => modal.close()}>×</button></div>
-      ${riskChip(op)}${o.about ? html`<p>${o.about}</p>` : nothing}${op.note ? html`<p class="muted">${op.note}</p>` : nothing}
+      ${riskChip(op)}${o.about ? html`<p>${o.about}</p>` : nothing}${op.note ? html`<p class="muted">${say(op.note)}</p>` : nothing}
       ${id === 'discussion.create' ? presetBar('discussion', () => ({ title: values.title ?? '', description: values.description ?? '' }), (v) => { Object.assign(values, v); modal.redraw(); }) : nothing}
       ${fields(op, values, (k, v) => { values[k] = v; modal.redraw(); }, o.hidden)}
       ${busy ? html`<p class="muted">${say('You can close this and carry on. It keeps going.')}</p>` : nothing}${error ? html`<p class="h-error" role="alert">${error}</p>` : nothing}${busy ? progress() : nothing}

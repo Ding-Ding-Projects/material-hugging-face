@@ -57,7 +57,7 @@ let root: HTMLElement;
 let current: Location = parse();
 const narrowQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 700px)') : undefined;
 
-function content(l: Location): TemplateResult {
+export function viewFor(l: Location): TemplateResult {
   switch (l.name) {
     case 'notifications': return notificationsView(draw);
     case 'tools': return toolsView(l.params);
@@ -162,7 +162,7 @@ function drawNow(): void {
     </div>
   </div>`, root);
   drawBusyOnly();
-  syncDock(root.querySelector('.dock-host') as HTMLElement, content, narrow, dockTools);
+  syncDock(root.querySelector('.dock-host') as HTMLElement, viewFor, narrow, dockTools);
   queueMicrotask(() => drafts.sync(root));
 }
 
