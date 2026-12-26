@@ -24,16 +24,15 @@ const FILES = {
   'data/minecraft/dimension_type/overworld.json': type,
   'data/minecraft/worldgen/biome/plains.json': {}, 'data/minecraft/worldgen/biome/desert.json': {},
   'data/minecraft/worldgen/structure_set/villages.json': {},
-  // Real server files have parts with names Windows cannot hold.
-  'aux.class': {},
 };
+// Real server files have parts such as aux.class, a name Windows cannot hold, so that one is only ever inside the ZIP.
 async function jar() {
   const dir = await mkdtemp(join(tmpdir(), 'mc-jar-'));
   try {
     for (const [name, value] of Object.entries(FILES)) { const path = join(dir, 'in', name); await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, JSON.stringify(value)); }
     const flat = join(dir, 'flat'); await mkdir(join(flat, 'META-INF', 'versions', '1.21.4'), { recursive: true });
     const { execFileSync } = await import('node:child_process');
-    execFileSync('python3', ['-I', '-c', 'import sys,zipfile,os\nz=zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED)\nfor d,_,f in os.walk(sys.argv[1]):\n  for n in f: p=os.path.join(d,n); z.write(p,os.path.relpath(p,sys.argv[1]).replace(os.sep,"/"))\nz.close()', join(dir, 'in'), join(flat, 'META-INF', 'versions', '1.21.4', 'server-1.21.4.jar')]);
+    execFileSync('python3', ['-I', '-c', 'import sys,zipfile,os\nz=zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED)\nfor d,_,f in os.walk(sys.argv[1]):\n  for n in f: p=os.path.join(d,n); z.write(p,os.path.relpath(p,sys.argv[1]).replace(os.sep,"/"))\nz.writestr("aux.class","{}")\nz.close()', join(dir, 'in'), join(flat, 'META-INF', 'versions', '1.21.4', 'server-1.21.4.jar')]);
     await zip.pack(flat, ['META-INF'], join(dir, 'outer.jar'));
     return await readFile(join(dir, 'outer.jar'));
   } finally { await rm(dir, { recursive: true, force: true }); }

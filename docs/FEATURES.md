@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-72 done, 19 partly, 10 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+72 done, 20 partly, 9 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -93,7 +93,7 @@
 | Layout clipping defect matrix for every built surface | Partly | Looked at by hand at 1500 and 560 pixels wide |
 | Complete, scripted font vendoring | Done |  |
 | Private vocabulary only after authentication | Done | The app and its files use ordinary words; your own words come only from a file you open |
-| Status Hub registration and status surface | Not yet |  |
+| Status Hub registration and status surface | Partly | A status list of the project’s own checks is under Updates; the app is not registered on a hub |
 | Discord status bridge | Not yet |  |
 | Verified panic dispatch | Not yet |  |
 | Tidbyt status frames | Not yet |  |
