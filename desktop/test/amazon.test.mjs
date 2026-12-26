@@ -64,7 +64,7 @@ test('closed pages need https, and a person added there is one the site itself a
   const e = await entry('wörd'); assert.match(e.sum, /^[0-9a-f]{64}$/); assert.match(e.salt, /^[0-9a-f]{32}$/);
 });
 test('the sign-in happens on the page of Amazon, and only names a program can take are offered', async () => {
-  const s = scene(), l = await s.ask('aws-look'); assert.equal(l.login, true); assert.deepEqual(l.profiles, ['me', 'work']); assert.deepEqual(await s.ask('aws-login'), { account: O.account, name: 'pat', root: false }); assert.ok(s.said.some((x) => /aws login --profile me --region eu-central-1$/.test(x)));
+  const s = scene(), l = await s.ask('aws-look'); assert.equal(l.login, true); assert.deepEqual(l.profiles, ['me', 'work']); assert.deepEqual(await s.ask('aws-login'), { account: O.account, name: 'pat', root: false }); assert.ok(s.said.some((x) => /aws(?:\.exe)? login --profile me --region eu-central-1$/.test(x)));
   assert.equal((await scene({ version: '2.20.0' }).ask('aws-look')).login, false);
 });
 test('only the load balancer reaches the site, and nothing that costs by the hour stands there before an image does', () => {
