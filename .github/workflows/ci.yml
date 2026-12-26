@@ -62,6 +62,8 @@ jobs:
         run: npm ci --no-audit --no-fund
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Bundle the inference library
+        run: npm run vendor -w desktop
       - name: Tests of the desktop half
         run: npm test -w desktop
 

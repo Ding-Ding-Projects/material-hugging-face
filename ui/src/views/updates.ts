@@ -1,6 +1,7 @@
 // Updates, and the build that is on its way.
 import { nothing, TemplateResult } from 'lit';
 import { html } from '../words';
+import { buildLine } from '../build';
 import { updates, checkForUpdates, downloadUpdate, restartToInstall, desktopUpdates } from '../records/update-state';
 import { Build } from '../records/releases';
 import { rendered } from '../records/rendered';
@@ -41,6 +42,7 @@ export function updatesView() {
   const desktop = !!desktopUpdates();
   return html`${pageHeader(t('nav.updates'), tf('updates.about', { version: updates.version }),
     btn(t('updates.check'), () => void checkForUpdates(), { kind: 'tonal', icon: 'refresh', disabled: updates.phase === 'checking' || updates.phase === 'downloading', why: t('updates.phase.checking') }))}
+    ${buildLine()}
     <div class="records-layout"><div>
       ${card(html`<p role="status"><strong>${t(`updates.phase.${updates.phase}`)}</strong> ${updates.error ? html`<span>${updates.error === 'rate' ? t('updates.rate') : updates.error}</span>` : nothing}</p>
         ${updates.checked ? html`<p class="muted">${tf('updates.checked', { time: formatTime(updates.checked) })}</p>` : nothing}

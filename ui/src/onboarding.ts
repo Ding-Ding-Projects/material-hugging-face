@@ -7,6 +7,7 @@ import { t, tf } from './i18n';
 import { openModal, Modal } from './modal';
 import { toast } from './ui';
 import { html } from './words';
+import { buildLine } from './build';
 import { accountStep, folderStep } from './hub/setup';
 import { startTour } from './records/tour';
 
@@ -30,7 +31,7 @@ export function startOnboarding(): void {
     step = Math.min(Math.max(step, 0), steps.length - 1);
     const cur = steps[step];
     const last = step === steps.length - 1;
-    return html`<p class="muted">${tf('ob.step', { step: step + 1, of: steps.length })}</p>
+    return html`<p class="muted">${tf('ob.step', { step: step + 1, of: steps.length })}</p>${step ? nothing : buildLine()}
       <h2 class="md-typescale-headline-small">${cur.title}</h2>${cur.body}
       <div class="row">${step > 0 ? btn(t('ob.back'), () => { step--; settings.set({ setupStep: step }); update(); }, { kind: 'text' }) : nothing}
         ${last ? nothing : btn(t('ob.skip'), () => m.close(), { kind: 'text' })}

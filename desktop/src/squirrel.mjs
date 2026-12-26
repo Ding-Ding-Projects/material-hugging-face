@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { addCommand, removeCommand } from './on-path.mjs';
 
 const STEPS = ['--squirrel-install', '--squirrel-updated', '--squirrel-uninstall', '--squirrel-obsolete'];
 
@@ -19,9 +20,11 @@ export function isOurs(target, localAppData) {
 export function runSetupStep(step, { app, shell }) {
   const exe = basename(process.execPath);
   const update = (args) => spawn(join(dirname(process.execPath), '..', 'Update.exe'), args, { detached: true }).on('error', () => {});
-  if (step === '--squirrel-install' || step === '--squirrel-updated') { removeOldShortcuts({ app, shell }); update(['--createShortcut', exe]); }
-  if (step === '--squirrel-uninstall') update(['--removeShortcut', exe]);
-  setTimeout(() => app.quit(), 1000);
+  let path = Promise.resolve();
+  if (step === '--squirrel-install' || step === '--squirrel-updated') { removeOldShortcuts({ app, shell }); update(['--createShortcut', exe]); path = addCommand(process.execPath); }
+  if (step === '--squirrel-uninstall') { update(['--removeShortcut', exe]); path = removeCommand(process.execPath); }
+  // Setup waits 15 seconds for each step, so this never takes longer than 12.
+  void Promise.all([Promise.race([path.catch(() => {}), new Promise((r) => setTimeout(r, 12_000))]), new Promise((r) => setTimeout(r, 1000))]).then(() => app.quit());
 }
 
 /** Early builds had no name of their own, so their shortcuts were called "Electron". */

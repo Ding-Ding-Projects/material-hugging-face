@@ -22,6 +22,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      RELEASE_NAME: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,9 +56,12 @@ jobs:
           $files = @(Get-ChildItem desktop/release/squirrel-windows -File) + @(Get-ChildItem desktop/release -Filter '*portable.exe' -File) + @(Get-Item desktop/release/SHA256SUMS.txt)
           $took = [DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($env:STARTED)
           $sums = Get-Content desktop/release/SHA256SUMS.txt -Raw
+          $dish = (Get-Content desktop/app-ui/build.json -Raw -Encoding utf8 | ConvertFrom-Json).name
+          $name = if ($dish) { "- **Code name:** [$($dish.en) · $($dish.zh)]($($dish.photo))" } else { '- No code name: the dish catalogue could not be used for this build.' }
           $notes = @"
           ## Material Hugging Face $version
 
+          $name
           - **Installer:** run ``Material-Hugging-Face-$version-Setup.exe``. Later versions install themselves from ``RELEASES`` and the ``.nupkg``.
           - **Portable:** run ``Material-Hugging-Face-$version-portable.exe`` from anywhere. It installs nothing.
           - Both are **unsigned**, so Windows may show an unknown publisher or SmartScreen warning.
@@ -79,6 +83,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      RELEASE_NAME: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,6 +112,7 @@ jobs:
           {
             echo "## Material Hugging Face $version for Linux"
             echo
+            node -p "const n = require('./desktop/app-ui/build.json').name; n ? '- **Code name:** [' + n.en + ' · ' + n.zh + '](' + n.photo + ')' : '- No code name: the dish catalogue could not be used for this build.'"
             echo "- **Installer:** the \`.deb\` (Debian, Ubuntu). Its dependencies install with it."
             echo "- **Portable:** the \`.AppImage\`, or unpack the \`.tar.gz\` anywhere and run \`material-hugging-face\`."
             echo "- The Windows downloads are in the release named \`desktop-v...\` of the same build."

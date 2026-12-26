@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-64 done, 19 partly, 18 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+66 done, 20 partly, 15 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -86,7 +86,7 @@
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |
 | Drawing and annotation with Drawesome | Partly | Drawing works with its own tools, not with Drawesome |
 | Per-surface completeness inventory and parity | Partly | This list |
-| Front-screen version and updated-at provenance | Not yet |  |
+| Front-screen version and updated-at provenance | Done | On the first page, the welcome steps and Updates, from facts written when the build is made |
 | Real screenshots wherever a surface is described | Not yet |  |
 | Committed screen recording | Not yet |  |
 | Checked-in design-reference parity | Partly | The look and the chat follow their boards; the other boards are still being drawn |
@@ -100,9 +100,9 @@
 | One-command setup with an interactive TUI for every value | Not yet |  |
 | Every application bundles its dependencies and prerequisites | Partly | Everything but Java and Ollama |
 | Genuine Squirrel.Windows installers | Done |  |
-| Installing puts the application's command on PATH | Not yet |  |
+| Installing puts the application's command on PATH | Partly | Tested on Windows in a scratch place of the registry; not yet with a real install |
 | Chrome-style automatic updates | Partly | Built; no update has been installed from an older version yet |
 | Original logo and packaged icon | Done |  |
-| Dim sum release code names | Not yet |  |
+| Dim sum release code names | Done | Chosen for each build, once each, shown in the notes and in the app |
 | Drumroll, then reveal, when GitHub Actions is disabled | Not yet |  |
 | Plain look: one switch to a generic look that keeps every feature | Done |  |

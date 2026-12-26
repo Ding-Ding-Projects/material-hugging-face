@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
 import { POLICIES, resolveInside } from './app-protocol.mjs';
 import { runSetupStep, setupStep } from './squirrel.mjs';
+import { retryCommand } from './on-path.mjs';
 import { registerHandlers } from './ipc.mjs';
 import { createEditors } from './editors.mjs';
 import { pathInfo } from './paths.mjs';
@@ -57,6 +58,7 @@ async function start() {
   // The microphone is for speech models, and only for the app's own page.
   session.defaultSession.setPermissionRequestHandler((contents, permission, allow, details) => allow(permission === 'clipboard-sanitized-write' || (permission === 'media' && contents.getURL().startsWith('app://ui/') && !(details.mediaTypes ?? []).includes('video'))));
 
+  void retryCommand(process.execPath);
   const profile = app.getPath('userData');
   process.env.MHF_DATA = profile;
   const local = await import('./local/actions.mjs'); // after MHF_DATA is known

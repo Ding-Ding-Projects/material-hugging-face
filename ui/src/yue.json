@@ -1469,5 +1469,10 @@
   "Nearly as good as the original": "差唔多同原本一樣好",
   "As good as the original for most": "多數時候同原本一樣好",
   "Small, slower on old processors": "細，舊處理器會慢啲",
-  "Fast on phones and small computers": "喺電話同細電腦行得快"
+  "Fast on phones and small computers": "喺電話同細電腦行得快",
+  "Version {}": "{} 版",
+  "updated {}": "更新於 {}",
+  "when it was updated is not known": "唔知幾時更新",
+  "Picture of {}": "{}嘅圖",
+  "Which build this is, is not known.": "唔知呢個係邊個版本。"
 }
