@@ -22,6 +22,7 @@ import { openDownload } from './local';
 import { me, namespaces } from './state';
 import { recent } from './recent';
 import { openWith } from './browse';
+import { resultsCard } from './results';
 import { isWatched, unwatch, watch } from './notices';
 
 let snippet = '';
@@ -54,8 +55,14 @@ function facts(type: RepoType, id: string, i: any): TemplateResult {
     ${providers.length ? card(html`<h2>${say('Runs at')}</h2><ul class="h-rows small">${providers.map((p: any) => html`<li>${icon('bolt')}<span class="f1">${p.provider}</span><span class="badge state-${p.status}">${p.status}</span></li>`)}</ul>`) : nothing}
     ${bases.length ? card(html`<h2>${say('Built from')}</h2><ul class="h-rows small">${bases.map((b) => html`<li>${icon('deployed_code')}<a href=${repoHref('model', b)}>${b}</a></li>`)}</ul>`) : nothing}
     ${sets.length ? card(html`<h2>${say('Trained on')}</h2><ul class="h-rows small">${sets.map((b) => html`<li>${icon('database')}<a href=${repoHref('dataset', b)}>${b}</a></li>`)}</ul>`) : nothing}
-    ${type === 'model' ? html`${card(html`<h2>${say('Made from this model')}</h2><div class="row wrap">${[['finetune', say('Fine-tunes')], ['adapter', say('Adapters')], ['quantized', say('Smaller versions')], ['merge', say('Merges')]].map(([k, l]) => btn(l, () => openWith('models', { filters: [`base_model:${k}:${id}`], sort: 'downloads' }), { kind: 'tonal' }))}</div><div class="row wrap">${btn(say('Make small'), () => { location.hash = at('train', 'shrink', id); }, { kind: 'text', icon: 'compress' })}</div>`)}
+    ${type === 'model' ? html`${resultsCard(id)}${co2(i.cardData)}${card(html`<h2>${say('Made from this model')}</h2><div class="row wrap">${[['finetune', say('Fine-tunes')], ['adapter', say('Adapters')], ['quantized', say('Smaller versions')], ['merge', say('Merges')]].map(([k, l]) => btn(l, () => openWith('models', { filters: [`base_model:${k}:${id}`], sort: 'downloads' }), { kind: 'tonal' }))}</div><div class="row wrap">${btn(say('Make small'), () => { location.hash = at('train', 'shrink', id); }, { kind: 'text', icon: 'compress' })}</div>`)}
       ${(i.spaces ?? []).length ? card(html`<h2>${say('Spaces that use it')}</h2><ul class="h-rows small">${i.spaces.slice(0, 12).map((s: string) => html`<li>${icon('widgets')}<a href=${repoHref('space', s)}>${s}</a></li>`)}</ul>`) : nothing}` : nothing}`;
+}
+
+function co2(d: any): TemplateResult | typeof nothing {
+  const c = d?.co2_eq_emissions, g = Number(typeof c === 'object' ? c?.emissions : c);
+  if (!Number.isFinite(g) || g < 0 || c === null || c === undefined) return nothing;
+  return card(html`<h2>${say('Carbon footprint')}</h2><p class="h-big">${g >= 1000 ? `${(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} kg` : `${g.toLocaleString(undefined, { maximumFractionDigits: 1 })} g`} <small>CO₂</small></p>${typeof c === 'object' ? html`<p class="muted">${[c.hardware_used, c.geographical_location, c.source].filter((x) => typeof x === 'string' || typeof x === 'number').join(', ')}</p>` : nothing}`);
 }
 
 function cardPage(type: RepoType, id: string, info: any): TemplateResult {

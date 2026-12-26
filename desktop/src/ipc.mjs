@@ -77,6 +77,7 @@ export function registerHandlers({ hub, workspace, localRun, editors, pathInfo, 
     const r = await dialog.showMessageBox(windowOf(event), { type: 'question', title: 'Run this on your computer?', message: 'Run this on your computer?', detail: `${line.length > 1500 ? `${line.slice(0, 1500)}…` : line}\n\nIn: ${folder}${fetches ? '\n\nuv is needed for this. It is fetched first and kept in the app\'s own folder.' : ''}`, buttons: ['Run it', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true });
     return r.response === 0;
   }));
+  handle('hub:limits', () => hub.limits());
   handle('hub:tracker', (_e, request) => hub.tracker(request ?? {}));
   handle('hub:program-stop', (_e, key) => hub.programs.stop(key));
   handle('hub:save', async (event, name, data) => {

@@ -1,5 +1,7 @@
 // Agents: a model with instructions, tools and a limit on how long it may go on by itself. A chat
 // with an agent is an ordinary chat, so everything it does is shown there and waits where it should.
+import { tracesPart } from '../traces';
+import { skillsPart } from '../skills';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../../words';
 import { btn, icon, iconBtn, slider, textField, toggle } from '../../c';
@@ -75,11 +77,11 @@ const one = (a: Agent, own: boolean): TemplateResult => html`<li class="card" da
   <div class="row">${btn(say('Start'), () => chatWith(a), { icon: 'play_arrow', kind: 'tonal' })}<span class="f1"></span>${own ? html`${iconBtn('download', say`Export ${a.name}`, () => void hub()?.save(`${a.name.replace(/[^\w-]+/g, '-')}.agent.json`, JSON.stringify(a, null, 2)))}${iconBtn('edit', say`Change ${a.name}`, () => editAgent(a, false))}${iconBtn('delete', say`Delete ${a.name}`, async () => { if (await confirm(say`Delete ${a.name}?`, say('Chats you had with it stay.'), say('Delete'))) keep(agents().filter((x) => x.id !== a.id)); })}` : btn(say('Copy and change'), () => editAgent({ ...a, id: Math.random().toString(36).slice(2, 10) }, true), { kind: 'text' })}</div></li>`;
 
 export function agentsView(params: string[]): TemplateResult {
-  const part = params[0] === 'servers' ? 'servers' : 'agents';
+  const part = ['servers', 'sessions', 'skills'].includes(params[0]) ? params[0] : 'agents';
   const own = agents();
   return html`${pageHeader(say('Agents'), say('A model that uses tools step by step. You see every step in the chat.'), part === 'agents' ? btn(say('New agent'), () => editAgent(), { icon: 'add', important: true }) : undefined)}
-    <nav class="h-tabs">${([['agents', say('Agents'), 'smart_toy'], ['servers', say('Tool servers'), 'extension']] as const).map(([k, l, i]) => html`<a href=${k === 'agents' ? at('agents') : at('agents', k)} class=${k === part ? 'on' : ''} aria-current=${k === part ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
-    ${part === 'servers' ? serversPart() : html`${own.length ? html`<h2>${say('Yours')}</h2><ul class="h-grid">${own.map((a) => one(a, true))}</ul>` : nothing}
+    <nav class="h-tabs">${([['agents', say('Agents'), 'smart_toy'], ['servers', say('Tool servers'), 'extension'], ['sessions', say('Sessions'), 'timeline'], ['skills', say('Skills'), 'school']] as const).map(([k, l, i]) => html`<a href=${k === 'agents' ? at('agents') : at('agents', k)} class=${k === part ? 'on' : ''} aria-current=${k === part ? 'page' : nothing}>${icon(i)}<span>${l}</span></a>`)}</nav>
+    ${part === 'servers' ? serversPart() : part === 'sessions' ? tracesPart() : part === 'skills' ? skillsPart() : html`${own.length ? html`<h2>${say('Yours')}</h2><ul class="h-grid">${own.map((a) => one(a, true))}</ul>` : nothing}
       <h2>${say('To start from')}</h2><ul class="h-grid">${READY().map((a) => one(a, false))}</ul>
       ${card(html`<h2>${say('Agents from a file')}</h2><p class="muted">${say('A file made with the download button of an agent. It holds the instructions and the names of the tools, never a password.')}</p><label class="h-pill">${icon('upload')}${say('Choose a file')}<input type="file" accept=".json,application/json" hidden @change=${bringIn}></label>`)}`}`;
 }

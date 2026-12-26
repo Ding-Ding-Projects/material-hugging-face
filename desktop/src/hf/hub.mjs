@@ -29,6 +29,7 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   const live = createLive({ client, config, file: join(dir, 'openapi.json') });
   const mcp = await createMcp({ file: join(dir, 'tool-servers.json'), fetch: send, token, hub: () => config.hosts().hub, safeStorage, version, env });
   const programs = createPrograms({ dir, fetch: send, token, config, env, emit: (e) => emit('program', e) });
+  accounts.watch(() => client.forgetLimits());
   accounts.watch(() => emit('account', accounts.current()));
   const uploads = new Map();
   const picked = new Set(); // only files a person chose in the system dialog or dropped may be sent
@@ -67,6 +68,7 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
 
   return {
     config, accounts, client, downloads, streams, infer, live, mcp, programs, tracker: createTracker({ fetch: send, token, mine: (name) => { const a = accounts.current(); return !!a && [a.name, ...(a.orgs ?? []).map((o) => o.name)].some((n) => n?.toLowerCase() === name.toLowerCase()); } }),
+    limits: () => client.limits(),
     call: (op, values) => client.call(op, withToken(op, values ?? {})),
     page: (url, as) => client.page(url, as),
     curl: (op, values) => { try { return { ok: true, text: asCurl(build(op, values ?? {}, config.hosts())) }; } catch (e) { return { ok: false, error: e.message }; } },

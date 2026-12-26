@@ -337,3 +337,14 @@ test('a job that saves gets the token here, and a page never sees it', async () 
   const sent = fake.state.requests.find((r) => r.method === 'POST' && r.path?.includes('/jobs/'));
   assert.equal(JSON.parse(sent.body).secrets.HF_TOKEN, fake.TOKEN);
 });
+
+test('the limits Hugging Face tells are read and explained', async () => {
+  const { createClient, readLimit, explain } = await import('../src/hf/client.mjs');
+  assert.deepEqual(readLimit('"api";r=499;t=297', '"fixed window";"api";q=500;w=300'), { kind: 'api', left: 499, reset: 297, total: 500, window: 300 });
+  assert.equal(readLimit(null, null), undefined);
+  assert.match(explain(429, undefined, '', 200).error, /4 minutes/);
+  const c = createClient({ hosts: () => ({ hub: 'https://huggingface.co' }), fetch: async () => new Response('{}', { status: 429, headers: { ratelimit: '"api";r=0;t=42', 'ratelimit-policy': '"fixed window";"api";q=500;w=300' } }) });
+  const r = await c.request({ url: 'https://huggingface.co/api/x', method: 'POST' });
+  assert.equal(r.retryAfter, 42); assert.match(r.error, /42 seconds/);
+  assert.equal(c.limits()[0].left, 0); c.forgetLimits(); assert.deepEqual(c.limits(), []);
+});

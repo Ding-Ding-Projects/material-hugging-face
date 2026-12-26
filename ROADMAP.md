@@ -19,6 +19,11 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] A form for each command of hf, run on this computer with the real program; tried with commands that need no account
 - [ ] The same with commands that need an account, sandboxes and folder watching among them
 - [x] Tests with your own questions, a judge, margins and every answer to read; scores for texts, labels and numbers that match sacreBLEU, rouge_score, jiwer and scikit-learn
+- [x] Results on official benchmarks, shown on a model's page and added with a form
+- [x] What Hugging Face's scanners found in a file, and which parts of Python a pickle file brings in
+- [x] Carbon footprint in the card editor, with a calculator
+- [x] Code to put a Space on another page, and how many questions the account may still ask
+- [x] Sessions of coding agents read step by step, and skills for coding agents
 - [x] Training curves read from Trackio, tried with the real Trackio 0.47 on a computer
 - [x] Mixing models and making GGUF files; each way and size was tried on tiny models with the real programs, not yet as a job
 - [x] Agents and tool servers (MCP), tested with a small server on the computer and a made-up Hub

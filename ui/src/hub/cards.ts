@@ -19,8 +19,10 @@ export function readCard(text: string): Card {
 export function setFact(text: string, key: string, value: unknown): string {
   const c = readCard(text);
   if (c.error) return text;
+  const path = key.split('.');
+  if (path.length > 1 && !isMap(c.doc.get(path[0]))) { const was = c.doc.get(path[0]); if (value === undefined || value === '') return text; c.doc.set(path[0], c.doc.createNode(typeof was === 'number' && path[1] !== 'emissions' ? { emissions: was } : {})); }
   const none = value === undefined || value === '' || (Array.isArray(value) && !value.length);
-  if (none) { if (c.doc.contents) c.doc.delete(key); } else c.doc.set(key, c.doc.createNode(value));
+  if (none) { if (c.doc.contents) c.doc.deleteIn(path); const left = c.doc.get(path[0]); if (path.length > 1 && isMap(left) && !left.items.length) c.doc.delete(path[0]); } else c.doc.setIn(path, c.doc.createNode(value));
   const header = isMap(c.doc.contents) && c.doc.contents.items.length ? c.doc.toString({ lineWidth: 0 }) : '';
   return `${header ? `---\n${header}---\n` : ''}${header && !/^\s*\n/.test(c.body) && c.body ? '\n' : ''}${c.body}`;
 }
@@ -38,6 +40,15 @@ export const FACTS: Record<'model' | 'dataset' | 'space', Fact[]> = {
     { key: 'python_version', kind: 'text', label: 'Version of Python', hint: '3.12', rare: true }, { key: 'app_port', kind: 'number', label: 'Port of the app', hint: '7860', rare: true }, { key: 'suggested_hardware', kind: 'text', label: 'Hardware it needs', hint: 't4-small', rare: true }, { key: 'models', kind: 'list', label: 'Uses these models', hint: 'owner/name', rare: true }, { key: 'datasets', kind: 'list', label: 'Uses these datasets', hint: 'owner/name', rare: true }, { key: 'tags', kind: 'list', label: 'Tags', rare: true }, { key: 'hf_oauth', kind: 'switch', label: 'People sign in with Hugging Face', rare: true }, { key: 'header', kind: 'choice', label: 'Bar on top', options: ['default', 'mini'], rare: true }, { key: 'fullWidth', kind: 'switch', label: 'Use the whole width', rare: true }],
 };
 
+const CARBON: Fact[] = [{ key: 'co2_eq_emissions.emissions', kind: 'number', label: 'Grams of CO₂', hint: '1234.5' }, { key: 'co2_eq_emissions.source', kind: 'text', label: 'How it was worked out', hint: 'CodeCarbon' }, { key: 'co2_eq_emissions.training_type', kind: 'choice', label: 'Kind of training', options: ['pre-training', 'fine-tuning'] }, { key: 'co2_eq_emissions.geographical_location', kind: 'text', label: 'Where', hint: 'Quebec, Canada' }, { key: 'co2_eq_emissions.hardware_used', kind: 'text', label: 'Hardware', hint: '8 A100' }];
+let watts = '', hours = '', grid = '';
+/** Power times hours times what the electricity of that place gives off. */
+export const grams = (w: number, h: number, g: number): number => Math.round((w / 1000) * h * g * 10) / 10;
+function carbonHelp(put: (g: number) => void, redraw: () => void): TemplateResult {
+  const n = [watts, hours, grid].map(Number), good = [watts, hours, grid].every((x) => x.trim()) && n.every((x) => x >= 0 && Number.isFinite(x));
+  return html`<p class="muted">${say('Not measured? Work it out: the power of the graphics cards, the hours, and the grams of CO₂ for each kilowatt hour where they stand.')}</p><div class="h-three">${textField(say('Watts'), watts, (v) => { watts = v; redraw(); }, { type: 'number', placeholder: '300', id: 'co2-watts' })}${textField(say('Hours'), hours, (v) => { hours = v; redraw(); }, { type: 'number', placeholder: '12', id: 'co2-hours' })}${textField(say('Grams for each kWh'), grid, (v) => { grid = v; redraw(); }, { type: 'number', placeholder: '35', id: 'co2-grid' })}</div>${btn(good ? say`Use ${grams(n[0], n[1], n[2])} grams` : say('Use it'), () => put(grams(n[0], n[1], n[2])), { kind: 'tonal', icon: 'eco', disabled: !good, why: say('Fill in all three') })}`;
+}
+
 let known: Record<string, { id: string; label: string }[]> = {};
 const asked = new Set<string>(), typing = new Map<string, string>();
 const parts = (x: string): string[] => [...new Set(x.split(',').map((q) => q.trim()).filter(Boolean))];
@@ -54,7 +65,7 @@ export function factsForm(type: 'model' | 'dataset' | 'space', text: string, cha
   if (c.error) return html`<p class="h-error" role="alert">${say`The header cannot be read: ${c.error}`}</p><p class="muted">${say('Mend it under Text, then the form comes back.')}</p>`;
   const values = (c.doc.toJS() ?? {}) as Record<string, any>, all = names(type, redraw);
   const one = (f: Fact): TemplateResult => {
-    const v = values[f.key], id = `fact-${f.key}`, set = (x: unknown) => change(setFact(text, f.key, x));
+    const [top, inner] = f.key.split('.'), v = inner ? (values[top] && typeof values[top] === 'object' ? values[top][inner] : inner === 'emissions' ? values[top] : undefined) : values[f.key], id = `fact-${f.key}`, set = (x: unknown) => change(setFact(text, f.key, x));
     const list = (f.options ?? (f.from ? (all[f.from] ?? []).map((x) => plainId(x, f.from!)) : [])).slice(0, 5000);
     if (v !== undefined && v !== null && typeof v === 'object' && !(Array.isArray(v) && v.every((x) => typeof x !== 'object'))) return html`<p class="muted">${say`${say(f.label)} holds more than this form shows. Change it under Text.`}</p>`;
     if (f.kind === 'switch') return toggle(say(f.label), v === undefined ? ['inference', 'viewer', 'fullWidth'].includes(f.key) : v === true || v === 'true', (on) => set(on), undefined, id);
@@ -74,7 +85,8 @@ export function factsForm(type: 'model' | 'dataset' | 'space', text: string, cha
   };
   const facts = FACTS[type], own = String(values.license ?? '') === 'other';
   return html`<div class="h-two">${facts.filter((f) => !f.rare).map(one)}${own ? html`${one({ key: 'license_name', kind: 'text', label: 'Name of your licence', hint: 'my-licence-1.0' })}${one({ key: 'license_link', kind: 'text', label: 'Where it can be read', hint: 'LICENSE' })}` : nothing}</div>
-    <details class="h-more"><summary>${say('More facts')}</summary><div class="h-two">${facts.filter((f) => f.rare).map(one)}</div></details>`;
+    <details class="h-more"><summary>${say('More facts')}</summary><div class="h-two">${facts.filter((f) => f.rare).map(one)}</div></details>
+    ${type === 'model' ? html`<details class="h-more"><summary>${say('Carbon footprint')}</summary><div class="h-two">${CARBON.map(one)}</div>${carbonHelp((g) => change(setFact(text, 'co2_eq_emissions.emissions', g)), redraw)}</details>` : nothing}`;
 }
 
 /** Headings that people look for, for a card that has no text yet. */

@@ -16,6 +16,8 @@ import { inApp } from './paper';
 import { me, webBase } from './state';
 import { deleteFile, editFile } from './upload';
 import { startDownload } from './local';
+import { scanBadge, scanCard, unsafeFiles } from './scans';
+import { readTrace, traceView } from './traces';
 
 const TEXT = /(^|\/)(readme|license|dockerfile|makefile|requirements|\.gitattributes|\.gitignore)[^/]*$|\.(md|txt|json|jsonl|ya?ml|toml|py|ipynb|js|ts|tsx|jsx|css|html?|csv|tsv|xml|sh|cfg|ini|jinja|c|cpp|h|rs|go|java|sql|model_index|merges|vocab|svg|lock|r|tex|diff)$/i;
 const PICTURE = /\.(png|jpe?g|gif|webp|avif|bmp|ico)$/i, SOUND = /\.(wav|mp3|flac|ogg|m4a)$/i, FILM = /\.(mp4|webm|mov)$/i;
@@ -53,6 +55,15 @@ async function tensors(type: RepoType, repo: string, revision: string, path: str
   return { list: Object.entries(rest).map(([name, v]: [string, any]) => ({ name, dtype: v.dtype, shape: v.shape })), meta };
 }
 
+/** A session of an agent is shown as its steps. Other lists of JSON stay text. */
+const sessions = new Map<string, boolean>();
+function session(type: RepoType, id: string, rev: string, path: string, size: number): TemplateResult | typeof nothing {
+  if (!/\.jsonl?$/i.test(path) || size > 100 * 1024 * 1024) return nothing;
+  const key = `repo:${type}:${id}:session:${rev}:${path}`;
+  if (!sessions.get(key)) return html`<div class="row">${btn(say('Read it as the session of an agent'), () => { sessions.set(key, true); redraw(); }, { icon: 'timeline', kind: 'tonal' })}</div>`;
+  return load(key, async () => readTrace((await readText(type, id, rev, path, 100 * 1024 * 1024)).text) ?? null, (x) => html`<div class="row">${btn(say('Show the text'), () => { sessions.delete(key); redraw(); }, { icon: 'draft', kind: 'tonal' })}</div>${x ? traceView(x, path) : empty(say('This file is not a session of an agent.'), 'timeline')}`);
+}
+
 function preview(type: RepoType, id: string, rev: string, path: string, size: number): TemplateResult {
   const key = `repo:${type}:${id}:file:${rev}:${path}`;
   if (PICTURE.test(path)) return load(key, () => objectUrl(type, id, rev, path, 'image/png'), (u) => html`<img class="h-picture" src=${u} alt=${path}>`);
@@ -60,10 +71,12 @@ function preview(type: RepoType, id: string, rev: string, path: string, size: nu
   if (FILM.test(path)) return load(key, () => objectUrl(type, id, rev, path, 'video/mp4'), (u) => html`<video controls src=${u}></video>`);
   if (/\.safetensors$/i.test(path)) return load(key, () => tensors(type, id, rev, path), ({ list, meta }) => html`<p>${say`${list.length} tensors, ${count(list.reduce((n, x) => n + x.shape.reduce((a, b) => a * b, 1), 0))} parameters`}${Object.keys(meta).length ? html` <code>${JSON.stringify(meta).slice(0, 200)}</code>` : nothing}</p><div class="h-table"><table><thead><tr><th>${say('Name')}</th><th>${say('Shape')}</th><th>${say('Kind')}</th></tr></thead><tbody>${list.slice(0, 1000).map((x) => html`<tr><td><code>${x.name}</code></td><td>${x.shape.join(' × ')}</td><td>${x.dtype}</td></tr>`)}</tbody></table></div>`);
   if (!TEXT.test(path) && size > 200_000) return empty(say('This file holds data, not text. Download it to use it.'), 'draft', btn(say('Download this file'), () => startDownload(type, id, { files: [path], revision: rev }), { icon: 'download' }));
+  const as = session(type, id, rev, path, size);
+  if (as !== nothing && sessions.get(`repo:${type}:${id}:session:${rev}:${path}`)) return as as TemplateResult;
   return load(key, () => readText(type, id, rev, path), (f) => {
     if (/\u0000/.test(f.text.slice(0, 2000))) return empty(say('This file holds data, not text. Download it to use it.'), 'draft');
     const base = `${webDir(type, id)}/blob/${rev}/${path}`;
-    return html`${f.cut ? html`<p class="muted">${say`Only the first 2 MB of ${bytes(f.size)} are shown.`}</p>` : nothing}${/\.md$/i.test(path) ? html`<details><summary>${say('Show it as a page')}</summary>${rendered(f.text.replace(/^---\n[\s\S]*?\n---\n/, ''), { label: path, base, pictures: base.replace('/blob/', '/resolve/'), link: inApp(base) })}</details>` : nothing}${code(f.text, path, { numbers: true })}`;
+    return html`${as}${f.cut ? html`<p class="muted">${say`Only the first 2 MB of ${bytes(f.size)} are shown.`}</p>` : nothing}${/\.md$/i.test(path) ? html`<details><summary>${say('Show it as a page')}</summary>${rendered(f.text.replace(/^---\n[\s\S]*?\n---\n/, ''), { label: path, base, pictures: base.replace('/blob/', '/resolve/'), link: inApp(base) })}</details>` : nothing}${code(f.text, path, { numbers: true })}`;
   });
 }
 
@@ -90,16 +103,16 @@ export function filesView(type: RepoType, id: string, params: string[]): Templat
   const folder = parts.slice(0, -1).join('/');
   const list = (dir: string) => get<any[]>('repo.tree', { ...base, revision: rev, path: dir, expand: true });
   const actions = me() ? html`${btn(say('Add files'), () => { location.hash = repoHref(type, id, 'upload'); }, { icon: 'upload', kind: 'tonal' })}${btn(say('New file'), () => editFile(type, id, path ? `${path}/` : '', '', rev, true), { kind: 'text', icon: 'note_add' })}` : nothing;
-  const table = (l: any[]) => (l.length ? html`<ul class="h-rows files">${[...l].sort((a, b) => (a.type === b.type ? a.path.localeCompare(b.path) : a.type === 'directory' ? -1 : 1)).map((f) => html`<li data-key=${f.path}>${icon(f.type === 'directory' ? 'folder' : PICTURE.test(f.path) ? 'image' : /\.(safetensors|gguf|bin|pt|onnx)$/.test(f.path) ? 'deployed_code' : 'draft')}<a class="f1" href=${repoHref(type, id, 'files', rev, f.path)}><strong>${f.path.split('/').pop()}</strong>${f.lastCommit ? html`<small class="muted">${f.lastCommit.title}</small>` : nothing}</a>
-      ${f.securityFileStatus?.status && f.securityFileStatus.status !== 'safe' && f.securityFileStatus.status !== 'unscanned' ? html`<span class="badge state-failed" title=${say('Hugging Face found something in this file')}>${f.securityFileStatus.status}</span>` : nothing}
+  const table = (l: any[]) => (l.length ? html`${unsafeFiles(l) ? html`<p class="h-warn" role="note">${icon('gpp_bad')}${say`Hugging Face warns about ${unsafeFiles(l)} files here. Open one to read why.`}</p>` : nothing}<ul class="h-rows files">${[...l].sort((a, b) => (a.type === b.type ? a.path.localeCompare(b.path) : a.type === 'directory' ? -1 : 1)).map((f) => html`<li data-key=${f.path}>${icon(f.type === 'directory' ? 'folder' : PICTURE.test(f.path) ? 'image' : /\.(safetensors|gguf|bin|pt|onnx)$/.test(f.path) ? 'deployed_code' : 'draft')}<a class="f1" href=${repoHref(type, id, 'files', rev, f.path)}><strong>${f.path.split('/').pop()}</strong>${f.lastCommit ? html`<small class="muted">${f.lastCommit.title}</small>` : nothing}</a>
+      ${scanBadge(f.securityFileStatus)}
       ${f.lfs ? html`<span class="label-chip">LFS</span>` : nothing}<small>${f.type === 'directory' ? '' : bytes(f.size)}</small><small class="muted h-when">${f.lastCommit ? when(f.lastCommit.date) : nothing}</small>
       ${f.type === 'directory' ? nothing : iconBtn('download', say`Download ${f.path.split('/').pop()!}`, () => startDownload(type, id, { files: [f.path], revision: rev }))}</li>`)}</ul>` : empty(say('This folder is empty.'), 'folder_open'));
   return html`${refs}<div class="row wrap sb">${crumbs}<span class="row wrap">${actions}</span></div>
     ${load(`${own}:tree:${rev}:${folder}:${path}`, async () => { const up = path ? await list(folder) : []; const me1 = up.find((f) => f.path === path); return me1?.type === 'file' ? { file: me1 } : { list: await list(path) }; }, (r: { file?: any; list?: any[] }) => (r.file
-      ? card(html`<div class="row wrap sb"><span class="row wrap"><strong>${bytes(r.file.size)}</strong>${idChip(r.file.lfs?.oid ?? r.file.oid, r.file.lfs ? 'SHA-256' : 'Id')}</span><span class="row wrap">${btn(say('Download'), () => startDownload(type, id, { files: [path], revision: rev }), { icon: 'download', kind: 'tonal' })}
+      ? html`${card(html`<div class="row wrap sb"><span class="row wrap"><strong>${bytes(r.file.size)}</strong>${idChip(r.file.lfs?.oid ?? r.file.oid, r.file.lfs ? 'SHA-256' : 'Id')}</span><span class="row wrap">${btn(say('Download'), () => startDownload(type, id, { files: [path], revision: rev }), { icon: 'download', kind: 'tonal' })}
         ${me() && ROWS.test(path) && r.file.size < 8 * 1024 * 1024 ? btn(say('Change rows'), () => editRows(type, id, path, rev), { icon: 'table_edit', kind: 'text' }) : nothing}
         ${me() && TEXT.test(path) && r.file.size < 1_000_000 ? btn(say('Edit'), async () => { try { editFile(type, id, path, (await readText(type, id, rev, path)).text, rev); } catch (e) { toast((e as Error).message, { tone: 'error' }); } }, { icon: 'edit', kind: 'text' }) : nothing}
-        ${me() ? btn(say('Delete'), async () => { if (await deleteFile(type, id, path, rev)) location.hash = repoHref(type, id, 'files', rev, folder); }, { kind: 'text', icon: 'delete' }) : nothing}</span></div>${preview(type, id, rev, path, r.file.size)}`)
+        ${me() ? btn(say('Delete'), async () => { if (await deleteFile(type, id, path, rev)) location.hash = repoHref(type, id, 'files', rev, folder); }, { kind: 'text', icon: 'delete' }) : nothing}</span></div>${preview(type, id, rev, path, r.file.size)}`)}${scanCard(r.file.securityFileStatus)}`
       : table(r.list ?? [])))}`;
 }
 export { openModal, redraw, t };

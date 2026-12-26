@@ -16,14 +16,14 @@ const WORDS = {
   DisabledRepo: ['Hugging Face has switched this repository off.'],
 };
 
-export function explain(status, code, said) {
+export function explain(status, code, said, after = 0) {
   const own = typeof said === 'string' && said.trim() ? said.trim().slice(0, 2000) : '';
   if (WORDS[code]) return { error: `${WORDS[code][0]}${own ? ` (${own})` : ''}`, needs: WORDS[code][1] };
   if (status === 401) return { error: own || 'This needs an account. Add your Hugging Face token on the Account page.', needs: 'token' };
   if (status === 402) return { error: own || 'The credits of this account are used up.', needs: 'access' };
   if (status === 403) return { error: own || 'The token of the account in use does not allow this. Give it that permission on huggingface.co, or use another token.', needs: 'access' };
   if (status === 404) return { error: own || 'Nothing was found at that address.' };
-  if (status === 429) return { error: 'Hugging Face asked to slow down. Wait a little, then try again. Signing in raises the limit.' };
+  if (status === 429) return { error: `Hugging Face asked to slow down. ${after ? `Try again in ${after < 100 ? `${after} seconds` : `${Math.ceil(after / 60)} minutes`}.` : 'Wait a little, then try again.'} Signing in raises the limit.` };
   if (status >= 500) return { error: `Hugging Face had a problem of its own (${status}).${own ? ` It said: ${own}` : ''}` };
   return { error: own || `Hugging Face answered with status ${status}.` };
 }
@@ -46,9 +46,17 @@ async function readLimited(res, limit = LIMIT) {
   return Buffer.concat(parts);
 }
 
+/** What the RateLimit headers say: which kind of request, how many are left, and when it starts again. */
+export function readLimit(now, policy) {
+  const kind = /"([^"]+)"/.exec(now ?? '')?.[1], n = (text, k) => { const m = new RegExp(`(?:^|;)\\s*${k}=(\\d+)`).exec(text ?? ''); return m ? Number(m[1]) : undefined; };
+  const left = n(now, 'r'), reset = n(now, 't');
+  return kind && left !== undefined && reset !== undefined ? { kind, left, reset, total: n(policy, 'q'), window: n(policy, 'w') } : undefined;
+}
+
 const wait = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); no(signal.reason); }, { once: true }); });
 
 export function createClient({ hosts, token = () => null, fetch: send = fetch, agent = 'material-hugging-face', timeout = () => 60_000, offline = () => false }) {
+  const limits = new Map();
   /** Adds the token when the address may have it. Used for every request, downloads included. */
   function headers(url, extra = {}, { auth = true } = {}) {
     const h = { 'user-agent': agent, ...extra };
@@ -62,7 +70,7 @@ export function createClient({ hosts, token = () => null, fetch: send = fetch, a
     const stop = new AbortController();
     const timer = ms === 0 ? undefined : setTimeout(() => stop.abort(new Error('timeout')), ms ?? timeout());
     signal?.addEventListener('abort', () => stop.abort(signal.reason), { once: true });
-    try { return await send(url, { method, body, headers: headers(url, extra, { auth }), signal: stop.signal, redirect: 'follow', ...(duplex ? { duplex } : {}) }); }
+    try { return await send(url, { method, body, headers: headers(url, extra, { auth }), signal: stop.signal, redirect: 'follow', ...(duplex ? { duplex } : {}) }).then((res) => { const l = readLimit(res.headers.get('ratelimit'), res.headers.get('ratelimit-policy')); if (l) limits.set(l.kind, { ...l, until: Date.now() + l.reset * 1000 }); return res; }); }
     finally { clearTimeout(timer); }
   }
 
@@ -82,8 +90,9 @@ export function createClient({ hosts, token = () => null, fetch: send = fetch, a
       const base = { status: res.status, ms: Date.now() - started, requestId: res.headers.get('x-request-id') ?? undefined, url: r.url };
       if (!res.ok) {
         const code = res.headers.get('x-error-code') ?? undefined;
+        const slow = Number(res.headers.get('retry-after')) || (res.status === 429 ? readLimit(res.headers.get('ratelimit'))?.reset : 0) || 0;
         const said = res.headers.get('x-error-message') || errorText(data) || (typeof data === 'string' && !/^\s*</.test(data) ? data : '');
-        return { ok: false, ...base, code, retryAfter: Number(res.headers.get('retry-after')) || undefined, ...explain(res.status, code, said) };
+        return { ok: false, ...base, code, retryAfter: slow || undefined, ...explain(res.status, code, said, slow) };
       }
       const total = Number(res.headers.get('x-total-count'));
       return { ok: true, ...base, data, next: nextPage(res.headers.get('link'), r.url), total: Number.isFinite(total) && total > 0 ? total : undefined };
@@ -94,6 +103,9 @@ export function createClient({ hosts, token = () => null, fetch: send = fetch, a
 
   return {
     raw, request, headers,
+    /** The limits as last heard. One whose time has passed is full again. */
+    limits: () => [...limits.values()].map((l) => (l.until < Date.now() ? { ...l, left: l.total ?? l.left, until: 0 } : l)),
+    forgetLimits: () => limits.clear(),
     call: async (op, values, o) => {
       try { return await request(build(op, values, hosts()), o); }
       catch (e) { if (e instanceof Refused) return { ok: false, status: 0, error: e.message, ms: 0 }; throw e; }

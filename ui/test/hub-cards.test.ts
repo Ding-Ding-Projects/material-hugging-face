@@ -46,7 +46,7 @@ describe('the header of a card', () => {
     expect(Object.values(FACTS).flat().map((f) => f.label).filter((l) => !all.includes(l))).toEqual([]);
   });
   it('has a form for each kind', () => {
-    for (const kind of ['model', 'dataset', 'space'] as const) expect(mount(factsForm(kind, '', () => {}, () => {})).querySelectorAll('.h-two > *').length).toBe(FACTS[kind].length);
+    for (const kind of ['model', 'dataset', 'space'] as const) expect(mount(factsForm(kind, '', () => {}, () => {})).querySelectorAll('.h-two > *').length).toBe(FACTS[kind].length + (kind === 'model' ? 5 : 0));
   });
 });
 

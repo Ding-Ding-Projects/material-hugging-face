@@ -1,4 +1,5 @@
 // A running Space: the app itself, its hardware, variables, secrets, logs and the switches.
+import { shareSpace } from './share-space';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, select, progress } from '../c';
@@ -49,7 +50,7 @@ export function spaceApp(id: string, info: any): TemplateResult {
   return shown === id
     ? html`<div class="row end">${iconBtn('refresh', say('Load it again'), () => { shown = ''; redraw(); setTimeout(() => { shown = id; redraw(); }, 50); })}${iconBtn('close', say('Close the Space'), () => { shown = ''; redraw(); })}</div><iframe class="h-space" title=${id} src=${`${url}/?__theme=${document.documentElement.dataset.dark === 'true' ? 'dark' : 'light'}`} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals" allow="microphone; clipboard-write; fullscreen" referrerpolicy="no-referrer"></iframe>`
     : card(html`<div class="h-hello"><span class="h-shape big type-space">${info.cardData?.emoji ?? icon('widgets')}</span><div class="f1"><h2>${info.cardData?.title ?? id}</h2><p>${info.cardData?.short_description ?? say('This app was made by its author, not by us. It runs on Hugging Face.')}</p>
-      <div class="row wrap">${btn(say('Open the Space here'), () => { shown = id; redraw(); }, { icon: 'play_arrow', important: true })}${openWeb(`spaces/${id}`)}</div>${stage && stage !== 'RUNNING' ? html`<p class="muted">${say`Right now it is ${String(stage).toLowerCase().replace(/_/g, ' ')}. Opening it may wake it up, which can take a while.`}</p>` : nothing}</div></div>`);
+      <div class="row wrap">${btn(say('Open the Space here'), () => { shown = id; redraw(); }, { icon: 'play_arrow', important: true })}${openWeb(`spaces/${id}`)}${btn(say('Put it on another page'), () => shareSpace(url, info.sdk, info.cardData?.sdk_version), { kind: 'text', icon: 'code' })}</div>${stage && stage !== 'RUNNING' ? html`<p class="muted">${say`Right now it is ${String(stage).toLowerCase().replace(/_/g, ' ')}. Opening it may wake it up, which can take a while.`}</p>` : nothing}</div></div>`);
 }
 
 export function spaceControls(id: string): TemplateResult {
