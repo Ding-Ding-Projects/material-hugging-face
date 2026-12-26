@@ -37,6 +37,14 @@
   {
    "id": "compute",
    "name": "Jobs and storage"
+  },
+  {
+   "id": "local",
+   "name": "On this PC"
+  },
+  {
+   "id": "train",
+   "name": "Training"
   }
  ],
  "boards": {
@@ -344,7 +352,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1200,
+   "h": 1230,
    "title": "Provider settings",
    "page": "infer",
    "expand": "fill",
@@ -354,7 +362,7 @@
    "x": 3840,
    "y": 0,
    "w": 1440,
-   "h": 1220,
+   "h": 1300,
    "title": "Picture and video studio",
    "page": "infer",
    "expand": "fill",
@@ -362,9 +370,9 @@
   },
   "SpeechStudio.dc.html": {
    "x": 0,
-   "y": 1380,
+   "y": 1460,
    "w": 1440,
-   "h": 1060,
+   "h": 1020,
    "title": "Speech studio",
    "page": "infer",
    "expand": "fill",
@@ -372,9 +380,9 @@
   },
   "Endpoints.dc.html": {
    "x": 1920,
-   "y": 1380,
+   "y": 1460,
    "w": 1440,
-   "h": 960,
+   "h": 880,
    "title": "Inference Endpoints",
    "page": "infer",
    "expand": "fill",
@@ -382,9 +390,9 @@
   },
   "EndpointNew.dc.html": {
    "x": 3840,
-   "y": 1380,
+   "y": 1460,
    "w": 1440,
-   "h": 1400,
+   "h": 1420,
    "title": "Deploy an endpoint",
    "page": "infer",
    "expand": "fill",
@@ -392,9 +400,9 @@
   },
   "EndpointPage.dc.html": {
    "x": 0,
-   "y": 2940,
+   "y": 3040,
    "w": 1440,
-   "h": 1120,
+   "h": 990,
    "title": "One endpoint",
    "page": "infer",
    "expand": "fill",
@@ -404,7 +412,7 @@
    "x": 0,
    "y": 0,
    "w": 1440,
-   "h": 1000,
+   "h": 870,
    "title": "Jobs",
    "page": "compute",
    "expand": "fill",
@@ -414,7 +422,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1360,
+   "h": 1420,
    "title": "Run a job",
    "page": "compute",
    "expand": "fill",
@@ -432,9 +440,9 @@
   },
   "Scheduled.dc.html": {
    "x": 0,
-   "y": 1520,
+   "y": 1580,
    "w": 1440,
-   "h": 1020,
+   "h": 1120,
    "title": "Scheduled jobs and webhooks",
    "page": "compute",
    "expand": "fill",
@@ -442,9 +450,9 @@
   },
   "Sandboxes.dc.html": {
    "x": 1920,
-   "y": 1520,
+   "y": 1580,
    "w": 1440,
-   "h": 960,
+   "h": 890,
    "title": "Sandboxes",
    "page": "compute",
    "expand": "fill",
@@ -452,9 +460,9 @@
   },
   "Buckets.dc.html": {
    "x": 3840,
-   "y": 1520,
+   "y": 1580,
    "w": 1440,
-   "h": 1080,
+   "h": 1240,
    "title": "Buckets and sync",
    "page": "compute",
    "expand": "fill",
@@ -462,11 +470,121 @@
   },
   "Containers.dc.html": {
    "x": 0,
-   "y": 2760,
+   "y": 2980,
    "w": 1440,
-   "h": 860,
+   "h": 840,
    "title": "Containers",
    "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Downloads.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Downloads",
+   "page": "local",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Cache.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Cache manager",
+   "page": "local",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "LocalRun.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Run a model on this PC",
+   "page": "local",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Convert.dc.html": {
+   "x": 0,
+   "y": 1400,
+   "w": 1440,
+   "h": 1000,
+   "title": "Convert and quantize",
+   "page": "local",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EnvVars.dc.html": {
+   "x": 1920,
+   "y": 1400,
+   "w": 1440,
+   "h": 1420,
+   "title": "Environment settings",
+   "page": "local",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Commands.dc.html": {
+   "x": 3840,
+   "y": 1400,
+   "w": 1440,
+   "h": 1400,
+   "title": "Every hf command",
+   "page": "local",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TrainWizard.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1160,
+   "title": "Guided training",
+   "page": "train",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Trainer.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1480,
+   "title": "Full trainer settings",
+   "page": "train",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Adapters.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "Adapters (PEFT)",
+   "page": "train",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Runs.dc.html": {
+   "x": 0,
+   "y": 1640,
+   "w": 1440,
+   "h": 1080,
+   "title": "Training runs (Trackio)",
+   "page": "train",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Merge.dc.html": {
+   "x": 1920,
+   "y": 1640,
+   "w": 1440,
+   "h": 900,
+   "title": "Merge and mix models",
+   "page": "train",
    "expand": "fill",
    "is_interactive": true
   }
@@ -514,7 +632,18 @@
   "Scheduled.dc.html",
   "Sandboxes.dc.html",
   "Buckets.dc.html",
-  "Containers.dc.html"
+  "Containers.dc.html",
+  "Downloads.dc.html",
+  "Cache.dc.html",
+  "LocalRun.dc.html",
+  "Convert.dc.html",
+  "EnvVars.dc.html",
+  "Commands.dc.html",
+  "TrainWizard.dc.html",
+  "Trainer.dc.html",
+  "Adapters.dc.html",
+  "Runs.dc.html",
+  "Merge.dc.html"
  ],
  "notes": {
   "nMain": {
@@ -847,7 +976,7 @@
   },
   "nSpeechStudio": {
    "x": 1480,
-   "y": 1380,
+   "y": 1460,
    "w": 320,
    "text": "Talk to text, text to talk. Live recording with a level meter, speakers told apart, times on each line, subtitles out, and a voice picker with Cantonese.",
    "page": "infer",
@@ -856,7 +985,7 @@
   },
   "nEndpoints": {
    "x": 3400,
-   "y": 1380,
+   "y": 1460,
    "w": 320,
    "text": "All of your own model servers at a glance. Pause, resume and scale to zero sit on each card, and the running cost is always in view.",
    "page": "infer",
@@ -865,7 +994,7 @@
   },
   "nEndpointNew": {
    "x": 5320,
-   "y": 1380,
+   "y": 1460,
    "w": 320,
    "text": "Everything “hf endpoints deploy” can set, as one form with a live price. Pick a tested recipe from the catalog, or set engine, container, scaling, Secrets and network by hand.",
    "page": "infer",
@@ -874,7 +1003,7 @@
   },
   "nEndpointPage": {
    "x": 1480,
-   "y": 2940,
+   "y": 3040,
    "w": 320,
    "text": "A single endpoint: live charts for speed, waiting and copies, logs, a test box, and its settings. Live lines ease along and the newest point pulses.",
    "page": "infer",
@@ -918,7 +1047,7 @@
   },
   "nScheduled": {
    "x": 1480,
-   "y": 1520,
+   "y": 1580,
    "w": 320,
    "text": "Jobs that start by the clock or when something changes on the Hub. Write the time in plain words or cron, and see the next runs. Webhooks can call an address or start a Job, and old ones can be replayed.",
    "page": "compute",
@@ -927,7 +1056,7 @@
   },
   "nSandboxes": {
    "x": 3400,
-   "y": 1520,
+   "y": 1580,
    "w": 320,
    "text": "Throwaway machines for running risky or messy code. Files in and out, a real terminal, running processes, network limits, warm pools, and one press to end it.",
    "page": "compute",
@@ -936,7 +1065,7 @@
   },
   "nBuckets": {
    "x": 5320,
-   "y": 1520,
+   "y": 1580,
    "w": 320,
    "text": "Big cheap storage that is not a Lo Mo repository. A two-pane file view, sync with a plan you can read before anything changes, S3 keys, and pre-warming near your Jobs.",
    "page": "compute",
@@ -945,7 +1074,7 @@
   },
   "nContainers": {
    "x": 1480,
-   "y": 2760,
+   "y": 2980,
    "w": 320,
    "text": "Docker images kept on the Hub, next to the models that need them. Tags, layers, sizes, scan results, pull and push commands, and who can pull.",
    "page": "compute",
@@ -959,6 +1088,121 @@
    "kind": "title1",
    "maxW": 5680,
    "page": "compute"
+  },
+  "nDownloads": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The download queue: speed, what is left, which piece is moving, pause and resume, and a clear answer when something fails. A new download can wait for another job instead of being refused.",
+   "page": "local",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nCache": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "What Hugging Face files take up on the disk, drawn to scale. Pick by age or size, see what is shared before deleting, check files against the Hub, and move the whole cache to another drive.",
+   "page": "local",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nLocalRun": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Start a model on this Windows with the right engine and settings: llama.cpp, Ollama, vLLM, TGI, TEI, Transformers, ONNX. It measures the PC, suggests settings, and says plainly what will be slow.",
+   "page": "local",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nConvert": {
+   "x": 1480,
+   "y": 1400,
+   "w": 320,
+   "text": "Turn a model into GGUF, safetensors, ONNX, MLX or a smaller precision. The size and quality trade is drawn as one picture so you can choose without knowing the letters.",
+   "page": "local",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nEnvVars": {
+   "x": 3400,
+   "y": 1400,
+   "w": 320,
+   "text": "Every environment variable the Hugging Face tools read, with a plain name, a real control, where its value came from and a reset. Search by name or by what it does. Old ones are listed so nothing is a surprise.",
+   "page": "local",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nCommands": {
+   "x": 5320,
+   "y": 1400,
+   "w": 320,
+   "text": "All 168 hf commands as forms, so no feature needs a terminal. The list and every option come from the hf docs. Extensions and agent skills are at the side. The box at the bottom always shows the command being built.",
+   "page": "local",
+   "fill": "teal",
+   "size": "l"
+  },
+  "tlocal": {
+   "x": 0,
+   "y": -260,
+   "text": "On this PC",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "local"
+  },
+  "nTrainWizard": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Training for people who have never done it: pick what the model should learn, point at data, match the columns, choose where it runs, press start. The AutoTrain tasks are all here. Every step can be opened as full settings.",
+   "page": "train",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nTrainer": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Every TRL trainer and its settings, grouped by what they affect. Swap the trainer and the reward, preference or distillation settings change with it. Rough memory use and time update beside the settings.",
+   "page": "train",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nAdapters": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Every PEFT method, grouped by idea, with a plain word on when to use it. LoRA is open with all its settings, and the drawing shows which layers it touches.",
+   "page": "train",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nRuns": {
+   "x": 1480,
+   "y": 1640,
+   "w": 320,
+   "text": "Watch training live and compare runs. The lines ease along as numbers land. Pick runs on the side, smooth the lines, and jump from a bad point straight to the log.",
+   "page": "train",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nMerge": {
+   "x": 3400,
+   "y": 1640,
+   "w": 320,
+   "text": "Bake an adapter into its base, blend several adapters, or mix models. Weights are sliders, and you can chat with the mix before saving it.",
+   "page": "train",
+   "fill": "blue",
+   "size": "l"
+  },
+  "ttrain": {
+   "x": 0,
+   "y": -260,
+   "text": "Training",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "train"
   }
  },
  "designSystems": []
