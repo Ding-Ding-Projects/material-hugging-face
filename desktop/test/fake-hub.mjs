@@ -2,6 +2,7 @@
 // that answers word by word, storage for large files and the odd failure.
 import http from 'node:http';
 import { createHash } from 'node:crypto';
+import { ROWS } from './rows-parquet.mjs';
 
 const git = (b) => createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -118,6 +119,7 @@ export function createFakeHub() {
     if (path.startsWith('/store/')) { const [, , oid, part] = path.split('/'); if (part) state.stored.set(`${oid}/${part}`, raw); else state.stored.set(oid, raw); res.writeHead(200, { etag: `"p${part ?? 0}"` }); return res.end(); }
     if (path.startsWith('/store-done/')) { const oid = path.split('/')[2]; state.stored.set(oid, Buffer.concat(body().parts.map((p) => state.stored.get(`${oid}/${p.partNumber}`)))); return json({}); }
     if (path === '/verify') return json({});
+    if (path === '/datasets/tiny/questions/resolve/refs/convert/parquet/default/train/0000.parquet' || path.endsWith('/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet')) { const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? ''); const part = m ? ROWS.subarray(Number(m[1]), Number(m[2]) + 1) : ROWS; res.writeHead(m ? 206 : 200, { 'content-length': part.length }); return res.end(part); }
     const file = /^\/(?:datasets\/|spaces\/)?([^/]+\/[^/]+)\/(resolve|raw)\/([^/]+)\/(.+)$/.exec(path);
     if (file) {
       if (file[1] === 'tiny/gated-13b') return no(403, 'Access to model tiny/gated-13b is restricted.', 'GatedRepo');
@@ -161,7 +163,7 @@ export function createFakeHub() {
     if (['/viewer/rows', '/viewer/search', '/viewer/filter', '/viewer/first-rows'].includes(path)) { const from = Number(url.searchParams.get('offset') ?? 0), n = Number(url.searchParams.get('length') ?? 100); return json({ features: [{ feature_idx: 0, name: 'question', type: { dtype: 'string', _type: 'Value' } }, { feature_idx: 1, name: 'answer', type: { dtype: 'string', _type: 'Value' } }, { feature_idx: 2, name: 'score', type: { dtype: 'float32', _type: 'Value' } }], rows: Array.from({ length: Math.min(n, 250 - from) }, (_x, i) => ({ row_idx: from + i, row: { question: `Made-up question ${from + i + 1}?`, answer: `Answer ${from + i + 1}`, score: ((from + i) % 10) / 10 }, truncated_cells: [] })), num_rows_total: 250, num_rows_per_page: 100, partial: false }); }
     if (path === '/viewer/size') return json({ size: { dataset: { num_rows: 250, num_bytes_original_files: 4096, num_bytes_parquet_files: 2048 }, splits: [] } });
     if (path === '/viewer/statistics') return json({ num_examples: 250, statistics: [{ column_name: 'score', column_type: 'float', column_statistics: { nan_count: 0, min: 0, max: 0.9, mean: 0.45, median: 0.45, std: 0.28, histogram: { hist: [50, 50, 50, 50, 50], bin_edges: [0, 0.2, 0.4, 0.6, 0.8, 0.9] } } }, { column_name: 'question', column_type: 'string_text', column_statistics: { nan_count: 0, min: 19, max: 22, mean: 21, histogram: { hist: [10, 90, 150], bin_edges: [19, 20, 21, 22] } } }] });
-    if (path === '/viewer/parquet') return json({ parquet_files: [{ dataset: 'tiny/questions', config: 'default', split: 'train', url: `${base}/x.parquet`, filename: '0000.parquet', size: 2048 }] });
+    if (path === '/viewer/parquet') return json({ parquet_files: [{ dataset: 'tiny/questions', config: 'default', split: 'train', url: `${base}/datasets/tiny/questions/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet`, filename: '0000.parquet', size: ROWS.length }] });
 
     // Endpoints
     if (/^\/endpoints\/endpoint\/[^/]+$/.test(path)) return auth ? json({ items: [{ name: 'my-endpoint', type: 'authenticated', status: { state: 'paused', url: null, message: '' }, model: { repository: 'tiny/chat-7b', task: 'text-generation' }, compute: { accelerator: 'gpu', instanceType: 'nvidia-a10g', instanceSize: 'x1', scaling: { minReplica: 0, maxReplica: 1 } }, provider: { vendor: 'aws', region: 'us-east-1' } }] }) : no(401, 'Sign in');

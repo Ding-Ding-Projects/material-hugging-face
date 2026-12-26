@@ -22,7 +22,10 @@
     "dompurify": "^3.2.0",
     "fast-xml-parser": "5.12.1",
     "fflate": "0.8.4",
+    "fzstd": "0.1.1",
     "highlight.js": "^11.13.0",
+    "hyparquet": "1.35.3",
+    "hyparquet-compressors": "1.1.5",
     "jsqr": "1.4.0",
     "lit": "^3.2.1",
     "marked": "^15.0.0",
@@ -30,6 +33,7 @@
     "pdf-lib": "1.17.1",
     "quicktype-core": "26.1.0",
     "smol-toml": "1.9.1",
+    "squirreling": "0.17.17",
     "yaml": "2.9.1"
   },
   "devDependencies": {

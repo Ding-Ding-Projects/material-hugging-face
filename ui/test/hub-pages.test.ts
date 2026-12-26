@@ -12,7 +12,7 @@ const ADDRESSES = ['home', 'chat/new', 'chat/compare', 'hub/models', 'hub/datase
   'compute/jobs', 'compute/schedules', 'compute/endpoints', 'compute/buckets', 'compute/webhooks', 'compute/hardware', 'local/downloads', 'local/cache', 'local/servers', 'publish', 'agents', 'agents/servers', 'train', 'train/merge', 'train/shrink', 'evaluate', 'evaluate/leaderboards/tiny%2Fquestions', 'evaluate/arena', 'evaluate/run',
   'actions', 'actions/repo.info', 'config', 'config/network', 'config/libraries', 'config/older', 'config/app', 'config/export', 'account', 'notifications',
   'repo/model/tiny%2Fchat-7b', 'repo/model/tiny%2Fchat-7b/files', 'repo/model/tiny%2Fchat-7b/files/main/config.json', 'repo/model/tiny%2Fchat-7b/community', 'repo/model/tiny%2Fchat-7b/commits', 'repo/model/tiny%2Fchat-7b/upload', 'repo/model/tiny%2Fchat-7b/settings', 'repo/model/tiny%2Fchat-7b/community/1',
-  'repo/dataset/tiny%2Fquestions', 'repo/dataset/tiny%2Fquestions/viewer', 'repo/space/tiny%2Fdemo-space', 'repo/space/tiny%2Fdemo-space/settings', 'paper/2401.00001', 'collection/tiny%2Ffavourites-1', 'user/tiny'];
+  'repo/dataset/tiny%2Fquestions', 'repo/dataset/tiny%2Fquestions/viewer', 'repo/dataset/tiny%2Fquestions/sql', 'repo/space/tiny%2Fdemo-space', 'repo/space/tiny%2Fdemo-space/settings', 'paper/2401.00001', 'collection/tiny%2Ffavourites-1', 'user/tiny'];
 const host = document.createElement('div');
 let now = '';
 const draw = () => { const [name, ...params] = now.split('/').map(decodeURIComponent); render(viewFor({ name, params, raw: now } as never) as TemplateResult, host); };

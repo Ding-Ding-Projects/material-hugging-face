@@ -14,6 +14,7 @@ import { commitsView, filesView, readText, webDir } from './files';
 import { communityView } from './community';
 import { spaceApp, spaceControls } from './space';
 import { viewerView } from './viewer';
+import { sqlView } from './sql';
 import { snippets } from './snippets';
 import { OUTLINE } from './cards';
 import { editFile, uploadPanel } from './upload';
@@ -103,7 +104,7 @@ export function repoView(params: string[]): TemplateResult {
     const [owner, name] = id.includes('/') ? id.split('/') : ['', id];
     const mine = namespaces().includes(owner);
     const base = { repo_type: type, repo_id: id };
-    const tabs: [string, string, string][] = [['card', type === 'space' ? say('App') : say('Card'), type === 'space' ? 'widgets' : 'article'], ...(type === 'dataset' ? [['viewer', say('Rows'), 'table_rows'] as [string, string, string]] : []), ['files', say('Files'), 'folder'], ['community', say('Community'), 'forum'], ['commits', say('History'), 'history'], ...(me() ? [['upload', say('Upload'), 'upload'] as [string, string, string]] : []), ...(mine ? [['settings', say('Settings'), 'settings'] as [string, string, string]] : [])];
+    const tabs: [string, string, string][] = [['card', type === 'space' ? say('App') : say('Card'), type === 'space' ? 'widgets' : 'article'], ...(type === 'dataset' ? [['viewer', say('Rows'), 'table_rows'], ['sql', 'SQL', 'database']] as [string, string, string][] : []), ['files', say('Files'), 'folder'], ['community', say('Community'), 'forum'], ['commits', say('History'), 'history'], ...(me() ? [['upload', say('Upload'), 'upload'] as [string, string, string]] : []), ...(mine ? [['settings', say('Settings'), 'settings'] as [string, string, string]] : [])];
     const chat = type === 'model' && TASKS_CHAT.has(i.pipeline_tag);
     const more = (e: Event) => {
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -125,6 +126,6 @@ export function repoView(params: string[]): TemplateResult {
       <div class="actions row wrap">${chat ? btn(say('Chat with it'), () => { location.hash = at('chat', 'new', id); }, { icon: 'forum', important: true }) : type === 'model' && i.pipeline_tag ? btn(say('Try it'), () => { location.hash = at('inference', i.pipeline_tag, id); }, { icon: 'play_arrow', important: true }) : nothing}
         ${btn(say('Download'), () => openDownload(type, id), { icon: 'download', kind: 'tonal' })}${openWeb(`${type === 'model' ? '' : `${type}s/`}${id}`, say('Like or open on the website'))}<button class="h-round" aria-label=${say('More')} title=${say('More')} aria-haspopup="menu" @click=${more}>${icon('more_vert')}</button></div></header>
       <nav class="h-tabs" aria-label=${say('Parts of the repository')}>${tabs.map(([k, l, ic]) => html`<a href=${k === 'card' ? repoHref(type, id) : repoHref(type, id, k)} class=${k === section ? 'on' : ''} aria-current=${k === section ? 'page' : nothing}>${icon(ic)}<span>${l}</span></a>`)}</nav>
-      ${section === 'card' ? html`${tags.length ? html`<div class="h-tagline">${labels(tags.slice(0, 24).map(tagText))}</div>` : nothing}${cardPage(type, id, i)}` : section === 'files' ? filesView(type, id, rest) : section === 'community' ? communityView(type, id, rest) : section === 'commits' ? commitsView(type, id, rest[0] || 'main') : section === 'viewer' ? viewerView(id) : section === 'upload' ? uploadPanel(type, id) : section === 'settings' ? settingsPage(type, id, i) : empty(say('That page does not exist.'), 'search_off')}`;
+      ${section === 'card' ? html`${tags.length ? html`<div class="h-tagline">${labels(tags.slice(0, 24).map(tagText))}</div>` : nothing}${cardPage(type, id, i)}` : section === 'files' ? filesView(type, id, rest) : section === 'community' ? communityView(type, id, rest) : section === 'commits' ? commitsView(type, id, rest[0] || 'main') : section === 'viewer' ? viewerView(id) : section === 'sql' ? sqlView(id) : section === 'upload' ? uploadPanel(type, id) : section === 'settings' ? settingsPage(type, id, i) : empty(say('That page does not exist.'), 'search_off')}`;
   });
 }

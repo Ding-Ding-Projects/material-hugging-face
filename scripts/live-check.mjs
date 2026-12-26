@@ -35,6 +35,12 @@ for (const [dataset, needs] of Object.entries(LEARN)) {
     say(needs.every((n) => columns.includes(n)), `columns of ${dataset}`, needs.every((n) => columns.includes(n)) ? '' : `${r.error ?? ''} ${columns.join(', ')}`);
   } catch (e) { say(false, dataset, e.message); }
 }
+// The SQL page reads the Parquet copy piece by piece: the end of the file is where it starts.
+try {
+  const { data: { parquet_files: [one] } } = await hub.call('viewer.parquet', { dataset: data }), m = /\/resolve\/([^/]+)\/(.+)$/.exec(one.url);
+  const r = await hub.file({ type: 'dataset', repo: data, revision: decodeURIComponent(m[1]), path: decodeURIComponent(m[2]), start: one.size - 8, max: 8 });
+  say(r.ok && r.data.length === 8 && Buffer.from(r.data.slice(4)).toString() === 'PAR1', 'the end of a Parquet copy', r.error ?? '');
+} catch (e) { say(false, 'the end of a Parquet copy', e.message); }
 try { const r = await hub.live.list(true); say(r.ok && r.ops.length > 100, 'the live list of actions', r.ok ? `${r.ops.length} actions` : r.error); } catch (e) { say(false, 'the live list of actions', e.message); }
 try { const r = await hub.file({ type: 'model', repo: model, path: 'config.json' }); say(r.ok && r.data.length > 100, 'one small file', r.error ?? ''); } catch (e) { say(false, 'one small file', e.message); }
 await rm(dir, { recursive: true, force: true });
