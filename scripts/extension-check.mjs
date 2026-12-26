@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), profile = mkdtempSync(join(tmpdir(), 'mhf-ext-')), port = 9444;
 const browser = spawn(process.argv[2], [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${resolve('browser-extension')}`, '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -16,14 +17,16 @@ async function connect(t) {
   const send = (method, params = {}) => new Promise((r, no) => { const id = ++n; waiting.set(id, r); setTimeout(() => no(new Error(`no answer to ${method} ${String(params.expression ?? '').slice(0, 80)}`)), 25_000).unref(); ws.send(JSON.stringify({ id, method, params })); });
   return { send, js: async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.error || r.result.exceptionDetails) throw new Error(r.error?.message ?? r.result.exceptionDetails.exception?.description); return r.result.result.value; } };
 }
+// A browser names an extension loaded from a folder after that folder. Browsers bring others of their own.
+const id = [...createHash('sha256').update(resolve('browser-extension')).digest('hex').slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
 let bad = 0;
 const step = async (what, f) => { try { const r = await f(); console.log(`ok   ${what}${typeof r === 'string' || Array.isArray(r) ? ` (${r})` : ''}`); return r; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
 const until = async (f, why) => { for (let i = 0; i < 80; i++) { const r = await f(); if (r) return r; await wait(250); } throw new Error(why); };
 try {
-  const worker = await step('the browser loads it', async () => { const t = await until(async () => (await targets()).find((x) => x.type === 'service_worker' && x.url.endsWith('/background.js')), `it did not start. ${said.slice(-600)}`); globalThis.id = new URL(t.url).host; return t; });
+  const worker = await step('the browser loads it', async () => { const here = (await wait(4000), await targets()).map((x) => x.url).join(', '); const t = await until(async () => (await targets()).find((x) => x.url === `chrome-extension://${id}/background.js`), `it did not start. Here are: ${here} ${said.split('\n').filter((l) => /xtension/.test(l)).join(' ').slice(0, 500)}`); return t; });
   // The extension's own page may use everything its worker may, and answers more readily.
   const w = await step('its window opens', async () => {
-    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?chrome-extension://${globalThis.id}/popup.html`, { method: 'PUT', signal: AbortSignal.timeout(10_000) })).json();
+    const t = await (await fetch(`http://127.0.0.1:${port}/json/new?chrome-extension://${id}/popup.html`, { method: 'PUT', signal: AbortSignal.timeout(10_000) })).json();
     const p = await connect(t); await wait(1200);
     if (!(await p.js(`!!document.querySelector('#capture')`))) throw new Error(`it shows ${(await p.js('location.href + " " + document.body.innerText')).slice(0, 200)}`);
     return p;
