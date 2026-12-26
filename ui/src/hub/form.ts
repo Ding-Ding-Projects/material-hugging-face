@@ -8,6 +8,7 @@ import { btn, icon, select, textField, toggle, chip, progress, plain } from '../
 import { copy, dialog, superConfirm, toast } from '../ui';
 import { openModal } from '../modal';
 import { presetBar } from '../presets';
+import { richField } from '../rich/box';
 import { t, tp } from '../i18n';
 import { ask, change, hub, Answer, WHY_NO_HUB } from './api';
 import { me, namespaces, webBase } from './state';
@@ -28,6 +29,8 @@ const HELP: Record<string, [string, string]> = {
   list: ['One on each line', '每行一個'], json: ['Written as JSON', '用 JSON 寫'], map: ['One NAME=value on each line', '每行一個 NAME=value'], repo: ['owner/name', 'owner/name'], date: ['YYYY-MM-DD', 'YYYY-MM-DD'], secret: ['Sent once and never shown again', '送出一次，之後唔會再顯示'],
 };
 
+/** Texts that the Hub shows with their formatting. */
+const FORMATTED = new Set(['description', 'comment', 'content']);
 function field(p: OpParam, values: Values, set: (name: string, v: any) => void): TemplateResult {
   const label = `${nice(p.name)}${p.required ? ' *' : ''}`;
   const v = values[p.name] ?? '';
@@ -36,6 +39,7 @@ function field(p: OpParam, values: Values, set: (name: string, v: any) => void):
   if (p.type === 'choice') return select(label, String(v), [...(p.required ? [] : [['', say('Not set')] as [string, string]]), ...(p.options ?? []).map((o): [string, string] => [o, o])], (x) => set(p.name, x), id);
   if (p.type === 'bool') return select(label, String(v), [['', say('Not set')], ['true', say('Yes')], ['false', say('No')]], (x) => set(p.name, x), id);
   if ((p.name === 'namespace' || p.name === 'organization') && namespaces().length) return select(label, String(v), [...new Set([...(p.required ? [] : ['']), ...namespaces(), ...(v ? [String(v)] : [])])].map((n): [string, string] => [n, n || say('Not set')]), (x) => set(p.name, x), id);
+  if (p.type === 'long' && FORMATTED.has(p.name)) return richField(label, String(v), (x) => set(p.name, x), { rows: 6, supporting: help, id });
   if (['list', 'json', 'map', 'long'].includes(p.type)) return textField(label, typeof v === 'string' ? v : Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.join('\n') : JSON.stringify(v, null, 2), (x) => set(p.name, x), { multiline: true, rows: p.type === 'long' ? 6 : 3, supporting: help, id });
   return textField(label, String(v), (x) => set(p.name, x), { type: p.type === 'secret' ? 'password' : p.type === 'int' || p.type === 'number' ? 'number' : p.type === 'date' ? 'date' : 'text', supporting: help, id });
 }

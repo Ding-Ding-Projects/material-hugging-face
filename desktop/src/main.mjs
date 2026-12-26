@@ -19,7 +19,7 @@ import { takeFirstValues } from './first-values.mjs';
 import { createHandoff, linkIn, SCHEME } from './handoff.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const roots = { ui: join(here, '..', 'app-ui'), prompt: join(here, 'prompt'), handoff: join(here, 'handoff') };
+const roots = { ui: join(here, '..', 'app-ui'), editor: join(here, '..', 'app-editor'), prompt: join(here, 'prompt'), handoff: join(here, 'handoff') };
 const step = setupStep(process.argv);
 if (process.env.MHF_PROFILE) app.setPath('userData', resolve(process.env.MHF_PROFILE)); // the app's own tests use a throwaway profile
 // Before the app is ready, so the chosen profile folder is the one that is opened.

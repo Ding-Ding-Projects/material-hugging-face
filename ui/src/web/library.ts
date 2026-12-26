@@ -5,7 +5,7 @@ import { newId } from './model';
 import { marked } from 'marked';
 
 export type Pair = [string, string];
-export interface Field { key: string; label: Pair; as?: 'text' | 'long' | 'choice' | 'switch' | 'number' | 'picture' | 'list' | 'data' | 'page'; choices?: [string, Pair][]; help?: Pair }
+export interface Field { key: string; label: Pair; as?: 'text' | 'long' | 'formatted' | 'choice' | 'switch' | 'number' | 'picture' | 'list' | 'data' | 'page'; choices?: [string, Pair][]; help?: Pair }
 export interface Ctx { site: Site; page: Page; editing: boolean; /** Drawn in the app, where nothing from outside is loaded or run. */ still?: boolean; row?: Record<string, string>; up: string }
 export interface Kind { id: string; name: Pair; icon: string; group: Group; start: Record<string, string>; fields: Field[]; box?: boolean; kids?: () => El[]; css?: Record<string, string>; html: (s: Record<string, string>, inner: string, c: Ctx, e: El) => string; tag?: string }
 export type Group = 'layout' | 'words' | 'media' | 'moving' | 'form' | 'lists' | 'ready';
@@ -60,7 +60,7 @@ const chart = (s: Record<string, string>): string => {
   return `<figure class="chart">${s.title ? `<figcaption>${esc(s.title)}</figcaption>` : ''}${body}${table}</figure>`;
 };
 const video = (raw: string): string => { const m = /(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]{6,20})/.exec(raw), v = /vimeo\.com\/(\d{5,12})/.exec(raw); return m ? `https://www.youtube-nocookie.com/embed/${m[1]}` : v ? `https://player.vimeo.com/video/${v[1]}` : ''; };
-const words = (s: string, c: Ctx): string => (marked.parse(fill(s, c).replace(/</g, '&lt;'), { async: false }) as string).replace(/(href|src)="\s*(?!https?:|mailto:|tel:|#|\/|\.|[\w-]+(\/|"))[^"]*"/gi, '$1="#"');
+const words = (s: string, c: Ctx): string => (marked.parse(fill(s, c).replace(/\\?</g, '&lt;'), { async: false }) as string).replace(/(href|src)="\s*(?!https?:|mailto:|tel:|#|\/|\.|[\w-]+(\/|"))[^"]*"/gi, '$1="#"');
 
 kinds = [
   /* Layout */
@@ -76,7 +76,7 @@ kinds = [
   /* Words */
   K('heading', 'words', 'title', ['Heading', '標題'], { text: 'A clear heading', level: '2' }, [long('text', 'Words', '文字'), pick('level', 'Level', '級', ['1', '1, once a page', '1，一頁一個'], ['2', '2', '2'], ['3', '3', '3'], ['4', '4', '4'])], (s, _i, c) => { const l = /^[1-6]$/.test(s.level) ? s.level : '2'; return `<h${l}>${t(s.text, c)}</h${l}>`; }),
   K('text', 'words', 'notes', ['Text', '文字'], { text: 'Say one thing here, in a sentence or two.' }, [long('text', 'Words', '文字')], (s, _i, c) => `<p>${t(s.text, c)}</p>`),
-  K('rich', 'words', 'article', ['Text with formatting', '有格式嘅文字'], { text: 'Some **bold** words, a [link](https://huggingface.co) and a list:\n\n- one\n- two' }, [long('text', 'Words, in Markdown', '文字（Markdown）')], (s, _i, c) => `<div class="rich">${words(s.text, c)}</div>`),
+  K('rich', 'words', 'article', ['Text with formatting', '有格式嘅文字'], { text: 'Some **bold** words, a [link](https://huggingface.co) and a list:\n\n- one\n- two' }, [{ key: 'text', label: ['Words', '文字'], as: 'formatted' }], (s, _i, c) => `<div class="rich">${words(s.text, c)}</div>`),
   K('button', 'words', 'smart_button', ['Button', '按鈕'], { text: 'Press me', link: '#', look: 'main', act: 'go' }, [text('text', 'Words', '文字'), pick('act', 'When pressed', '撳咗之後', ['go', 'Open a page', '開一頁'], ['show', 'Show or hide an element', '顯示或者收埋一樣嘢'], ['copy', 'Copy text', '複製文字'], ['top', 'Back to the top', '返去頂']), LINK, text('target', 'Element to show or hide, or the text to copy', '要顯示嘅元素名，或者要複製嘅字'), pick('look', 'Look', '樣', ['main', 'Filled', '實色'], ['soft', 'Soft', '淡色'], ['line', 'Outlined', '框線'])], (s, _i, c) => { const cls = `btn ${['soft', 'line'].includes(s.look) ? s.look : ''}`.trim(); return s.act === 'go' ? `<a class="${cls}" href="${linkTo(s.link, c)}">${t(s.text, c)}</a>` : `<button type="button" class="${cls}" data-act="${esc(s.act)}" data-target="${esc(fill(s.target ?? '', c))}">${t(s.text, c)}</button>`; }),
   K('link', 'words', 'link', ['Link', '連結'], { text: 'Read more', link: '#' }, [text('text', 'Words', '文字'), LINK], (s, _i, c) => `<a href="${linkTo(s.link, c)}">${t(s.text, c)}</a>`),
   K('quote', 'words', 'format_quote', ['Quote', '引用'], { text: 'Words worth repeating.', who: 'Who said it' }, [long('text', 'Words', '文字'), text('who', 'Who said it', '邊個講')], (s, _i, c) => `<figure class="quote"><blockquote>${t(s.text, c)}</blockquote><figcaption>${t(s.who, c)}</figcaption></figure>`),

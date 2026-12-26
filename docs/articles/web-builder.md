@@ -26,4 +26,4 @@ What people send through a form is kept in a Docker volume and shown under **Hos
 
 ## Not there yet
 
-Hosting on another computer, on Amazon or as a system image of its own; pages with a sign-in; formatted text in a visual editor (it is written as Markdown); and dragging a frame around several elements.
+Hosting on another computer, on Amazon or as a system image of its own; pages with a sign-in; and dragging a frame around several elements.

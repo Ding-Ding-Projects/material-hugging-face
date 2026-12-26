@@ -9,6 +9,7 @@ import { get, RepoType } from './api';
 import { at, repoHref, stat } from './format';
 import { act, openAction, code } from './form';
 import { inApp } from './paper';
+import { richField } from '../rich/box';
 import { me } from './state';
 import { moment } from '../motion/moment';
 
@@ -45,7 +46,7 @@ function thread(type: RepoType, id: string, n: number): TemplateResult {
       <ul class="h-thread">${(d.events ?? []).map(event)}</ul>
       ${pr && d.diff ? card(html`<h3>${say('Changes')}</h3>${code(d.diff, 'changes.diff')}`) : nothing}
       ${d.filesWithConflicts?.length ? html`<p class="h-error">${say`These files conflict: ${Array.isArray(d.filesWithConflicts) ? d.filesWithConflicts.join(', ') : ''}`}</p>` : nothing}
-      ${me() ? card(html`${textField(say('Write a comment'), text, (v) => { replies.set(key, v); redraw(); }, { multiline: true, rows: 4, id: `reply-${n}` })}<div class="row wrap end">
+      ${me() ? card(html`${richField(say('Write a comment'), text, (v) => { replies.set(key, v); redraw(); }, { rows: 4, id: `reply-${n}` })}<div class="row wrap end">
         ${d.status === 'open' || d.status === 'draft' ? btn(say('Close'), () => void mark('closed')(), { kind: 'tonal' }) : d.status === 'closed' ? btn(say('Open again'), () => void mark('open')(), { kind: 'tonal' }) : nothing}
         ${pr && d.status === 'draft' ? btn(say('Ready for review'), () => void mark('open')(), { kind: 'tonal' }) : nothing}
         ${pr && d.status === 'open' ? btn(say('Merge'), async () => { if (await act('discussion.merge', { ...base, comment: text })) { moment('merged', d.title); refresh(`repo:${type}:${id}`); } }, { kind: 'tonal', icon: 'merge' }) : nothing}

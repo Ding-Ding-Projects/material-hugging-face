@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-80 done, 17 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+81 done, 17 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -65,7 +65,7 @@
 | Provider-authored text is rendered | Done |  |
 | Non-blocking notifications and their centre | Done |  |
 | Workspaces use dockview | Done |  |
-| Every rich text box uses TinyMCE | Not yet | TinyMCE is free only under the GPL, which does not go together with the additional terms of this licence; the owner decides. Formatted text is written as Markdown until then |
+| Every rich text box uses TinyMCE | Done | Version 6.8.6, the last one under the MIT licence, chosen by the owner; this is an exception to the rule of the newest version. Its 5 known holes were mended only in version 7 and later, so it runs in a closed frame and all text is cleaned before, inside and after it. See docs/articles/formatted-text.md |
 | Universal local file converter | Done | 7z, RAR, HEIC, TIFF and more video kinds use programs already on the computer, and the list says when one is missing |
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |

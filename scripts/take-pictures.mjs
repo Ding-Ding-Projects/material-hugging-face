@@ -76,6 +76,7 @@ try {
   await wait(1800);
   for (const [name, address] of [['home', 'home'], ['models', 'hub/models'], ['model', 'repo/model/tiny%2Fchat-7b'], ['files', 'repo/model/tiny%2Fchat-7b/files'], ['rows', 'repo/dataset/tiny%2Fquestions/viewer'], ['jobs', 'compute/jobs'], ['training', 'train'], ['actions', 'actions/repo.create'], ['configuration', 'config'], ['settings', 'settings/appearance'], ['converter', 'tools/converter'],
     ['agents', 'agents'], ['commands', 'commands/upload'], ['evaluation', 'evaluate/own'], ['organization', 'org/tiny'], ['publish', 'publish'], ['sessions', 'agents/sessions']]) { await go(address, 2000); await picture(name); }
+  await go('repo/model/tiny%2Fchat-7b/community/1', 3500); await js(`document.querySelector('rich-text').value='## It works\\n\\nTried it with **long texts** on a small card:\\n\\n- 4-bit, about 5 GB\\n- see [the notes](https://huggingface.co/docs)\\n\\n| Text | Time |\\n| --- | --- |\\n| short | 1 s |\\n| long | 9 s |'`); await wait(900); await js(`document.querySelector('rich-text').scrollIntoView({ block: 'end' })`); await wait(500); await picture('formatted-text');
   // A download that is under way is worth more than an empty list.
   await js(`materialHuggingFace.hub.download({ repo: 'tiny/chat-7b' }); 1`).catch(() => {}); await go('local/downloads', 2600); await picture('downloads');
   await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);

@@ -1,5 +1,6 @@
 // Everything that can be set about the chosen element, beside the page: what it says, how it looks
 // at each width, and what it is for people who cannot see it.
+import { richField } from '../../../rich/box';
 import { nothing, TemplateResult } from 'lit';
 import { html } from '../../../words';
 import { tp } from '../../../i18n';
@@ -56,6 +57,7 @@ function field(e: El, f: Field): TemplateResult {
   if (f.as === 'data') return html`${select(label, v, [['', tp('None yet', '未揀')], ...Object.keys(w.site!.data).map((n): [string, string] => [n, n])], set, `wb-${f.key}`)}<p class="muted">${help}${v && w.site!.data[v]?.[0] ? ` ${Object.keys(w.site!.data[v][0]).map((n) => `{{${n}}}`).join(' ')}` : ''}</p>`;
   if (f.as === 'page') { const inside = v.startsWith('page:'); return html`${select(label, inside ? v : 'web', [...w.site!.pages.map((x): [string, string] => [`page:${x.id}`, x.name]), ['web', tp('A web address or #name', '網址或者 #名')]], (x) => set(x === 'web' ? '#' : x), `wb-${f.key}`)}${inside ? nothing : textField(tp('Address', '網址'), v, set)}`; }
   if (f.as === 'picture') return html`${textField(label, v.startsWith('data:') ? tp('A picture from this computer', '呢部電腦嘅圖') : v, (x) => set(x), { supporting: tp('A web address that starts with https, or drop a file', 'https 開頭嘅網址，或者放個檔案落嚟') })}${drop({ title: tp('Drop a picture', '放張圖落嚟'), sub: tp('It is kept in the site', '會收喺個網站度'), button: tp('Choose', '揀'), accept: 'image/*', files: ([x]) => void readPicture(x, set) })}`;
+  if (f.as === 'formatted') return richField(label, v, set, { rows: 6, id: `wb-${f.key}`, supporting: help });
   return textField(label, v, set, { type: f.as === 'number' ? 'number' : 'text', multiline: f.as === 'long', rows: 5, supporting: help });
 }
 export async function readPicture(file: File, set: (v: string) => void): Promise<void> {

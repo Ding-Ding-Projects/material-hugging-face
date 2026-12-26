@@ -10,7 +10,7 @@ import { openModal } from '../modal';
 import { redraw, refresh } from '../load';
 import { jobs } from '../jobs';
 import { moment } from '../motion/moment';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { runBridge } from '../bridge';
 import { get, hub, RepoType, WHY_NO_HUB } from './api';
 import { me, namespaces, onUpload } from './state';
@@ -18,6 +18,7 @@ import { bytes } from './format';
 import { fail } from './form';
 import { factsForm, missing, outlineButton, readCard } from './cards';
 import { rendered } from '../records/rendered';
+import { canFormat, richField } from '../rich/box';
 
 interface Item { path: string; from: string; size: number }
 interface Plan { files: Item[]; into: string; title: string; description: string; pr: boolean; sending?: { step: string; sent: number; total: number; file?: string }; error?: string; key: string; notes?: string[] }
@@ -80,7 +81,7 @@ export function uploadPanel(type: RepoType, repo: string, revision = 'main'): Te
     ${p.files.length ? html`<p class="muted">${say`${p.files.length} files, ${bytes(total)}`}</p><ul class="h-rows small">${p.files.slice(0, 200).map((f) => html`<li data-key=${f.path}>${icon('draft')}<span class="f1"><code>${f.path}</code></span><small>${bytes(f.size)}</small>${iconBtn('close', say('Leave this one out'), () => { p.files = p.files.filter((x) => x !== f); redraw(); })}</li>`)}</ul>${p.files.length > 200 ? html`<p class="muted">${say`and ${p.files.length - 200} more`}</p>` : nothing}` : nothing}
     ${presetBar('commit', () => ({ summary: p.title, description: p.description }), (v) => { p.title = v.summary ?? p.title; p.description = v.description ?? p.description; redraw(); })}
     ${textField(say('What changed'), p.title, (v) => { p.title = v; redraw(); }, { id: 'upload-title' })}
-    ${textField(say('More about it'), p.description, (v) => { p.description = v; redraw(); }, { multiline: true, rows: 3 })}
+    ${richField(say('More about it'), p.description, (v) => { p.description = v; redraw(); }, { rows: 3 })}
     ${toggle(say('Open a pull request instead'), p.pr, (v) => { p.pr = v; redraw(); }, say('The owner decides whether it goes in'))}
     ${p.notes?.length ? html`<ul class="h-notes">${p.notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
     <div class="row wrap">${btn(p.pr ? say('Open the pull request') : say('Upload'), go, { important: true, icon: 'upload', disabled: !p.files.length || !me(), why: !me() ? say('Add an account first') : !p.files.length ? say('Choose at least one file') : undefined })}${btn(say('Check the message'), () => void check(), { kind: 'text', disabled: !p.title })}</div>
@@ -95,10 +96,12 @@ export function editFile(type: RepoType, repo: string, path: string, text: strin
   let notes: string[] = [];
   const card = /^README\.md$/i.test(path);
   const kind = type as 'model' | 'dataset' | 'space';
-  let view: 'facts' | 'text' | 'look' = card ? 'facts' : 'text';
+  let view: 'facts' | 'formatted' | 'text' | 'look' = card ? 'facts' : 'text';
+  let front = ''; // the header and the empty lines before the card's words, which the formatted box never sees
+  const turn = (v: typeof view) => { view = v; const body = readCard(now).body; if (v === 'formatted') front = now.slice(0, now.length - body.length) + body.match(/^\s*/)![0]; };
   const leave = async () => busy || now === text || confirm(say('Close without saving?'), say('What you changed here is lost.'), say('Close'));
   openModal((m) => {
-    const go = async () => { busy = true; m.redraw(); const ok = await send(type, repo, { revision, pr, title: title || (fresh ? `Add ${name}` : `Update ${name}`), ops: [{ add: name, text: now }] }); if (ok) m.close(); else { busy = false; m.redraw(); } };
+    const go = async () => { busy = true; m.redraw(); const ok = await send(type, repo, { revision, pr, title: title || (fresh ? `Add ${name}` : `Update ${name}`), ops: [{ add: name, text: card && now && !now.endsWith('\n') ? `${now}\n` : now }] }); if (ok) m.close(); else { busy = false; m.redraw(); } };
     const check = async () => { const r = await runBridge({ op: 'ext-run', hook: 'card.edit', input: { card: now } }); if (r.ok) notes = JSON.parse(r.output).results.flatMap((x: any) => x.answer?.notes ?? [x.error].filter(Boolean)); 
       notes = [...missing(kind, now), ...notes];
       try { const a = await get('card.check', { repoType: kind, content: now }) as any; notes = [...(a.errors ?? []), ...(a.warnings ?? [])].map((x: any) => x.message ?? String(x)).concat(notes); } catch (e) { notes = [(e as { status?: number }).status === 400 ? say`The header has a mistake: ${(e as Error).message}` : say`Hugging Face could not check it: ${(e as Error).message}`, ...notes]; }
@@ -106,8 +109,8 @@ export function editFile(type: RepoType, repo: string, path: string, text: strin
     const put = (x: string) => { now = x; m.redraw(); };
     return html`<div class="sheet-head"><h2>${fresh ? say('New file') : say`Edit ${path}`}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${async () => { if (await leave()) m.close(); }}>×</button></div>
       ${fresh ? textField(say('File name'), name, (v) => { name = v; m.redraw(); }, { placeholder: 'notes.md' }) : nothing}
-      ${card ? html`<div class="h-tabs" role="tablist">${([['facts', say('Facts')], ['text', say('Text')], ['look', say('Preview')]] as const).map(([k, l]) => html`<button role="tab" class=${k === view ? 'on' : ''} aria-selected=${String(k === view)} @click=${() => { view = k; m.redraw(); }}>${l}</button>`)}</div>` : nothing}
-      ${view === 'facts' ? factsForm(kind, now, put, () => m.redraw()) : view === 'look' ? html`<div class="h-card-text">${rendered(readCard(now).body, { label: say('Card') })}</div>` : html`${card ? outlineButton(kind, repo, now, put) : nothing}<textarea class="h-editor" spellcheck=${card ? 'true' : 'false'} aria-label=${say('Text of the file')} .value=${now} @input=${(e: Event) => { now = (e.target as HTMLTextAreaElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).setRangeText('  ', (e.target as HTMLTextAreaElement).selectionStart, (e.target as HTMLTextAreaElement).selectionEnd, 'end'); now = (e.target as HTMLTextAreaElement).value; } }}></textarea>`}
+      ${card ? html`<div class="h-tabs" role="tablist">${([['facts', say('Facts')], ...(canFormat() ? [['formatted', tp('Formatted', '有格式')] as const] : []), ['text', say('Text')], ['look', say('Preview')]] as const).map(([k, l]) => html`<button role="tab" class=${k === view ? 'on' : ''} aria-selected=${String(k === view)} @click=${() => { turn(k); m.redraw(); }}>${l}</button>`)}</div>` : nothing}
+      ${view === 'facts' ? factsForm(kind, now, put, () => m.redraw()) : view === 'formatted' ? richField(say('Card'), now.slice(front.length), (v) => { now = front + v; }, { rows: 14, id: 'card-words' }) : view === 'look' ? html`<div class="h-card-text">${rendered(readCard(now).body, { label: say('Card') })}</div>` : html`${card ? outlineButton(kind, repo, now, put) : nothing}<textarea class="h-editor" spellcheck=${card ? 'true' : 'false'} aria-label=${say('Text of the file')} .value=${now} @input=${(e: Event) => { now = (e.target as HTMLTextAreaElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).setRangeText('  ', (e.target as HTMLTextAreaElement).selectionStart, (e.target as HTMLTextAreaElement).selectionEnd, 'end'); now = (e.target as HTMLTextAreaElement).value; } }}></textarea>`}
       ${notes.length ? html`<ul class="h-notes">${notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
       ${textField(say('What changed'), title, (v) => { title = v; }, { placeholder: fresh ? `Add ${name}` : `Update ${name}` })}
       ${toggle(say('Open a pull request instead'), pr, (v) => { pr = v; m.redraw(); })}${busy ? progress() : nothing}
