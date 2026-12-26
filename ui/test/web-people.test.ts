@@ -67,6 +67,24 @@ describe('closed pages of a site', () => {
     expect((await cli(['hash', 'Lee'], 'egg tart 456')).out).toMatch(/^\{"Lee":\{"salt":"[0-9a-f]{32}","sum":"[0-9a-f]{64}"\}\}/);
   });
 });
+describe('a site behind a load balancer, with nothing it can write to', () => {
+  it('writes what people sent where the host keeps its words, counts each visitor alone, and knows people added from the app', async () => {
+    const { entry } = await import(/* @vite-ignore */ `${'../../desktop/src/local/amazon.mjs'}`) as { entry: (word: string) => Promise<unknown> };
+    const at = await new Promise<number>((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
+    const p = spawn(process.execPath, ['server.mjs'], { cwd: dir, env: { ...process.env, PORT: String(at), DATA_DIR: join(dir, 'nowhere'), ANSWERS: 'log', BEHIND: '1', PEOPLE: JSON.stringify({ Ana: await entry('wörd of ten') }) } }); let out = '';
+    try {
+      await new Promise<void>((ok) => { p.stdout!.on('data', (c) => { out += c; ok(); }); }); const was = port; port = at;
+      try {
+        const post = (path: string, o: Record<string, string>, ip: string) => ask(path, { method: 'POST', body: new URLSearchParams(o), headers: { accept: 'application/json', 'x-forwarded-for': `9.9.9.9, ${ip}` } });
+        for (let i = 0; i < 10; i++) expect((await post('/send/open', { name: `n${i}` }, '1.1.1.1')).status).toBe(200);
+        expect((await post('/send/open', { name: 'x' }, '1.1.1.1')).status).toBe(429); expect((await post('/send/open', { name: 'other' }, '2.2.2.2')).status).toBe(200);
+        expect((await enter('Ana', 'wörd of ten')).headers.get('set-cookie')).toContain('visit='); expect((await enter('Ana', 'word of ten')).headers.get('set-cookie')).toBeNull();
+      } finally { port = was; }
+      const lines = out.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)); expect(lines).toHaveLength(11); expect(lines[10]).toMatchObject({ kind: 'answer', form: 'open' });
+      const { existsSync } = await import('node:fs'); expect(existsSync(join(dir, 'nowhere'))).toBe(false);
+    } finally { p.kill(); }
+  });
+});
 describe('building it', () => {
   it('uses the page that has the element, leaves plain sites as they were, and remembers what is closed', () => {
     const own = buildSite(site(page('Home', '', [words('Hi'), make('signin')]), page('In', 'in', [words('x')], true)));

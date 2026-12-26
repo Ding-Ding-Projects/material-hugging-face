@@ -6,6 +6,7 @@ import { llama } from './llama.mjs';
 import { runConvert } from './convert.mjs';
 import { runSessions } from './agent-sessions.mjs';
 import { runSites } from './sites.mjs';
+import { amazon } from './amazon.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
 let token;
@@ -21,6 +22,7 @@ export async function runAction(op) {
   if (kind === 'trace') return runSessions(op);
   if (kind === 'conv') return runConvert(op);
   if (kind === 'site') return runSites(op, { token });
+  if (kind === 'aws') return amazon({ token: () => token?.() }).run(op);
   if (kind === 'mc') return hostMinecraft().action(op);
   return { ok: false, output: '', error: 'That action is not allowed.' };
 }

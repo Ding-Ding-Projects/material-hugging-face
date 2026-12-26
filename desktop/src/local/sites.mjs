@@ -8,6 +8,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { HOST, sshEnv as sshEnvOf, sshWhy as whyOf, thereArgs } from './far.mjs';
+import { amazon } from './amazon.mjs';
 import { dataDir } from './where.mjs';
 
 const home = () => join(dataDir(), 'sites');
@@ -140,7 +141,7 @@ async function act(o, token) {
     case 'site-new': { const base = String(o.id).slice(0, 40); if (!ID.test(base)) throw new Error('Give the site a name with letters or numbers.'); let id = base; for (let i = 2; await exists(folder(id)); i++) id = `${base}-${i}`; await inTurn(id, () => writeFiles(id, o.files)); return { id }; }
     case 'site-read': return JSON.parse(await readFile(join(folder(o.id), PROJECT), 'utf8'));
     case 'site-save': return inTurn(o.id, () => writeFiles(o.id, o.files));
-    case 'site-delete': return inTurn(o.id, async () => { const s = await state(o.id); for (const c of s.here) await drop(c.name); if (s.docker === 'running') await dropImages(o.id); await rm(folder(o.id), { recursive: true, force: true }); });
+    case 'site-delete': return inTurn(o.id, async () => { if ((await amazon().standing(o.id)).length) throw new Error('This site still stands at Amazon and costs money there. Remove it there first, under Host it.'); const s = await state(o.id); for (const c of s.here) await drop(c.name); if (s.docker === 'running') await dropImages(o.id); await rm(folder(o.id), { recursive: true, force: true }); });
     case 'site-version': return inTurn(o.id, async () => {
       if (!(await exists(join(folder(o.id), '.git')))) { const r = await exec('git', ['init', '-q', '-b', 'main', folder(o.id)]); if (!r.ok) throw new Error(r.missing ? 'Keeping versions needs Git, which is not on this computer. The site itself is saved.' : r.err); }
       await git(o.id, 'add', '-A');

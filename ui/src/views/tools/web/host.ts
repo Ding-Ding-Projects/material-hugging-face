@@ -13,6 +13,7 @@ import { buildSite, checks, elements, slug } from '../../../web/build';
 import { me, namespaces } from '../../../hub/state';
 import { act } from '../../../hub/form';
 import { send } from '../../../hub/upload';
+import { amazonPanel } from './amazon';
 import { flush, pick, w } from './state';
 
 interface Here { why?: string; docker: string; folder: string; here: { name: string; state: string; status: string; url: string; trial?: boolean }[]; job?: { step: string; done: boolean; error?: string; url?: string; log: string[] } }
@@ -120,7 +121,7 @@ export function hostPage(): TemplateResult {
   return html`<div class="t-two"><div class="t-col">
       ${bad.length ? panel(tp('Look at these first', '先睇吓呢啲'), html`<ul class="t-list">${bad.map((b) => html`<li><button type="button" @click=${() => { const p = w.site!.pages.find((x) => JSON.stringify(x.body).includes(`"${b.id}"`)); if (p) w.page = p.id; location.hash = `#/tools/web/${w.id}`; pick(b.id); }}><span class="t-grow">${tp(b.en, b.yue)}</span></button></li>`)}</ul>`) : note('ok', tp('Nothing stands in the way.', '冇嘢阻住。'))}
       ${docker()}</div>
-    <div class="t-col">${space()}
+    <div class="t-col">${space()}${amazonPanel()}
       ${panel(tp('Files to take along', '攞走啲檔案'), html`<div class="t-pad t-stack"><p>${tp('A readable project: pages, one style file, one script, a small server, a Dockerfile and a Compose file.', '一個睇得明嘅項目：頁面、一個樣式檔、一個腳本、一個細伺服器、Dockerfile 同 Compose 檔。')}</p>
         <div class="row">${btn(tp('The whole project (ZIP)', '成個項目（ZIP）'), () => void zipFiles(buildSite(w.site!)).then((z) => saveBytes(`${slug(w.site!.name)}.zip`, z, 'application/zip')), { kind: 'filled', icon: 'folder_zip' })}
         ${btn(tp('Only the pages (ZIP)', '淨係頁面（ZIP）'), () => void zipFiles(Object.fromEntries(Object.entries(buildSite(w.site!)).filter(([n]) => n.startsWith('site/')).map(([n, b]) => [n.slice(5), b]))).then((z) => saveBytes(`${slug(w.site!.name)}-pages.zip`, z, 'application/zip')), { kind: 'outlined' })}

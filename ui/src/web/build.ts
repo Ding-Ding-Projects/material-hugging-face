@@ -131,6 +131,8 @@ const { forms, asks, closed = [], login = '', inside = [] } = JSON.parse(await r
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
 const gate = closed.length || login ? await import('./people.mjs') : null;
 const seen = new Map();
+/** Behind a load balancer the last address it wrote down is the visitor's. Anywhere else that line could be made up. */
+const from = (req) => (process.env.BEHIND === '1' && (req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
 /** Ten posts a minute from one address. */
 const often = (ip) => { const now = Date.now(); if (seen.size > 10000) seen.clear(); const l = (seen.get(ip) || []).filter((t) => now - t < 60000); l.push(now); seen.set(ip, l); return l.length > 10; };
 const body = (req) => new Promise((ok, no) => { let s = '', n = 0; req.on('data', (c) => { n += c.length; if (n > 100000) { no(new Error('large')); req.destroy(); } else s += c; }); req.on('end', () => ok(s)); req.on('error', no); });
@@ -147,19 +149,21 @@ createServer(async (req, res) => {
       if (gate && here) {
         const got = new URLSearchParams(await body(req)), asked = got.get('to') || '/', to = /^\\/(?![\\/\\\\])[^\\r\\n]*$/.test(asked) ? asked : '/';
         if (here === 'out') { gate.leave(req); res.writeHead(303, { location: '/', 'set-cookie': gate.cookie(req, '') }).end(); return; }
-        const much = often('in ' + req.socket.remoteAddress), id = much ? '' : await gate.enter(got.get('name') || '', got.get('password') || '');
+        const much = often('in ' + from(req)), id = much ? '' : await gate.enter(got.get('name') || '', got.get('password') || '');
         if (id) res.writeHead(303, { location: to, 'set-cookie': gate.cookie(req, id) }).end();
         else res.writeHead(303, { location: '/' + login + (login ? '/' : '') + '?wrong=' + (much ? 'often' : '1') + '&to=' + encodeURIComponent(to) }).end();
         return;
       }
-      if (often(req.socket.remoteAddress)) { answer(res, 429, { error: 'Too many at once. Try again in a minute.' }); return; }
+      if (often(from(req))) { answer(res, 429, { error: 'Too many at once. Try again in a minute.' }); return; }
       const form = /(?:^|\\/)send\\/([^/]+)$/.exec(path)?.[1], ask = /(?:^|\\/)ask\\/([\\w-]+)$/.exec(path)?.[1];
       if (gate && inside.includes(form || ask) && !(await gate.visitor(req))) { answer(res, 401, { error: 'Sign in first.' }); return; }
       if (form && Object.hasOwn(forms, form)) {
         const got = new URLSearchParams(await body(req)), values = {};
         for (const k of forms[form]) { const v = got.getAll(k); if (v.length) values[k] = v.join(', ').slice(0, 20000); }
         // The hidden box is filled in only by programs.
-        if (!got.get('website')) { await mkdir(data, { recursive: true }); await appendFile(join(data, 'answers.jsonl'), JSON.stringify({ at: new Date().toISOString(), form, values }) + '\\n'); }
+        if (got.get('website')) { /* nothing is kept */ }
+        else if (process.env.ANSWERS === 'log') console.log(JSON.stringify({ kind: 'answer', at: new Date().toISOString(), form, values }));
+        else { await mkdir(data, { recursive: true }); await appendFile(join(data, 'answers.jsonl'), JSON.stringify({ at: new Date().toISOString(), form, values }) + '\\n'); }
         if ((req.headers.accept || '').includes('json')) answer(res, 200, { ok: true });
         else { res.writeHead(303, { location: './' }); res.end(); }
         return;

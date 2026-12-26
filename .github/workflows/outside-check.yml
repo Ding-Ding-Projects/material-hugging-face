@@ -7,7 +7,7 @@ on:
     - cron: '20 7 * * 1'
   push:
     branches: [main]
-    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/published.mjs', 'desktop/src/machines/disk*.mjs', 'desktop/src/machines/installer*.mjs', 'desktop/src/machines/runner*.mjs', 'desktop/src/machines/sealed.mjs', 'desktop/src/local/sites.mjs', 'desktop/src/editors.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
+    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/published.mjs', 'desktop/src/machines/disk*.mjs', 'desktop/src/machines/installer*.mjs', 'desktop/src/machines/runner*.mjs', 'desktop/src/machines/sealed.mjs', 'desktop/src/local/sites.mjs', 'desktop/src/local/amazon.mjs', 'scripts/amazon-check.mjs', 'desktop/src/editors.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
 
 permissions:
   contents: read
@@ -106,3 +106,37 @@ jobs:
       - run: |
           B="$(command -v chromium || command -v chromium-browser)"; echo "$B"; "$B" --version
           xvfb-run -a node scripts/extension-check.mjs "$B"
+
+  # A site put into an Amazon account that a stand-in plays, asked by Amazon's own real program. And that program fetched by the app.
+  amazon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/src
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          python3 -m venv /tmp/moto && /tmp/moto/bin/pip install -q 'moto[server]'
+          PATH="$PATH:/tmp/moto/bin" node scripts/amazon-check.mjs
+  amazon-program:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/src
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/amazon-check.mjs bring
