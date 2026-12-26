@@ -176,7 +176,7 @@ export async function preview(folder) {
 }
 
 /** What every kind needs to know, checked before anything is written. */
-async function checked(request) {
+export async function checked(request) {
   const about = product(request), kind = request.kind ?? 'exe', more = extras(request);
   if (!Object.hasOwn(KINDS, kind)) throw problem('That kind of installer is not known.', '唔識呢種安裝程式。');
   const p = await plan(request.folder);

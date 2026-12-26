@@ -77,7 +77,7 @@ function overview(): TemplateResult {
       <li><a href="#/tools/machines/pack">${icon('inventory_2')}<span class="t-grow"><strong>${tp('Quick pack', '快速打包')}</strong><span class="muted">${tp('Turn a folder into one zip or exe, with secrets left out', '將一個資料夾變做一個 zip 或者 exe，秘密唔放入去')}</span></span>${icon('chevron_right')}</a></li>
       <li><a href="#/tools/machines/installer">${icon('deployed_code')}<span class="t-grow"><strong>${tp('Installer builder', '安裝程式製作')}</strong><span class="muted">${tp('Turn a folder with a program into one setup exe', '將放程式嘅資料夾變做一個安裝 exe')}</span></span>${icon('chevron_right')}</a></li>
     </ul>`)}
-    ${load<Host>('machines:check', () => ask({ op: 'check' }), (h) => panel(tp('This computer', '呢部機'), !h.supported ? html`<p class="t-pad">${tp('These tools work on Windows only.', '呢啲工具淨係 Windows 用得。')}</p>` : html`<ul class="t-list">
+    ${load<Host>('machines:check', () => ask({ op: 'check' }), (h) => panel(tp('This computer', '呢部機'), !h.supported ? html`<p class="t-pad">${tp('Virtual disks and test machines work on Windows only. Quick pack and the installer builder work here too: what needs Windows is made on a runner of GitHub.', '虛擬磁碟同測試機淨係 Windows 用得。快速打包同安裝程式製作喺度都用得：要 Windows 先整到嘅，會喺 GitHub 嘅 runner 整。')}</p>` : html`<ul class="t-list">
       ${line(true, 'Windows', h.windows!)}
       ${line(h.vmware, 'VMware Workstation', h.vmware ? tp('Found', '搵到') : tp('Not installed. Test machines need it; get it from the VMware website.', '未裝。測試機要靠佢，去 VMware 網站攞。'))}
       ${line(h.virtualbox || undefined, 'VirtualBox', h.virtualbox ? tp('Found. It is not driven from here yet.', '搵到。呢度暫時未識指揮佢。') : tp('Not installed. Not needed.', '未裝，唔使裝住。'))}
@@ -150,5 +150,5 @@ export function view(params: string[]): TemplateResult {
   if (!api()) return html`${top}${note('plain', tp('This page needs the Windows desktop app. A browser cannot reach disks or virtual machines on a computer.', '呢頁要用 Windows 桌面版。瀏覽器掂唔到電腦入面嘅磁碟同虛擬機。'))}`;
   return html`${top}
     ${tabs(tp('Machine tools', '機器工具'), at || 'overview', [['overview', '#/tools/machines', tp('Overview', '總覽')], ['disks', '#/tools/machines/disks', tp('Virtual disks', '虛擬磁碟')], ['vms', '#/tools/machines/vms', tp('Test machines', '測試機')], ['pack', '#/tools/machines/pack', tp('Quick pack', '快速打包')], ['installer', '#/tools/machines/installer', tp('Installer builder', '安裝程式製作')]])}
-    ${at === 'disks' ? disks() : at === 'vms' ? machines() : at === 'pack' ? html`${state()}${quickPack(ask, act)}` : at === 'installer' ? html`${state()}${installerBuilder(ask, act)}` : overview()}`;
+    ${at === 'disks' ? disks() : at === 'vms' ? machines() : at === 'pack' ? html`${state()}${load<Host>('machines:check', () => ask({ op: 'check' }), (h) => quickPack(ask, act, h.supported))}` : at === 'installer' ? html`${state()}${load<Host>('machines:check', () => ask({ op: 'check' }), (h) => installerBuilder(ask, act, h.supported))}` : overview()}`;
 }

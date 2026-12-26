@@ -102,3 +102,22 @@ test('a runner that breaks, a changed part and a refused delete are told, and ca
   const bad = await scene(t); const right = bad.g.more.runner; bad.g.more.runner = async (...a) => { const o = await right(...a); o['part-001'][99] ^= 1; return o; }; const q = bad.make(); await q.start(bad.folder, true); await q.idle(); assert.match((await q.list())[0].error, /not what the runner made/); assert.ok(!(await readdir(bad.at('.'))).includes('my photos.vhdx'));
   const kept = await scene(t, { keeps: true }), k = kept.make(); await k.start(kept.folder, true); await k.idle(); const [j] = await k.list(); assert.equal(j.step, 'clean'); assert.match(j.error, /could not be deleted. Your sign-in does not allow it/); assert.ok(j.target);
 });
+
+test('installers asked for come back beside the folder under its name, made by the program that is sent along', async (t) => {
+  const s = await scene(t); await writeFile(join(s.folder, 'tea.exe'), 'MZ'); await writeFile(s.at('words.txt'), 'be kind');
+  // The runner is played by what it really gets: the files of the program, written to an empty folder and started from there.
+  let sent, log = [];
+  s.g.more.runner = async (tag, password) => {
+    const { program } = await import('../src/machines/runner-pack.mjs'), { mkdir: md } = await import('node:fs/promises'), { dirname } = await import('node:path'), { pathToFileURL } = await import('node:url');
+    for (const d of ['p', 'in', 'out', 'room']) await md(s.at(d)); for (const f of await program(true)) { await md(dirname(s.at(`p/${f.name}`)), { recursive: true }); await writeFile(s.at(`p/${f.name}`), f.text); }
+    for (const [n, b] of Object.entries(tag)) await writeFile(s.at(`in/${n}`), b);
+    const { work } = await import(pathToFileURL(s.at('p/machines/runner-job.mjs')).href); assert.ok(await work({ from: s.at('in'), to: s.at('out'), room: s.at('room'), password, part: 200_000, say: (l) => log.push(l) }), log.join(' / '));
+    sent = tag; const out = {}; for (const n of await readdir(s.at('out'))) out[n] = await readFile(s.at(`out/${n}`)); return out;
+  };
+  const p = s.make(), request = { name: 'Tea Timer', version: '1.2.0', main: 'tea.exe', licence: s.at('words.txt'), sign: 'AA' };
+  await assert.rejects(p.start(s.folder, true, { kinds: ['zip'], request: { ...request, version: 'x' } })); await assert.rejects(p.start(s.folder, true, { kinds: [], request }), /Choose a kind/); assert.equal(s.g.said.filter(([a]) => a.startsWith('repo create')).length, 0, 'a mistake is said before anything goes out');
+  await p.start(s.folder, true, { kinds: ['zip'], request }); await p.idle(); const [job] = await p.list();
+  assert.equal(job.error, undefined); assert.equal(job.state, 'done'); assert.deepEqual(job.kinds, ['zip']); assert.equal(job.target, `${s.folder}-portable-1.2.0.zip`); assert.ok(sent);
+  const { entries, read } = await import('../src/local/minecraft/zip.mjs'), inside = await entries(job.target); assert.deepEqual(inside.map((e) => e.name).filter((n) => !n.endsWith('/')).sort(), ['a.txt', 'tea.exe', '點心/b.bin']); assert.equal((await read(job.target, inside.find((e) => e.name === 'tea.exe'))).toString(), 'MZ');
+  assert.ok(!/Tea|tea|photos|點/.test(log.join())); assert.equal(s.g.repos.size, 0); for (const [args, input] of s.g.said) if (!args.startsWith('release')) assert.ok(!/Tea Timer|tea\.exe/.test(args + input), args);
+});

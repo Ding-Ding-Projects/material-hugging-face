@@ -1,11 +1,13 @@
-// Packs a folder into a VHDX on a runner of GitHub instead of on this computer. The files are locked here with
+// Packs a folder into a VHDX, or makes installers of it, on a runner of GitHub instead of on this computer. The files are locked here with
 // a password made for this job alone, travel in parts through a temporary public repository of the person, and
 // come back locked with the same password. The repository is deleted at the end; only ones made here ever are.
 import { createHmac, randomBytes } from 'node:crypto';
-import { link, mkdir, readFile, readdir, rename, rm, stat, statfs, unlink, writeFile, copyFile, constants } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { cp, link, mkdir, readFile, readdir, rename, rm, stat, statfs, unlink, writeFile, copyFile, constants } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { entries, unpack } from '../local/minecraft/zip.mjs';
 import { inspect } from './disks.mjs';
+import { checked } from './installer.mjs';
 import { freeName, plan } from './pack.mjs';
 import { problem } from './problem.mjs';
 import { cut, PART_BYTES, rejoin, seal, sum, unseal } from './sealed.mjs';
@@ -32,7 +34,9 @@ jobs:
 `;
 const here = dirname(fileURLToPath(import.meta.url));
 /** The files the repository gets besides the locked parts. */
-export const program = async () => [['machines/sealed.mjs', join(here, 'sealed.mjs')], ['machines/runner-job.mjs', join(here, 'runner-job.mjs')], ['local/minecraft/zip.mjs', join(here, '..', 'local', 'minecraft', 'zip.mjs')], ['local/minecraft/say.mjs', join(here, '..', 'local', 'minecraft', 'say.mjs')]].reduce(async (all, [name, from]) => [...await all, { name, text: await readFile(from, 'utf8') }], Promise.resolve([]));
+/** For installers it also gets the builder itself, the same one that runs here. */
+const BUILDER = ['installer', 'installer-kinds', 'installer-msix', 'installer-sign', 'pack', 'disks', 'problem', 'run'];
+export const program = async (installers = false) => [...(installers ? BUILDER.map((n) => [`machines/${n}.mjs`, join(here, `${n}.mjs`)]) : []), ['machines/zip.mjs', join(here, 'zip.mjs')], ['machines/sealed.mjs', join(here, 'sealed.mjs')], ['machines/runner-job.mjs', join(here, 'runner-job.mjs')], ['local/minecraft/zip.mjs', join(here, '..', 'local', 'minecraft', 'zip.mjs')], ['local/minecraft/say.mjs', join(here, '..', 'local', 'minecraft', 'say.mjs')]].reduce(async (all, [name, from]) => [...await all, { name, text: await readFile(from, 'utf8') }], Promise.resolve([]));
 
 export function createRunnerPack({ gh, spawnGh, dir, secret, wait = (ms) => new Promise((r) => setTimeout(r, ms)), part = PART_BYTES }) {
   const file = join(dir, 'jobs.json'); let jobs, signing, going;
@@ -75,19 +79,25 @@ export function createRunnerPack({ gh, spawnGh, dir, secret, wait = (ms) => new 
     job.made = false;
   }
 
+  /** For installers: what is asked for and the licence to show, both locked along with the files. */
+  async function extra(job, at) {
+    if (!job.setup) return [];
+    const { licence, ...request } = job.setup.request; await writeFile(join(at, 'job.json'), JSON.stringify({ request, kinds: job.setup.kinds }));
+    return [{ from: join(at, 'job.json'), name: 'job.json', modified: new Date() }, ...(licence ? [{ from: licence, name: 'licence.txt', modified: new Date() }] : [])];
+  }
   const does = {
     async lock(job, o) {
       const p = await plan(job.folder), at = join(dir, job.id), list = []; await rm(at, { recursive: true, force: true }); await mkdir(join(at, 'in'), { recursive: true });
       for (const f of p.files) { o.stop(); list.push({ name: f.name, size: f.size, sum: await sum(f.from) }); }
       await writeFile(join(at, 'sums.json'), JSON.stringify(list));
-      await writeZip(join(at, 'in.zip'), [{ from: join(at, 'sums.json'), name: 'sums.json', modified: new Date() }, ...p.files.map((f) => ({ ...f, name: `files/${f.name}` }))]); o.stop();
-      await seal(join(at, 'in.zip'), join(at, 'in.sealed'), await password(job), { tell: (x) => o.tell(x * 0.7), signal: o.signal }); await rm(join(at, 'in.zip')); await rm(join(at, 'sums.json'));
+      await writeZip(join(at, 'in.zip'), [{ from: join(at, 'sums.json'), name: 'sums.json', modified: new Date() }, ...await extra(job, at), ...p.files.map((f) => ({ ...f, name: `files/${f.name}` }))]); o.stop();
+      await seal(join(at, 'in.zip'), join(at, 'in.sealed'), await password(job), { tell: (x) => o.tell(x * 0.7), signal: o.signal }); await rm(join(at, 'in.zip')); for (const n of ['sums.json', 'job.json']) await rm(join(at, n), { force: true });
       const c = await cut(join(at, 'in.sealed'), join(at, 'in'), { part, signal: o.signal }); await rm(join(at, 'in.sealed')); await writeFile(join(at, 'in', 'parts.json'), JSON.stringify({ ...c, unpacked: p.bytes }));
     },
     async repository(job, o) {
       const s = await status(); if (!s.signedIn) throw problem('Sign in to GitHub first.', '登入 GitHub 先。');
       if (!job.made) { job.repo = `${s.login}/work-${randomBytes(8).toString('hex')}`; must(await gh(['repo', 'create', job.repo, '--public', '--description', 'Temporary']), 'GitHub did not make the repository.', 'GitHub 整唔到 repository。'); job.made = true; await save(); }
-      const repo = own(job), files = [...await program(), { name: '.github/workflows/work.yml', text: WORKFLOW }]; let n = 0;
+      const repo = own(job), files = [...await program(!!job.setup), { name: '.github/workflows/work.yml', text: WORKFLOW }]; let n = 0;
       for (const f of files) {
         o.stop(); const path = `repos/${repo}/contents/${f.name}`, sha = await gh(['api', path, '--jq', '.sha']);
         must(await gh(['api', '--method', 'PUT', path, '--input', '-'], JSON.stringify({ message: 'work', content: Buffer.from(f.text).toString('base64'), ...(sha.ok && /^[0-9a-f]{40}\s*$/.test(sha.output) ? { sha: sha.output.trim() } : {}) })), 'GitHub did not take a file.', 'GitHub 唔收個檔案。'); o.tell(++n / (files.length + 1));
@@ -120,10 +130,24 @@ export function createRunnerPack({ gh, spawnGh, dir, secret, wait = (ms) => new 
     async fetch(job) { const to = join(dir, job.id, 'out'); await rm(to, { recursive: true, force: true }); await mkdir(to, { recursive: true }); must(await gh(['release', 'download', 'out', '--repo', own(job), '--dir', to], undefined, LONG), 'The disk could not be fetched.', '攞唔到個磁碟。'); },
     async open(job, o) {
       const at = join(dir, job.id), list = JSON.parse(await readFile(join(at, 'out', 'parts.json'), 'utf8')); for (const f of ['out.sealed', 'out.vhdx']) await rm(join(at, f), { force: true });
-      try { await rejoin(list, join(at, 'out'), join(at, 'out.sealed'), { signal: o.signal }); await unseal(join(at, 'out.sealed'), join(at, 'out.vhdx'), await password(job), { tell: o.tell, signal: o.signal }); } catch (e) { if (o.signal.aborted) throw e; throw problem('What came back is not what the runner made, so it was not used.', '攞返嚟嘅嘢唔係 runner 整嗰份，所以冇用。'); }
-      await rm(join(at, 'out.sealed')); if ((await inspect(join(at, 'out.vhdx'))).kind !== 'VHDX') throw problem('What came back is not a disk.', '攞返嚟嗰份唔係磁碟。');
+      try { await rejoin(list, join(at, 'out'), join(at, 'out.sealed'), { signal: o.signal }); await unseal(join(at, 'out.sealed'), join(at, job.setup ? 'out.zip' : 'out.vhdx'), await password(job), { tell: o.tell, signal: o.signal }); } catch (e) { if (o.signal.aborted) throw e; throw problem('What came back is not what the runner made, so it was not used.', '攞返嚟嘅嘢唔係 runner 整嗰份，所以冇用。'); }
+      await rm(join(at, 'out.sealed'));
+      if (job.setup) {
+        const all = await entries(join(at, 'out.zip')), made = join(at, 'made'); await rm(made, { recursive: true, force: true }); await mkdir(made);
+        if (!all.length || !all.every((e) => e.name.startsWith('files-'))) throw problem('What came back is not what was asked for.', '攞返嚟嘅唔係要嗰啲。');
+        await unpack(join(at, 'out.zip'), all, made); await rm(join(at, 'out.zip')); return;
+      }
+      if ((await inspect(join(at, 'out.vhdx'))).kind !== 'VHDX') throw problem('What came back is not a disk.', '攞返嚟嗰份唔係磁碟。');
     },
     async place(job) {
+      if (job.setup) {
+        const made = join(dir, job.id, 'made'); job.targets ??= [];
+        for (const n of (await readdir(made)).sort()) {
+          const ext = (await stat(join(made, n))).isDirectory() ? '' : extname(n), target = await freeName(`${job.folder}${n.slice('files'.length, n.length - ext.length)}`, ext);
+          await cp(join(made, n), target, { recursive: true, errorOnExist: true, force: false }); await rm(join(made, n), { recursive: true, force: true }); job.targets.push(target); job.target = job.targets.join(', '); await save();
+        }
+        return;
+      }
       const from = join(dir, job.id, 'out.vhdx');
       for (;;) { const target = await freeName(job.folder, '.vhdx'); try { await link(from, target); } catch (e) { if (e.code === 'EEXIST') continue; if (!['EXDEV', 'EPERM', 'ENOTSUP', 'EISDIR', 'ENOSYS', 'UNKNOWN'].includes(e.code)) throw e; await copyFile(from, target, constants.COPYFILE_EXCL); } job.target = target; break; }
       await unlink(from);
@@ -143,12 +167,19 @@ export function createRunnerPack({ gh, spawnGh, dir, secret, wait = (ms) => new 
   const find = async (id) => (await load()).find((j) => j.id === id) ?? (() => { throw problem('That job is not here any more.', '嗰件工唔喺度喇。'); })();
   return {
     status, signIn, cancelSignIn, look, signOut: async () => { must(await gh(['auth', 'logout', '--hostname', 'github.com']), 'The sign-out did not work.', '登出唔到。'); },
-    async start(folder, agreed) {
+    async start(folder, agreed, setup) {
+      let wanted;
+      if (setup) {
+        const { folder: _f, kind: _k, sign: _s, ...request } = setup.request ?? {}, kinds = [...new Set(Array.isArray(setup.kinds) ? setup.kinds : [])];
+        if (!kinds.length) throw problem('Choose a kind.', '揀一種。');
+        // Said here and now, not after an upload.
+        for (const kind of kinds) await checked({ ...request, folder, kind }); wanted = { request, kinds };
+      }
       if (agreed !== true) throw problem('Say yes to the public repository first.', '要先同意用公開 repository。');
       const p = await look(folder); if (p.why) throw problem(p.why, p.whyZh);
-      const job = { id: randomBytes(12).toString('hex'), folder: p.folder, count: p.count, bytes: p.bytes, at: new Date().toISOString(), step: 'lock', state: 'running' }; await load(); if (going) throw problem('One is under way already. Let it finish first.', '有一個做緊，等佢完先。'); jobs.unshift(job); await go(job); return job.id;
+      const job = { id: randomBytes(12).toString('hex'), folder: p.folder, count: p.count, bytes: p.bytes, at: new Date().toISOString(), step: 'lock', state: 'running', ...(wanted ? { setup: wanted } : {}) }; await load(); if (going) throw problem('One is under way already. Let it finish first.', '有一個做緊，等佢完先。'); jobs.unshift(job); await go(job); return job.id;
     },
-    async list() { await load(); for (const j of jobs) if (j.state === 'running' && going?.job !== j) Object.assign(j, { state: 'broken', error: 'The app was closed while this ran. Go on from where it was.', errorZh: '做緊嗰陣個程式閂咗。可以由嗰度繼續。' }); return jobs.map(({ id, folder, count, bytes, at, step, share, state, error, errorZh, target, repo, made, run }) => ({ id, folder, count, bytes, at, step, share, state, error, errorZh, target, repo, made, run })); },
+    async list() { await load(); for (const j of jobs) if (j.state === 'running' && going?.job !== j) Object.assign(j, { state: 'broken', error: 'The app was closed while this ran. Go on from where it was.', errorZh: '做緊嗰陣個程式閂咗。可以由嗰度繼續。' }); return jobs.map(({ id, folder, count, bytes, at, step, share, state, error, errorZh, target, repo, made, run, setup }) => ({ kinds: setup?.kinds, id, folder, count, bytes, at, step, share, state, error, errorZh, target, repo, made, run })); },
     async resume(id) { const j = await find(id); if (j.state === 'broken') await go(j); },
     /** Stops it wherever it is, deletes the repository and what was written here. The folder stays as it was. */
     async cancel(id) {

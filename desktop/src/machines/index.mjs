@@ -62,7 +62,7 @@ export function createMachines({ runnerPack, run = runProgram, platform = proces
     'runner-cancel-sign-in': () => away().cancelSignIn(),
     'runner-sign-out': () => away().signOut(),
     'runner-look': ({ folder }) => away().look(folder),
-    'runner-start': ({ folder, agreed }) => away().start(folder, agreed),
+    'runner-start': ({ folder, agreed, setup }) => away().start(folder, agreed, setup),
     'runner-list': () => away().list(),
     'runner-resume': ({ id }) => away().resume(id),
     'runner-cancel': ({ id }) => away().cancel(id),
@@ -71,7 +71,7 @@ export function createMachines({ runnerPack, run = runProgram, platform = proces
     'pack-make': ({ folder, kind }) => pack(run, env, folder, kind),
     'setup-preview': ({ folder }) => previewSetup(folder),
     'setup-script': (request) => setupScript(request),
-    'setup-certs': () => certificates(run),
+    'setup-certs': () => (platform === 'win32' ? certificates(run) : []),
     'setup-open': (request) => openInstaller(run, env, request, { dir: tools, fetch: fetcher }),
     'setup-build': (request) => buildSetup(run, env, request, { dir: tools, fetch: fetcher }),
     'vm-list': () => vms.list(),
@@ -85,10 +85,12 @@ export function createMachines({ runnerPack, run = runProgram, platform = proces
     'vm-delete-snapshot': ({ path, name }) => vms.deleteSnapshot(path, name),
   };
 
+  // What needs no Windows here: a zip is a zip, and a runner of GitHub brings its own.
+  const anywhere = ({ op, kind }) => op === 'check' || op.startsWith('runner-') || ['setup-preview', 'setup-script', 'setup-certs', 'pack-preview'].includes(op) || (['setup-build', 'pack-make'].includes(op) && kind === 'zip');
   return async function machines(request) {
     const op = request?.op;
     if (!Object.hasOwn(actions, op)) return { ok: false, error: 'Unknown request.', errorZh: '唔識呢個要求。' };
-    if (op !== 'check' && platform !== 'win32') return { ok: false, error: 'These tools work on Windows only.', errorZh: '呢啲工具淨係 Windows 用得。' };
+    if (platform !== 'win32' && !anywhere(request)) return { ok: false, error: 'These tools work on Windows only.', errorZh: '呢啲工具淨係 Windows 用得。' };
     try { return { ok: true, value: await actions[op](request) }; }
     catch (e) {
       const [error, errorZh] = e?.code === 'EEXIST' ? ['A file with that name is already there.', '嗰度已經有個同名檔案。']

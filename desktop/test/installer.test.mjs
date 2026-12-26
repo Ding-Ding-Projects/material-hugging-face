@@ -143,6 +143,8 @@ test('signing names a certificate of this computer, and believes only what Windo
   assert.equal(await sign(run({ status: 'Valid', by: id, stamped: true }), 'C:\\a.exe', { id, stamp: true }), 'valid');
   await assert.rejects(sign(run({ status: 'Valid', by: id, stamped: false }), 'C:\\a.exe', { id, stamp: true }), /could not be signed/); await assert.rejects(sign(run({ status: 'NotSigned', by: null, says: 'no' }), 'C:\\a.exe', { id }), /could not be signed: no/);
   await assert.rejects(sign(run({}), 'C:\\a.exe', { id: "x' ; y" }), /Choose a certificate/);
+  // An app package goes through the call of Windows for packages, with the stamp in the same call, and fits on a command line.
+  said.length = 0; await sign(run({ status: 'Valid', by: id, stamped: true }), 'C:\\a.msix', { id, stamp: true }); assert.match(said[0], /\[AppPackage\]::Sign\('C:\\a\.msix', \$c\.Handle, 'http:/); assert.doesNotMatch(said[0], /Set-AuthenticodeSignature/); assert.ok(Buffer.from(said[0], 'utf16le').toString('base64').length < 30_000);
   assert.deepEqual(await certificates(run([{ id, name: 'Me', until: '2030-01-01', secret: 1 }, { id: 'no', name: '' }])), [{ id, name: 'Me', until: '2030-01-01' }]);
 });
 

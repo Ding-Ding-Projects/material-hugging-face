@@ -9,7 +9,8 @@ import { toast } from '../../ui';
 import { code } from '../../hub/form';
 import { load, redraw, refresh } from '../../load';
 import { pathField } from '../../pathfield';
-import { note, panel } from './parts';
+import { note, panel, seg } from './parts';
+import { runnerPack } from './runner-pack';
 
 interface Plan { folder: string; count: number; bytes: number; programs: string[]; left: { name: string }[]; leftCount: number }
 type Act = <T>(what: string, request: object, done: (value: T) => string) => Promise<void>;
@@ -32,7 +33,7 @@ const KINDS: [Kind, string, [string, string]][] = [
   ['msix', 'MSIX', ['For the Microsoft Store, or signed for your own computers', '俾 Microsoft Store，或者簽名俾自己啲電腦用']],
   ['zip', 'Portable zip', ['Nothing to install, unpack and run', '唔使裝，解開就用']]];
 // The project stays on this computer, so it is there the next time.
-const KEY = 'material-hugging-face.installer.v1', blank = { folder: '', name: '', version: '1.0.0', publisher: '', main: '', licence: '', kinds: ['exe'] as Kind[], everyone: false, desktop: false, open: true, path: false, types: [] as FileType[], values: [] as Value[], vars: [] as Variable[], services: [] as Service[], steps: [] as Step[], needs: [] as string[], storeName: '', storePublisher: '', pages: { welcome: false, folder: true, finish: true } as Pages, sign: '', stamp: true };
+const KEY = 'material-hugging-face.installer.v1', blank = { folder: '', name: '', version: '1.0.0', publisher: '', main: '', licence: '', kinds: ['exe'] as Kind[], everyone: false, desktop: false, open: true, path: false, types: [] as FileType[], values: [] as Value[], vars: [] as Variable[], services: [] as Service[], steps: [] as Step[], needs: [] as string[], storeName: '', storePublisher: '', pages: { welcome: false, folder: true, finish: true } as Pages, sign: '', stamp: true, at: 'here' as 'here' | 'github' };
 const form: typeof blank = (() => { try { return { ...blank, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...blank }; } })();
 const change = (o: Partial<typeof blank>) => { Object.assign(form, o); try { localStorage.setItem(KEY, JSON.stringify(form)); } catch { /* kept for this visit */ } redraw(); };
 const set = (key: 'folder' | 'name' | 'version' | 'publisher' | 'main' | 'licence') => (v: string) => change({ [key]: v });
@@ -92,7 +93,8 @@ const signing = (ask: <T>(request: object) => Promise<T>): TemplateResult => loa
     ${form.sign && list.some((c) => c.id === form.sign) ? toggle(tp('Add the time', '加時間'), form.stamp, (v) => change({ stamp: v }), tp('A time server at DigiCert gets a sum of the file, not the file. With it the signature holds after the certificate has ended.', '會將檔案嘅核對碼（唔係檔案）寄去 DigiCert 嘅時間伺服器。噉證書過咗期簽名都仲有效。'))
       : html`<p class="muted">${list.length ? tp('Signing is optional. Unsigned, Windows may warn whoever runs it.', '簽唔簽都得。唔簽嘅話，行嘅人可能會見到 Windows 警告。') : tp('Signing is optional. This Windows account has no certificate for signing programs; one that you install shows up here.', '簽唔簽都得。呢個 Windows 帳戶冇簽程式用嘅證書，裝咗就會喺度見到。')}</p>`}`);
 
-function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>): TemplateResult {
+function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>, windows: boolean): TemplateResult {
+  const away = !windows || form.at === 'github';
   if (!p.programs.length) return note('bad', tp('This folder has no program (.exe) to install.', '呢個資料夾冇程式（.exe）可以裝。'));
   const main = p.programs.includes(form.main) ? form.main : p.programs[0];
   const request = (kind: Kind) => ({ folder: p.folder, name: form.name.trim(), version: form.version.trim(), publisher: form.publisher.trim(), main, kind, licence: form.licence.trim() || undefined, everyone: form.everyone, desktop: form.desktop, open: form.open, ...(kind === 'msix' ? { path: form.path, types: form.types, storeName: form.storeName.trim() || undefined, storePublisher: form.storePublisher.trim() || undefined } : ['inno', 'nsis', 'msi'].includes(kind) ? { path: form.path, types: form.types, values: form.values, vars: form.vars, services: form.services, steps: form.steps, needs: form.needs, pages: form.pages } : {}), ...(form.sign && kind !== 'zip' ? { sign: { id: form.sign, stamp: form.stamp } } : {}) });
@@ -101,7 +103,7 @@ function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>): Temp
   const build = () => { for (const k of KINDS.map(([id]) => id).filter((id) => form.kinds.includes(id))) void act<{ target: string; signed?: string }>(tp(`Making ${named(k)} for ${form.name.trim()}`, `整緊 ${form.name.trim()} 嘅 ${named(k)}`), { op: 'setup-build', ...request(k) }, (r) => `${tp(`Ready: ${r.target}. It was not run.`, `整好喇：${r.target}。冇行過佢。`)}${r.signed === 'valid' ? tp(' It is signed.', '簽咗名。') : r.signed ? tp(' It is signed, but this computer does not trust the certificate, so others will be warned too.', '簽咗名，但係呢部電腦唔信呢張證書，其他人都會見到警告。') : ''}`); };
   const read = (k: Kind) => void ask<{ name: string; text: string }>({ op: 'setup-script', ...request(k) }).then((r) => { script = r; redraw(); }, (e: Error) => toast(e.message, { tone: 'error' }));
   const store = form.kinds.includes('msix'), pages = form.kinds.some((k) => ['inno', 'nsis', 'msi'].includes(k)), able = !!form.name.trim() && !!form.version.trim() && form.kinds.length > 0;
-  return panel(tp('The installer', '安裝程式'), html`<div class="t-pad t-stack">
+  return html`${panel(tp('The installer', '安裝程式'), html`<div class="t-pad t-stack">
     <p>${tp(`${p.count} files, ${+(p.bytes / 1024 ** 2).toFixed(1)} MB go in.`, `會放入 ${p.count} 個檔案，${+(p.bytes / 1024 ** 2).toFixed(1)} MB。`)}</p>
     ${p.leftCount ? note('warn', tp(`Left out as secret or unreadable (${p.leftCount}): ${p.left.slice(0, 8).map((f) => f.name).join(', ')}`, `${p.leftCount} 個冇放入去，因為似係秘密或者讀唔到：${p.left.slice(0, 8).map((f) => f.name).join('、')}`)) : nothing}
     <div class="h-half"><div class="t-stack">${textField(tp('Program name', '程式名'), form.name, set('name'))}
@@ -113,7 +115,7 @@ function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>): Temp
       ${form.kinds.some((k) => k === 'inno' || k === 'nsis') ? toggle(tp('Offer to open it at the end', '裝完問開唔開'), form.open, (v) => change({ open: v })) : nothing}` : nothing}</div>
     <div class="t-stack"><h3>${tp('Kinds', '種類')}</h3>
     <ul class="h-pick">${KINDS.map(([k, name, about]) => html`<li><button role="checkbox" aria-checked=${String(form.kinds.includes(k))} class=${form.kinds.includes(k) ? 'on' : ''} @click=${() => change({ kinds: form.kinds.includes(k) ? form.kinds.filter((x) => x !== k) : [...form.kinds, k] })}><span class="f1"><strong>${k === 'zip' ? tp('Portable zip', '免安裝 zip') : name}</strong><small>${tp(...about)}</small></span>${form.kinds.includes(k) ? icon('check') : nothing}</button></li>`)}</ul>
-    ${signing(ask)}</div></div>
+    ${away ? nothing : signing(ask)}</div></div>
     ${pages || store ? extras(p.programs, pages) : nothing}
     ${store ? html`<h3>MSIX</h3><p class="muted">${form.sign ? tp('It is signed with the certificate above and names its owner as the publisher. Windows installs it where that certificate is trusted.', '會用上面張證書簽名，出版者就係證書個主人。信呢張證書嘅電腦先裝得。') : tp('Unsigned, Windows does not install it from the file. It is ready for the Microsoft Store, which signs it: fill in the two names that Partner Center shows for your app.', '唔簽名嘅話，Windows 唔會由檔案裝佢。佢係準備好交俾 Microsoft Store 嘅，嗰邊會簽：填返 Partner Center 俾你個程式嗰兩個名。')}</p>
       ${form.sign ? nothing : html`<div class="t-options">${textField(tp('Package name (optional)', '套件名（可以唔填）'), form.storeName, (v) => change({ storeName: v }), { placeholder: '12345TeaHouse.DishFinder' })}${textField(tp('Publisher id (optional)', '出版者 ID（可以唔填）'), form.storePublisher, (v) => change({ storePublisher: v }), { placeholder: 'CN=…' })}</div>`}` : nothing}
@@ -126,10 +128,12 @@ function setUp(p: Plan, act: Act, ask: <T>(request: object) => Promise<T>): Temp
       <div class="row wrap">${form.kinds.filter((k) => ['inno', 'nsis', 'msi'].includes(k)).map((k) => btn(tp(`See the ${named(k)} script`, `睇 ${named(k)} 腳本`), () => read(k), { kind: 'text', icon: 'code', disabled: !able }))}</div>
       ${script ? html`<div class="row sb"><strong>${script.name}</strong>${iconBtn('close', tp('Close the script', '閂咗腳本'), () => { script = undefined; redraw(); })}</div>${code(script.text)}` : nothing}` : nothing}
     <p class="muted">${tp('They are saved beside the folder and replace nothing.', '會放喺資料夾隔籬，唔會蓋過任何嘢。')}</p>
-    <div class="row">${btn(form.kinds.length > 1 ? tp(`Build ${form.kinds.length} kinds`, `整 ${form.kinds.length} 種`) : tp('Build the installer', '整安裝程式'), build, { kind: 'filled', icon: 'deployed_code', disabled: !able, why: !form.kinds.length ? tp('Choose a kind.', '揀一種。') : tp('Give it a name and a version.', '改返個名同版本。') })}</div></div>`);
+    ${windows ? seg(tp('Built', '喺邊度整'), form.at, [['here', tp('On this computer', '呢部電腦')], ['github', tp('On a runner of GitHub', 'GitHub 嘅 runner')]], (v) => change({ at: v as 'here' | 'github' })) : nothing}
+    ${away && (windows || form.kinds.some((k) => k !== 'zip')) ? nothing : html`<div class="row">${btn(form.kinds.length > 1 ? tp(`Build ${form.kinds.length} kinds`, `整 ${form.kinds.length} 種`) : tp('Build the installer', '整安裝程式'), build, { kind: 'filled', icon: 'deployed_code', disabled: !able, why: !form.kinds.length ? tp('Choose a kind.', '揀一種。') : tp('Give it a name and a version.', '改返個名同版本。') })}</div>`}</div>`)}
+    ${away && (windows || form.kinds.some((k) => k !== 'zip')) ? runnerPack(p.folder, ask, { kinds: form.kinds, request: { ...request('inno'), ...request('msix'), values: form.values, vars: form.vars, services: form.services, steps: form.steps, needs: form.needs, pages: form.pages, sign: undefined }, why: !form.kinds.length ? tp('Choose a kind.', '揀一種。') : able ? '' : tp('Give it a name and a version.', '改返個名同版本。') }) : nothing}`;
 }
 
-export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: Act): TemplateResult {
+export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: Act, windows = true): TemplateResult {
   const look = () => {
     shown = form.folder.trim();
     if (!form.name) change({ name: shown.split(/[\\/]/).filter(Boolean).pop() ?? '' });
@@ -146,10 +150,11 @@ export function installerBuilder(ask: <T>(request: object) => Promise<T>, act: A
     ${panel(tp('Installer builder', '安裝程式製作'), html`<div class="t-pad t-stack">
       ${pathField({ id: 'setup-folder', label: tp('Folder with the program', '放程式嘅資料夾'), value: form.folder, kind: 'folder', onChange: set('folder'), update: redraw })}
       <div class="row">${btn(tp('See what goes in', '睇下有乜'), look, { kind: shown === form.folder.trim() && shown ? 'outlined' : 'filled', icon: 'search', disabled: !form.folder.trim() })}</div>
-      <details class="t-more"><summary>${tp('Start from an installer you have', '由你已經有嘅安裝程式開始')}</summary><div class="t-stack">
+      ${windows ? nothing : note('plain', tp('Windows installers are built on Windows. Here a runner of GitHub does it, and a portable zip is made on this computer.', 'Windows 安裝程式要喺 Windows 整。喺度就由 GitHub 嘅 runner 整，免安裝 zip 就喺呢部電腦整。'))}
+      ${!windows ? nothing : html`<details class="t-more"><summary>${tp('Start from an installer you have', '由你已經有嘅安裝程式開始')}</summary><div class="t-stack">
         <p>${tp('An MSI, a Squirrel package (.nupkg), a zip, or an NSIS setup when 7-Zip is installed. It is unpacked beside itself and never run.', 'MSI、Squirrel 套件（.nupkg）、zip，或者裝咗 7-Zip 就連 NSIS 安裝程式都得。會解開喺佢隔籬，唔會行佢。')}</p>
         ${pathField({ id: 'setup-from', label: tp('The installer', '個安裝程式'), value: from, kind: 'file', onChange: (v) => { from = v; redraw(); }, update: redraw })}
-        <div class="row">${btn(tp('Open it as a project', '當項目咁打開'), open, { kind: 'tonal', icon: 'folder_open', disabled: !from.trim() })}</div></div></details></div>`)}
-    ${shown ? load<Plan>(`machines:setup:${shown}`, () => ask({ op: 'setup-preview', folder: shown }), (p) => setUp(p, act, ask)) : nothing}
+        <div class="row">${btn(tp('Open it as a project', '當項目咁打開'), open, { kind: 'tonal', icon: 'folder_open', disabled: !from.trim() })}</div></div></details>`}</div>`)}
+    ${shown ? load<Plan>(`machines:setup:${shown}`, () => ask({ op: 'setup-preview', folder: shown }), (p) => setUp(p, act, ask, windows)) : nothing}
   </div>`;
 }
