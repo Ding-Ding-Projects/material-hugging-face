@@ -1,0 +1,80 @@
+name: Build PR documentation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "optimum/**.py"
+      - "docs/**.mdx"
+      - "docs/**.yml"
+      - ".github/workflows/build_pr_documentation.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  UV_SYSTEM_PYTHON: 1
+  UV_TORCH_BACKEND: auto
+
+permissions: {}
+
+jobs:
+  build_documentation:
+    permissions:
+      contents: read
+    runs-on: ubuntu-22.04
+    env:
+      COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.number }}
+      EVENT_CONTEXT: ${{ toJSON(github.event) }}
+      PR_CLONE_URL: ${{ github.event.pull_request.head.repo.clone_url }}
+
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+          cache-dependency-path: "kit/package-lock.json"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: "huggingface/optimum"
+          path: optimum
+
+      - name: Setup environment
+        run: |
+          pip install --upgrade pip uv
+          uv pip install git+https://github.com/huggingface/doc-builder
+
+      - name: Make Optimum documentation
+        run: |
+          cd optimum
+          uv pip install . --no-deps
+          doc-builder light-install optimum
+          make doc BUILD_DIR=optimum-doc-build VERSION=pr_$PR_NUMBER
+          cd ..
+
+      - name: Combine subpackage documentation
+        run: |
+          cd optimum
+          sudo python docs/combine_docs.py --subpackages nvidia habana intel neuron tpu furiosa executorch onnx --version pr_$PR_NUMBER
+          sudo mv optimum-doc-build ../
+          cd ..
+
+      - name: Save commit_sha & pr_number
+        run: |
+          sudo chmod -R ugo+rwx optimum-doc-build
+          cd optimum-doc-build
+          echo ${{ env.COMMIT_SHA }} > ./commit_sha
+          echo ${{ env.PR_NUMBER }} > ./pr_number
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: doc-build-artifact
+          path: optimum-doc-build/
