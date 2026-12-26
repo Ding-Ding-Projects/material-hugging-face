@@ -6,6 +6,7 @@ import { btn, icon } from '../../c';
 import { load, redraw, refresh } from '../../load';
 import { pathField } from '../../pathfield';
 import { note, panel, seg } from './parts';
+import { runnerPack } from './runner-pack';
 
 interface Plan { folder: string; target: string; count: number; bytes: number; files: { name: string; size: number }[]; left: { name: string; why: 'secret' | 'link' | 'unreadable' }[]; leftCount: number }
 type Act = <T>(what: string, request: object, done: (value: T) => string) => Promise<void>;
@@ -36,14 +37,14 @@ function planView(p: Plan, act: Act): TemplateResult {
 }
 
 export function quickPack(ask: <T>(request: object) => Promise<T>, act: Act): TemplateResult {
-  const look = () => { shown = folder.trim(); made = ''; refresh('machines:pack'); };
+  const look = () => { shown = folder.trim(); made = ''; refresh('machines:pack'); refresh('machines:runner'); };
   return html`<div class="t-col">
     ${panel(tp('Quick pack', '快速打包'), html`<div class="t-pad t-stack">
       ${pathField({ id: 'pack-folder', label: tp('Folder to pack', '要打包嘅資料夾'), value: folder, kind: 'folder', onChange: (v) => { folder = v; redraw(); }, update: redraw })}
-      ${seg(tp('Make', '整做'), kind, [['zip', tp('Zip file', 'Zip 檔')], ['exe', tp('Unpacking exe', '自動解開嘅 exe')]], (v) => { kind = v; made = ''; redraw(); })}
+      ${seg(tp('Make', '整做'), kind, [['zip', tp('Zip file', 'Zip 檔')], ['exe', tp('Unpacking exe', '自動解開嘅 exe')], ['runner', tp('Disk, packed by GitHub', '磁碟，由 GitHub 打包')]], (v) => { kind = v; made = ''; redraw(); })}
       <p class="muted">${tp('The new file goes beside the folder and never replaces one. Keys, password files and private folders such as .git and .ssh are left out. This check is by name and a look at the start of each file, so read the list before you share it.', '新檔案放喺資料夾隔籬，唔會蓋過任何舊檔。鎖匙、密碼檔同 .git、.ssh 呢啲私人資料夾唔會放入去。呢個檢查淨係睇檔名同每個檔案開頭，分享之前要睇過張清單。')}</p>
       <div class="row">${btn(tp('See what goes in', '睇下有乜'), look, { kind: kind && shown === folder.trim() ? 'outlined' : 'filled', icon: 'search', disabled: !folder.trim() })}</div></div>`)}
     ${made ? note('ok', tp(`Ready: ${made}`, `整好喇：${made}`)) : nothing}
-    ${shown ? load<Plan>(`machines:pack:${kind}:${shown}`, () => ask({ op: 'pack-preview', folder: shown, kind }), (p) => planView(p, act)) : nothing}
+    ${kind === 'runner' ? runnerPack(shown, ask) : shown ? load<Plan>(`machines:pack:${kind}:${shown}`, () => ask({ op: 'pack-preview', folder: shown, kind }), (p) => planView(p, act)) : nothing}
   </div>`;
 }

@@ -1,6 +1,7 @@
 // Material Hugging Face desktop: a frameless Material 3 window. Everything that needs the network
 // with an account, the disk or another program happens here; the page only asks for it.
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, session, shell } from 'electron';
+import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,6 +14,8 @@ import { createEditors } from './editors.mjs';
 import { pathInfo } from './paths.mjs';
 import { createVault } from './vault.mjs';
 import { createMachines } from './machines/index.mjs';
+import { createRunnerPack } from './machines/runner-pack.mjs';
+import { run } from './records/run.mjs';
 import { setUpDataFolders, registerRecords } from './records/register.mjs';
 import { createHub } from './hf/hub.mjs';
 import { takeFirstValues } from './first-values.mjs';
@@ -84,9 +87,12 @@ async function start() {
 
   local.setToken(() => hub.accounts.token());
   const workspace = join(app.getPath('documents'), 'Hugging Face');
+  // The seed of the passwords of runner jobs has a file of its own, which the page has no way to ask for.
+  const seeds = createVault({ file: join(profile, 'runner-pack.json'), safeStorage });
+  const runnerPack = createRunnerPack({ dir: join(profile, 'runner-pack'), gh: (args, input, ms) => run('gh', args, input, ms), spawnGh: (args) => spawn('gh', args, { windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }), secret: { get: () => seeds.get('seed'), put: (v) => seeds.put('seed', v) } });
   registerHandlers({
     hub, workspace, first,
-    machines: createMachines({ appData: app.getPath('appData'), documents: app.getPath('documents'), tools: join(profile, 'installer-tools') }),
+    machines: createMachines({ runnerPack, appData: app.getPath('appData'), documents: app.getPath('documents'), tools: join(profile, 'installer-tools') }),
     editors: createEditors({ file: join(profile, 'editors.json'), exportDir: join(profile, 'exports'), workspace, isInside }),
     pathInfo: (path) => pathInfo(path, { workspace, isInside }),
     localRun: local.runAction,

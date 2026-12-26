@@ -94,5 +94,6 @@
  "Original logo and packaged icon": "desktop/package.json#icon",
  "Dim sum release code names": "scripts/build-facts.mjs#CATALOG",
  "Drumroll, then reveal, when GitHub Actions is disabled": "ui/src/personal/drumroll.ts#export",
- "Plain look: one switch to a generic look that keeps every feature": "ui/public/plain.css#.h-read"
+ "Plain look: one switch to a generic look that keeps every feature": "ui/public/plain.css#.h-read",
+ "Quick pack on a public GitHub Actions runner": "desktop/src/machines/runner-pack.mjs#createRunnerPack"
 }

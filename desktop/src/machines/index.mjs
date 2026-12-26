@@ -6,13 +6,14 @@ import { run as runProgram } from './run.mjs';
 import { allAttached, createVhd, inspect, listFolder, seen, setAttached } from './disks.mjs';
 import * as change from './disk-change.mjs';
 import { pack, preview } from './pack.mjs';
+import { problem } from './problem.mjs';
 import { certificates } from './installer-sign.mjs';
 import { openInstaller } from './installer-open.mjs';
 import { build as buildSetup, preview as previewSetup, script as setupScript } from './installer.mjs';
 import { createMachine } from './new-vm.mjs';
 import { createVms, findVmrun, machineFiles } from './vms.mjs';
 
-export function createMachines({ run = runProgram, platform = process.platform, env = process.env, appData, documents, tools = join(appData ?? '.', 'installer-tools'), vmrun = () => findVmrun(env), fetcher = globalThis.fetch, files = () => machineFiles({ appData, documents }) }) {
+export function createMachines({ runnerPack, run = runProgram, platform = process.platform, env = process.env, appData, documents, tools = join(appData ?? '.', 'installer-tools'), vmrun = () => findVmrun(env), fetcher = globalThis.fetch, files = () => machineFiles({ appData, documents }) }) {
   const vms = createVms({ run, vmrun, files });
 
   async function check() {
@@ -29,6 +30,7 @@ export function createMachines({ run = runProgram, platform = process.platform, 
     };
   }
 
+  const away = () => runnerPack ?? (() => { throw problem('This works in the desktop app.', '要喺桌面程式先用得。'); })();
   const actions = {
     check,
     'disk-inspect': ({ path }) => inspect(path),
@@ -55,6 +57,16 @@ export function createMachines({ run = runProgram, platform = process.platform, 
     'disk-state': ({ path }) => seen(run, path),
     'disk-attach': ({ path, readOnly, noLetter }) => setAttached(run, path, true, { readOnly, noLetter }),
     'disk-detach': ({ path }) => setAttached(run, path, false),
+    'runner-status': () => away().status(),
+    'runner-sign-in': ({ more }) => away().signIn(more === true),
+    'runner-cancel-sign-in': () => away().cancelSignIn(),
+    'runner-sign-out': () => away().signOut(),
+    'runner-look': ({ folder }) => away().look(folder),
+    'runner-start': ({ folder, agreed }) => away().start(folder, agreed),
+    'runner-list': () => away().list(),
+    'runner-resume': ({ id }) => away().resume(id),
+    'runner-cancel': ({ id }) => away().cancel(id),
+    'runner-forget': ({ id }) => away().forget(id),
     'pack-preview': ({ folder, kind }) => preview(folder, kind),
     'pack-make': ({ folder, kind }) => pack(run, env, folder, kind),
     'setup-preview': ({ folder }) => previewSetup(folder),

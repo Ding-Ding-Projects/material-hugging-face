@@ -188,6 +188,26 @@ async function llama() {
   await step('it is removed', async () => { await ask('remove'); must(!(await ask('state')).own, 'it is still there'); });
 }
 
+// The half of the runner pack that a GitHub runner does, on one: locked parts in, a virtual disk out, and the files compared.
+async function runner() {
+  const { createHash, randomBytes } = await import('node:crypto'), { mkdirSync, readFileSync, readdirSync, writeFileSync } = await import('node:fs');
+  const { cut, rejoin, seal, sum, unseal } = await import('../desktop/src/machines/sealed.mjs'), { writeZip } = await import('../desktop/src/machines/zip.mjs'), { work } = await import('../desktop/src/machines/runner-job.mjs');
+  const { createMachines } = await import('../desktop/src/machines/index.mjs'), machines = createMachines({ appData: root, documents: root }), ask = async (op, more) => { const r = await machines({ op, ...more }); if (!r.ok) throw new Error(r.error); return r.value; };
+  const at = (n) => join(root, n), password = randomBytes(32).toString('hex'), part = 100 * 1024 ** 2, names = [['big.bin', 330 * 1024 ** 2], ['點心 $x/a {b} & 100%.txt', 5], ['deep/er/one.bin', 1024 ** 2 + 7], ['empty.txt', 0], ...Array.from({ length: 300 }, (_, i) => [`many/${i}.txt`, i])];
+  for (const d of ['src', 'in', 'out', 'room']) mkdirSync(at(d)); const files = [];
+  for (const [i, [name, size]] of names.entries()) { const f = join(at('src'), String(i)), b = randomBytes(size); writeFileSync(f, b); files.push({ from: f, name, size, sum: createHash('sha256').update(b).digest('hex'), modified: new Date('2024-05-06T07:08:10') }); }
+  await step('the files are locked and cut', async () => { writeFileSync(at('sums.json'), JSON.stringify(files.map(({ name, size, sum: s }) => ({ name, size, sum: s })))); await writeZip(at('in.zip'), [{ from: at('sums.json'), name: 'sums.json', modified: new Date() }, ...files.map((f) => ({ ...f, name: `files/${f.name}` }))]); await seal(at('in.zip'), at('in.sealed'), password); const c = await cut(at('in.sealed'), at('in'), { part }); writeFileSync(join(at('in'), 'parts.json'), JSON.stringify({ ...c, unpacked: files.reduce((n, f) => n + f.size, 0) })); must(c.parts.length > 2, `only ${c.parts.length}`); return `${c.parts.length} parts`; });
+  const log = [];
+  await step('the runner turns them into a disk', async () => { must(await work({ from: at('in'), to: at('out'), room: at('room'), password, part, say: (l) => log.push(l) }), log.join(' / ')); return log.at(-1); });
+  await step('its log holds no name and no password', () => { const all = log.join('\n'); must(!all.includes(password) && !/big|deep|many|點|txt|bin|:\\/i.test(all), all); });
+  await step('the disk opens here again and holds every file as it was', async () => {
+    await rejoin(JSON.parse(readFileSync(join(at('out'), 'parts.json'), 'utf8')), at('out'), at('back.sealed')); await unseal(at('back.sealed'), at('back.vhdx'), password); await ask('disk-attach', { path: at('back.vhdx') }); const letters = (await ask('disk-attached')).find((d) => d.path.toLowerCase().endsWith('back.vhdx'))?.letters ?? [];
+    try { must(letters.length, 'no letter'); for (const f of files) must(await sum(join(`${letters[0]}:\\`, ...f.name.split('/'))) === f.sum, `${f.name} differs`); const more = readdirSync(`${letters[0]}:\\`).filter((n) => !['big.bin', '點心 $x', 'deep', 'empty.txt', 'many', 'System Volume Information', '$RECYCLE.BIN'].includes(n)); must(!more.length, `also there: ${more}`); } finally { await ask('disk-detach', { path: at('back.vhdx') }); }
+    return `${files.length} files`;
+  });
+  await step('with another password the runner stops, and says only where', async () => { for (const d of ['out2', 'room2']) mkdirSync(at(d)); const said = []; must(!(await work({ from: at('in'), to: at('out2'), room: at('room2'), password: 'f'.repeat(64), part, say: (l) => said.push(l) })), 'it went on'); must(said.at(-1) === 'Stopped at: Unlock (sealed)' && !readdirSync(at('out2')).length, said.at(-1)); });
+}
+
 // A real editor of the family of VS Code, under the MIT licence: found, opened on a folder and on a file at a line.
 async function editors() {
   const { createHash } = await import('node:crypto'), { mkdirSync, readFileSync, writeFileSync } = await import('node:fs'), { execFileSync } = await import('node:child_process');
@@ -211,6 +231,6 @@ async function editors() {
 }
 
 const what = process.argv[2];
-await ({ boxes, disks, editors, installers, ollama, llama })[what]();
+await ({ boxes, disks, editors, installers, runner, ollama, llama })[what]();
 await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 process.exit(bad ? 1 : 0);

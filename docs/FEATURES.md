@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-88 done, 8 partly, 1 missing, 5 not needed here, of 102. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+88 done, 9 partly, 0 missing, 5 not needed here, of 102. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -70,7 +70,7 @@
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |
 | Full Microsoft Windows virtual disk manager | Done | Making, attaching, growing, shrinking, converting, compacting, preparing with a file system and a letter, chains and merging, disk sets with points to go back to, new identifiers and attaching at sign-in all ran for real on Windows in GitHub Actions |
-| Quick pack on a public GitHub Actions runner | Missing | Quick pack works on this computer; the runner was listed as built by mistake |
+| Quick pack on a public GitHub Actions runner | Partly | The half that runs on the runner is tried on a real one; the whole way with an account, a temporary repository and its deletion was only run against a stand-in |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | Setup.exe, Inno Setup, NSIS, MSI, Squirrel and a portable zip from one project, with the search path, kinds of file and registry values, optional signing, and an MSI, package, zip or NSIS setup opened as a project; each is built, installed, updated and removed on Windows in GitHub Actions; Windows services, own steps while installing, a canvas of its pages and MSIX are missing |
 | Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, pages only for people who sign in, and real hosting in Docker on this computer or on another one over SSH; putting a site in a Space is not tried with an account; hosting at Amazon is missing |
