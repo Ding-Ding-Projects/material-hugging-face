@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2022 The HuggingFace Authors.
+
+{{- if and .Values.images.jobs.cacheMaintenance .Values.backfill.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels: {{ include "labels.backfill" . | nindent 4 }}
+  name: "{{ include "name" . }}-job-backfill"
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.backfill.schedule | quote }}
+  # a run analyzes all the datasets and lasts several days: overlapping runs analyze the same datasets and load the database
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: {{ .Values.backfill.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ include "datasetsServer.serviceAccountName" . }}
+          {{- include "dnsConfig" . | nindent 10 }}
+          {{- include "image.imagePullSecrets" . | nindent 6 }}
+          nodeSelector: {{ toYaml .Values.backfill.nodeSelector | nindent 12 }}
+          tolerations: {{ toYaml .Values.backfill.tolerations | nindent 12 }}
+          {{- include "datasetsServer.csi.volumeBlock" (dict "context" $ "workload" "backfill") | nindent 10 }}
+          containers: {{ include "containerBackfill" . | nindent 12 }}
+          securityContext: {{ include "securityContext" . | nindent 12 }}
+{{- end}}

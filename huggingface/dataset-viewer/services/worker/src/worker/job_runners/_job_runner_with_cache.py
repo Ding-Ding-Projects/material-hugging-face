@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2023 The HuggingFace Authors.
+
+import json
+import random
+import re
+from hashlib import sha1
+from pathlib import Path
+from typing import Optional
+
+from libcommon.dtos import JobInfo
+from libcommon.exceptions import DiskError
+from libcommon.storage import init_dir, remove_dir
+
+from worker.config import AppConfig
+from worker.job_runner import JobRunner
+
+
+class JobRunnerWithCache(JobRunner):
+    """Base class for job runners that use a temporary cache directory."""
+
+    base_cache_directory: Path
+    cache_subdirectory: Optional[Path] = None
+
+    def __init__(
+        self,
+        job_info: JobInfo,
+        app_config: AppConfig,
+        cache_directory: Path,
+    ) -> None:
+        super().__init__(
+            job_info=job_info,
+            app_config=app_config,
+        )
+        self.base_cache_directory = cache_directory
+        # chosen here, not in pre_compute: the worker loop removes it if the process that runs the job is killed
+        self.planned_cache_subdirectory = self.base_cache_directory / self.get_cache_subdirectory()
+
+    def get_cache_subdirectory(self, digits: int = 14) -> str:
+        random_str = f"{random.randrange(10 ** (digits - 1), 10**digits)}"  # nosec B311
+        # TODO: Refactor, need a way to generate payload based only on provided params
+        payload = (
+            random_str,
+            self.get_job_type(),
+            self.job_info["params"]["dataset"],
+            self.job_info["params"]["config"],
+            self.job_info["params"]["split"],
+        )
+        hash_suffix = sha1(json.dumps(payload, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:8]
+        prefix = f"{random_str}-{self.get_job_type()}-{self.job_info['params']['dataset']}"[:64]
+        subdirectory = f"{prefix}-{hash_suffix}"
+        return "".join([c if re.match(r"[\w-]", c) else "-" for c in subdirectory])
+
+    def pre_compute(self) -> None:
+        try:
+            self.cache_subdirectory = Path(init_dir(self.planned_cache_subdirectory))
+        except PermissionError as e:
+            raise DiskError(f"Incorrect permissions on {self.planned_cache_subdirectory}", e) from e
+
+    def post_compute(self) -> None:
+        # empty the cache after the job to save storage space
+        remove_dir(self.planned_cache_subdirectory)
+        self.cache_subdirectory = None

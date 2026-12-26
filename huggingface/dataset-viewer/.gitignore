@@ -1,0 +1,19 @@
+# MacOS
+.DS_Store
+
+# Python and tools
+*.pyc
+*.egg-info/
+.venv/
+.mypy_cache
+.pytest_cache
+.ruff_cache
+
+# local configurations
+.idea
+.vscode/*.log
+settings.json
+
+# tests coverage
+.coverage
+coverage.xml

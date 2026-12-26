@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2022 The HuggingFace Authors.
+
+{{- define "deploymentWorker" -}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels: {{ include "labels.worker" (merge (dict "workerValues" .workerValues) $ ) | nindent 4 }}
+  name: "{{ include "name" . }}-worker-{{ .workerValues.deployName }}"
+  namespace: {{ .Release.Namespace }}
+  {{- if .Values.secrets.infisical.enabled }}
+  annotations:
+    secrets.infisical.com/auto-reload: "true"
+  {{- end }}
+spec:
+  progressDeadlineSeconds: 600
+  {{- if not .workerValues.autoscaling.enabled }}
+  replicas: {{ .workerValues.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels: {{ include "labels.worker" (merge (dict "workerValues" .workerValues) $ ) | nindent 6 }}
+  strategy:
+    {{- if .workerValues.strategy }}
+    {{- toYaml .workerValues.strategy | nindent 4 }}
+    {{- else }}
+    type: Recreate
+    {{- end }}
+  template:
+    metadata:
+      labels: {{ include "labels.worker" (merge (dict "workerValues" .workerValues) $ ) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "datasetsServer.serviceAccountName" . }}
+      # Workers process untrusted user datasets and never call the Kubernetes
+      # API, so they should not carry an in-cluster credential. Disabling
+      # ServiceAccount-token automount removes it from the blast radius.
+      # IRSA's web-identity token is injected by the EKS pod-identity webhook
+      # via its own projected volume, so it is unaffected by this setting.
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ default 30 .workerValues.terminationGracePeriodSeconds }}
+      {{- include "dnsConfig" . | nindent 6 }}
+      {{- include "image.imagePullSecrets" . | nindent 6 }}
+      initContainers:
+        {{ include "initContainerParquetMetadata" . | nindent 8 }}
+      containers: {{ include "containerWorker" . | nindent 8 }}
+      nodeSelector: {{ toYaml .workerValues.nodeSelector | nindent 8 }}
+      tolerations: {{ toYaml .workerValues.tolerations | nindent 8 }}
+      volumes:
+        {{ include "datasetsServer.csi.volume" (dict "context" $ "workload" "worker") | nindent 8 }}
+        {{ include "volumeParquetMetadata" . | nindent 8 }}
+      securityContext:
+        {{- include "securityContext" . | nindent 8 }}
+        seccompProfile:
+          type: RuntimeDefault
+{{- end -}}
