@@ -1,0 +1,25 @@
+{
+ "about": "Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.",
+ "commit": "914c78f1e3196a399dfdba8d1c4ef075abfcf90d",
+ "changedSince": false,
+ "pictures": {
+  "actions.webp": "c5a4f1c2876fc6cf85ed49ec4419c2436179ab056a54048b3dbaea2693f293f7",
+  "cantonese.webp": "2d9f9c05dd32e1009cb2b88787a7baf8675d845ed3e6c4a3cf3c6a762ac1e87c",
+  "chat.webp": "6ed222ff5d20c9efa64db787ceaa251af0c2d2affdf23e2245dc1ce81866cec8",
+  "configuration.webp": "036c28ec75da0ffbbc7acea628681ba68d33dc4e78ce60b3f2ca317a13c68029",
+  "converter.webp": "28e613c5ce976b45e9ffc36883d7a777734f28a9a2918a3038bea506291d721f",
+  "files.webp": "b13233ca6a460223cbdbe21aa26206a788d111b141b4f1ee2c3860d65dc6d059",
+  "home-dark.webp": "814d4a96aed0850090f817d926e4bfaea76d34b14e8aae91a67d82a9f3a0795c",
+  "home.webp": "88e13a5ae544b351f4639e77d87689eb0021b8df2250ce5e8a92348ddf441964",
+  "jobs.webp": "9c40e6dc0b7cda0bac734c52d6113d7fa75c739e387e92a7e41c6d040e065a2e",
+  "model.webp": "44fbc90983c9e159e58fbf1847104584dbb6b8d9d9b453e6aa1146bd87389c99",
+  "models-dark.webp": "c86d50eddd4757f82a450f29e4888b5704e1bce269c5cd539c5cbacc5803fbf1",
+  "models.webp": "e5a18f3b23460ce129e933496fde753e5628af332ec3828e0ffa3b2037b425ea",
+  "narrow.webp": "7a01a1165b6dddd7999138ca5bf1ebe03c9f99e27ddb583ca54771cf4b7b0b1e",
+  "plain.webp": "5ff2c0f0364c992a3e6567b9292fab82c4e30f081ae7b2ed64ee822266ca6e14",
+  "rows.webp": "e8307ac83ebbf8aba9def875fc13cf113f9da7252784eb35e64c873266175c29",
+  "settings.webp": "ecf1beeb60baed8f3070b6ed1dd5d528ceb89949cfb0d8c3972701f57d16756a",
+  "tour.webp": "5f01d9864c1a70f6c395072e335ecd608f30286b7282d0329f0f8a35b81b3890",
+  "training.webp": "f02d86b5f8f35a4ace21476cccc81d3f331d1af24c6421912c4117b2c1fe4b2a"
+ }
+}

@@ -1,0 +1,84 @@
+// Takes the pictures and the short recording shown in the README, from the real app in a window of its
+// own, against the made-up Hub of the tests. Needs ffmpeg, and on Linux a display such as xvfb-run gives.
+//   npm run build:ui && xvfb-run -a -s "-screen 0 1500x1000x24" node scripts/take-pictures.mjs
+import { spawn, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createFakeHub } from '../desktop/test/fake-hub.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = join(root, 'docs', 'pictures');
+const only = process.argv.slice(2);
+const work = mkdtempSync(join(tmpdir(), 'mhf-pictures-'));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const SETTINGS = 'material-hugging-face.settings.v1';
+const hub = createFakeHub(), base = await hub.listen(), port = 9300 + Math.floor(Math.random() * 500);
+const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
+
+let ws, n = 0;
+const waiting = new Map();
+async function connect() {
+  for (let i = 0; i < 80; i++) {
+    const page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.startsWith('app://ui')), () => undefined);
+    if (page) { ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; }); ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); }; return; }
+    await wait(250);
+  }
+  throw new Error('The app did not open.');
+}
+const send = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+const js = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? expression); return r.result.result.value; };
+const set = async (o) => { await js(`(()=>{const s=JSON.parse(localStorage.getItem('${SETTINGS}')||'{}');Object.assign(s,${JSON.stringify(o)});localStorage.setItem('${SETTINGS}',JSON.stringify(s));setTimeout(()=>location.reload(),20)})()`); await wait(2500); };
+const go = async (address, ms = 1500) => { await js(`location.hash='#/${address}'`); await wait(ms); };
+const shape = (width, height, deviceScaleFactor = 1) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+const png = async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64');
+const taken = [];
+async function picture(name) {
+  if (only.length && !only.includes(name)) return;
+  const from = join(work, 'one.png');
+  writeFileSync(from, await png());
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', from, '-c:v', 'libwebp', '-quality', '82', join(out, `${name}.webp`)]);
+  taken.push(name);
+}
+const say = async (text, letter = 0) => {
+  await js(`(async()=>{const a=[...document.querySelectorAll('.c-composer textarea, textarea')].at(-1);a.focus();for(const c of ${letter ? `[...${JSON.stringify(text)}]` : `[${JSON.stringify(text)}]`}){a.value+=c;a.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,${letter}))}})()`);
+  await wait(150);
+  await js(`[...document.querySelectorAll('textarea')].at(-1).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
+};
+
+async function film(name, steps) {
+  if (only.length && !only.includes(name)) return;
+  const dir = join(work, 'film'); mkdirSync(dir);
+  let on = true; const frames = [];
+  const camera = (async () => { while (on) { const at = Date.now(); const f = join(dir, `${String(frames.length).padStart(5, '0')}.png`); writeFileSync(f, await png()); frames.push([f, at]); await wait(Math.max(0, 100 - (Date.now() - at))); } })();
+  await steps(); on = false; await camera;
+  const list = frames.map(([f, at], i) => `file '${f}'\nduration ${(((frames[i + 1]?.[1] ?? at + 1500) - at) / 1000).toFixed(3)}`).join('\n');
+  writeFileSync(join(dir, 'list.txt'), `${list}\nfile '${frames.at(-1)[0]}'\n`);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'), '-vf', 'fps=8,scale=900:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '62', '-compression_level', '6', '-loop', '0', join(out, `${name}.webp`)]);
+  taken.push(name);
+}
+
+try {
+  mkdirSync(out, { recursive: true });
+  await connect(); await wait(1500);
+  await shape(1280, 820);
+  await set({ onboarded: true, tourDone: true, theme: 'light', look: 'modern', language: 'en' });
+  for (const [name, address] of [['home', 'home'], ['models', 'hub/models'], ['model', 'repo/model/tiny%2Fchat-7b'], ['files', 'repo/model/tiny%2Fchat-7b/files'], ['rows', 'repo/dataset/tiny%2Fquestions/viewer'], ['jobs', 'compute/jobs'], ['training', 'train'], ['actions', 'actions/repo.create'], ['configuration', 'config'], ['settings', 'settings/appearance'], ['converter', 'tools/converter']]) { await go(address, 2000); await picture(name); }
+  await go('chat/new'); await say('Hello there, who are you?'); await wait(3000); await say('Show me a short Python loop'); await wait(4000); await picture('chat');
+  await set({ theme: 'dark' }); await go('home', 2000); await picture('home-dark'); await js('history.length'); await go('hub/models', 2000); await picture('models-dark');
+  await shape(440, 860); await go('hub/models', 1800); await picture('narrow'); await shape(1280, 820);
+  await set({ theme: 'light', language: 'yue' }); await go('home', 2000); await picture('cantonese');
+  await set({ look: 'plain', language: 'en' }); await go('hub/models', 2000); await picture('plain');
+  await set({ look: 'modern' }); await go('home', 1800);
+  await film('tour', async () => {
+    await wait(900); await go('hub/models', 1800); await go('repo/model/tiny%2Fchat-7b', 2200); await go('repo/dataset/tiny%2Fquestions/viewer', 2200);
+    await go('chat/new', 900); await say('Show me a short Python loop', 45); await wait(4500); await go('compute/jobs', 1800); await go('home', 1200);
+  });
+  const file = join(out, 'about.json'), sum = (f) => createHash('sha256').update(readFileSync(join(out, f))).digest('hex');
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  writeFileSync(file, `${JSON.stringify({ about: 'Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.', commit, changedSince: execFileSync('git', ['status', '--porcelain', 'ui', 'desktop'], { cwd: root, encoding: 'utf8' }).trim() !== '', pictures: Object.fromEntries(readdirSync(out).filter((f) => f.endsWith('.webp')).sort().map((f) => [f, sum(f)])) }, null, 1)}\n`);
+  console.log(`${taken.length} pictures: ${taken.join(', ')}`);
+} finally { app.kill(); await wait(500); rmSync(work, { recursive: true, force: true }); }
+process.exit(0);

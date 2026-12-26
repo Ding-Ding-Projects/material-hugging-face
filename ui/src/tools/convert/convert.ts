@@ -6,6 +6,8 @@ import { readData, writeData } from './data';
 import { resultName } from './catalog';
 import { docxToHtml, epubToHtml, markdownToDocx, odtToHtml, readXlsx, rtfToHtml, tidyToMarkdown, tidyToText, writeXlsx } from './office';
 import { Decompress } from 'fzstd';
+import { parquetReadObjects } from 'hyparquet';
+import { unpack as compressors } from '../../hub/unpack';
 import { UNPACK_LIMIT } from './archive';
 import { fromAscii85, fromBase32, fromHex, toAscii85, toBase32, toHex, textToBytes, decodeBase64, encodeBase64 } from '../bytes';
 
@@ -142,7 +144,6 @@ function check(source: Uint8Array, result: Uint8Array, from: string, to: string)
 
 /** Reads the rows of a Parquet file. The packed parts need the same unpackers as the dataset viewer. */
 export async function convertParquet(bytes: Uint8Array, name: string, to: string): Promise<Converted> {
-  const [{ parquetReadObjects }, { unpack: compressors }] = await Promise.all([import('hyparquet'), import('../../hub/unpack')]);
   const file = bytes.slice().buffer as ArrayBuffer;
   const tidy = (v: unknown): unknown => (typeof v === 'bigint' ? (v <= BigInt(Number.MAX_SAFE_INTEGER) && v >= -BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : String(v)) : v instanceof Date ? v.toISOString() : v instanceof Uint8Array ? encodeBase64(v) : Array.isArray(v) || ArrayBuffer.isView(v) ? Array.from(v as unknown[], tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
   let rows: unknown[];
