@@ -1,0 +1,142 @@
+import {
+  SafeTensorsError,
+  type SafeTensorsMetadata,
+  type TensorInfo,
+} from "./metadata.ts";
+import type { RangeEntry } from "../io/chunking.ts";
+import { prepareLocalWeights } from "../io/local-weights.ts";
+import { readCachedWeightRange, streamRangeChunks } from "../io/stream-range-chunks.ts";
+import type { ReadCounter } from "../io/counted-reads.ts";
+import type { TensorByteSource, WeightChunk, WeightSource, WeightSourceStreamOptions } from "../weights/stream.ts";
+import type { ByteRangeOptions, ByteSource } from "../io/byte-source.ts";
+import { wrapByteSource } from "../io/direct-byte-destination.ts";
+
+interface LazySafeTensorsOptions {
+  source: ByteSource;
+  dataStart: number;
+  metadata: SafeTensorsMetadata;
+  tensors: Map<string, TensorInfo>;
+  headerByteLength: number;
+  dataLength: number | null;
+}
+
+type SafeTensorPublicInfo = Omit<TensorInfo, "elementCount">;
+
+export interface SafeTensorsChunk extends WeightChunk {
+  begin: number;
+  end: number;
+}
+
+export interface StreamAllOptions extends Omit<WeightSourceStreamOptions, "names"> {
+  chunkMaxGap?: number;
+  names?: readonly string[] | null;
+}
+
+export class LazySafeTensors implements WeightSource, TensorByteSource {
+  #source: ByteSource;
+  #dataStart: number;
+  #tensors: Map<string, TensorInfo>;
+
+  metadata: SafeTensorsMetadata;
+  url: string;
+  totalSize: number | null;
+  headerByteLength: number;
+  dataByteLength: number | null;
+
+  get supportsDirectDestinations(): true | undefined {
+    return this.#source.readRangeInto
+      && this.#source.writeTensorAcceptsEphemeralBytes === true
+      ? true
+      : undefined;
+  }
+
+  constructor({ source, dataStart, metadata, tensors, headerByteLength, dataLength }: LazySafeTensorsOptions) {
+    this.#source = source;
+    this.#dataStart = dataStart;
+    this.#tensors = tensors;
+    this.metadata = metadata;
+    this.url = source.url;
+    this.totalSize = source.size;
+    this.headerByteLength = headerByteLength;
+    this.dataByteLength = dataLength ?? (source.size == null ? null : source.size - dataStart);
+  }
+
+  /** Independent read options over a shared header. The owner keeps the source open. */
+  borrow(wrap: (source: ByteSource) => ByteSource): LazySafeTensors {
+    return new LazySafeTensors({
+      source: wrapByteSource(wrap(this.#source), { async close() {} }), tensors: this.#tensors, dataStart: this.#dataStart,
+      metadata: this.metadata, headerByteLength: this.headerByteLength, dataLength: this.dataByteLength,
+    });
+  }
+
+  names(): string[] { return [...this.#tensors.keys()]; }
+  has(name: string): boolean { return this.#tensors.has(name); }
+
+  info(name: string): SafeTensorPublicInfo {
+    const info = this.#requireInfo(name);
+    return {
+      dtype: info.dtype,
+      shape: [...info.shape],
+      dataOffsets: [...info.dataOffsets],
+    };
+  }
+
+  byteLength(name: string): number {
+    const info = this.#requireInfo(name);
+    return info.dataOffsets[1] - info.dataOffsets[0];
+  }
+
+  async tensorBytes(name: string, options?: ByteRangeOptions): Promise<Uint8Array> {
+    const [begin, end] = this.#requireInfo(name).dataOffsets;
+    return this.#read(begin, end, options);
+  }
+
+  #read(begin: number, end: number, options?: ByteRangeOptions): Promise<Uint8Array> {
+    return readCachedWeightRange(this.#source, this.#dataStart + begin, this.#dataStart + end, options);
+  }
+
+  /** Bytes `[begin, end)` of one tensor's data, e.g. a few rows of an embedding
+   *  table, read without the rest of the tensor. */
+  async tensorByteRange(name: string, begin: number, end: number, options?: ByteRangeOptions): Promise<Uint8Array> {
+    const info = this.#requireInfo(name);
+    const length = info.dataOffsets[1] - info.dataOffsets[0];
+    if (!Number.isSafeInteger(begin) || !Number.isSafeInteger(end) || begin < 0 || end < begin || end > length) {
+      throw new SafeTensorsError(`Byte range [${begin}, ${end}) is outside tensor ${name} (${length} bytes)`);
+    }
+    return this.#read(info.dataOffsets[0] + begin, info.dataOffsets[0] + end, options);
+  }
+
+  #entries(names?: readonly string[] | null): RangeEntry[] {
+    const entries: RangeEntry[] = [];
+    for (const name of names == null ? this.#tensors.keys() : new Set(names)) {
+      const [begin, end] = this.#requireInfo(name).dataOffsets;
+      if (begin < end) entries.push({ name, begin: this.#dataStart + begin, end: this.#dataStart + end });
+    }
+    return entries;
+  }
+
+  /** Prepare the selected tensors once, before any uploads from this reader. */
+  async prepareLocal(names: readonly string[], reads: ReadCounter): Promise<void> {
+    this.#source = await prepareLocalWeights(this.#source, this.#dataStart, this.#entries(names), reads);
+  }
+
+  async streamAll(
+    onChunk: (chunk: SafeTensorsChunk) => unknown | Promise<unknown>,
+    { names, ...options }: StreamAllOptions = {},
+  ): Promise<void> {
+    await streamRangeChunks(this.#source, this.#entries(names), chunk => onChunk({
+      ...chunk,
+      tensors: chunk.tensors.map(t => ({ name: t.name, offset: t.begin - chunk.begin, length: t.end - t.begin })),
+    }), options);
+  }
+
+  async close(): Promise<void> {
+    await this.#source.close();
+  }
+
+  #requireInfo(name: string): TensorInfo {
+    const info = this.#tensors.get(name);
+    if (!info) throw new SafeTensorsError(`Unknown tensor: ${name}`);
+    return info;
+  }
+}
