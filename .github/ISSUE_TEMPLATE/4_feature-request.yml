@@ -1,0 +1,30 @@
+name: "🚀 Feature request"
+description: Submit a proposal/request for a new transformers.js feature
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: feature-request
+    validations:
+      required: true
+    attributes:
+      label: Feature request
+      description: |
+        A clear and concise description of the feature proposal. If the feature is already part of the [Transformers](https://github.com/huggingface/transformers) library, please provide relevant links or example usage.
+
+  - type: textarea
+    id: motivation
+    validations:
+      required: true
+    attributes:
+      label: Motivation
+      description: |
+        What are you building, and where does the library currently get in your way? Describe the concrete use case and what you do today instead. We favor requests that come from a real project.
+
+  - type: textarea
+    id: contribution
+    validations:
+      required: true
+    attributes:
+      label: Your contribution
+      description: |
+        Is there any way that you could help? Please note that we only accept PRs for issues a maintainer has labeled `contributions-welcome` (see [CONTRIBUTING.md](https://github.com/huggingface/transformers.js/blob/main/CONTRIBUTING.md)).
