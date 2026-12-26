@@ -1,0 +1,59 @@
+/** WanLoraLoaderMixin accepts original Wan names and optional biases alongside Diffusers layers.
+ *  A layer adds `scale * up(down(x)) + bias`, with alpha scaling only the product. */
+import { loraFromStateDict, readLoraStateDict, type LoraAdapter, type LoraTensor } from "../../loaders/lora-weights.ts";
+import type { ReadCounter } from "../../utils/io/counted-reads.ts";
+
+/** An adapter's layers and their biases, keyed by the linear they adapt (for example `blocks.0.attn1.to_q`). */
+export interface WanLoraAdapter {
+  readonly layers: LoraAdapter;
+  readonly biases: ReadonlyMap<string, Float32Array>;
+}
+
+const RENAMES: readonly (readonly [RegExp, string])[] = [
+  [/^(blocks\.\d+)\.self_attn\./, "$1.attn1."], [/^(blocks\.\d+)\.cross_attn\./, "$1.attn2."],
+  [/^(blocks\.\d+\.attn[12])\.([qkv])$/, "$1.to_$2"], [/^(blocks\.\d+\.attn[12])\.o$/, "$1.to_out.0"],
+  [/^(blocks\.\d+)\.ffn\.0$/, "$1.ffn.net.0.proj"], [/^(blocks\.\d+)\.ffn\.2$/, "$1.ffn.net.2"],
+  [/^head\.head$/, "proj_out"], [/^time_projection\.1$/, "condition_embedder.time_proj"],
+  [/^(text|time)_embedding\.0$/, "condition_embedder.$1_embedder.linear_1"], [/^(text|time)_embedding\.2$/, "condition_embedder.$1_embedder.linear_2"],
+];
+
+/** Match the adapter's linear layers against the denoiser's weight plan. */
+export function wanLoraFromStateDict(tensors: ReadonlyMap<string, LoraTensor>, metadata: Readonly<Record<string, string>> | null,
+  baseShapes: Readonly<Record<string, readonly number[]>>): WanLoraAdapter {
+  const matrices: [string, LoraTensor][] = [], biases = new Map<string, Float32Array>();
+  for (const [key, tensor] of tensors) {
+    const original = key.startsWith("diffusion_model.");
+    const name = key.replace(/^(transformer|diffusion_model)\./, "");
+    const at = name.search(/\.(diff|diff_b|alpha|lora_\w+\.(weight|bias))$/);
+    if (at < 0 || (!original && !name.endsWith(".lora_B.bias"))) {
+      matrices.push([key, tensor]);
+      continue;
+    }
+    const raw = name.slice(0, at), suffix = name.slice(at);
+    const module = original ? RENAMES.reduce((s, [from, to]) => s.replace(from, to), raw) : raw;
+    if (suffix === ".lora_B.bias" || suffix === ".diff_b") {
+      if (biases.has(module)) throw new Error(`LoRA module ${module} has two biases`);
+      biases.set(module, tensor.data);
+    } else if (suffix === ".diff") {
+      if (!module.includes("norm")) throw new Error(`LoRA key ${key} carries a full weight difference, which is not supported`);
+    } else {
+      // Original Wan pairs use Kohya alpha even when the matrices are labeled A/B.
+      matrices.push([module + suffix.replace("lora_A", "lora_down").replace("lora_B", "lora_up"), tensor]);
+    }
+  }
+  const layers = loraFromStateDict(matrices, metadata, baseShapes);
+  for (const [module, bias] of biases) {
+    if (layers.has(module)) {
+      if (bias.length !== baseShapes[`${module}.weight`]![0]) throw new Error(`LoRA module ${module}: its bias has ${bias.length} values`);
+    } else if (module.includes("norm") || module === "patch_embedding" || module === "condition_embedder.time_proj") biases.delete(module);
+    else throw new Error(`LoRA module ${module} has a bias and no low-rank update`);
+  }
+  return { layers, biases };
+}
+
+/** Read a LoRA safetensors file into an adapter for these denoiser weights. */
+export async function readWanLora(location: { root: string; file: string }, baseShapes: Readonly<Record<string, readonly number[]>>,
+  reads?: ReadCounter): Promise<WanLoraAdapter> {
+  const { tensors, metadata } = await readLoraStateDict(location, reads);
+  return wanLoraFromStateDict(tensors, metadata, baseShapes);
+}
