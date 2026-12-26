@@ -55,6 +55,9 @@ export async function convertFile({ data, from, to }) {
   const [need, targets] = KINDS[from] ?? [];
   if (!need || !targets.includes(to)) throw new Error('That conversion is not offered.');
   if (!(data instanceof Uint8Array) || !data.length || data.length > LIMIT) throw new Error('The file is empty or over the 200 MB limit.');
+  // Looked at first, because tar takes a file of zeros for an empty archive.
+  const mark = { '7z': [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], rar: [0x52, 0x61, 0x72, 0x21] }[from];
+  if (mark?.some((b, i) => data[i] !== b)) throw new Error('The file could not be read. It is another kind of file, or it is damaged.');
   const tool = (await helpers())[need];
   if (!tool) throw new Error('The program for that is not on this computer.');
   const work = await mkdtemp(join(tmpdir(), 'mhf-convert-'));
