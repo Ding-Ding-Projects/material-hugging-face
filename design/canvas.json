@@ -17,6 +17,18 @@
   {
    "id": "look",
    "name": "Look and motion"
+  },
+  {
+   "id": "hub",
+   "name": "Hub"
+  },
+  {
+   "id": "create",
+   "name": "Create and manage repositories"
+  },
+  {
+   "id": "spaces",
+   "name": "Spaces"
   }
  ],
  "boards": {
@@ -129,6 +141,186 @@
    "page": "look",
    "expand": "fill",
    "is_interactive": true
+  },
+  "Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Home",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Models.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1220,
+   "title": "Model browser",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ModelPage.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Model page",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Files.dc.html": {
+   "x": 0,
+   "y": 1400,
+   "w": 1440,
+   "h": 1080,
+   "title": "Files, versions and branches",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DataStudio.dc.html": {
+   "x": 1920,
+   "y": 1400,
+   "w": 1440,
+   "h": 1160,
+   "title": "Data Studio and SQL console",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Datasets.dc.html": {
+   "x": 3840,
+   "y": 1400,
+   "w": 1440,
+   "h": 980,
+   "title": "Dataset browser",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Discussions.dc.html": {
+   "x": 0,
+   "y": 2720,
+   "w": 1440,
+   "h": 1080,
+   "title": "Discussions and pull requests",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Papers.dc.html": {
+   "x": 1920,
+   "y": 2720,
+   "w": 1440,
+   "h": 1020,
+   "title": "Papers, posts and articles",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Collections.dc.html": {
+   "x": 3840,
+   "y": 2720,
+   "w": 1440,
+   "h": 940,
+   "title": "Collections and activity",
+   "page": "hub",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NewRepo.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "New repository",
+   "page": "create",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Upload.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Upload",
+   "page": "create",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CardEditor.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1160,
+   "title": "Card editor",
+   "page": "create",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "RepoSettings.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 1240,
+   "title": "Repository settings",
+   "page": "create",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Gated.dc.html": {
+   "x": 1920,
+   "y": 1320,
+   "w": 1440,
+   "h": 960,
+   "title": "Access requests",
+   "page": "create",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SpacesGallery.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "Spaces gallery",
+   "page": "spaces",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SpaceRun.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1080,
+   "title": "A running Space",
+   "page": "spaces",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SpaceSettings.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1360,
+   "title": "Space settings",
+   "page": "spaces",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SpaceNew.dc.html": {
+   "x": 0,
+   "y": 1520,
+   "w": 1440,
+   "h": 980,
+   "title": "New Space from a template",
+   "page": "spaces",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -142,7 +334,25 @@
   "Components.dc.html",
   "Icons.dc.html",
   "Motion.dc.html",
-  "Shell.dc.html"
+  "Shell.dc.html",
+  "Home.dc.html",
+  "Models.dc.html",
+  "ModelPage.dc.html",
+  "Files.dc.html",
+  "DataStudio.dc.html",
+  "Datasets.dc.html",
+  "Discussions.dc.html",
+  "Papers.dc.html",
+  "Collections.dc.html",
+  "NewRepo.dc.html",
+  "Upload.dc.html",
+  "CardEditor.dc.html",
+  "RepoSettings.dc.html",
+  "Gated.dc.html",
+  "SpacesGallery.dc.html",
+  "SpaceRun.dc.html",
+  "SpaceSettings.dc.html",
+  "SpaceNew.dc.html"
  ],
  "notes": {
   "nMain": {
@@ -259,6 +469,192 @@
    "kind": "title1",
    "maxW": 5680,
    "page": "look"
+  },
+  "nHome": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The front screen: what is running, what is trending, news from people you follows, and one box to start anything. The version and its update time sit in the status bar before any click.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nModels": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Find a model. Every filter the Hub has: task, size, library, app, provider, language, licence, hardware fit and more. The list says honestly what fits this Windows. Pick several to download or compare at once.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nModelPage": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "One model, everything about it: card, files, community, try it here, get it, scores, family tree, safety scan. “Use this model” holds every library, local app, notebook and deploy choice.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nFiles": {
+   "x": 1480,
+   "y": 1400,
+   "w": 320,
+   "text": "The Files tab for any repository. Switch branches and tags, read history, look inside safetensors and GGUF without downloading, see each file’s scan result, and edit text files here.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nDataStudio": {
+   "x": 3400,
+   "y": 1400,
+   "w": 320,
+   "text": "See, search, filter, sort, edit and query any dataset without downloading it. SQL runs through DuckDB. Each column shows its own small chart. you can ask for a query in plain words.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nDatasets": {
+   "x": 5320,
+   "y": 1400,
+   "w": 320,
+   "text": "Datasets as picture-first cards, because looking at the rows matters more than the name. Filters for kind, size, format, language, licence and benchmark. Streaming needs no download.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nDiscussions": {
+   "x": 1480,
+   "y": 2720,
+   "w": 320,
+   "text": "Community tab. Talk, review a change line by line, attach pictures and video, merge, close, reopen, rename, pin, mute. The merge button is grey until its checks finish, and it says why.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nPapers": {
+   "x": 3400,
+   "y": 2720,
+   "w": 320,
+   "text": "Daily papers, posts and articles in one reading room. A paper opens beside its models, datasets, Spaces and talk. Read it as plain text, ask the chat about it, or keep it in a collection.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nCollections": {
+   "x": 5320,
+   "y": 2720,
+   "w": 320,
+   "text": "Collections hold models, datasets, Spaces, papers, buckets and other collections, in any order, each with a note. Activity shows likes, follows and repositories you watches.",
+   "page": "hub",
+   "fill": "blue",
+   "size": "l"
+  },
+  "thub": {
+   "x": 0,
+   "y": -260,
+   "text": "Hub",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "hub"
+  },
+  "nNewRepo": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Make a model, dataset, Space, kernel, bucket or container. One form, big choices, a live preview of the result. A Space template, hardware and region appear when they apply.",
+   "page": "create",
+   "fill": "green",
+   "size": "l"
+  },
+  "nUpload": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Drop files or folders, see what will really be sent after Xet removes repeats, choose where they go, and send as a commit or a pull request. It can also watch a folder and send new files every few minutes.",
+   "page": "create",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCardEditor": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Write a model, dataset, Space, kernel or organization card with forms for the metadata and a live preview. It nudges for what is missing: licence, language, base model, evaluation results, carbon emissions.",
+   "page": "create",
+   "fill": "green",
+   "size": "l"
+  },
+  "nRepoSettings": {
+   "x": 1480,
+   "y": 1320,
+   "w": 320,
+   "text": "All settings of one repository. Deleting needs two keys turned at once and a full slide, so it can never happen by accident.",
+   "page": "create",
+   "fill": "green",
+   "size": "l"
+  },
+  "nGated": {
+   "x": 3400,
+   "y": 1320,
+   "w": 320,
+   "text": "For gated models and datasets, from the owner’s side. Accept, reject, cancel or reset people, add someone by name, choose which details to ask for, and download the report.",
+   "page": "create",
+   "fill": "green",
+   "size": "l"
+  },
+  "tcreate": {
+   "x": 0,
+   "y": -260,
+   "text": "Create and manage repositories",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "create"
+  },
+  "nSpacesGallery": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Spaces as a street of shop fronts: big, bright, moving. Search in plain words, filter by kind, hardware or MCP, and open one in its own tab.",
+   "page": "spaces",
+   "fill": "pink",
+   "size": "l"
+  },
+  "nSpaceRun": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "A Space open inside the app, with its real controls, its logs beside it, and its API and MCP address one press away. Restart, pause, duplicate, hot reload and Dev Mode live in the bar.",
+   "page": "spaces",
+   "fill": "pink",
+   "size": "l"
+  },
+  "nSpaceSettings": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Every switch for a Space: hardware with prices, sleep, Secrets and variables, volumes, Dev Mode, custom domain, sign-in, visibility and stuck-build tools. Prices match the Hugging Face docs on 26 December.",
+   "page": "spaces",
+   "fill": "pink",
+   "size": "l"
+  },
+  "nSpaceNew": {
+   "x": 1480,
+   "y": 1520,
+   "w": 320,
+   "text": "Start a Space from a template: Gradio, Docker apps like JupyterLab or Label Studio, or a plain web page. It shows the price and what the template needs before anything is made.",
+   "page": "spaces",
+   "fill": "pink",
+   "size": "l"
+  },
+  "tspaces": {
+   "x": 0,
+   "y": -260,
+   "text": "Spaces",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "spaces"
   }
  },
  "designSystems": []
