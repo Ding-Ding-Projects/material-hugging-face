@@ -1,0 +1,687 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2022 The HuggingFace Authors.
+
+# --- common parameters ---
+
+global:
+  huggingface:
+    service:
+      ports:
+        datasetsServer:
+          admin: 32702
+          api: 31370
+          rows: 31371
+          search: 31372
+          sseApi: 31373
+
+images:
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+  jobs:
+    mongodbMigration:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-jobs-mongodb_migration
+      tag: sha-fb3399a
+    cacheMaintenance:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-jobs-cache_maintenance
+      tag: sha-fb3399a
+  services:
+    admin:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-admin
+      tag: sha-fb3399a
+    api:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-api
+      tag: sha-fb3399a
+    rows:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-rows
+      tag: sha-fb3399a
+    search:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-search
+      tag: sha-fb3399a
+    sseApi:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-sse-api
+      tag: sha-fb3399a
+    worker:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-worker
+      tag: sha-fb3399a
+    webhook:
+      registry: huggingface
+      useGlobalRegistry: false
+      repository: datasets-server-services-webhook
+      tag: sha-fb3399a
+serviceAccount:
+  create: true
+  name: ""
+  # eks.amazonaws.com/role-arn annotation is injected at deploy time (private overlay),
+  # not stored in this repo.
+  annotations: {}
+
+secrets:
+  infisical:
+    enabled: true
+    env: "prod-us-east-1"
+    csi:
+      workloads:
+        clean-shared-index-cache: [MONGO_URL, SHARED_INDEX_CACHE_HF_TOKEN]
+  mongoUrl:
+    fromSecret: true
+    secretName: ""
+  appHfToken:
+    fromSecret: true
+    secretName: ""
+  appParquetConverterHfToken:
+    fromSecret: true
+    secretName: ""
+  hfWebhookSecret:
+    fromSecret: true
+    secretName: ""
+  hfJwtAdditionalPublicKeys:
+    fromSecret: true
+    secretName: ""
+  spawningToken:
+    fromSecret: true
+    secretName: ""
+  s3:
+    accessKeyId:
+      fromSecret: true
+      secretName: ""
+    secretAccessKey:
+      fromSecret: true
+      secretName: ""
+  cloudfront:
+    keyPairId:
+      fromSecret: true
+      secretName: ""
+    privateKey:
+      fromSecret: true
+      secretName: ""
+
+persistence:
+  duckDBIndex:
+    existingClaim: "datasets-server-duckdb-pvc"
+  parquetMetadata:
+    existingClaim: "datasets-server-parquet-pvc"
+
+monitoring:
+  enabled: true
+
+mongodb:
+  enabled: false
+
+s3:
+  regionName: "us-east-1"
+  # when true, drop static S3 credentials and rely on the ServiceAccount IRSA role
+  useIrsa: true
+
+common:
+  # URL of the HuggingFace Hub
+  hfEndpoint: "https://huggingface.co"
+
+log:
+  # Log level
+  level: "INFO"
+
+firstRows:
+  maxBytes: "200_000"
+
+parquetAndInfo:
+  maxDatasetSizeBytes: "5_000_000_000"
+
+optInOutUrlsScan:
+  maxConcurrentRequestsNumber: 100
+  maxRequestsPerSecond: 50
+  rowsMaxNumber: 100_000
+  urlsNumberPerBatch: 1000
+
+assets:
+  storageRoot: "hf-datasets-server-statics/assets"
+  storageProtocol: "s3"
+
+cachedAssets:
+  storageRoot: "hf-datasets-server-statics/cached-assets"
+  storageProtocol: "s3"
+
+duckDBIndex:
+  maxSplitSizeBytes: "5_000_000_000"
+
+rowsIndex:
+  maxArrowDataInMemory: "300_000_000"
+
+descriptiveStatistics:
+  maxSplitSizeBytes: "5_000_000_000"
+
+# --- jobs (pre-install/upgrade hooks) ---
+
+mongodbMigration:
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 1
+    limits:
+      cpu: 1
+
+# --- cron jobs  ---
+backfill:
+  enabled: true
+  log:
+    level: "info"
+  action: "backfill"
+  schedule: "05 12 * * *"
+  # every day
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 1
+      memory: "16Gi"
+    limits:
+      cpu: 2
+      memory: "16Gi"
+
+backfillRetryableErrors:
+  enabled: true
+  log:
+    level: "info"
+  action: "backfill-retryable-errors"
+  schedule: "0 */2 * * *"
+  # every 2 hours
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 1
+      memory: "8Gi"
+    limits:
+      cpu: 2
+      memory: "8Gi"
+
+postMessages:
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+
+queueMetricsCollector:
+  action: "collect-queue-metrics"
+  schedule: "*/10 * * * *"
+  # every ten minutes
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 1
+    limits:
+      cpu: 1
+      memory: "512Mi"
+
+cleanSharedIndexCache:
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 1
+    limits:
+      cpu: 1
+      memory: "512Mi"
+
+cacheMetricsCollector:
+  enabled: true
+  action: "collect-cache-metrics"
+  schedule: "50 */3 * * *"
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 1
+    limits:
+      cpu: 1
+      memory: "512Mi"
+
+# --- ALB ---
+
+ingress:
+  tls:
+    - hosts:
+        - "datasets-server.huggingface.co"
+  annotations:
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:707930574880:certificate/134d1ed3-7ac1-481d-b2e4-31e17fbacb28
+    alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod"
+    alb.ingress.kubernetes.io/tags: "Env=prod,Project=datasets-server,Terraform=true"
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: "/healthcheck"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80, "HTTPS": 443}]'
+    alb.ingress.kubernetes.io/scheme: "internal"
+    alb.ingress.kubernetes.io/group.name: "datasets-server"
+    kubernetes.io/ingress.class: "alb"
+    alb.ingress.kubernetes.io/group.order: "100"
+
+# --- services ---
+
+admin:
+  # Number of reports in /cache-reports/... endpoints
+  cacheReportsNumResults: 1000
+  # Number of reports in /cache-reports-with-content/... endpoints
+  cacheReportsWithContentNumResults: 100
+  # the timeout in seconds for the requests to the Hugging Face Hub.
+  hfTimeoutSeconds: "10"
+  # Number of uvicorn workers for running the application
+  # (2 x $num_cores) + 1
+  # https://docs.gunicorn.org/en/stable/design.html#how-many-workers
+  uvicornNumWorkers: "9"
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  replicas: 2
+  service:
+    type: NodePort
+  ingress:
+    enabled: true
+    annotations:
+      alb.ingress.kubernetes.io/group.order: "1"
+      alb.ingress.kubernetes.io/actions.metrics-unauthorized: '{"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"401","messageBody":"401 Unauthorized"}}'
+  ingressInternal:
+    enabled: true
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "internal.datasets-server.huggingface.co"
+      alb.ingress.kubernetes.io/scheme: "internal"
+      alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod-int"
+      alb.ingress.kubernetes.io/group.name: "datasets-server-internal"
+      alb.ingress.kubernetes.io/load-balancer-attributes: "idle_timeout.timeout_seconds=600"
+  resources:
+    requests:
+      cpu: 1
+      memory: "8Gi"
+    limits:
+      cpu: 4
+      memory: "8Gi"
+
+hf:
+  timeoutSeconds: "10"
+
+api:
+  # Number of uvicorn workers for running the application
+  # (2 x $num_cores) + 1
+  # https://docs.gunicorn.org/en/stable/design.html#how-many-workers
+  uvicornNumWorkers: "9"
+  nodeSelector:
+    role-datasets-server-api: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server-api"
+      operator: "Exists"
+      effect: "NoSchedule"
+  replicas: 20
+  service:
+    type: NodePort
+  ingress:
+    enabled: true
+    annotations:
+      alb.ingress.kubernetes.io/actions.openapi-redirect: '{"Type":"redirect","RedirectConfig":{"Host":"raw.githubusercontent.com","Path":"/huggingface/dataset-viewer/main/docs/source/openapi.json","Port":"443","Protocol":"HTTPS","Query":"#{query}","StatusCode":"HTTP_302"}}'
+      alb.ingress.kubernetes.io/actions.metrics-unauthorized: '{"type":"fixed-response","fixedResponseConfig":{"contentType":"text/plain","statusCode":"401","messageBody":"401 Unauthorized"}}'
+  ingressInternal:
+    enabled: true
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "internal.datasets-server.huggingface.co"
+      alb.ingress.kubernetes.io/scheme: "internal"
+      alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod-int"
+      alb.ingress.kubernetes.io/group.name: "datasets-server-internal"
+      alb.ingress.kubernetes.io/load-balancer-attributes: "idle_timeout.timeout_seconds=600"
+  resources:
+    requests:
+      cpu: "900m"
+      memory: "4Gi"
+    limits:
+      cpu: "1500m"
+      memory: "6Gi"
+
+rows:
+  # Number of uvicorn workers for running the application
+  # (2 x $num_cores) + 1
+  # https://docs.gunicorn.org/en/stable/design.html#how-many-workers
+  # but we only set to 2 to avoid OOM
+  uvicornNumWorkers: "2"
+  nodeSelector:
+    role-datasets-server-rows: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server-rows"
+      operator: "Exists"
+      effect: "NoSchedule"
+  replicas: 12
+  service:
+    type: NodePort
+  ingress:
+    enabled: true
+    annotations:
+      alb.ingress.kubernetes.io/group.order: "2"
+  ingressInternal:
+    enabled: true
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "internal.datasets-server.huggingface.co"
+      alb.ingress.kubernetes.io/group.order: "2"
+      alb.ingress.kubernetes.io/scheme: "internal"
+      alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod-int"
+      alb.ingress.kubernetes.io/group.name: "datasets-server-internal"
+      alb.ingress.kubernetes.io/load-balancer-attributes: "idle_timeout.timeout_seconds=600"
+  resources:
+    requests:
+      cpu: 1
+      memory: "12288Mi"
+    limits:
+      cpu: 4
+      memory: "12288Mi"
+
+search:
+  # Number of uvicorn workers for running the application
+  # (2 x $num_cores) + 1
+  # https://docs.gunicorn.org/en/stable/design.html#how-many-workers
+  # but we only set to 2 to avoid OOM
+  uvicornNumWorkers: "2"
+  # /healthcheck shares the 2 uvicorn workers with search queries; at the 1s default the kubelet
+  # killed the pods ~100 times a day under load. Same reason as the ALB health check timeout below.
+  livenessProbeTimeoutSeconds: 10
+  nodeSelector:
+    role-datasets-server-search: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server-search"
+      operator: "Exists"
+      effect: "NoSchedule"
+  replicas: 5
+  # The pod has the node disk to itself (3.8 TB on r6id.16xlarge, evicted below 380 GB free) and filled it with indexes
+  # in about 2 hours. The cleaning keeps the files used in the last 10 minutes and the indexes being built (up to 1.1 TB
+  # at peak): the 1.4 TB left are for them and the query temporary files in /tmp (35 GB).
+  indexCacheMaxBytes: "2_000_000_000_000"
+  sharedIndexCache:
+    bucket: "huggingface/dataset-viewer-duckdb-index-cache"
+    secretName: "search-shared-index-cache"
+    infisicalSecretKey: "SHARED_INDEX_CACHE_HF_TOKEN"
+    # The hf-mount sidecar reaches 2-2.5 GiB within an hour and 4 GiB within 6 to 8 hours. An OOM kill leaves a dead
+    # mount in the search container (ENOTCONN) until the pod is recreated, and every pod then builds every index.
+    memoryRequest: "4Gi"
+    memoryLimit: "16Gi"
+  service:
+    type: NodePort
+  ingress:
+    enabled: true
+    annotations:
+      alb.ingress.kubernetes.io/group.order: "3"
+      alb.ingress.kubernetes.io/target-group-attributes: stickiness.enabled=true,stickiness.lb_cookie.duration_seconds=300
+      # /healthcheck shares the 2 uvicorn workers with search queries, so it blocks under load
+      alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "10"
+      alb.ingress.kubernetes.io/unhealthy-threshold-count: "5"
+  ingressInternal:
+    enabled: true
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "internal.datasets-server.huggingface.co"
+      alb.ingress.kubernetes.io/group.order: "3"
+      alb.ingress.kubernetes.io/scheme: "internal"
+      alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod-int"
+      alb.ingress.kubernetes.io/group.name: "datasets-server-internal"
+      alb.ingress.kubernetes.io/load-balancer-attributes: "idle_timeout.timeout_seconds=600"
+      # /healthcheck shares the 2 uvicorn workers with search queries, so it blocks under load
+      alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "10"
+      alb.ingress.kubernetes.io/unhealthy-threshold-count: "5"
+  resources:
+    requests:
+      cpu: 1
+      memory: "250Gi"
+    limits:
+      cpu: 64
+      memory: "250Gi"
+
+sseApi:
+  # Number of uvicorn workers for running the application
+  # (2 x $num_cores) + 1
+  # https://docs.gunicorn.org/en/stable/design.html#how-many-workers
+  uvicornNumWorkers: "1"
+  nodeSelector:
+    role-datasets-server: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server"
+      operator: "Exists"
+      effect: "NoSchedule"
+  replicas: 2
+  service:
+    type: NodePort
+  ingress:
+    enabled: false
+    annotations:
+      alb.ingress.kubernetes.io/group.order: "4"
+  ingressInternal:
+    enabled: true
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "internal.datasets-server.huggingface.co"
+      alb.ingress.kubernetes.io/group.order: "4"
+      alb.ingress.kubernetes.io/scheme: "internal"
+      alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod-int"
+      alb.ingress.kubernetes.io/group.name: "datasets-server-internal"
+      alb.ingress.kubernetes.io/load-balancer-attributes: "idle_timeout.timeout_seconds=600"
+  resources:
+    requests:
+      cpu: 1
+      memory: "512Mi"
+    limits:
+      cpu: 4
+      memory: "4Gi"
+
+workers:
+  - deployName: "heavy"
+    terminationGracePeriodSeconds: 120
+    prometheusMultiprocDirectory: "/tmp"
+    uvicornHostname: "0.0.0.0"
+    uvicornNumWorkers: "1"
+    uvicornPort: 8080
+    workerDifficultyMax: 100
+    workerDifficultyMin: 70
+    maxMemoryPct: 60
+    killJobMemoryPct: 90
+    maxSystemMemoryPct: 80
+    # Heavy jobs are long: a deploy must not kill the whole pool at once. maxSurge 0 creates no pod above the replica
+    # count (only the stopping pods overlap with their replacements).
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 25%
+    nodeSelector:
+      role-datasets-server-worker: "true"
+    tolerations:
+      - key: "huggingface.co/datasets-server-worker"
+        operator: "Exists"
+        effect: "NoSchedule"
+    replicas: 4
+    autoscaling:
+      enabled: true
+      minReplicas: 4
+      maxReplicas: 40
+      targets:
+        - targetQueueName: "worker_size_jobs_count"
+          targetQueueLength: 50
+          targetWorkerSize: "heavy"
+    resources:
+      requests:
+        cpu: 8
+        memory: "34Gi"
+      limits:
+        cpu: 8
+        memory: "44Gi"
+  - deployName: "medium"
+    terminationGracePeriodSeconds: 60
+    prometheusMultiprocDirectory: "/tmp"
+    uvicornHostname: "0.0.0.0"
+    uvicornNumWorkers: "1"
+    uvicornPort: 8080
+    workerDifficultyMax: 70
+    workerDifficultyMin: 40
+    maxMemoryPct: 70
+    killJobMemoryPct: 90
+    maxSystemMemoryPct: 80
+    # The preview jobs must not wait for the whole pool to restart on a deploy. maxSurge 0 creates no pod above the
+    # replica count (only the stopping pods overlap with their replacements).
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 25%
+    nodeSelector:
+      role-datasets-server-worker: "true"
+    tolerations:
+      - key: "huggingface.co/datasets-server-worker"
+        operator: "Exists"
+        effect: "NoSchedule"
+    replicas: 10
+    autoscaling:
+      enabled: true
+      minReplicas: 10
+      maxReplicas: 130
+      targets:
+        - targetQueueName: "worker_size_jobs_count"
+          targetQueueLength: 150
+          targetWorkerSize: "medium"
+    # The medium jobs wait on I/O: a pod uses ~0.5 CPU and ~3Gi on average (6Gi before the jobs ran in a child
+    # process). The requests follow that usage, so 130 pods request less than 80 pods did with 1200m/10Gi. Keep the
+    # limits: the memory guards (maxMemoryPct, killJobMemoryPct, the job child size) are shares of the limit.
+    resources:
+      requests:
+        cpu: "600m"
+        memory: "6Gi"
+      limits:
+        cpu: 2
+        memory: "14Gi"
+  - deployName: "light"
+    terminationGracePeriodSeconds: 30
+    prometheusMultiprocDirectory: "/tmp"
+    uvicornHostname: "0.0.0.0"
+    uvicornNumWorkers: "1"
+    uvicornPort: 8080
+    workerDifficultyMax: 40
+    workerDifficultyMin: 0
+    maxMemoryPct: 0
+    killJobMemoryPct: 90
+    maxSystemMemoryPct: 0
+    # The small CPU request packs a dozen light workers per node, so recreating them all at
+    # once starves their cold start. Roll gradually instead, and keep maxSurge at 0 so the
+    # pool still never exceeds its replica count while rolling, as Recreate guaranteed.
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 25%
+    # Increased probe timeouts for light workers due to limited resources
+    startupProbe:
+      failureThreshold: 120
+      periodSeconds: 5
+      timeoutSeconds: 10
+    livenessProbe:
+      failureThreshold: 60
+      periodSeconds: 10
+      timeoutSeconds: 10
+    readinessProbe:
+      failureThreshold: 60
+      periodSeconds: 10
+      timeoutSeconds: 10
+    nodeSelector:
+      role-datasets-server-worker-light: "true"
+    tolerations:
+      - key: "huggingface.co/datasets-server-worker-light"
+        operator: "Exists"
+        effect: "NoSchedule"
+    replicas: 4
+    autoscaling:
+      enabled: true
+      minReplicas: 4
+      maxReplicas: 50
+      targets:
+        - targetQueueName: "worker_size_jobs_count"
+          targetQueueLength: 150
+          targetWorkerSize: "light"
+    # The executor, the worker loop and the web app use ~975Mi together before any job, so a
+    # 1Gi limit OOM-killed the pod on almost every job (~2,900 restarts a day). The request
+    # matches that idle usage; the CPU request already caps a node at ~17 light workers, and
+    # 17 x 1536Mi (25.5Gi) stays under the ~30Gi allocatable of an r6id.xlarge.
+    resources:
+      requests:
+        cpu: 200m
+        memory: "1Gi"
+      limits:
+        cpu: 2
+        memory: "1536Mi"
+
+webhook:
+  # Number of uvicorn workers for running the application
+  # (2 x $num_cores) + 1
+  # https://docs.gunicorn.org/en/stable/design.html#how-many-workers
+  uvicornNumWorkers: "9"
+  nodeSelector:
+    role-datasets-server-webhook: "true"
+  tolerations:
+    - key: "huggingface.co/datasets-server-webhook"
+      operator: "Exists"
+      effect: "NoSchedule"
+  replicas: 4
+  service:
+    type: NodePort
+  ingress:
+    enabled: true
+    annotations:
+      alb.ingress.kubernetes.io/group.order: "5"
+  ingressInternal:
+    enabled: true
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "internal.datasets-server.huggingface.co"
+      alb.ingress.kubernetes.io/group.order: "5"
+      alb.ingress.kubernetes.io/scheme: "internal"
+      alb.ingress.kubernetes.io/load-balancer-name: "datasets-server-prod-int"
+      alb.ingress.kubernetes.io/group.name: "datasets-server-internal"
+      alb.ingress.kubernetes.io/load-balancer-attributes: "idle_timeout.timeout_seconds=600"
+  # 9 uvicorn workers of about 500 MiB each: at 4Gi the pods were OOM killed 50 to 130 times a day
+  resources:
+    requests:
+      cpu: 4
+      memory: "8Gi"
+    limits:
+      cpu: 4
+      memory: "8Gi"

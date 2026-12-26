@@ -1,0 +1,30 @@
+[tool.poetry]
+authors = ["Krisztián Szűcs <krisztian@huggingface.co>"]
+description = "Library for utils common to all the services"
+name = "libviewer"
+version = "0.2.0"
+license = "Apache-2.0"
+
+[tool.poetry.scripts]
+dv = "libviewer.cli:cli"
+
+[tool.poetry.dependencies]
+anyio = ">=3.4.0,<5"
+python = "3.14.5"
+click = "^8.4.0"
+pyarrow = "^26.0.1"
+huggingface-hub = { git = "https://github.com/huggingface/huggingface_hub.git", rev = "1b05d23001f4160aa0a4ea5815929d58ffd0f9a0" }  # Xet range and stream reads in HfFileSystem (huggingface/huggingface_hub#5165) and the s3proxy redirect fix (huggingface/huggingface_hub#5484)
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.1.1"
+ruff = "^0.14.6"
+
+[build-system]
+requires = ["maturin>=1.4,<2.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+# bindings = "pyo3"
+module-name = "libviewer._internal"
+# "extension-module" tells pyo3 we want to build an extension module (skips linking against libpython.so)
+features = ["pyo3/extension-module"]

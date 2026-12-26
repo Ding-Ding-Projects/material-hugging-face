@@ -1,0 +1,1556 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2022 The HuggingFace Authors.
+
+import errno
+import functools
+import logging
+import os
+import re
+from collections.abc import Callable, Generator, Iterator
+from contextlib import ExitStack, contextmanager
+from http import HTTPStatus
+from itertools import groupby
+from pathlib import Path
+from types import TracebackType
+from typing import Any, NoReturn, Optional, TypeVar, Union
+from unittest.mock import patch
+from urllib.parse import unquote
+
+import datasets
+import datasets.config
+import datasets.exceptions
+import datasets.info
+import fsspec
+import httpx2 as httpx
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+from datasets import DownloadConfig, Features
+from datasets.arrow_writer import ParquetWriter
+from datasets.builder import DatasetBuilder
+from datasets.data_files import EmptyDatasetError as _EmptyDatasetError
+from datasets.download import StreamingDownloadManager
+from datasets.packaged_modules.imagefolder.imagefolder import ImageFolder as ImageFolderBuilder
+from datasets.packaged_modules.parquet.parquet import Parquet as ParquetBuilder
+from datasets.packaged_modules.videofolder.videofolder import VideoFolder as VideoFolderBuilder
+from datasets.splits import SplitDict, SplitGenerator, SplitInfo
+from datasets.utils.file_utils import (
+    ArchiveIterable,
+    FilesIterable,
+    is_relative_path,
+    url_or_path_join,
+)
+from datasets.utils.py_utils import asdict, map_nested
+from fsspec.core import filesystem, url_to_fs
+from fsspec.implementations.http import HTTPFileSystem
+from fsspec.implementations.local import LocalFileOpener, LocalFileSystem
+from fsspec.implementations.zip import ZipFileSystem
+from fsspec.spec import AbstractBufferedFile
+from huggingface_hub import HfFileSystem
+from huggingface_hub._commit_api import (
+    CommitOperation,
+    CommitOperationAdd,
+    CommitOperationCopy,
+    CommitOperationDelete,
+)
+from huggingface_hub.errors import HfHubHTTPError, RepositoryNotFoundError
+from huggingface_hub.hf_api import CommitInfo, DatasetInfo, HfApi, RepoFile, RepoSibling
+from huggingface_hub.hf_file_system import HfFileSystemResolvedRepositoryPath
+from huggingface_hub.utils._http import HTTP_METHOD_T, http_backoff
+from libcommon.constants import (
+    PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_AUDIO_DATASETS,
+    PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_BINARY_DATASETS,
+    PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_IMAGE_DATASETS,
+    PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_PDF_DATASETS,
+    PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_VIDEO_DATASETS,
+)
+from libcommon.dtos import JobInfo, SplitHubFile
+from libcommon.exceptions import (
+    CreateCommitError,
+    DatasetGenerationCastError,
+    DatasetGenerationError,
+    DatasetNotFoundError,
+    DatasetWithScriptNotSupportedError,
+    EmptyDatasetError,
+    FileSystemError,
+    HfHubError,
+    LockedDatasetTimeoutError,
+    ParquetBrotliCompressionNotSupportedError,
+    PreviousStepFormatError,
+    StorageQuotaExceededError,
+    UnreadableParquetFileError,
+)
+from libcommon.parquet_compression import raise_if_brotli_compressed
+from libcommon.parquet_utils import PART_SUFFIX, PARTIAL_PREFIX, features_from_arrow_schema
+from libcommon.queue.lock import lock
+from libcommon.simple_cache import get_previous_step_or_raise
+from libcommon.utils import HF_HUB_HTTP_ERROR_RETRY_SLEEPS, retry
+from tqdm.contrib.concurrent import thread_map
+
+from worker.config import AppConfig, ParquetAndInfoConfig
+from worker.dtos import CompleteJobResult, ConfigParquetAndInfoResponse
+from worker.job_runners.config.config_job_runner import ConfigJobRunnerWithDatasetsCache
+from worker.shared import is_transient_network_error
+from worker.utils import (
+    LOCK_GIT_BRANCH_RETRY_SLEEPS,
+    batched,
+    create_branch,
+    hf_hub_url,
+    raise_if_long_column_name,
+    raise_if_too_big_json_files,
+    retry_on_arrow_invalid_open_file,
+    safe_load_dataset_builder,
+)
+
+DATASET_TYPE = "dataset"
+MAX_FILES_PER_DIRECTORY = 10_000  # hf hub limitation
+MAX_FILES_PER_REPOSITORY = 1_000_000  # hf hub limitation (actually it is 100k but some repos have more)
+MAX_OPERATIONS_PER_COMMIT = 500
+
+T = TypeVar("T")
+
+ImageFolderBuilder.EXTENSIONS = list(set(ImageFolderBuilder.EXTENSIONS) - {".h5", ".hdf"})  # fix for datasets <= 3.2.0
+
+
+def http_backoff_with_timeout(method: HTTP_METHOD_T, url: str, **kwargs: Any) -> httpx.Response:
+    kwargs["timeout"] = kwargs.get("timeout", 10)
+    return http_backoff(method, url, **kwargs)
+
+
+# HfFileSystem reads the Xet files through hf_xet, not through http_backoff. A session is not fork-safe: one per process.
+_xet_session_with_timeout: tuple[int, Any] | None = None
+
+
+def get_xet_session_with_timeout() -> Any:
+    global _xet_session_with_timeout
+    from hf_xet import XetConfig, XetSession
+
+    if _xet_session_with_timeout is None or _xet_session_with_timeout[0] != os.getpid():
+        _xet_session_with_timeout = (
+            os.getpid(),
+            XetSession(
+                config=XetConfig().with_config({"client.connect_timeout": "10s", "client.read_timeout": "10s"})
+            ),
+        )
+    return _xet_session_with_timeout[1]
+
+
+@contextmanager
+def hf_file_system_reads_with_timeout() -> Iterator[None]:
+    with (
+        patch("huggingface_hub.hf_file_system.http_backoff", http_backoff_with_timeout),
+        patch("huggingface_hub.hf_file_system.get_xet_session", get_xet_session_with_timeout),
+    ):
+        yield
+
+
+def repo_file_rfilename_sort_key(repo_file: RepoSibling) -> str:
+    return repo_file.rfilename
+
+
+class ParquetFile:
+    def __init__(self, config: str, split: str, shard_idx: int, num_shards: int, partial: bool = False):
+        self.config = config
+        self.split = split
+        self.shard_idx = shard_idx
+        self.num_shards = num_shards
+        self.partial = partial
+
+        if num_shards > MAX_FILES_PER_REPOSITORY:
+            raise ValueError(
+                f"Too many parquet files: {num_shards}. Maximum per repository is {MAX_FILES_PER_REPOSITORY}."
+            )
+
+    @property
+    def path_in_repo(self) -> str:
+        # For paths like "en/partial-train/0000.parquet" in the C4 dataset.
+        # Note that "-" is forbidden for split names so it doesn't create directory names collisions.
+        partial_prefix = PARTIAL_PREFIX if self.partial else ""
+        # For paths like "en/train-part0/0000.parquet", "en/train-part1/0000.parquet" up to "en/train-part9/9999.parquet".
+        # Note that "-" is forbidden for split names so it doesn't create directory names collisions.
+        part_suffix = (
+            PART_SUFFIX.format(self.shard_idx // MAX_FILES_PER_DIRECTORY)
+            if self.num_shards > MAX_FILES_PER_DIRECTORY
+            else ""
+        )
+        # Using 4 digits is ok since MAX_FILES_PER_DIRECTORY == 10_000
+        return f"{self.config}/{partial_prefix}{self.split}{part_suffix}/{self.shard_idx % MAX_FILES_PER_DIRECTORY:04d}.parquet"
+
+
+class LocalParquetFile(ParquetFile):
+    def __init__(
+        self,
+        local_file: str,
+        local_dir: str,
+        config: str,
+        split: str,
+        shard_idx: int,
+        num_shards: int,
+        partial: bool = False,
+    ):
+        super().__init__(config=config, split=split, shard_idx=shard_idx, num_shards=num_shards, partial=partial)
+        if not local_file.startswith(local_dir):
+            raise ValueError(f"{local_file} is not in {local_dir}")
+        self.local_file = local_file
+        self.local_dir = local_dir
+
+
+filename_pattern = re.compile("^[0-9]{4}\\.parquet$")
+
+
+def parse_repo_filename(filename: str) -> tuple[str, str]:
+    if not filename_pattern.match(os.path.basename(filename)):
+        raise ValueError(f"Cannot parse {filename}")
+    parts = filename.split("/")
+    if len(parts) != 3:
+        raise ValueError(f"Invalid filename: {filename}")
+    config, split, _ = parts
+    if split.startswith(PARTIAL_PREFIX):
+        split = split[len(PARTIAL_PREFIX) :]  # noqa: E203
+    if PART_SUFFIX.format("") in split:
+        part_number = split.split(PART_SUFFIX.format(""), 1)[1]
+        if part_number.isnumeric():
+            part_suffix = PART_SUFFIX.format(part_number)
+            if split.endswith(part_suffix):
+                split = split[: -len(part_suffix)]  # noqa: E203
+    return config, split
+
+
+def create_parquet_file_item(
+    repo_file: RepoSibling,
+    dataset: str,
+    config: str,
+    hf_endpoint: str,
+    target_revision: str,
+    url_template: str,
+) -> SplitHubFile:
+    if repo_file.size is None:
+        raise ValueError(f"Cannot get size of {repo_file.rfilename}")
+    _, split = parse_repo_filename(repo_file.rfilename)
+    return {
+        "dataset": dataset,
+        "config": config,
+        "split": split,
+        "url": hf_hub_url(
+            repo_id=dataset,
+            filename=repo_file.rfilename,
+            hf_endpoint=hf_endpoint,
+            revision=target_revision,
+            url_template=url_template,
+        ),
+        "filename": Path(repo_file.rfilename).name,
+        "size": repo_file.size,
+    }
+
+
+def is_parquet_builder_with_hub_files(builder: DatasetBuilder) -> bool:
+    if not isinstance(builder, ParquetBuilder) or not builder.config.data_files:
+        return False
+    for split in builder.config.data_files:
+        for data_file in builder.config.data_files[split]:
+            if not data_file.startswith(f"hf://datasets/{builder.repo_id}@"):
+                return False
+    return True
+
+
+def is_video_builder(builder: DatasetBuilder) -> bool:
+    return isinstance(builder, VideoFolderBuilder) or "Video(" in str(builder.info.features)
+
+
+def _is_too_big_from_hub(
+    dataset_info: DatasetInfo,
+    max_dataset_size_bytes: int,
+) -> bool:
+    """
+    Check if the dataset is too big to be converted to parquet, as measured by the sum of the repository
+    files sizes given by the Hub.
+
+    Args:
+        dataset_info (`DatasetInfo`):
+            The dataset info.
+        max_dataset_size_bytes (`int`):
+            The maximum size of the dataset in bytes.
+
+    Returns:
+        `bool`: if dataset size is bigger than max value.
+    """
+    dataset_size: int = sum(sibling.size for sibling in (dataset_info.siblings or []) if sibling.size is not None)
+    return bool(dataset_size > max_dataset_size_bytes)
+
+
+def _is_too_big_from_datasets(
+    info: datasets.DatasetInfo,
+    max_dataset_size_bytes: int,
+) -> bool:
+    """
+    Check if the dataset is too big to be converted to parquet, as measured by the sum of the configs
+    sizes given by the datasets library
+
+    Args:
+        info (`datasets.DatasetInfo`):
+            Dataset info from the datasets library
+        max_dataset_size_bytes (`int`):
+            The maximum size of the dataset in bytes
+
+    Returns:
+        `bool`: if dataset size is bigger than max value.
+    """
+    dataset_size = info.dataset_size if info.dataset_size is not None else 0
+    return bool(dataset_size > max_dataset_size_bytes)
+
+
+def is_dataset_too_big(
+    dataset_info: DatasetInfo,
+    builder: DatasetBuilder,
+    max_dataset_size_bytes: int,
+) -> bool:
+    """
+    Check:
+    - the size of the dataset repository
+    - the size in dataset info
+    - the size and number of external files
+
+    Args:
+        dataset_info (`DatasetInfo`):
+            The dataset info
+        builder (`datasets.builder.DatasetBuilder`):
+            A dataset builder instance to check.
+        max_dataset_size_bytes (`int`):
+            The maximum size of a dataset in bytes. If the dataset is under the limit (which means that the size
+            can be fetched), it will be allowed.
+
+    Returns:
+        `bool`: if dataset is too big.
+    """
+    return _is_too_big_from_hub(
+        dataset_info=dataset_info, max_dataset_size_bytes=max_dataset_size_bytes
+    ) or _is_too_big_from_datasets(
+        builder.info,
+        max_dataset_size_bytes=max_dataset_size_bytes,
+    )
+
+
+class EmptySplitsError(Exception):
+    pass
+
+
+class SplitInfoFormatError(Exception):
+    pass
+
+
+class EmptyConfigNameError(Exception):
+    pass
+
+
+class EmptyDownloadSizeError(Exception):
+    pass
+
+
+class EmptyFeaturesError(Exception):
+    pass
+
+
+def _fsspec_request_size(urlpath: str, storage_options: dict[str, Any]) -> Optional[int]:
+    with fsspec.open(urlpath, **storage_options) as f:
+        if hasattr(f, "size") and isinstance(f.size, int):
+            return f.size
+        else:
+            return None
+
+
+class _MockStreamingDownloadManager(StreamingDownloadManager):  # type: ignore
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.ext_data_files: list[str] = []
+
+    def download(self, url_or_urls: Any) -> Any:
+        url_or_urls = map_nested(
+            self._download,
+            url_or_urls,
+            map_tuple=True,
+            parallel_min_length=np.inf,
+            # ^ parallel_min_length has int type, but is currently used in datasets for a comparison only
+            # and it works with np.inf. No conversion is involved
+            # (would raise: OverflowError: cannot convert float infinity to integer)
+        )
+        return url_or_urls
+
+    def _download(self, urlpath: Any) -> str:
+        urlpath_str = str(urlpath)
+        if is_relative_path(urlpath_str):
+            # append the relative path to the base_path
+            urlpath_str = url_or_path_join(self._base_path, urlpath_str)
+        elif not urlpath_str.startswith(self._base_path):
+            # it's an external file
+            self.ext_data_files.append(urlpath_str)
+        return urlpath_str
+
+
+def get_writer_batch_size_from_info(ds_config_info: datasets.info.DatasetInfo) -> Optional[int]:
+    """
+    Get the writer_batch_size that defines the maximum row group size in the parquet files.
+    The default in `datasets` is 1,000 but we lower it to 100 for image datasets.
+    This allows to optimize random access to parquet file, since accessing 1 row requires
+    to read its entire row group.
+    Args:
+        ds_config_info (`datasets.info.DatasetInfo`):
+            Dataset info from `datasets`.
+    Returns:
+        `Optional[int]`:
+            Writer batch size to pass to a dataset builder.
+            If `None`, then it will use the `datasets` default.
+    """
+    if ds_config_info.builder_name == "videofolder" or "Video(" in str(ds_config_info.features):
+        return PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_VIDEO_DATASETS
+    elif ds_config_info.builder_name == "audiofolder" or "Audio(" in str(ds_config_info.features):
+        return PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_AUDIO_DATASETS
+    elif ds_config_info.builder_name == "imagefolder" or "Image(" in str(ds_config_info.features):
+        return PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_IMAGE_DATASETS
+    elif ds_config_info.builder_name == "pdffolder" or "Pdf(" in str(ds_config_info.features):
+        return PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_PDF_DATASETS
+    elif "'binary'" in str(ds_config_info.features):
+        return PROCESSING_STEP_CONFIG_PARQUET_AND_INFO_ROW_GROUP_SIZE_FOR_BINARY_DATASETS
+    else:
+        return None
+
+
+def copy_parquet_files(builder: DatasetBuilder) -> list[CommitOperationCopy]:
+    """Copy parquet files by copying the git LFS pointer files"""
+    data_files = builder.config.data_files
+    if not data_files:
+        raise EmptyDatasetError("Empty parquet data_files")
+    empty_splits = [split for split in data_files if not data_files[split]]
+    if empty_splits:
+        raise EmptyDatasetError(f"Empty parquet data_files for splits: {empty_splits}")
+    parquet_operations = []
+    for split in data_files:
+        for shard_idx, data_file in enumerate(data_files[split]):
+            # data_file format for hub files is hf://datasets/{repo_id}@{revision}/{path_in_repo}
+            src_revision, src_path_in_repo = data_file.split("@")[1].split("/", 1)
+            src_revision = unquote(src_revision)
+            src_path_in_repo = unquote(src_path_in_repo)
+            parquet_file = ParquetFile(
+                config=builder.config.name, split=split, shard_idx=shard_idx, num_shards=len(data_files[split])
+            )
+            parquet_operations.append(
+                CommitOperationCopy(
+                    src_path_in_repo=src_path_in_repo,
+                    path_in_repo=parquet_file.path_in_repo,
+                    src_revision=src_revision,
+                )
+            )
+    return parquet_operations
+
+
+class NotAParquetFileError(ValueError):
+    """When a remote parquet file can't be parsed"""
+
+    pass
+
+
+class ParquetValidationError(ValueError):
+    """When a parquet file is not validated for copy"""
+
+
+def retry_get_num_examples_size_and_num_bytes(
+    url: str,
+    hf_endpoint: str,
+    hf_token: Optional[str],
+) -> tuple[int, int, int]:
+    """
+    Get number of examples in a parquet file at a given url, its size in bytes, and num bytes of uncompressed data.
+
+    Returns:
+        `tuple[int, int]` - (num examples, file size in bytes, and num bytes of uncompressed data)
+    """
+    try:
+        f = retry_on_arrow_invalid_open_file(url, hf_endpoint, hf_token)
+        pf, size = pq.ParquetFile(f), f.size
+        raise_if_brotli_compressed(pf.metadata)
+        num_bytes = sum(pf.metadata.row_group(i).total_byte_size for i in range(pf.num_row_groups))
+        f.close()
+        return pf.metadata.num_rows, size, num_bytes
+
+    except RuntimeError as err:
+        if err.__cause__ and isinstance(err.__cause__, pa.ArrowInvalid):
+            raise NotAParquetFileError(f"Not a parquet file: '{url}'") from err.__cause__
+        else:
+            raise err
+
+
+def retry_get_features_num_examples_size_and_num_bytes(
+    url: str,
+    hf_endpoint: str,
+    hf_token: Optional[str],
+) -> tuple[Features, int, int, int]:
+    """
+    Get parquet file as a pq.ParquetFile at a given url, its size in bytes, and num bytes of uncompressed data.
+
+    Returns:
+        `tuple[Features, int, int, int]` - (features, num examples, file size in bytes, and num bytes of uncompressed data)
+    """
+    try:
+        f = retry_on_arrow_invalid_open_file(url, hf_endpoint, hf_token)
+        pf, size = pq.ParquetFile(f), f.size
+        raise_if_brotli_compressed(pf.metadata)
+        num_bytes = sum(pf.metadata.row_group(i).total_byte_size for i in range(pf.num_row_groups))
+        features = features_from_arrow_schema(pf.schema_arrow)
+        num_examples = pf.metadata.num_rows
+        f.close()
+        return features, num_examples, size, num_bytes
+
+    except RuntimeError as err:
+        if err.__cause__ and isinstance(err.__cause__, pa.ArrowInvalid):
+            raise NotAParquetFileError(f"Not a parquet file: '{url}'") from err.__cause__
+        else:
+            raise err
+
+
+def raise_parquet_read_error(err: Exception) -> NoReturn:
+    message = f"Could not read the parquet files: {err}"
+    if isinstance(err, (pa.ArrowException, NotAParquetFileError, ValueError)) and not isinstance(err, MemoryError):
+        # a corrupt file, or a type that the datasets library does not support
+        raise UnreadableParquetFileError(message, cause=err) from err
+    raise FileSystemError(message) from err
+
+
+def fill_builder_info(
+    builder: DatasetBuilder,
+    hf_endpoint: str,
+    hf_token: Optional[str],
+) -> None:
+    """Fill the builder DatasetInfo from the copied parquet files"""
+    data_files = builder.config.data_files
+    if not data_files:
+        raise EmptyDatasetError("Empty parquet data_files")
+    empty_splits = [split for split in data_files if not data_files[split]]
+    if empty_splits:
+        raise EmptyDatasetError(f"Empty parquet data_files for splits: {empty_splits}")
+    builder.info.builder_name = builder.name
+    builder.info.dataset_name = builder.dataset_name
+    builder.info.config_name = builder.config.name
+    builder.info.version = builder.config.version
+    builder.info.splits = SplitDict()
+    builder.info.download_size = 0
+    builder.info.dataset_size = 0
+    logging.info("Start counting rows of parquet files.")
+    for split, urls in data_files.items():
+        num_examples = 0
+        num_bytes = 0
+        split = str(split)  # in case it's a NamedSplit
+        first_url = urls[0]
+        try:
+            # try to read first file metadata to infer features schema
+            (
+                features,
+                first_num_examples,
+                first_size,
+                first_num_bytes,
+            ) = retry_get_features_num_examples_size_and_num_bytes(
+                first_url,
+                hf_endpoint,
+                hf_token,
+            )
+            if builder.info.features is None:
+                builder.info.features = features
+            builder.info.download_size += first_size
+            num_examples += first_num_examples
+            num_bytes += first_num_bytes
+        except ParquetBrotliCompressionNotSupportedError:
+            raise
+        except Exception as e:
+            raise_parquet_read_error(e)
+
+        if len(urls) > 1:
+            try:
+                if len(urls) > 100:
+                    logging.info(f"Counting rows of lots of Parquet files: {len(urls)}")
+                num_examples_sizes_and_num_bytes: list[tuple[int, int]] = thread_map(
+                    functools.partial(
+                        retry_get_num_examples_size_and_num_bytes,
+                        hf_endpoint=hf_endpoint,
+                        hf_token=hf_token,
+                    ),
+                    urls[1:],
+                    unit="pq",
+                    disable=True,
+                )
+                num_examples_list, sizes_list, num_bytes_list = zip(*num_examples_sizes_and_num_bytes)
+                num_examples += sum(num_examples_list)
+                num_bytes += sum(num_bytes_list)
+                builder.info.download_size += sum(sizes_list)
+            except ParquetBrotliCompressionNotSupportedError:
+                raise
+            except Exception as e:
+                raise_parquet_read_error(e)
+
+        if num_examples > 0:
+            builder.info.splits.add(SplitInfo(split, num_bytes=num_bytes, num_examples=num_examples))
+            builder.info.dataset_size += num_bytes
+        else:
+            builder.info.splits.add(SplitInfo(split, num_bytes=0, num_examples=0))
+
+        logging.info(
+            f"{sum(len(split_files) for split_files in data_files.values())} parquet files are ready for copy."
+        )
+
+
+class limit_parquet_writes:
+    """
+    Context manager that limits the number of bytes a `DatasetBuilder` can write to parquet.
+
+    It works by monitoring the calls to `pq.ParquetWriter.write_table` and stopping
+    the `GeneratorBasedBuilder._generate_examples` and `ArrowBasedBuilder._generate_tables`
+    generators once we reach the maximum number of bytes.
+
+    Since the generator is stopped after we reach the maximum number of bytes, the actual
+    number of bytes generated might be slightly higher than the requested limit.
+
+    Example of usage:
+
+    ```python
+    builder = load_dataset_builder("rajpurkar/squad")
+    max_dataset_size_bytes = 10_000_000
+    with limit_parquet_writes(builder, max_dataset_size_bytes=max_dataset_size_bytes) as limiter:
+        builder.download_and_prepare(file_format="parquet")
+        assert builder.info.dataset_size == limiter.total_bytes < max_dataset_size_bytes + epsilon
+    ```
+
+    The limiter is usually used with a `StreamingDownloadManager` to not have to download
+    the full dataset:
+
+    ```python
+    builder = load_dataset_builder("rajpurkar/squad")
+    max_dataset_size_bytes = 10_000_000
+    dl_manager = StreamingDownloadManager(...)
+    for split_generator in builder._split_generators(dl_manager):
+        with limit_parquet_writes(builder, max_dataset_size_bytes=max_dataset_size_bytes):
+            builder._prepare_split(split_generator=split_generator, file_format="parquet")
+    ```
+    """
+
+    def __init__(
+        self,
+        builder: Union[datasets.builder.GeneratorBasedBuilder, datasets.builder.ArrowBasedBuilder],
+        max_dataset_size_bytes: int,
+    ) -> None:
+        self.total_bytes = 0
+        self.builder = builder
+        self.max_dataset_size_bytes = max_dataset_size_bytes
+        self.exit_stack = ExitStack()
+
+    def __enter__(self) -> "limit_parquet_writes":
+        limiter = self
+
+        class _TrackedParquetWriter(pq.ParquetWriter):  # type: ignore[misc]
+            """Count on-the-fly how many bytes are written"""
+
+            def track_write_table(self, pa_table: pa.Table) -> None:
+                limiter.total_bytes += pa_table.nbytes
+
+            def write_table(self, pa_table: pa.Table, row_group_size: Optional[int] = None) -> None:
+                self.track_write_table(pa_table)
+                super().write_table(pa_table, row_group_size=row_group_size)
+
+        def limited_generator(
+            generator: Callable[..., Generator[T, None, None]],
+        ) -> Callable[..., Generator[T, None, None]]:
+            """Stop the underlying generator once we reach the maximum dataset size"""
+
+            @functools.wraps(generator)
+            def wrapped(*args: Any, **kwargs: Any) -> Generator[T, None, None]:
+                for item in generator(*args, **kwargs):
+                    if limiter.total_bytes < limiter.max_dataset_size_bytes:
+                        yield item
+                    else:
+                        break
+
+            return wrapped
+
+        self.exit_stack.enter_context(patch("pyarrow.parquet.ParquetWriter", _TrackedParquetWriter))
+        if isinstance(self.builder, datasets.builder.GeneratorBasedBuilder):
+            self.exit_stack.enter_context(
+                patch.object(self.builder, "_generate_examples", limited_generator(self.builder._generate_examples))
+            )
+        else:
+            self.exit_stack.enter_context(
+                patch.object(self.builder, "_generate_tables", limited_generator(self.builder._generate_tables))
+            )
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_value: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> None:
+        return self.exit_stack.close()
+
+
+def get_urlpaths_in_gen_kwargs(gen_kwargs: dict[str, Any]) -> list[str]:
+    """
+    Return the (deduplicated) list of file sources according to the input gen_kwargs.
+    In case of chained URLs like `zip://xxx::hf://yyy`, only `hf://yyy` is returned.
+    """
+    # Having lists of different sizes makes sharding ambigious, raise an error in this case (same as in the `datasets` lib)
+    lists = [value for value in gen_kwargs.values() if isinstance(value, list)] or [[]]
+    if len(set(len(list_) for list_ in lists)) > 1:
+        raise RuntimeError(
+            (
+                "Sharding is ambiguous for this dataset: "
+                + "we found several data sources lists of different lengths, and we don't know over which list we should list shards.\n"
+                + "To fix this, check the 'gen_kwargs' and make sure to use lists only for data sources, "
+                + "and use tuples otherwise. In the end there should only be one single list, or several lists with the same length."
+            )
+        )
+    shards = max(lists, key=len)
+    urlpaths: set[str] = set()
+    for shard in shards:
+        # Standard list of shards [data0.json, data1.json, ...]
+        if isinstance(shard, str):
+            urlpaths.add(shard.split("::")[-1])
+        # Each item can also be an iterator
+        # (typically used in builders that support iterating on extracted zip files)
+        elif isinstance(shard, FilesIterable):
+            urlpaths.update(item.split("::")[-1] for item in shard)
+        # ImageFolder / AudioFolder list of shards
+        # Each item is a tuple like (optional original file, downloaded file)
+        elif shard and isinstance(shard, tuple):
+            if isinstance(shard[-1], FilesIterable):
+                urlpaths.update(item.split("::")[-1] for item in shard[-1])
+            elif shard[-1] and isinstance(shard[-1][0], str):
+                urlpaths.update(item.split("::")[-1] for item in shard[-1])
+        # WebDataset list of shards
+        # (it iterates on TAR archives)
+        elif isinstance(shard, ArchiveIterable) and shard.args and isinstance(shard.args[0], str):
+            urlpaths.add(shard.args[0].split("::")[-1])
+    return [url_to_fs(urlpath)[0].unstrip_protocol(urlpath) for urlpath in urlpaths]
+
+
+ReadOutput = TypeVar("ReadOutput", bound=Union[bytes, str])
+
+FsspecFile = TypeVar(
+    "FsspecFile",
+    bound=Union[
+        LocalFileOpener,
+        AbstractBufferedFile,
+    ],
+)
+
+
+class track_reads:
+    """
+    Context manager that tracks the number of bytes a `DatasetBuilder` reads.
+
+    It works by monitoring the calls to `fs.open` and wraps the file-like objects
+    to track the data from calls to read methods like `.read()`.
+
+    Supported file-systems are local, http and hf.
+    Tracking results are stored in the `tracker.files` dictionary,
+    with the format "urlpath with protocol" -> {"read": int, "size": int}
+
+    Since tracking is applied directly on the file from `fs.open`, reads from file-wrappers
+    like ZipFile or GZipFile are also taken into account.
+
+    Example of usage:
+
+    ```python
+    builder = load_dataset_builder("rajpurkar/squad")
+    with track_reads() as tracker:
+        builder.download_and_prepare(file_format="parquet")
+        print(tracker.files)
+    ```
+
+    The limiter is usually used with a `StreamingDownloadManager` to not have to download
+    the full dataset:
+
+    ```python
+    builder = load_dataset_builder("rajpurkar/squad")
+    dl_manager = StreamingDownloadManager(...)
+    for split_generator in builder._split_generators(dl_manager):
+        with track_reads() as tracker:
+            builder._prepare_split(split_generator=split_generator, file_format="parquet")
+    ```
+    """
+
+    def __init__(self) -> None:
+        self.files: dict[str, dict[str, int]] = {}
+        self.exit_stack = ExitStack()
+
+    def track_read(self, urlpath: str, f_read: Callable[..., ReadOutput], *args: Any, **kwargs: Any) -> ReadOutput:
+        out = f_read(*args, **kwargs)
+        self.files[urlpath]["read"] += len(out)
+        return out
+
+    def track_iter(
+        self, urlpath: str, f_iter: Callable[..., Generator[ReadOutput, None, None]]
+    ) -> Generator[ReadOutput, None, None]:
+        for out in f_iter():
+            self.files[urlpath]["read"] += len(out)
+            yield out
+
+    def track_metadata_read_once(self, instance: Any, func: Callable[..., T], **kwargs: Any) -> T:
+        urlpath = kwargs.pop("fo", "")
+        target_protocol = kwargs["target_protocol"]
+        urlpath = filesystem(target_protocol).unstrip_protocol(urlpath)
+        previous_read = 0
+        if urlpath in self.files:
+            previous_read = self.files[urlpath]["read"]
+        out = func(instance, fo=urlpath, **kwargs)
+        if urlpath in self.files:
+            if "metadata_read" in self.files[urlpath]:
+                self.files[urlpath]["read"] = previous_read
+            else:
+                self.files[urlpath]["metadata_read"] = self.files[urlpath]["read"] - previous_read
+        return out
+
+    def __enter__(self) -> "track_reads":
+        tracker = self
+
+        # Track files reads from local, http and hf file-systems.
+
+        # To do so, we replace LocalFileSystem.open, HTTPFileSystem.open and HfFileSystem.open
+        # by wrappers that modify the output file read functions with tracked read functions.
+
+        def wrapped(
+            self: Union[LocalFileSystem, HTTPFileSystem, HfFileSystem],
+            urlpath: str,
+            mode: str = "rb",
+            *args: Any,
+            fs_open: Callable[..., FsspecFile],
+            **kwargs: Any,
+        ) -> FsspecFile:
+            f = fs_open(self, urlpath, mode, *args, **kwargs)
+            urlpath = self.unstrip_protocol(urlpath)
+            if "w" not in mode:
+                f.read = functools.partial(tracker.track_read, urlpath, f.read)
+                f.__iter__ = functools.partial(tracker.track_iter, urlpath, f.__iter__)
+                if hasattr(f, "read1"):
+                    f.read1 = functools.partial(tracker.track_read, urlpath, f.read1)
+                if hasattr(f, "readline"):
+                    f.readline = functools.partial(tracker.track_read, urlpath, f.readline)
+                if hasattr(f, "readlines"):
+                    f.readlines = functools.partial(tracker.track_read, urlpath, f.readlines)
+                if urlpath not in tracker.files:
+                    tracker.files[urlpath] = {"read": 0, "size": int(f.size)}
+            return f
+
+        # Use an exit_stack to be able to un-do all the replacements once the track_reads context ends.
+        # Use patch.object to apply the replacement, and autospec=True to handle methods replacements properly.
+        # Apply the wrapped open function using `side_effect`.
+        local_open = LocalFileSystem.open
+        mock_local_open = self.exit_stack.enter_context(patch.object(LocalFileSystem, "open", autospec=True))
+        mock_local_open.side_effect = functools.partial(wrapped, fs_open=local_open)
+        http_open = HTTPFileSystem.open
+        mock_http_open = self.exit_stack.enter_context(patch.object(HTTPFileSystem, "open", autospec=True))
+        mock_http_open.side_effect = functools.partial(wrapped, fs_open=http_open)
+        hf_open = HfFileSystem.open
+        mock_hf_open = self.exit_stack.enter_context(patch.object(HfFileSystem, "open", autospec=True))
+        mock_hf_open.side_effect = functools.partial(wrapped, fs_open=hf_open)
+        # always use fsspec even for local paths
+        self.exit_stack.enter_context(patch("datasets.utils.file_utils.is_local_path", return_value=False))
+        # zip central directories are read over and over again, let's track it only once
+        zip_init = ZipFileSystem.__init__
+        mock_zip_init = self.exit_stack.enter_context(patch.object(ZipFileSystem, "__init__", autospec=True))
+        mock_zip_init.side_effect = functools.partial(self.track_metadata_read_once, func=zip_init)
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_value: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> None:
+        return self.exit_stack.close()
+
+
+def list_generated_parquet_files(builder: DatasetBuilder, partial: bool = False) -> list[LocalParquetFile]:
+    """List the parquet files generated by `builder.download_and_prepare` in the `builder.cache_dir`."""
+    if not builder.info.splits:
+        raise EmptyDatasetError("No split found after generating parquet files")
+    split_dict = builder.info.splits
+    local_parquet_files: list[LocalParquetFile] = []
+    for split, split_info in split_dict.items():
+        # We know the `datasets` library uses a template for the shards names:
+        # - {builder.dataset_name}-{split}.parquet if there is only one shard
+        # - {builder.dataset_name}-{split}-{shard_idx:05d}-of-{num_shards:05d}.parquet otherwise
+        num_shards = len(split_info.shard_lengths) if isinstance(split_info.shard_lengths, list) else 1
+        filename_suffix = "-{shard_idx:05d}-of-" + f"{num_shards:05d}" if num_shards > 1 else ""
+        filename = f"{builder.dataset_name}-{split}{filename_suffix}.parquet"
+        local_parquet_files.extend(
+            [
+                LocalParquetFile(
+                    local_file=os.path.join(
+                        builder.cache_dir,
+                        filename.format(shard_idx=shard_idx),
+                    ),
+                    local_dir=builder.cache_dir,
+                    config=builder.config.name,
+                    split=split,
+                    shard_idx=shard_idx,
+                    num_shards=num_shards,
+                    partial=partial,
+                )
+                for shard_idx in range(num_shards)
+            ]
+        )
+    return local_parquet_files
+
+
+class _PatchedParquetWriter(ParquetWriter):  # type: ignore[misc]
+    def __init__(
+        self, *args: Any, use_content_defined_chunking: bool = True, write_page_index: bool = True, **kwargs: Any
+    ) -> None:
+        kwargs["embed_local_files"] = False
+        super().__init__(
+            *args,
+            use_content_defined_chunking=use_content_defined_chunking,
+            write_page_index=write_page_index,
+            **kwargs,
+        )
+
+
+class disallow_embed_local_files:
+    def __init__(self) -> None:
+        self.exit_stack = ExitStack()
+
+    def __enter__(self) -> None:
+        self.exit_stack.enter_context(patch("datasets.builder.ParquetWriter", _PatchedParquetWriter))
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_value: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> None:
+        return self.exit_stack.close()
+
+
+def get_total_files_size(urlpaths: list[str], storage_options: dict[str, Any]) -> int:
+    total_size = 0
+    fs = HfFileSystem(**storage_options["hf"])
+    # fastest way to get hf files sizes is using get_paths_info
+    hf_paths = [fs.resolve_path(path.split("::")[-1]) for path in urlpaths if path.startswith("hf://")]
+    # resolve_path returns HfFileSystemResolvedRepositoryPath | HfFileSystemResolvedBucketPath;
+    # since we only use hf:// URLs, they should all be repository paths, but mypy sees the union.
+    repo_paths: list[HfFileSystemResolvedRepositoryPath] = []
+    for _path in hf_paths:
+        if isinstance(_path, HfFileSystemResolvedRepositoryPath):
+            repo_paths.append(_path)
+    for repo_id, hf_paths_in_repo in groupby(repo_paths, key=lambda path: path.repo_id):
+        batches = list(batched((path.path_in_repo for path in hf_paths_in_repo), 200))  # max is 1k files per request
+        paths_info_per_batch = thread_map(
+            functools.partial(fs._api.get_paths_info, repo_type="dataset"), [repo_id] * len(batches), batches
+        )
+        total_size += sum(
+            path_info.size
+            for paths_info in paths_info_per_batch
+            for path_info in paths_info
+            if isinstance(path_info, RepoFile)
+        )
+    # for other files we simply use fsspec
+    external_paths = [path for path in urlpaths if not path.startswith("hf://")]
+    total_size += sum(
+        size
+        for size in thread_map(
+            functools.partial(_fsspec_request_size, storage_options=storage_options), external_paths
+        )
+        if size
+    )
+    return int(total_size)
+
+
+def stream_convert_to_parquet(
+    builder: DatasetBuilder, max_dataset_size_bytes: Optional[int], writer_batch_size: Optional[int] = None
+) -> tuple[list[CommitOperationAdd], bool, Optional[dict[str, Any]]]:
+    """Stream and prepare the dataset as parquet files and fills the builder info."""
+    writer_batch_size = writer_batch_size or get_writer_batch_size_from_info(builder.info)
+    if writer_batch_size is not None and (
+        builder._writer_batch_size is None or builder._writer_batch_size > writer_batch_size
+    ):
+        builder._writer_batch_size = writer_batch_size
+    dl_manager = StreamingDownloadManager(
+        base_path=builder.base_path,
+        download_config=DownloadConfig(token=builder.token, storage_options=builder.storage_options),
+        dataset_name=builder.dataset_name,
+        data_dir=builder.config.data_dir,
+    )
+    os.makedirs(builder.cache_dir, exist_ok=True)
+    split_dict = SplitDict(dataset_name=builder.dataset_name)
+    splits_generators: dict[str, SplitGenerator] = {sg.name: sg for sg in builder._split_generators(dl_manager)}
+
+    partial = False
+    estimated_splits_info: dict[str, dict[str, Any]] = {}
+    estimated_info: dict[str, Any] = {"download_size": 0}
+    for split in splits_generators:
+        split_info = splits_generators[split].split_info
+        split_dict.add(split_info)
+        if max_dataset_size_bytes is None:
+            with disallow_embed_local_files():
+                builder._prepare_split(split_generator=splits_generators[split], file_format="parquet")
+        else:
+            with (
+                limit_parquet_writes(builder, max_dataset_size_bytes=max_dataset_size_bytes) as limiter,
+                track_reads() as reads_tracker,
+                disallow_embed_local_files(),
+            ):
+                builder._prepare_split(split_generator=splits_generators[split], file_format="parquet")
+                partial = partial or limiter.total_bytes >= max_dataset_size_bytes
+        if max_dataset_size_bytes and partial:
+            if isinstance(builder, datasets.builder._CountableBuilderMixin):
+                num_examples = builder._count_examples(splits_generators[split])
+                estimated_num_bytes = int(num_examples / split_info.num_examples * split_info.num_bytes)
+                estimated_splits_info[split] = asdict(
+                    SplitInfo(
+                        name=split_info.name,
+                        num_examples=num_examples,
+                        num_bytes=estimated_num_bytes,
+                        dataset_name=split_info.dataset_name,
+                    )
+                )
+                estimated_info["download_size"] += estimated_num_bytes
+            else:
+                # estimate num_examples if partial conversion
+                urlpaths = get_urlpaths_in_gen_kwargs(splits_generators[split].gen_kwargs)
+                if limiter.total_bytes >= max_dataset_size_bytes and not urlpaths:
+                    logging.info(f"Unable to estimate {split} info (empty urlpaths list from gen_kwargs)")
+                if limiter.total_bytes >= max_dataset_size_bytes and urlpaths:
+                    shards_total_read = sum(
+                        reads_tracker.files[urlpath]["read"] for urlpath in urlpaths if urlpath in reads_tracker.files
+                    )
+                    if shards_total_read > 0:
+                        logging.info(f"Estimating {split} info from tracked reads ({shards_total_read} bytes)")
+                        shards_total_size = (
+                            len(urlpaths)
+                            / min(10_000, len(urlpaths))
+                            * get_total_files_size(
+                                urlpaths[:10_000],
+                                storage_options={
+                                    "hf": {"token": builder.token, "endpoint": datasets.config.HF_ENDPOINT},
+                                    **builder.storage_options,
+                                },
+                            )
+                        )
+                        estimated_splits_info[split] = asdict(
+                            SplitInfo(
+                                name=split_info.name,
+                                num_examples=int(shards_total_size / shards_total_read * split_info.num_examples),
+                                num_bytes=int(shards_total_size / shards_total_read * split_info.num_bytes),
+                                dataset_name=split_info.dataset_name,
+                            )
+                        )
+                        estimated_info["download_size"] += shards_total_size
+                    else:
+                        logging.info(f"Unable to estimate {split} info (empty tracked reads)")
+    builder.info.splits = split_dict
+    builder.info.dataset_size = sum(split.num_bytes for split in builder.info.splits.values())
+    builder.info.download_size = None
+    builder.info.size_in_bytes = None
+    if estimated_splits_info:
+        estimated_info["splits"] = estimated_splits_info
+        estimated_info["dataset_size"] = sum(split_info["num_bytes"] for split_info in estimated_splits_info.values())
+
+    # send the files to the target revision
+    local_parquet_files = list_generated_parquet_files(builder, partial=partial)
+    parquet_operations: list[CommitOperationAdd] = [
+        CommitOperationAdd(path_in_repo=parquet_file.path_in_repo, path_or_fileobj=parquet_file.local_file)
+        for parquet_file in local_parquet_files
+    ]
+    return parquet_operations, partial, estimated_info if estimated_splits_info else None
+
+
+def convert_to_parquet(builder: DatasetBuilder) -> list[CommitOperationAdd]:
+    """Download and prepare the dataset as parquet files and fills the builder info."""
+    # prepare the parquet files locally
+    writer_batch_size = get_writer_batch_size_from_info(builder.info)
+    if writer_batch_size is not None and (
+        builder._writer_batch_size is None or builder._writer_batch_size > writer_batch_size
+    ):
+        builder._writer_batch_size = writer_batch_size
+    builder.download_and_prepare(
+        file_format="parquet"
+    )  # the parquet files are stored in the cache dir and it fills the info
+    local_parquet_files = list_generated_parquet_files(builder)
+
+    # send the files to the target revision
+    parquet_operations: list[CommitOperationAdd] = [
+        CommitOperationAdd(path_in_repo=parquet_file.path_in_repo, path_or_fileobj=parquet_file.local_file)
+        for parquet_file in local_parquet_files
+    ]
+    logging.debug(f"{parquet_operations=}")
+    return parquet_operations
+
+
+def create_commits(
+    hf_api: HfApi,
+    repo_id: str,
+    operations: list[CommitOperation],
+    *,
+    commit_message: str,
+    revision: Optional[str] = None,
+    parent_commit: Optional[str] = None,
+    max_operations_per_commit: int = MAX_OPERATIONS_PER_COMMIT,
+) -> list[CommitInfo]:
+    """
+    Creates one or several commits in the given dataset repo, deleting & uploading files as needed.
+
+    Args:
+        hf_api (`huggingface_hub.HfApi`):
+            The HfApi to use to commit the operations.
+        repo_id (`str`):
+            The repository in which the commit will be created, for example:
+            `"username/my_dataset"`
+        operations (`Iterable` of [`huggingface_hub.hf_api.CommitOperation`]):
+            An iterable of operations to include in the commit, either:
+
+                [~`huggingface_hub.hf_api.CommitOperationAdd`] to upload a file
+                [~`huggingface_hub.hf_api.CommitOperationDelete`] to delete a file
+                [~`huggingface_hub.hf_api.CommitOperationCopy`] to copy a file
+        commit_message (`str`):
+            The summary (first line) of the commit that will be created.
+        revision (`str`, *optional*):
+            The git revision to commit from. Defaults to the head of the `"main"` branch.
+        parent_commit (`str`, *optional*):
+            The OID / SHA of the parent commit, as a hexadecimal string.
+            Shorthands (7 first characters) are also supported. If specified and `create_pr` is `False`,
+            the commit will fail if `revision` does not point to `parent_commit`. If specified and `create_pr`
+            is `True`, the pull request will be created from `parent_commit`. Specifying `parent_commit`
+            ensures the repo has not changed before committing the changes, and can be especially useful
+            if the repo is updated / committed to concurrently.
+        max_operations_per_commit (`int`, *optional*):
+            The max number of operations per commit, to avoid time out errors from the Hub. Defaults to 500.
+
+    Raises:
+        [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError):
+            If commit message is empty.
+            If parent commit is not a valid commit OID.
+            If the Hub API returns an HTTP 400 error (bad request)
+        [~`huggingface_hub.utils.RepositoryNotFoundError`]:
+            If repository is not found (error 404): wrong repo_id/repo_type, private
+            but not authenticated or repo does not exist.
+        [~`libcommon.exceptions.CreateCommitError`]:
+            If one of the commits could not be created on the Hub.
+
+    Returns:
+        `list[huggingface_hub.CommitInfo]`:
+            List of [`CommitInfo`] containing information about the newly created commit (commit hash, commit
+            url, pr url, commit message,...).
+    """
+    commit_infos: list[CommitInfo] = []
+    offsets = range(0, len(operations), max_operations_per_commit)
+    for commit_idx, offset in enumerate(offsets):
+        batch_msg = f" (step {commit_idx + 1} of {len(offsets)})" if len(offsets) > 1 else ""
+        retry_create_commit = retry(on=[HfHubHTTPError], sleeps=HF_HUB_HTTP_ERROR_RETRY_SLEEPS)(hf_api.create_commit)
+        try:
+            commit_info = retry_create_commit(
+                repo_id=repo_id,
+                repo_type=DATASET_TYPE,
+                revision=revision,
+                operations=operations[offset : offset + max_operations_per_commit],  # noqa: E203
+                commit_message=commit_message + batch_msg,
+                parent_commit=commit_infos[-1].oid if commit_infos else parent_commit,
+            )
+        except RuntimeError as e:
+            if e.__cause__ and isinstance(e.__cause__, HfHubHTTPError):
+                raise_if_storage_quota_exceeded(e.__cause__)
+                raise CreateCommitError(
+                    message=(
+                        f"Commit {commit_idx}/{len(offsets)} could not be created on the Hub (after"
+                        f" {len(HF_HUB_HTTP_ERROR_RETRY_SLEEPS)} attempts)."
+                    ),
+                    cause=e.__cause__,
+                ) from e.__cause__
+            raise e
+        commit_infos.append(commit_info)
+    return commit_infos
+
+
+def raise_if_storage_quota_exceeded(err: HfHubHTTPError) -> None:
+    # the Hub answers 403 on the LFS batch when the owner has no storage left: retrying gives the same answer
+    if err.response.status_code == HTTPStatus.FORBIDDEN:
+        raise StorageQuotaExceededError(
+            "The parquet files could not be uploaded: the owner of the dataset has no storage left on the Hub.",
+            cause=err,
+        ) from err
+
+
+def get_delete_operations(
+    parquet_operations: Union[list[CommitOperationAdd], list[CommitOperationCopy]],
+    all_repo_files: set[str],
+    config_names: set[str],
+    config: str,
+) -> list[CommitOperationDelete]:
+    # - get files that will be preserved in repo:
+    #   1. parquet files belonging to any other config (otherwise outdated files might be preserved)
+    #   2. .gitattributes
+    pattern_in_any_other_config_dir = re.compile(
+        f"^({'|'.join(re.escape(conf) for conf in config_names.difference({config}))})/"
+    )
+    files_to_ignore: set[str] = {
+        file for file in all_repo_files if pattern_in_any_other_config_dir.match(file) and file.endswith(".parquet")
+    }.union({".gitattributes"})
+    # - get files to be deleted - all files except for:
+    #   - the files to be preserved
+    #   - parquet files obtained for current config at this processing step
+    files_to_add = [operation.path_in_repo for operation in parquet_operations]
+    files_to_delete = all_repo_files - set(files_to_add).union(files_to_ignore)
+    delete_operations = [CommitOperationDelete(path_in_repo=file) for file in files_to_delete]
+    logging.debug(f"{delete_operations=}")
+    return delete_operations
+
+
+def commit_parquet_conversion(
+    hf_api: HfApi,
+    committer_hf_api: HfApi,
+    dataset: str,
+    config: str,
+    config_names: set[str],
+    parquet_operations: Union[list[CommitOperationAdd], list[CommitOperationCopy]],
+    commit_message: str,
+    target_revision: Optional[str],
+) -> None:
+    """
+    Creates one or several commits in the given dataset repo, deleting & uploading files as needed, and finally squashing the history to save space.
+
+    Args:
+        hf_api (`huggingface_hub.HfApi`):
+            The HfApi to get the dataset info.
+        committer_hf_api (`huggingface_hub.HfApi`):
+            The HfApi to use to commit the operations.
+        dataset (`str`):
+            The dataset in which the commit will be created, for example:
+            `"username/my_dataset"`
+        config (`str`):
+            The dataset configuration.
+        config_names (`list[str]`):
+            The list of all the configurations of this dataset. This is used to clean
+            the other fiels and directories in the repo, if any.
+        parquet_operations (`Union[list[CommitOperationAdd], list[CommitOperationCopy]]`):
+            List of commit operation for the parquet conversion. It could be
+            file additions or file copies for example.
+        commit_message (`str`):
+            The summary (first line) of the commit that will be created.
+        target_revision (`str`, *optional*):
+            The git revision to commit to. Defaults to the head of the `"refs/convert/parquet"` branch.
+
+    Raises:
+        [`ValueError`](https://docs.python.org/3/library/exceptions.html#ValueError):
+            If commit message is empty.
+            If parent commit is not a valid commit OID.
+            If the Hub API returns an HTTP 400 error (bad request)
+        [~`huggingface_hub.utils.RepositoryNotFoundError`]:
+            If repository is not found (error 404): wrong repo_id/repo_type, private
+            but not authenticated or repo does not exist.
+        [~`libcommon.exceptions.CreateCommitError`]:
+            If one of the commits could not be created on the Hub.
+    """
+    target_dataset_info = hf_api.dataset_info(repo_id=dataset, revision=target_revision, files_metadata=False)
+    all_repo_files: set[str] = {f.rfilename for f in (target_dataset_info.siblings or [])}
+    delete_operations = get_delete_operations(
+        parquet_operations=parquet_operations, all_repo_files=all_repo_files, config_names=config_names, config=config
+    )
+    operations: list[CommitOperation] = list(delete_operations + parquet_operations)
+    logging.info(f"{len(operations)} git operations to do for {dataset=} {config=}.")
+    commits = create_commits(
+        committer_hf_api,
+        repo_id=dataset,
+        revision=target_revision,
+        operations=operations,
+        commit_message=commit_message,
+        parent_commit=target_dataset_info.sha,
+    )
+    if commits and commits[-1].oid != target_dataset_info.sha:
+        # squash the history to save space
+        retry_super_squash_history = retry(on=[HfHubHTTPError], sleeps=HF_HUB_HTTP_ERROR_RETRY_SLEEPS)(
+            committer_hf_api.super_squash_history
+        )
+        try:
+            retry_super_squash_history(
+                repo_id=dataset,
+                repo_type=DATASET_TYPE,
+                commit_message=commit_message,
+                branch=target_revision,
+            )
+        except RuntimeError as e:
+            if e.__cause__ and isinstance(e.__cause__, HfHubHTTPError):
+                raise_if_storage_quota_exceeded(e.__cause__)
+                raise CreateCommitError(
+                    message=(
+                        f"Could not squash the history of the commits (after {len(HF_HUB_HTTP_ERROR_RETRY_SLEEPS)}"
+                        f" attempts)."
+                    ),
+                    cause=e.__cause__,
+                ) from e.__cause__
+            raise e
+
+
+def backward_compat_features(
+    features_dict: Union[dict[str, Any], str, list[Any]],
+) -> Union[dict[str, Any], str, list[Any]]:
+    """`datasets<4` use exported dataset_info and doesn't have the List type"""
+    if isinstance(features_dict, dict):
+        if (
+            "_type" in features_dict
+            and "feature" in features_dict
+            and features_dict["_type"] == "List"
+            and isinstance(features_dict["feature"], (dict, list, str))
+        ):
+            if "length" not in features_dict or int(features_dict["length"]) == -1:
+                return [backward_compat_features(features_dict["feature"])]
+        return {k: backward_compat_features(v) for k, v in features_dict.items()}
+    else:
+        return features_dict
+
+
+def compute_config_parquet_and_info_response(
+    job_id: str,
+    dataset: str,
+    config: str,
+    hf_endpoint: str,
+    hf_token: Optional[str],
+    committer_hf_token: Optional[str],
+    source_revision: str,
+    target_revision: str,
+    commit_message: str,
+    url_template: str,
+    max_dataset_size_bytes: int,
+) -> ConfigParquetAndInfoResponse:
+    """
+    Get the response of 'config-parquet-and-info' for one specific dataset and config on huggingface.co.
+
+    Args:
+        job_id (`str`):
+            The id of the current Job. It is used to lock the access to the parquet conversion branch on the Hub.
+        dataset (`str`):
+            A namespace (user or an organization) and a repo name separated
+            by a `/`.
+        config (`str`):
+            Dataset configuration name
+        hf_endpoint (`str`):
+            The Hub endpoint (for example: "https://huggingface.co")
+        hf_token (`str`, *optional*):
+            An app authentication token with read access to all the datasets.
+        committer_hf_token (`str`, *optional*):
+            An app authentication token with write access. It must be part of the `datasets-maintainers`
+              organization (to create the refs/convert/parquet "branch" and push to it)
+        source_revision (`str`):
+            The git revision (e.g. "main" or sha) of the dataset used to prepare the parquet files
+        target_revision (`str`):
+            The target git revision (e.g. "refs/convert/parquet") of the dataset where to store the parquet files
+        commit_message (`str`):
+            The commit message to use when storing the parquet files
+        url_template (`str`):
+            The template to use to build the parquet file url
+        max_dataset_size_bytes (`int`):
+            The maximum size of a dataset in bytes. If the dataset is under the limit (which means that the size
+            can be fetched), it will be allowed.
+
+    Raises:
+        [~`libcommon.exceptions.DatasetNotFoundError`]:
+          if the dataset does not exist, or if the token does not give the sufficient access to the dataset,
+        ['requests.exceptions.HTTPError'](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError)
+          any other error when asking access
+        [~`libcommon.simple_cache.CachedArtifactError`]:
+            If the previous step gave an error.
+        [~`libcommon.exceptions.CreateCommitError`]:
+          If one of the commits could not be created on the Hub.
+        [~`libcommon.exceptions.EmptyDatasetError`]:
+          The dataset is empty.
+        [~`libcommon.exceptions.DatasetWithScriptNotSupportedError`]:
+            If the dataset has a dataset script.
+        [~`libcommon.exceptions.ParquetBrotliCompressionNotSupportedError`]:
+            If one of the original Parquet files uses the BROTLI compression codec.
+        [~`libcommon.exceptions.PreviousStepFormatError`]:
+            If the content of the previous step has not the expected format
+        [~`libcommon.exceptions.TooLongColumnNameError`]:
+            If one of the columns' name is too long (> 500 characters)
+
+    Returns:
+        `ConfigParquetAndInfoResponse`: An object with the list of parquet files, the dataset info and whether the response is partial or not.
+    """
+    logging.info(f"compute 'config-parquet-and-info' for {dataset=} {config=}")
+
+    logging.info(f"getting config names for {dataset=}")
+    previous_step = "dataset-config-names"
+    config_names_response = get_previous_step_or_raise(kind=previous_step, dataset=dataset)
+
+    config_names_content = config_names_response["content"]
+    if "config_names" not in config_names_content:
+        raise PreviousStepFormatError("Previous step did not return the expected content: 'config_names'.")
+
+    if not isinstance(config_names_content["config_names"], list):
+        raise PreviousStepFormatError(
+            "Previous step did not return the expected content.",
+            TypeError(f"config_names should be a list, but got {type(config_names_content['config_names'])}"),
+        )
+
+    config_names = {config_name_item["config"] for config_name_item in config_names_content["config_names"]}
+    if config not in config_names:
+        raise ValueError(f"{config=} does not exist in {dataset=}")
+
+    hf_api = HfApi(endpoint=hf_endpoint, token=hf_token)
+    committer_hf_api = HfApi(endpoint=hf_endpoint, token=committer_hf_token)
+
+    download_config = DownloadConfig(delete_extracted=True)
+    try:
+        logging.info(f"Loading {dataset=} {config=} builder. ")
+        retry_safe_load_dataset_builder = retry(on=[HfHubHTTPError], sleeps=HF_HUB_HTTP_ERROR_RETRY_SLEEPS)(
+            safe_load_dataset_builder
+        )
+        builder = retry_safe_load_dataset_builder(
+            path=dataset,
+            name=config,
+            revision=source_revision,
+            token=hf_token,
+            download_config=download_config,
+        )
+        raise_if_too_big_json_files(builder)
+    except _EmptyDatasetError as err:
+        raise EmptyDatasetError(f"{dataset=} is empty.", cause=err) from err
+    except ValueError as err:
+        if "trust_remote_code" in str(err):
+            raise DatasetWithScriptNotSupportedError from err
+        raise
+    except FileNotFoundError as err:
+        raise DatasetNotFoundError("The dataset, or the revision, does not exist on the Hub.") from err
+    except HfHubHTTPError as err:
+        raise HfHubError(f"Couldn't load dataset builder for {dataset=} {config=}.") from err
+
+    partial = False
+    estimated_dataset_info: Optional[dict[str, Any]] = None
+    parquet_operations: Union[list[CommitOperationAdd], list[CommitOperationCopy]] = []
+    try:
+        if is_parquet_builder_with_hub_files(builder):
+            logging.info(f"{dataset=} {config=} is already in parquet, validating and copying original parquet files.")
+            parquet_operations = copy_parquet_files(builder)
+            logging.info(f"{len(parquet_operations)} parquet files to copy for {dataset=} {config=}.")
+            with hf_file_system_reads_with_timeout():
+                fill_builder_info(builder, hf_endpoint=hf_endpoint, hf_token=hf_token)
+        else:
+            # stream_convert_to_parquet disallows embedding local files for safety
+            logging.info(f"{dataset=} {config=} is not in parquet, converting it using streaming")
+            parquet_operations, partial, estimated_dataset_info = stream_convert_to_parquet(
+                builder, max_dataset_size_bytes=max_dataset_size_bytes
+            )
+            logging.info(f"{len(parquet_operations)} parquet files are ready to be pushed for {dataset=} {config=}.")
+    except datasets.exceptions.DatasetGenerationCastError as err:
+        raise DatasetGenerationCastError("The dataset generation failed because of a cast error", cause=err) from err
+    except datasets.exceptions.DatasetGenerationError as err:
+        # the worker ran out of resources: the dataset is not at fault
+        if isinstance(err.__cause__, MemoryError) or (
+            isinstance(err.__cause__, OSError) and err.__cause__.errno == errno.ENOSPC
+        ):
+            raise err.__cause__ from err
+        if is_transient_network_error(err):
+            raise HfHubError("The dataset generation failed to reach a server.") from err
+        if err.__cause__:
+            raise DatasetGenerationError("The dataset generation failed", cause=err.__cause__) from err
+        raise DatasetGenerationError("The dataset generation failed") from err
+    except (ValueError, datasets.exceptions.DataFilesNotFoundError) as err:
+        # the builder of the data files format cannot list or read them (a TAR archive that is not a WebDataset...)
+        raise DatasetGenerationError("The dataset generation failed", cause=err) from err
+
+    raise_if_long_column_name(builder.info.features)
+
+    try:
+        with lock.git_branch(
+            dataset=dataset,
+            branch=target_revision,
+            owner=job_id,
+            sleeps=LOCK_GIT_BRANCH_RETRY_SLEEPS,
+        ):
+            # create the target revision if we managed to get the parquet files and it does not exist yet
+            # (clone from initial commit to avoid cloning all repo's files)
+            create_branch(
+                dataset=dataset,
+                target_revision=target_revision,
+                hf_api=hf_api,
+                committer_hf_api=committer_hf_api,
+            )
+
+            # commit the parquet files
+            logging.info(f"Commiting parquet files for {dataset=} {config=}.")
+            commit_parquet_conversion(
+                hf_api=hf_api,
+                committer_hf_api=committer_hf_api,
+                dataset=dataset,
+                config=config,
+                parquet_operations=parquet_operations,
+                config_names=config_names,
+                target_revision=target_revision,
+                commit_message=commit_message,
+            )
+            # call the API again to get the list of parquet files
+            target_dataset_info = hf_api.dataset_info(repo_id=dataset, revision=target_revision, files_metadata=True)
+    except TimeoutError as err:
+        raise LockedDatasetTimeoutError("the dataset is currently locked, please try again later.") from err
+    except RepositoryNotFoundError as err:
+        raise DatasetNotFoundError("The dataset does not exist on the Hub (was deleted during job).") from err
+
+    repo_files = [
+        repo_file
+        for repo_file in (target_dataset_info.siblings or [])
+        if repo_file.rfilename.startswith(f"{config}/") and repo_file.rfilename.endswith(".parquet")
+    ]
+    repo_files.sort(key=repo_file_rfilename_sort_key)
+    # we might want to check if the sha of the parquet files is the same as the one we just uploaded
+    # we could also check that the list of parquet files is exactly what we expect
+    # let's not over engineer this for now. After all, what is on the Hub is the source of truth
+    # and the /parquet response is more a helper to get the list of parquet files
+    dataset_info = asdict(builder.info)
+    dataset_info["features"] = backward_compat_features(dataset_info["features"])
+    return ConfigParquetAndInfoResponse(
+        parquet_files=[
+            create_parquet_file_item(
+                repo_file=repo_file,
+                dataset=dataset,
+                config=config,
+                hf_endpoint=hf_endpoint,
+                target_revision=target_revision,
+                url_template=url_template,
+            )
+            for repo_file in repo_files
+        ],
+        dataset_info=dataset_info,
+        estimated_dataset_info=estimated_dataset_info,
+        partial=partial,
+    )
+
+
+class ConfigParquetAndInfoJobRunner(ConfigJobRunnerWithDatasetsCache):
+    parquet_and_info_config: ParquetAndInfoConfig
+
+    @staticmethod
+    def get_job_type() -> str:
+        return "config-parquet-and-info"
+
+    def __init__(
+        self,
+        job_info: JobInfo,
+        app_config: AppConfig,
+        hf_datasets_cache: Path,
+    ) -> None:
+        super().__init__(
+            job_info=job_info,
+            app_config=app_config,
+            hf_datasets_cache=hf_datasets_cache,
+        )
+        self.parquet_and_info_config = app_config.parquet_and_info
+        self.committer_config = app_config.committer
+
+    def compute(self) -> Iterator[CompleteJobResult]:
+        yield CompleteJobResult(
+            compute_config_parquet_and_info_response(
+                job_id=self.job_info["job_id"],
+                dataset=self.dataset,
+                config=self.config,
+                hf_endpoint=self.app_config.common.hf_endpoint,
+                hf_token=self.app_config.common.hf_token,
+                committer_hf_token=self.committer_config.hf_token,
+                source_revision=self.parquet_and_info_config.source_revision,
+                target_revision=self.parquet_and_info_config.target_revision,
+                commit_message=self.parquet_and_info_config.commit_message,
+                url_template=self.parquet_and_info_config.url_template,
+                max_dataset_size_bytes=self.parquet_and_info_config.max_dataset_size_bytes,
+            )
+        )

@@ -1,0 +1,94 @@
+{
+  "folders": [
+    {
+      "name": "ROOT",
+      "path": "..",
+      "python.defaultInterpreterPath": "${workspaceFolder}/e2e/.venv/bin/python"
+    },
+    {
+      "name": "chart",
+      "path": "../chart"
+    },
+    {
+      "name": "e2e",
+      "path": "../e2e"
+    },
+    {
+      "name": "front/admin_ui",
+      "path": "../front/admin_ui"
+    },
+    {
+      "name": "jobs/cache_maintenance",
+      "path": "../jobs/cache_maintenance"
+    },
+    {
+      "name": "jobs/mongodb_migration",
+      "path": "../jobs/mongodb_migration"
+    },
+    {
+      "name": "libs/libapi",
+      "path": "../libs/libapi"
+    },
+    {
+      "name": "libs/libcommon",
+      "path": "../libs/libcommon"
+    },
+    {
+      "name": "services/admin",
+      "path": "../services/admin"
+    },
+    {
+      "name": "services/api",
+      "path": "../services/api"
+    },
+    {
+      "name": "services/reverse-proxy",
+      "path": "../services/reverse-proxy"
+    },
+    {
+      "name": "services/rows",
+      "path": "../services/rows"
+    },
+    {
+      "name": "services/search",
+      "path": "../services/search"
+    },
+    {
+      "name": "services/sse-api",
+      "path": "../services/sse-api"
+    },
+    {
+      "name": "services/webhook",
+      "path": "../services/webhook"
+    },
+    {
+      "name": "services/worker",
+      "path": "../services/worker"
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "chart": true,
+      "e2e": true,
+      "jobs": true,
+      "libs": true,
+      "services": true
+    },
+    "spectral.rulesetFile": ".spectral.yml",
+    "[python]": {
+      "editor.formatOnSave": true,
+      "editor.codeActionsOnSave": {
+        "source.fixAll": "explicit",
+        "source.organizeImports": "explicit"
+      },
+      "editor.defaultFormatter": "charliermarsh.ruff"
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "charliermarsh.ruff",
+      "ms-kubernetes-tools.vscode-kubernetes-tools",
+      "stoplight.spectral"
+    ]
+  }
+}

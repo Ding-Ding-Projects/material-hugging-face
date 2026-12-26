@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2022 The HuggingFace Authors.
+
+import logging
+from collections.abc import Iterator
+
+from libcommon.exceptions import PreviousStepFormatError
+from libcommon.simple_cache import get_previous_step_or_raise
+
+from worker.dtos import CompleteJobResult, OptInOutUrlsCountResponse
+from worker.job_runners.split.split_job_runner import SplitJobRunner
+
+
+def compute_opt_in_out_urls_count_response(
+    dataset: str,
+    config: str,
+    split: str,
+) -> OptInOutUrlsCountResponse:
+    logging.info(f"compute 'split-opt-in-out-urls-count' for {dataset=} {config=} {split=}")
+
+    opt_in_out_urls_scan_response = get_previous_step_or_raise(
+        kind="split-opt-in-out-urls-scan", dataset=dataset, config=config, split=split
+    )
+
+    try:
+        content = opt_in_out_urls_scan_response["content"]
+        opt_in_out_urls_count = OptInOutUrlsCountResponse(
+            has_urls_columns=content["has_urls_columns"],
+            num_opt_in_urls=content["num_opt_in_urls"],
+            num_opt_out_urls=content["num_opt_out_urls"],
+            num_scanned_rows=content["num_scanned_rows"],
+            num_urls=content["num_urls"],
+            urls_columns=content["urls_columns"],
+            full_scan=content["full_scan"],
+        )
+    except KeyError as e:
+        raise PreviousStepFormatError("Previous step did not return the expected content.", e) from e
+
+    return opt_in_out_urls_count
+
+
+class SplitOptInOutUrlsCountJobRunner(SplitJobRunner):
+    @staticmethod
+    def get_job_type() -> str:
+        return "split-opt-in-out-urls-count"
+
+    def compute(self) -> Iterator[CompleteJobResult]:
+        yield CompleteJobResult(
+            compute_opt_in_out_urls_count_response(
+                dataset=self.dataset,
+                config=self.config,
+                split=self.split,
+            )
+        )

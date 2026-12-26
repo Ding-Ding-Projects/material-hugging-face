@@ -1,0 +1,18 @@
+[tool.poetry]
+package-mode = false
+name = "admin-ui"
+version = "0.1.0"
+description = "Admin interface for the dataset viewer"
+authors = ["Quentin Lhoest <quentin@huggingface.co>"]
+
+[tool.poetry.dependencies]
+python = "3.14.5"
+gradio = "^6.17.3"
+libcommon = {path = "../../libs/libcommon", develop = true}
+matplotlib = "^3.7.0"
+pygraphviz = "^1.14"
+requests = "^2.32.2"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
