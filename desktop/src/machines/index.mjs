@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { release, version } from 'node:os';
 import { run as runProgram } from './run.mjs';
-import { createVhd, inspect, listFolder, seen, setAttached } from './disks.mjs';
+import { allAttached, createVhd, inspect, listFolder, seen, setAttached } from './disks.mjs';
 import * as change from './disk-change.mjs';
 import { pack, preview } from './pack.mjs';
 import { build as buildSetup, preview as previewSetup } from './installer.mjs';
@@ -31,6 +31,7 @@ export function createMachines({ run = runProgram, platform = process.platform, 
     check,
     'disk-inspect': ({ path }) => inspect(path),
     'disk-list': ({ folder }) => listFolder(folder),
+    'disk-attached': () => allAttached(run),
     'disk-create': ({ folder, name, gigabytes, fixed }) => (fixed ? change.createFixed(run, folder, name, gigabytes) : createVhd(folder, name, gigabytes)),
     'disk-make': (request) => change.make(run, request),
     'disk-resize': ({ path, name, gigabytes }) => change.resize(run, path, name, gigabytes),

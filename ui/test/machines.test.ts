@@ -27,4 +27,30 @@ describe('machine tools', () => {
     expect(page.textContent).toContain('demo-one');
     expect(page.textContent).toContain('4 GB');
   });
+
+  it('shows the disks of a folder, checks a new size, and makes a disk ready in one go', async () => {
+    const GB = 1024 ** 3, asked: Record<string, unknown>[] = [], path = 'D:\\d\\dev.vhdx';
+    const answers: Record<string, unknown> = {
+      'disk-attached': [{ path: 'D:\\d\\on.vhdx', number: 3, size: 9 * GB, letters: ['M'] }], 'disk-list': [{ path, kind: 'VHDX', onDisk: 2 * GB, size: 20 * GB, grows: true }, { path: 'D:\\d\\on.vhdx', kind: 'VHDX', onDisk: GB, size: 9 * GB, grows: true }],
+      'disk-state': { attached: false, parts: [] }, 'disk-details': { size: 20 * GB, tracking: false, fragments: 3 }, 'disk-chain': [{ path, used: 2 * GB }], 'disk-sign-in': { on: false },
+      'disk-make': { path: 'D:\\d\\fresh.vhdx', kind: 'VHDX', onDisk: 1, size: 64 * GB }, 'disk-prepare': { letter: 'K' },
+    };
+    (globalThis as any).materialHuggingFace = { machines: { run: async (r: { op: string }) => { asked.push(r); return { ok: true, value: answers[r.op] }; } } };
+    const settle = async () => { for (let i = 0; i < 6; i++) await tick(); return draw(['disks']); };
+    const type = (page: HTMLElement, id: string, v: string) => { const f = page.querySelector<HTMLInputElement>(`#${id}`)!; f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); };
+    const press = (page: HTMLElement, words: RegExp) => [...page.querySelectorAll<HTMLElement>('md-filled-button, md-filled-tonal-button, md-text-button, button')].find((b) => words.test(b.textContent!))!;
+    let page = draw(['disks']);
+    type(page, 'disk-folder', 'D:\\d'); page = draw(['disks']); press(page, /Look in this folder/).click();
+    draw(['disks']); page = await settle();
+    expect(page.querySelector('.m-disks')!.textContent).toMatch(/dev\.vhdx.*2 GB of 20 GB.*Off.*on\.vhdx.*On M:/s);
+    press(page, /dev\.vhdx/).click(); draw(['disks']); page = await settle();
+    press(page, /^\s*(add)?\s*Grow/).click(); page = draw(['disks']);
+    type(page, 'disk-gb', '10'); page = draw(['disks']);
+    expect(page.querySelector('.m-change')!.innerHTML).toContain('Choose more than 20 GB');
+    type(page, 'disk-name', 'fresh'); page = draw(['disks']); press(page, /Make the disk/).click();
+    page = await settle();
+    expect(asked.find((r) => r.op === 'disk-make')).toMatchObject({ folder: 'D:\\d', name: 'fresh', kind: 'vhdx', gigabytes: 64, fixed: false });
+    expect(asked.find((r) => r.op === 'disk-prepare')).toMatchObject({ path: 'D:\\d\\fresh.vhdx', system: 'ntfs' });
+    expect(page.querySelector('.m-said')!.textContent).toContain('fresh.vhdx is ready as K:');
+  });
 });

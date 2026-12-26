@@ -145,8 +145,13 @@ test('a broken connection continues from where it stopped', async () => {
   fake.state.cut = 2;
   await hub.downloads.add({ repo: 'tiny/chat-7b', files: ['model.safetensors'] });
   await until(async () => (await hub.downloads.list())[0].state === 'done');
-  const asked = fake.state.requests.filter((q) => q.path.includes('/resolve/')).map((q) => q.headers.range);
-  assert.deepEqual(asked, [undefined, 'bytes=100000-', 'bytes=200000-']);
+  // A cut connection may lose what was still on its way, so each try asks for what is missing on
+  // disk: never less than before, never past what was sent. The finished file is checked by its sum.
+  const [first, second, third, ...more] = fake.state.requests.filter((q) => q.path.includes('/resolve/')).map((q) => q.headers.range);
+  const from = (r) => Number(/^bytes=(\d+)-$/.exec(r)[1]);
+  assert.equal(first, undefined); assert.deepEqual(more, []);
+  assert.ok(from(second) > 0 && from(second) <= 100_000, second);
+  assert.ok(from(third) > from(second) && from(third) <= from(second) + 100_000, third);
 });
 
 test('pause, close, open again and resume', async () => {

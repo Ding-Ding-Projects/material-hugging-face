@@ -44,7 +44,7 @@
 | Per-control info icon buttons | Done |  |
 | Settings that explain themselves | Done |  |
 | Quick add beside every Settings pointer | Done | Account, offline mode and code editor; a test finds any message without its button |
-| Choose the profile folder and save folder; the profile folder is an repository | Done |  |
+| Choose the profile folder and save folder; the profile folder is a repository | Done |  |
 | A drop helper beside every folder and file path box | Done |  |
 | Presets for blank-slate editors | Done |  |
 | Confusion: what the application is doing right now | Done |  |
@@ -69,15 +69,15 @@
 | Universal local file converter | Done | 7z, RAR, HEIC, TIFF and more video kinds use programs already on the computer, and the list says when one is missing |
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |
-| Full Microsoft Windows virtual disk manager | Partly | Making, attaching, detaching, growing, converting and compacting ran for real on Windows in GitHub Actions; shrinking, disk sets, chains of disks and starting from a disk are missing |
-| Quick pack on a public GitHub Actions GitHub Actions runner | Partly | Only run against stand-ins |
+| Full Microsoft Windows virtual disk manager | Partly | Making, attaching, detaching, growing, converting and compacting ran for real on Windows in GitHub Actions; the page also shrinks, prepares an empty disk with a file system and a letter, follows and merges chains, keeps points in disk sets and attaches at sign-in, and GitHub Actions is being taught to try each of those; starting a computer from a disk is missing |
+| Quick pack on a public GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | The setup it makes is built, installed, updated and removed on Windows in GitHub Actions; other kinds of installer are missing |
 | Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, and real hosting in Docker on this computer or on another one over SSH; putting a site in a Space is not tried with an account; Amazon and sign-in pages are missing |
 | Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
 | Minecraft whitelist-player Docker-hosted web app | Partly | The approval page and its codes run from the app itself; tested with a stand-in player and server, not in Docker |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
-| Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; several models can be picked with their sizes and wait in line, from the Ollama library by name or from the GGUF models on Hugging Face by search; a list of the whole Ollama library and starting coding agents with it are missing |
+| Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; several models can be picked with their sizes and wait in line, from the Ollama library by name or from the GGUF models on Hugging Face by search; the whole library is listed, a model of your own can be made, and coding agents start with it |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
 | Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium with the real Hugging Face, in GitHub Actions |
@@ -89,7 +89,7 @@
 | Front-screen version and updated-at provenance | Done | On the first page, the welcome steps and Updates, from facts written when the build is made |
 | Real screenshots wherever a surface is described | Partly | The README and every article have pictures of the running app; the dialogs and the older feature pages have none yet |
 | Committed screen recording | Done | `docs/pictures/tour.webp` |
-| Checked-in design-reference parity | Partly | The look and the chat follow their boards; the other boards are still being drawn |
+| Checked-in design-reference parity | Partly | All 109 boards are in design/; the look, the chat, the plain look, the tools, the disks and the model pages follow theirs, the rest are being matched one by one |
 | Layout clipping defect matrix for every built surface | Done | GitHub Actions opens every page at 1500, 960 and 560 pixels in English, Cantonese and the plain look, and fails on anything cut off or overlapping |
 | Complete, scripted font vendoring | Done |  |
 | Private vocabulary only after authentication | Done | The app and its files use ordinary words; your own words come only from a file you open |

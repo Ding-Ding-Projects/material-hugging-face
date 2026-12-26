@@ -213,3 +213,10 @@ export async function seen(run, path) {
   const r = await run('powershell.exe', [...POWERSHELL, encoded(script)], { timeoutMs: 60_000 });
   try { const o = JSON.parse(r.output.trim()); return { ...o, parts: (o.parts ?? []).map((p) => ({ ...p, letter: String(p.letter ?? '').replace(/\0/g, '').trim() })) }; } catch { return { attached: null, parts: [] }; }
 }
+
+/** Every virtual disk that is attached on this computer now, wherever its file is. */
+export async function allAttached(run) {
+  const script = `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; @(Get-Disk|Where-Object BusType -eq 'File Backed Virtual'|ForEach-Object{ @{path=$_.Location;number=$_.Number;size=$_.Size;letters=@($_|Get-Partition|ForEach-Object{[string]$_.DriveLetter})} })|ConvertTo-Json -Depth 4 -Compress`;
+  const r = await run('powershell.exe', [...POWERSHELL, encoded(script)], { timeoutMs: 60_000 });
+  try { const v = JSON.parse(r.output.trim() || '[]'); return (Array.isArray(v) ? v : [v]).filter((d) => typeof d?.path === 'string').map((d) => ({ ...d, letters: (d.letters ?? []).map((l) => String(l ?? '').replace(/\0/g, '').trim()).filter(Boolean) })); } catch { return []; }
+}
