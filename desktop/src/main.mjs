@@ -82,6 +82,7 @@ async function start() {
     local.stopGameServers().finally(() => { stopped = true; app.quit(); });
   });
 
+  local.setToken(() => hub.accounts.token());
   const workspace = join(app.getPath('documents'), 'Hugging Face');
   registerHandlers({
     hub, workspace, first,

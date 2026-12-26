@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-75 done, 21 partly, 2 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+77 done, 20 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -73,7 +73,7 @@
 | Quick pack on a public GitHub Actions GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | First version, only run against stand-ins |
-| Universal Docker-hosted web app builder studio | Not yet |  |
+| Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, and real hosting in Docker on this computer; putting a site in a Space is not tried with an account; other computers, Amazon and sign-in pages are missing |
 | Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
 | Minecraft whitelist-player Docker-hosted web app | Partly | The approval page and its codes run from the app itself; tested with a stand-in player and server, not in Docker |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
@@ -100,8 +100,8 @@
 | One-command setup with an interactive TUI for every value | Done |  |
 | Every application bundles its dependencies and prerequisites | Partly | Everything but Java and Ollama |
 | Genuine Squirrel.Windows installers | Done |  |
-| Installing puts the application's command on PATH | Partly | Tested on Windows in a scratch place of the registry; not yet with a real install |
-| Chrome-style automatic updates | Partly | Built; no update has been installed from an older version yet |
+| Installing puts the application's command on PATH | Done | Installed for real on Windows by GitHub Actions |
+| Chrome-style automatic updates | Done | An installed older version updated itself on Windows, checked by GitHub Actions |
 | Original logo and packaged icon | Done |  |
 | Dim sum release code names | Done | Chosen for each build, once each, shown in the notes and in the app |
 | Drumroll, then reveal, when GitHub Actions is disabled | Done | Every answer that passes through the app is checked for it |

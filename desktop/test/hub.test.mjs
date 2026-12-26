@@ -217,6 +217,12 @@ test('a commit sends small files inside it and large ones to storage', async () 
   assert.deepEqual(fake.state.stored.get(oid), await readFile(huge));
   assert.ok(fake.state.requests.filter((q) => q.path.startsWith('/store')).every((q) => q.path.startsWith('/store-done') || !q.auth), 'storage never sees the token');
   assert.ok(seen.some((e) => e.channel === 'upload' && e.value.step === 'done'));
+  // Bytes made in the app, such as a picture of a site: small ones go along, large ones to large file storage.
+  const made = await hub.commit({ repo: 'tiny/chat-7b', title: 'Put up the site', ops: [{ add: 'assets/a.png', data: new Uint8Array([137, 80, 78, 71, 0, 255]) }, { add: 'assets/b.png', data: new Uint8Array(12_000_000).fill(7) }] });
+  assert.equal(made.ok, true, made.error);
+  const sent = fake.state.commits.at(-1);
+  assert.deepEqual([...Buffer.from(sent.find((l) => l.value.path === 'assets/a.png').value.content, 'base64')], [137, 80, 78, 71, 0, 255]);
+  assert.equal(sent.find((l) => l.value.path === 'assets/b.png').key, 'lfsFile');
   assert.equal((await hub.commit({ repo: 'tiny/chat-7b', title: 'x', ops: [{ add: '../x', text: '' }] })).ok, false);
 });
 

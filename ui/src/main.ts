@@ -27,11 +27,12 @@ import hubCss from './styles/hub.css?inline';
 import chatCss from './styles/chat.css?inline';
 import apiCss from './styles/api.css?inline';
 import toolsCss from './styles/tools.css?inline';
+import webCss from './styles/web.css?inline';
 import machinesCss from './styles/machines.css?inline';
 
 const modern = document.createElement('style');
 modern.id = 'modern-look';
-modern.textContent = [modernCss, shellCss, recordsCss, lookCss, personalCss, dockviewCss, workspaceCss, toolsCss, apiCss, machinesCss, hubCss, chatCss].join('\n');
+modern.textContent = [modernCss, shellCss, recordsCss, lookCss, personalCss, dockviewCss, workspaceCss, toolsCss, apiCss, machinesCss, webCss, hubCss, chatCss].join('\n');
 document.head.append(modern);
 applyTheme();
 watchSystem();

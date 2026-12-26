@@ -8,7 +8,7 @@ import { refresh, setRerender } from '../src/load';
 import { settings } from '../src/settings';
 import { missing } from '../src/cantonese';
 
-const ADDRESSES = ['home', 'chat/new', 'chat/compare', 'hub/models', 'hub/datasets', 'hub/spaces', 'hub/papers', 'hub/collections', 'inference', 'inference/text-to-image',
+const ADDRESSES = ['home', 'chat/new', 'chat/compare', 'hub/models', 'tools/web', 'hub/datasets', 'hub/spaces', 'hub/papers', 'hub/collections', 'inference', 'inference/text-to-image',
   'compute/jobs', 'compute/schedules', 'compute/endpoints', 'compute/buckets', 'compute/webhooks', 'compute/hardware', 'local/downloads', 'local/cache', 'local/servers', 'publish', 'agents', 'agents/servers', 'train', 'train/merge', 'train/shrink', 'train/runs', 'compute/containers', 'agents/sessions', 'agents/skills', 'evaluate', 'evaluate/own', 'evaluate/score', 'evaluate/leaderboards/tiny%2Fquestions', 'evaluate/arena', 'evaluate/run',
   'actions', 'actions/repo.info', 'commands', 'commands/upload', 'commands/jobs%20run', 'config', 'config/network', 'config/libraries', 'config/older', 'config/app', 'config/export', 'account', 'notifications',
   'repo/model/tiny%2Fchat-7b', 'repo/model/tiny%2Fchat-7b/files', 'repo/model/tiny%2Fchat-7b/files/main/config.json', 'repo/model/tiny%2Fchat-7b/community', 'repo/model/tiny%2Fchat-7b/commits', 'repo/model/tiny%2Fchat-7b/upload', 'repo/model/tiny%2Fchat-7b/settings', 'repo/model/tiny%2Fchat-7b/community/1',

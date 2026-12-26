@@ -3,7 +3,12 @@ import { runExtensions } from './extensions.mjs';
 import { runApi } from './api-send.mjs';
 import { runOllama } from './ollama.mjs';
 import { runConvert } from './convert.mjs';
+import { runSites } from './sites.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
+
+let token;
+/** Where the account's token is read when a person lets a site of theirs use it. */
+export const setToken = (f) => { token = f; };
 
 export async function runAction(op) {
   const kind = typeof op?.op === 'string' ? op.op.split('-')[0] : '';
@@ -11,6 +16,7 @@ export async function runAction(op) {
   if (kind === 'ollama') return runOllama(op);
   if (kind === 'ext') return runExtensions(op);
   if (kind === 'conv') return runConvert(op);
+  if (kind === 'site') return runSites(op, { token });
   if (kind === 'mc') return hostMinecraft().action(op);
   return { ok: false, output: '', error: 'That action is not allowed.' };
 }

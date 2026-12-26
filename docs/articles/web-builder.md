@@ -1,0 +1,27 @@
+# The web app builder
+
+Open **Tools**, then **Web app builder**. Put a site together by dragging, then run it.
+
+1. Start with a page about something, a page that asks a model, instructions or an empty page. You can also bring in an HTML page.
+2. Drag elements from the left onto the page, or press one to add it after the chosen element. Double-click words to write on the page.
+3. Choose an element to set what it says and how it looks. **Tablet** and **Phone** hold only what differs there.
+4. **Try it** shows the page as a visitor sees it.
+5. **Host it** runs the site in Docker on this computer, puts it in a Hugging Face Space, or gives you the files.
+
+A site is a readable project with its own `Dockerfile` and Compose file. It does not need this app to run.
+
+## Running it in Docker
+
+The new version is started where nobody sees it first. It takes over only when it answers. If it does not, the one before keeps running.
+
+Only this computer can open the site unless you let the network in. A page that asks a model can use your account. The container then holds your token, so think about who can open it.
+
+What people send through a form is kept in a Docker volume and shown under **Host it**.
+
+## Versions
+
+**Keep this version** needs Git on this computer. **Versions** shows any two side by side, with a list of what differs, and can bring an older one back. Bringing one back is a new step that you can undo.
+
+## Not there yet
+
+Hosting on another computer, on Amazon or as a system image of its own; pages with a sign-in; formatted text in a visual editor (it is written as Markdown); and dragging a frame around several elements.

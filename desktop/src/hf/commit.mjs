@@ -42,7 +42,7 @@ async function sample(file) {
 }
 
 /**
- * ops: [{ add: path, from: local file } | { add: path, text } | { delete: path } | { deleteFolder: path }]
+ * ops: [{ add: path, from: local file } | { add: path, text } | { add: path, data: bytes } | { delete: path } | { deleteFolder: path }]
  */
 export async function commit({ client, config }, { type = 'model', repo, branch = 'main', title, description = '', pr = false, parent, ops }, { report = () => {}, signal } = {}) {
   try {
@@ -56,7 +56,7 @@ export async function commit({ client, config }, { type = 'model', repo, branch 
     const rev = encodeURIComponent(branch);
     const adds = [];
     for (const o of ops) if (o.add) {
-      const text = o.text === undefined ? null : Buffer.from(o.text, 'utf8');
+      const text = o.data instanceof Uint8Array ? Buffer.from(o.data) : o.text === undefined ? null : Buffer.from(o.text, 'utf8');
       const size = text ? text.length : (await stat(o.from)).size;
       adds.push({ path: o.add, from: o.from, text, size, sample: (text ? text.subarray(0, 512) : await sample(o.from)).toString('base64') });
     }

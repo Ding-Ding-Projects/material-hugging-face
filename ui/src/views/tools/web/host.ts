@@ -1,0 +1,98 @@
+// Putting the site somewhere: Docker on this computer, a Space on Hugging Face, or files to take along.
+import { nothing, TemplateResult } from 'lit';
+import { html } from '../../../words';
+import { tp } from '../../../i18n';
+import { btn, select, textField, toggle } from '../../../c';
+import { load, redraw, refresh } from '../../../load';
+import { askBridge, canAct, runBridge, WHY_NO_BRIDGE } from '../../../bridge';
+import { confirm, copy, toast } from '../../../ui';
+import { note, panel, saveBytes } from '../parts';
+import { zipFiles } from './zip';
+import { buildSite, checks, elements, slug } from '../../../web/build';
+import { me, namespaces } from '../../../hub/state';
+import { act } from '../../../hub/form';
+import { send } from '../../../hub/upload';
+import { flush, pick, w } from './state';
+
+interface Here { docker: string; folder: string; here: { name: string; state: string; status: string; url: string; trial?: boolean }[]; job?: { step: string; done: boolean; error?: string; url?: string; log: string[] } }
+const form = { port: '', everyone: false, token: false, owner: '', space: '', visibility: 'private' };
+const STEPS: Record<string, string> = { Starting: '開始緊', 'Building the image': '整緊映像', 'Trying it before it takes over': '接手之前試行緊', 'Taking over': '接手緊', Running: '行緊' };
+let timer: ReturnType<typeof setTimeout> | undefined, sending = false;
+const ask = async <T>(o: object): Promise<T> => { const r = await askBridge(o as never); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output) as T; };
+const uses = (kind: string) => elements(w.site!).some((e) => e.kind === kind);
+
+function docker(): TemplateResult {
+  if (!canAct()) return panel(tp('Docker on this computer', '呢部電腦嘅 Docker'), html`<p class="t-pad">${WHY_NO_BRIDGE}</p>`);
+  const id = w.id;
+  return panel(tp('Docker on this computer', '呢部電腦嘅 Docker'), load(`web:host:${id}`, () => ask<Here>({ op: 'site-state', id }), (s) => {
+    const busy = !!s.job && !s.job.done, on = s.here.find((c) => c.state === 'running' && !c.trial);
+    clearTimeout(timer); if (busy) timer = setTimeout(() => refresh(`web:host:${id}`, true), 1200);
+    const start = async () => {
+      if (form.everyone && !(await confirm(tp('Open it to the network?', '開放畀成個網絡？'), tp(`Everyone on the same network can open this site${form.token ? ' and ask the model with your account, which can cost credit' : ''}.`, `同一個網絡嘅人都開到呢個網站${form.token ? '，仲可以用你個戶口問模型，可能會用你嘅額度' : ''}。`)))) return;
+      if (!(await flush())) return;
+      const r = await runBridge({ op: 'site-host', id, port: Number(form.port) || 0, everyone: form.everyone, withToken: form.token });
+      if (!r.ok) toast(r.error ?? '', { tone: 'error' });
+      refresh(`web:host:${id}`, true);
+    };
+    const link = on?.url ? `http://${on.url.replace('0.0.0.0', 'localhost')}` : '';
+    return html`<div class="t-pad t-stack">
+      ${s.docker !== 'running' ? note('warn', s.docker === 'missing' ? tp('Docker is not installed on this computer. The files under it also run with Node alone.', '呢部電腦未裝 Docker。下面嘅檔案淨係用 Node 都行到。') : tp('Docker is not running. Start it, then look again.', 'Docker 未開，開咗再睇過。'), btn(tp('Look again', '再睇過'), () => refresh(`web:host:${id}`), { kind: 'text' })) : nothing}
+      ${busy ? note('plain', tp(s.job!.step, STEPS[s.job!.step] ?? s.job!.step), btn(tp('Stop', '停'), () => void ask({ op: 'site-host-stop', id }).then(() => refresh(`web:host:${id}`, true)), { kind: 'text' })) : s.job?.error ? note('bad', s.job.error) : nothing}
+      ${on ? note('ok', html`<a href=${link} target="_blank" rel="noreferrer">${link}</a>`, html`${btn(tp('Copy', '複製'), () => void copy(link, 'Link'), { kind: 'text' })}${btn(tp('Take down', '落架'), () => void ask({ op: 'site-host-stop', id }).then(() => refresh(`web:host:${id}`, true)), { kind: 'text' })}`) : nothing}
+      ${textField(tp('Port (empty picks a free one)', '埠（留空會自己揀）'), form.port, (v) => { form.port = v; redraw(); }, { type: 'number' })}
+      ${toggle(tp('Others on this network can open it', '同一個網絡嘅人都開到'), form.everyone, (v) => { form.everyone = v; redraw(); })}
+      ${uses('chat') ? toggle(tp('Let it ask the model with my account', '用我個戶口問模型'), form.token, (v) => { form.token = v; redraw(); }, tp('The container gets your token. It is not written into the image or the files.', '容器會攞到你個 token，唔會寫入映像或者檔案。')) : nothing}
+      <div class="row">${btn(on ? tp('Put up this version', '換上呢個版本') : tp('Build and start', '整好同開始'), () => void start(), { kind: 'filled', icon: 'rocket_launch', disabled: busy || s.docker !== 'running' })}</div>
+      <p class="muted">${tp('The one running now stays up until the new one answers.', '新版本答到先會接手，之前嗰個會一直行。')}</p>
+      ${s.job?.log.length ? html`<details><summary>${tp('What Docker said', 'Docker 講咗咩')}</summary><pre class="t-area">${s.job.log.join('\n')}</pre></details>` : nothing}
+      ${uses('form') && on ? html`<details @toggle=${(e: Event) => { if ((e.target as HTMLDetailsElement).open) refresh(`web:answers:${id}`); }}><summary>${tp('What people sent', '人哋送咗咩嚟')}</summary>${load(`web:answers:${id}`, () => ask<{ at: string; form: string; values: Record<string, string> }[]>({ op: 'site-answers', id }), (l) => (l.length ? html`<ul class="t-list">${l.map((a) => html`<li><div><span class="t-grow"><strong>${a.form}, ${new Date(a.at).toLocaleString(undefined, { hour12: false })}</strong><span class="muted">${Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></span></div></li>`)}</ul>` : html`<p>${tp('Nothing yet.', '未有。')}</p>`))}</details>` : nothing}
+    </div>`;
+  }));
+}
+
+/** What a Space gets: the plain pages when nothing needs the server, and the whole project otherwise. */
+export function spaceFiles(site = w.site!): { sdk: 'static' | 'docker'; files: Record<string, Uint8Array | string> } {
+  const all = buildSite(site), needs = elements(site).some((e) => e.kind === 'form' || e.kind === 'chat');
+  const head = (sdk: string, more: string) => `---\ntitle: ${JSON.stringify(site.name)}\nsdk: ${sdk}\n${more}pinned: false\n---\n\n`;
+  if (!needs) return { sdk: 'static', files: { ...Object.fromEntries(Object.entries(all).filter(([n]) => n.startsWith('site/')).map(([n, b]) => [n.slice(5), b])), 'README.md': head('static', '') + all['README.md'] } };
+  const { 'compose.yaml': _c, 'project.site.json': _p, ...rest } = all;
+  return { sdk: 'docker', files: { ...rest, 'README.md': head('docker', 'app_port: 8080\n') + all['README.md'] } };
+}
+function space(): TemplateResult {
+  if (!me()) return panel(tp('A Space on Hugging Face', 'Hugging Face Space'), html`<p class="t-pad">${tp('Add your account first, on the Account page.', '去戶口頁加咗你個戶口先。')}</p>`);
+  const owner = namespaces().includes(form.owner) ? form.owner : me()!.name, name = form.space || slug(w.site!.name), { sdk } = spaceFiles();
+  const go = async () => {
+    const { files } = spaceFiles();
+    if (!(await confirm(tp(`Put it at ${owner}/${name}?`, `放上 ${owner}/${name}？`), form.visibility === 'public' ? tp('Everyone can open this Space.', '所有人都開到呢個 Space。') : tp('Only you and your organization can open this Space.', '淨係你同你嘅組織開到呢個 Space。')))) return;
+    sending = true; redraw();
+    try {
+      const r = await act('repo.create', { name, organization: owner === me()!.name ? undefined : owner, type: 'space', visibility: form.visibility, sdk }, tp('Create the Space', '開 Space'));
+      if (r) await send('space', `${owner}/${name}`, { title: 'Put up the site', ops: Object.entries(files).map(([add, b]) => (typeof b === 'string' ? { add, text: b } : { add, data: b })) });
+    } finally { sending = false; redraw(); }
+  };
+  const again = async () => { sending = true; redraw(); try { await send('space', `${owner}/${name}`, { title: 'Update the site', ops: Object.entries(spaceFiles().files).map(([add, b]) => (typeof b === 'string' ? { add, text: b } : { add, data: b })) }); } finally { sending = false; redraw(); } };
+  return panel(tp('A Space on Hugging Face', 'Hugging Face Space'), html`<div class="t-pad t-stack">
+    ${select(tp('Owner', '擁有者'), owner, namespaces().map((n): [string, string] => [n, n]), (v) => { form.owner = v; redraw(); }, 'web-owner')}
+    ${textField(tp('Name', '名'), name, (v) => { form.space = v; redraw(); })}
+    ${select(tp('Who can open it', '邊個開到'), form.visibility, [['private', tp('Only you', '淨係你')], ['public', tp('Everyone', '所有人')]], (v) => { form.visibility = v; redraw(); }, 'web-visibility')}
+    <p class="muted">${sdk === 'static' ? tp('This site is plain pages, so it needs no computer of its own.', '呢個網站係純頁面，唔使自己嘅電腦。') : tp('Its forms or questions need the server, so it runs in Docker there. What people send is lost when the Space restarts, and questions to a model need a secret called HF_TOKEN in the Space settings.', '表格同問答要用伺服器，所以喺嗰度用 Docker 行。Space 重開嗰陣，人哋送嚟嘅嘢會冇咗；問模型要喺 Space 設定加一個叫 HF_TOKEN 嘅 secret。')}</p>
+    <div class="row">${btn(tp('Make the Space', '開呢個 Space'), () => void go(), { kind: 'filled', icon: 'cloud_upload', disabled: sending })}${btn(tp('Send to one I have', '送去現有嘅'), () => void again(), { kind: 'outlined', disabled: sending })}</div></div>`);
+}
+
+export function hostPage(): TemplateResult {
+  const bad = checks(w.site!);
+  return html`<div class="t-two"><div class="t-col">
+      ${bad.length ? panel(tp('Look at these first', '先睇吓呢啲'), html`<ul class="t-list">${bad.map((b) => html`<li><button type="button" @click=${() => { const p = w.site!.pages.find((x) => JSON.stringify(x.body).includes(`"${b.id}"`)); if (p) w.page = p.id; location.hash = `#/tools/web/${w.id}`; pick(b.id); }}><span class="t-grow">${tp(b.en, b.yue)}</span></button></li>`)}</ul>`) : note('ok', tp('Nothing stands in the way.', '冇嘢阻住。'))}
+      ${docker()}</div>
+    <div class="t-col">${space()}
+      ${panel(tp('Files to take along', '攞走啲檔案'), html`<div class="t-pad t-stack"><p>${tp('A readable project: pages, one style file, one script, a small server, a Dockerfile and a Compose file.', '一個睇得明嘅項目：頁面、一個樣式檔、一個腳本、一個細伺服器、Dockerfile 同 Compose 檔。')}</p>
+        <div class="row">${btn(tp('The whole project (ZIP)', '成個項目（ZIP）'), () => void zipFiles(buildSite(w.site!)).then((z) => saveBytes(`${slug(w.site!.name)}.zip`, z, 'application/zip')), { kind: 'filled', icon: 'folder_zip' })}
+        ${btn(tp('Only the pages (ZIP)', '淨係頁面（ZIP）'), () => void zipFiles(Object.fromEntries(Object.entries(buildSite(w.site!)).filter(([n]) => n.startsWith('site/')).map(([n, b]) => [n.slice(5), b]))).then((z) => saveBytes(`${slug(w.site!.name)}-pages.zip`, z, 'application/zip')), { kind: 'outlined' })}
+        ${btn(tp('The project file', '項目檔'), () => saveBytes(`${slug(w.site!.name)}.site.json`, JSON.stringify(w.site, null, 1), 'application/json'), { kind: 'outlined' })}</div></div>`)}
+      ${panel(tp('Its source', '佢嘅原始碼'), source())}</div></div>`;
+}
+let file = 'site/index.html';
+function source(): TemplateResult {
+  const all = buildSite(w.site!), names = Object.keys(all).filter((n) => typeof all[n] === 'string'), at = names.includes(file) ? file : names[0];
+  return html`<div class="t-pad t-stack">${select(tp('File', '檔案'), at, names.map((n): [string, string] => [n, n]), (v) => { file = v; redraw(); }, 'web-file')}<textarea class="t-area" readonly rows="14" aria-label=${at} data-no-draft .value=${all[at] as string}></textarea><div class="row">${btn(tp('Copy', '複製'), () => void copy(all[at] as string, 'Text'), { kind: 'outlined', icon: 'content_copy' })}</div></div>`;
+}
