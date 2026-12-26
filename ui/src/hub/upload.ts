@@ -3,7 +3,7 @@
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, plain, progress, textField, toggle } from '../c';
-import { toast, superConfirm } from '../ui';
+import { confirm, toast, superConfirm } from '../ui';
 import { offerNext } from '../momentum';
 import { presetBar } from '../presets';
 import { openModal } from '../modal';
@@ -96,6 +96,7 @@ export function editFile(type: RepoType, repo: string, path: string, text: strin
   const card = /^README\.md$/i.test(path);
   const kind = type as 'model' | 'dataset' | 'space';
   let view: 'facts' | 'text' | 'look' = card ? 'facts' : 'text';
+  const leave = async () => busy || now === text || confirm(say('Close without saving?'), say('What you changed here is lost.'), say('Close'));
   openModal((m) => {
     const go = async () => { busy = true; m.redraw(); const ok = await send(type, repo, { revision, pr, title: title || (fresh ? `Add ${name}` : `Update ${name}`), ops: [{ add: name, text: now }] }); if (ok) m.close(); else { busy = false; m.redraw(); } };
     const check = async () => { const r = await runBridge({ op: 'ext-run', hook: 'card.edit', input: { card: now } }); if (r.ok) notes = JSON.parse(r.output).results.flatMap((x: any) => x.answer?.notes ?? [x.error].filter(Boolean)); 
@@ -103,15 +104,15 @@ export function editFile(type: RepoType, repo: string, path: string, text: strin
       try { const a = await get('card.check', { repoType: kind, content: now }) as any; notes = [...(a.errors ?? []), ...(a.warnings ?? [])].map((x: any) => x.message ?? String(x)).concat(notes); } catch (e) { notes = [(e as { status?: number }).status === 400 ? say`The header has a mistake: ${(e as Error).message}` : say`Hugging Face could not check it: ${(e as Error).message}`, ...notes]; }
       if (!notes.length) notes = [say('Nothing to mend was found.')]; m.redraw(); };
     const put = (x: string) => { now = x; m.redraw(); };
-    return html`<div class="sheet-head"><h2>${fresh ? say('New file') : say`Edit ${path}`}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${() => m.close()}>×</button></div>
+    return html`<div class="sheet-head"><h2>${fresh ? say('New file') : say`Edit ${path}`}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${async () => { if (await leave()) m.close(); }}>×</button></div>
       ${fresh ? textField(say('File name'), name, (v) => { name = v; m.redraw(); }, { placeholder: 'notes.md' }) : nothing}
       ${card ? html`<div class="h-tabs" role="tablist">${([['facts', say('Facts')], ['text', say('Text')], ['look', say('Preview')]] as const).map(([k, l]) => html`<button role="tab" class=${k === view ? 'on' : ''} aria-selected=${String(k === view)} @click=${() => { view = k; m.redraw(); }}>${l}</button>`)}</div>` : nothing}
       ${view === 'facts' ? factsForm(kind, now, put, () => m.redraw()) : view === 'look' ? html`<div class="h-card-text">${rendered(readCard(now).body, { label: say('Card') })}</div>` : html`${card ? outlineButton(kind, repo, now, put) : nothing}<textarea class="h-editor" spellcheck=${card ? 'true' : 'false'} aria-label=${say('Text of the file')} .value=${now} @input=${(e: Event) => { now = (e.target as HTMLTextAreaElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); (e.target as HTMLTextAreaElement).setRangeText('  ', (e.target as HTMLTextAreaElement).selectionStart, (e.target as HTMLTextAreaElement).selectionEnd, 'end'); now = (e.target as HTMLTextAreaElement).value; } }}></textarea>`}
       ${notes.length ? html`<ul class="h-notes">${notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
       ${textField(say('What changed'), title, (v) => { title = v; }, { placeholder: fresh ? `Add ${name}` : `Update ${name}` })}
       ${toggle(say('Open a pull request instead'), pr, (v) => { pr = v; m.redraw(); })}${busy ? progress() : nothing}
-      <div class="row end wrap">${card ? btn(say('Check the card'), () => void check(), { kind: 'text' }) : nothing}${btn(t('action.cancel'), () => m.close(), { kind: 'text' })}${btn(say('Save to Hugging Face'), () => void go(), { important: true, disabled: busy || !me() || !name.trim(), why: me() ? undefined : say('Add an account first') })}</div>`;
-  }, { label: say('Edit a file'), className: 'sheet wide' });
+      <div class="row end wrap">${card ? btn(say('Check the card'), () => void check(), { kind: 'text' }) : nothing}${btn(t('action.cancel'), async () => { if (await leave()) m.close(); }, { kind: 'text' })}${btn(say('Save to Hugging Face'), () => void go(), { important: true, disabled: busy || !me() || !name.trim(), why: me() ? undefined : say('Add an account first') })}</div>`;
+  }, { label: say('Edit a file'), className: 'sheet wide', leave });
 }
 export async function deleteFile(type: RepoType, repo: string, path: string, revision = 'main'): Promise<boolean> {
   if (!(await superConfirm(path, path.split('/').pop()!, say('Delete')))) return false;

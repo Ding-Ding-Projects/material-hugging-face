@@ -1,4 +1,5 @@
 // The files of a repository: folders, one file at a time, history, branches and tags.
+import { editRows, ROWS } from './rows';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, select } from '../c';
@@ -96,6 +97,7 @@ export function filesView(type: RepoType, id: string, params: string[]): Templat
   return html`${refs}<div class="row wrap sb">${crumbs}<span class="row wrap">${actions}</span></div>
     ${load(`${own}:tree:${rev}:${folder}:${path}`, async () => { const up = path ? await list(folder) : []; const me1 = up.find((f) => f.path === path); return me1?.type === 'file' ? { file: me1 } : { list: await list(path) }; }, (r: { file?: any; list?: any[] }) => (r.file
       ? card(html`<div class="row wrap sb"><span class="row wrap"><strong>${bytes(r.file.size)}</strong>${idChip(r.file.lfs?.oid ?? r.file.oid, r.file.lfs ? 'SHA-256' : 'Id')}</span><span class="row wrap">${btn(say('Download'), () => startDownload(type, id, { files: [path], revision: rev }), { icon: 'download', kind: 'tonal' })}
+        ${me() && ROWS.test(path) && r.file.size < 8 * 1024 * 1024 ? btn(say('Change rows'), () => editRows(type, id, path, rev), { icon: 'table_edit', kind: 'text' }) : nothing}
         ${me() && TEXT.test(path) && r.file.size < 1_000_000 ? btn(say('Edit'), async () => { try { editFile(type, id, path, (await readText(type, id, rev, path)).text, rev); } catch (e) { toast((e as Error).message, { tone: 'error' }); } }, { icon: 'edit', kind: 'text' }) : nothing}
         ${me() ? btn(say('Delete'), async () => { if (await deleteFile(type, id, path, rev)) location.hash = repoHref(type, id, 'files', rev, folder); }, { kind: 'text', icon: 'delete' }) : nothing}</span></div>${preview(type, id, rev, path, r.file.size)}`)
       : table(r.list ?? [])))}`;

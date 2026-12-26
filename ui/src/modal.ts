@@ -10,7 +10,7 @@ export interface Modal { redraw(): void; close(): void }
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), md-filled-button, md-filled-tonal-button, md-outlined-button, md-text-button, md-icon-button, md-outlined-text-field, md-outlined-select, mr-select, md-switch, md-filter-chip';
 let openCount = 0;
 
-export function openModal(view: (m: Modal) => TemplateResult, o: { label: string; className?: string; alert?: boolean; onClose?: () => void }): Modal {
+export function openModal(view: (m: Modal) => TemplateResult, o: { label: string; className?: string; alert?: boolean; onClose?: () => void; leave?: () => Promise<boolean> }): Modal {
   const before = document.activeElement as HTMLElement | null;
   const from = opener();
   const host = document.createElement('div');
@@ -18,11 +18,13 @@ export function openModal(view: (m: Modal) => TemplateResult, o: { label: string
   const behind = document.getElementById('app');
   openCount++;
   behind?.setAttribute('inert', '');
-  let open = true;
+  let open = true, asking = false;
+  // Escape and a click outside ask first when there is something to lose.
+  const leave = async () => { if (asking) return; if (!o.leave) { modal.close(); return; } asking = true; try { if (await o.leave()) modal.close(); } finally { asking = false; } };
   const modal: Modal = {
     redraw() {
       if (!open) return;
-      moving(host, () => render(html`<div class="scrim" @click=${(e: Event) => e.target === e.currentTarget && modal.close()}>
+      moving(host, () => render(html`<div class="scrim" @click=${(e: Event) => { if (e.target === e.currentTarget) void leave(); }}>
         <div class=${o.className ?? 'sheet'} role=${o.alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-label=${o.label} tabindex="-1" @keydown=${onKey}>${view(modal)}</div></div>`, host));
     },
     close() {
@@ -36,7 +38,7 @@ export function openModal(view: (m: Modal) => TemplateResult, o: { label: string
     },
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); modal.close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); void leave(); return; }
     if (e.key !== 'Tab') return;
     const list = [...host.querySelectorAll<HTMLElement>(FOCUSABLE)];
     if (!list.length) return;

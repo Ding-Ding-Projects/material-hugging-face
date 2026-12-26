@@ -129,7 +129,7 @@ test('a download lands in the shared cache layout, checked and linked', async ()
   assert.equal(s.repos[0].repo, 'tiny/chat-7b');
   assert.equal(s.repos[0].revisions[0].refs[0], 'main');
   const v = await hub.cache.verify('models--tiny--chat-7b', SHA);
-  assert.equal(v.good, 5);
+  assert.equal(v.good, 6);
   assert.deepEqual(v.bad, []);
   // A second download finds everything already there.
   fake.state.requests.length = 0;

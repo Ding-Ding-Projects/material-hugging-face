@@ -9,6 +9,8 @@ import { t } from '../i18n';
 import { get, WHY_NO_HUB, hub } from './api';
 import { count, bytes } from './format';
 import { empty } from '../views/parts';
+import { chooseRows } from './rows';
+import { me } from './state';
 
 const PAGE = 50;
 interface View { config?: string; split?: string; offset: number; search: string; typed: string; where: string; whereTyped: string; order: string; stats: boolean }
@@ -53,7 +55,7 @@ export function viewerView(id: string): TemplateResult {
     return html`<div class="row wrap h-find">${configs.length > 1 ? select(say('Subset'), config, configs.map((c): [string, string] => [c, c]), (c) => set({ config: c, split: undefined }), 'viewer-config') : nothing}${select(say('Split'), split, mine.map((s): [string, string] => [s, s]), (s) => set({ split: s }), 'viewer-split')}
       <form class="row f1" @submit=${(e: Event) => { e.preventDefault(); set({ search: view.typed, where: '', whereTyped: '' }); }}>${textField(say('Search the rows'), view.typed, (x) => { view.typed = x; if (!x && view.search) set({ search: '' }); }, { id: 'viewer-search' })}${iconBtn('search', say('Search the rows'), () => set({ search: view.typed, where: '', whereTyped: '' }))}</form>
       <form class="row f1" @submit=${(e: Event) => { e.preventDefault(); set({ where: view.whereTyped, search: '', typed: '' }); }}>${textField(say('Only rows where'), view.whereTyped, (x) => { view.whereTyped = x; if (!x && view.where) set({ where: '' }); }, { placeholder: '"score">0.5', id: 'viewer-where' })}${iconBtn('filter_alt', say('Filter the rows'), () => set({ where: view.whereTyped, search: '', typed: '' }))}</form>
-      ${btn(view.stats ? say('Hide the figures') : say('Figures of each column'), () => { view.stats = !view.stats; redraw(); }, { kind: 'tonal', icon: 'bar_chart' })}</div>
+      ${btn(view.stats ? say('Hide the figures') : say('Figures of each column'), () => { view.stats = !view.stats; redraw(); }, { kind: 'tonal', icon: 'bar_chart' })}${me() ? btn(say('Change rows'), () => void chooseRows(id, async () => ((await get('repo.info', { repo_type: 'dataset', repo_id: id })).siblings ?? []).map((f: any) => f.rfilename)), { kind: 'text', icon: 'table_edit' }) : nothing}</div>
     ${view.stats ? load(`viewer:${id}:${config}:${split}:stats`, () => get('viewer.statistics', base), (s: any) => html`<ul class="h-grid small">${s.statistics.map(figures)}</ul>`) : nothing}
     ${load(key, rows, (d: any) => {
       const cols: { name: string; type: any }[] = d.features ?? [];

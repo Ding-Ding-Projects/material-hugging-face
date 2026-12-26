@@ -11,7 +11,7 @@ const TOKEN = 'hf_testtokentesttokentest';
 const README = `---\nlicense: apache-2.0\nlanguage: [en]\ntags: [demo]\npipeline_tag: text-generation\n---\n# Tiny model\n\nA **made-up** model for tests. It has a table:\n\n| Task | Score |\n| --- | --- |\n| One | 0.9 |\n\n## Limitations\n\nNone of it is real.\n`;
 const files = {
   'README.md': Buffer.from(README), 'config.json': Buffer.from(JSON.stringify({ architectures: ['TinyForCausalLM'], hidden_size: 16, vocab_size: 100, rope_scaling: null, model_type: 'tiny' }, null, 2)),
-  'generation_config.json': Buffer.from('{"temperature":0.7,"top_p":0.9,"max_new_tokens":256}'), 'model.safetensors': Buffer.alloc(300_000, 7), 'sub/notes.txt': Buffer.from('hello'),
+  'generation_config.json': Buffer.from('{"temperature":0.7,"top_p":0.9,"max_new_tokens":256}'), 'model.safetensors': Buffer.alloc(300_000, 7), 'sub/notes.txt': Buffer.from('hello'), 'data.csv': Buffer.from('question,answer,score\nWhat is one?,1,0.9\n"Two, or more?",2,0.4\n'),
 };
 const LARGE = new Set(['model.safetensors']);
 const entry = (p) => ({ type: 'file', path: p, size: files[p].length, oid: git(files[p]), ...(LARGE.has(p) ? { lfs: { oid: sha(files[p]), size: files[p].length, pointerSize: 130 } } : {}), lastCommit: { id: SHA, title: 'First files', date: '2026-12-01T10:00:00.000Z' }, securityFileStatus: { status: 'safe' } });
