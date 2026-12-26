@@ -29,6 +29,14 @@
   {
    "id": "spaces",
    "name": "Spaces"
+  },
+  {
+   "id": "infer",
+   "name": "Inference"
+  },
+  {
+   "id": "compute",
+   "name": "Jobs and storage"
   }
  ],
  "boards": {
@@ -86,7 +94,7 @@
    "x": 3840,
    "y": 1390,
    "w": 1440,
-   "h": 1180,
+   "h": 1230,
    "title": "Chat server settings",
    "page": "chat",
    "expand": "fill",
@@ -146,7 +154,7 @@
    "x": 0,
    "y": 0,
    "w": 1440,
-   "h": 1080,
+   "h": 1030,
    "title": "Home",
    "page": "hub",
    "expand": "fill",
@@ -156,7 +164,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1220,
+   "h": 1250,
    "title": "Model browser",
    "page": "hub",
    "expand": "fill",
@@ -166,7 +174,7 @@
    "x": 3840,
    "y": 0,
    "w": 1440,
-   "h": 1240,
+   "h": 1265,
    "title": "Model page",
    "page": "hub",
    "expand": "fill",
@@ -174,7 +182,7 @@
   },
   "Files.dc.html": {
    "x": 0,
-   "y": 1400,
+   "y": 1425,
    "w": 1440,
    "h": 1080,
    "title": "Files, versions and branches",
@@ -184,9 +192,9 @@
   },
   "DataStudio.dc.html": {
    "x": 1920,
-   "y": 1400,
+   "y": 1425,
    "w": 1440,
-   "h": 1160,
+   "h": 1200,
    "title": "Data Studio and SQL console",
    "page": "hub",
    "expand": "fill",
@@ -194,7 +202,7 @@
   },
   "Datasets.dc.html": {
    "x": 3840,
-   "y": 1400,
+   "y": 1425,
    "w": 1440,
    "h": 980,
    "title": "Dataset browser",
@@ -204,9 +212,9 @@
   },
   "Discussions.dc.html": {
    "x": 0,
-   "y": 2720,
+   "y": 2785,
    "w": 1440,
-   "h": 1080,
+   "h": 900,
    "title": "Discussions and pull requests",
    "page": "hub",
    "expand": "fill",
@@ -214,9 +222,9 @@
   },
   "Papers.dc.html": {
    "x": 1920,
-   "y": 2720,
+   "y": 2785,
    "w": 1440,
-   "h": 1020,
+   "h": 820,
    "title": "Papers, posts and articles",
    "page": "hub",
    "expand": "fill",
@@ -224,9 +232,9 @@
   },
   "Collections.dc.html": {
    "x": 3840,
-   "y": 2720,
+   "y": 2785,
    "w": 1440,
-   "h": 940,
+   "h": 830,
    "title": "Collections and activity",
    "page": "hub",
    "expand": "fill",
@@ -246,7 +254,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1080,
+   "h": 1250,
    "title": "Upload",
    "page": "create",
    "expand": "fill",
@@ -256,7 +264,7 @@
    "x": 3840,
    "y": 0,
    "w": 1440,
-   "h": 1160,
+   "h": 1200,
    "title": "Card editor",
    "page": "create",
    "expand": "fill",
@@ -264,9 +272,9 @@
   },
   "RepoSettings.dc.html": {
    "x": 0,
-   "y": 1320,
+   "y": 1410,
    "w": 1440,
-   "h": 1240,
+   "h": 1130,
    "title": "Repository settings",
    "page": "create",
    "expand": "fill",
@@ -274,9 +282,9 @@
   },
   "Gated.dc.html": {
    "x": 1920,
-   "y": 1320,
+   "y": 1410,
    "w": 1440,
-   "h": 960,
+   "h": 1090,
    "title": "Access requests",
    "page": "create",
    "expand": "fill",
@@ -286,7 +294,7 @@
    "x": 0,
    "y": 0,
    "w": 1440,
-   "h": 1080,
+   "h": 1000,
    "title": "Spaces gallery",
    "page": "spaces",
    "expand": "fill",
@@ -296,7 +304,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1080,
+   "h": 930,
    "title": "A running Space",
    "page": "spaces",
    "expand": "fill",
@@ -306,7 +314,7 @@
    "x": 3840,
    "y": 0,
    "w": 1440,
-   "h": 1360,
+   "h": 1430,
    "title": "Space settings",
    "page": "spaces",
    "expand": "fill",
@@ -314,11 +322,151 @@
   },
   "SpaceNew.dc.html": {
    "x": 0,
-   "y": 1520,
+   "y": 1590,
    "w": 1440,
    "h": 980,
    "title": "New Space from a template",
    "page": "spaces",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Playground.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1180,
+   "title": "Inference playground",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Providers.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1200,
+   "title": "Provider settings",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MediaStudio.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1220,
+   "title": "Picture and video studio",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SpeechStudio.dc.html": {
+   "x": 0,
+   "y": 1380,
+   "w": 1440,
+   "h": 1060,
+   "title": "Speech studio",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Endpoints.dc.html": {
+   "x": 1920,
+   "y": 1380,
+   "w": 1440,
+   "h": 960,
+   "title": "Inference Endpoints",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EndpointNew.dc.html": {
+   "x": 3840,
+   "y": 1380,
+   "w": 1440,
+   "h": 1400,
+   "title": "Deploy an endpoint",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EndpointPage.dc.html": {
+   "x": 0,
+   "y": 2940,
+   "w": 1440,
+   "h": 1120,
+   "title": "One endpoint",
+   "page": "infer",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Jobs.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Jobs",
+   "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "JobNew.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1360,
+   "title": "Run a job",
+   "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "JobPage.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1060,
+   "title": "One job",
+   "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Scheduled.dc.html": {
+   "x": 0,
+   "y": 1520,
+   "w": 1440,
+   "h": 1020,
+   "title": "Scheduled jobs and webhooks",
+   "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Sandboxes.dc.html": {
+   "x": 1920,
+   "y": 1520,
+   "w": 1440,
+   "h": 960,
+   "title": "Sandboxes",
+   "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Buckets.dc.html": {
+   "x": 3840,
+   "y": 1520,
+   "w": 1440,
+   "h": 1080,
+   "title": "Buckets and sync",
+   "page": "compute",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Containers.dc.html": {
+   "x": 0,
+   "y": 2760,
+   "w": 1440,
+   "h": 860,
+   "title": "Containers",
+   "page": "compute",
    "expand": "fill",
    "is_interactive": true
   }
@@ -352,7 +500,21 @@
   "SpacesGallery.dc.html",
   "SpaceRun.dc.html",
   "SpaceSettings.dc.html",
-  "SpaceNew.dc.html"
+  "SpaceNew.dc.html",
+  "Playground.dc.html",
+  "Providers.dc.html",
+  "MediaStudio.dc.html",
+  "SpeechStudio.dc.html",
+  "Endpoints.dc.html",
+  "EndpointNew.dc.html",
+  "EndpointPage.dc.html",
+  "Jobs.dc.html",
+  "JobNew.dc.html",
+  "JobPage.dc.html",
+  "Scheduled.dc.html",
+  "Sandboxes.dc.html",
+  "Buckets.dc.html",
+  "Containers.dc.html"
  ],
  "notes": {
   "nMain": {
@@ -499,7 +661,7 @@
   },
   "nFiles": {
    "x": 1480,
-   "y": 1400,
+   "y": 1425,
    "w": 320,
    "text": "The Files tab for any repository. Switch branches and tags, read history, look inside safetensors and GGUF without downloading, see each file’s scan result, and edit text files here.",
    "page": "hub",
@@ -508,7 +670,7 @@
   },
   "nDataStudio": {
    "x": 3400,
-   "y": 1400,
+   "y": 1425,
    "w": 320,
    "text": "See, search, filter, sort, edit and query any dataset without downloading it. SQL runs through DuckDB. Each column shows its own small chart. you can ask for a query in plain words.",
    "page": "hub",
@@ -517,7 +679,7 @@
   },
   "nDatasets": {
    "x": 5320,
-   "y": 1400,
+   "y": 1425,
    "w": 320,
    "text": "Datasets as picture-first cards, because looking at the rows matters more than the name. Filters for kind, size, format, language, licence and benchmark. Streaming needs no download.",
    "page": "hub",
@@ -526,7 +688,7 @@
   },
   "nDiscussions": {
    "x": 1480,
-   "y": 2720,
+   "y": 2785,
    "w": 320,
    "text": "Community tab. Talk, review a change line by line, attach pictures and video, merge, close, reopen, rename, pin, mute. The merge button is grey until its checks finish, and it says why.",
    "page": "hub",
@@ -535,7 +697,7 @@
   },
   "nPapers": {
    "x": 3400,
-   "y": 2720,
+   "y": 2785,
    "w": 320,
    "text": "Daily papers, posts and articles in one reading room. A paper opens beside its models, datasets, Spaces and talk. Read it as plain text, ask the chat about it, or keep it in a collection.",
    "page": "hub",
@@ -544,7 +706,7 @@
   },
   "nCollections": {
    "x": 5320,
-   "y": 2720,
+   "y": 2785,
    "w": 320,
    "text": "Collections hold models, datasets, Spaces, papers, buckets and other collections, in any order, each with a note. Activity shows likes, follows and repositories you watches.",
    "page": "hub",
@@ -588,7 +750,7 @@
   },
   "nRepoSettings": {
    "x": 1480,
-   "y": 1320,
+   "y": 1410,
    "w": 320,
    "text": "All settings of one repository. Deleting needs two keys turned at once and a full slide, so it can never happen by accident.",
    "page": "create",
@@ -597,7 +759,7 @@
   },
   "nGated": {
    "x": 3400,
-   "y": 1320,
+   "y": 1410,
    "w": 320,
    "text": "For gated models and datasets, from the owner’s side. Accept, reject, cancel or reset people, add someone by name, choose which details to ask for, and download the report.",
    "page": "create",
@@ -641,7 +803,7 @@
   },
   "nSpaceNew": {
    "x": 1480,
-   "y": 1520,
+   "y": 1590,
    "w": 320,
    "text": "Start a Space from a template: Gradio, Docker apps like JupyterLab or Label Studio, or a plain web page. It shows the price and what the template needs before anything is made.",
    "page": "spaces",
@@ -655,6 +817,148 @@
    "kind": "title1",
    "maxW": 5680,
    "page": "spaces"
+  },
+  "nPlayground": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Every task the Inference Providers offer, in one place. Pick a task, pick a model, try it, then copy the code. The board shows object detection, with the boxes drawn on the photo.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nProviders": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Which companies answer your requests, in what order, and who pays. Drag to reorder, bring your own Secrets, set a spending limit, and see what each one costs before you choose.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nMediaStudio": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Make and change pictures and clips. Models, LoRA styles, size, steps, seed and negative prompt are all here. Four results at a time, a strip of history, and drawing on a picture to mark what to change.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nSpeechStudio": {
+   "x": 1480,
+   "y": 1380,
+   "w": 320,
+   "text": "Talk to text, text to talk. Live recording with a level meter, speakers told apart, times on each line, subtitles out, and a voice picker with Cantonese.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nEndpoints": {
+   "x": 3400,
+   "y": 1380,
+   "w": 320,
+   "text": "All of your own model servers at a glance. Pause, resume and scale to zero sit on each card, and the running cost is always in view.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nEndpointNew": {
+   "x": 5320,
+   "y": 1380,
+   "w": 320,
+   "text": "Everything “hf endpoints deploy” can set, as one form with a live price. Pick a tested recipe from the catalog, or set engine, container, scaling, Secrets and network by hand.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nEndpointPage": {
+   "x": 1480,
+   "y": 2940,
+   "w": 320,
+   "text": "A single endpoint: live charts for speed, waiting and copies, logs, a test box, and its settings. Live lines ease along and the newest point pulses.",
+   "page": "infer",
+   "fill": "purple",
+   "size": "l"
+  },
+  "tinfer": {
+   "x": 0,
+   "y": -260,
+   "text": "Inference",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "infer"
+  },
+  "nJobs": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Every Job on Hugging Face hardware, with status, labels, cost and time. Rerun, cancel, follow logs or open a shell straight from a row.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nJobNew": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "All of “hf jobs run” and “hf jobs uv run”: image or script, command, hardware, Secrets, volumes, ports, SSH, network groups, retries, time limits, labels, and a dry run.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nJobPage": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "A running Job: live use of processor, memory and GPU, streaming logs, ports, and a shell. The coloured strip at the top is the whole run, step by step.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nScheduled": {
+   "x": 1480,
+   "y": 1520,
+   "w": 320,
+   "text": "Jobs that start by the clock or when something changes on the Hub. Write the time in plain words or cron, and see the next runs. Webhooks can call an address or start a Job, and old ones can be replayed.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nSandboxes": {
+   "x": 3400,
+   "y": 1520,
+   "w": 320,
+   "text": "Throwaway machines for running risky or messy code. Files in and out, a real terminal, running processes, network limits, warm pools, and one press to end it.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nBuckets": {
+   "x": 5320,
+   "y": 1520,
+   "w": 320,
+   "text": "Big cheap storage that is not a Lo Mo repository. A two-pane file view, sync with a plan you can read before anything changes, S3 keys, and pre-warming near your Jobs.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nContainers": {
+   "x": 1480,
+   "y": 2760,
+   "w": 320,
+   "text": "Docker images kept on the Hub, next to the models that need them. Tags, layers, sizes, scan results, pull and push commands, and who can pull.",
+   "page": "compute",
+   "fill": "orange",
+   "size": "l"
+  },
+  "tcompute": {
+   "x": 0,
+   "y": -260,
+   "text": "Jobs and storage",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "compute"
   }
  },
  "designSystems": []
