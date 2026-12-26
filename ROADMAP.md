@@ -23,6 +23,7 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] What Hugging Face's scanners found in a file, and which parts of Python a pickle file brings in
 - [x] Carbon footprint in the card editor, with a calculator
 - [x] Code to put a Space on another page, and how many questions the account may still ask
+- [x] Training with ORPO and CPO, eight kinds of adapters and several graphics cards, each tried on a tiny model with TRL 1.20
 - [x] Kernel repositories, container repositories with their commands, and every other account action the Hub lists
 - [x] Sessions of coding agents read step by step, and skills for coding agents
 - [x] Training curves read from Trackio, tried with the real Trackio 0.47 on a computer

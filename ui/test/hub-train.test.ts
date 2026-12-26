@@ -68,4 +68,13 @@ describe('measuring', () => {
     expect(ratings([v('x', 'y', 'a'), v('x', 'y', 'none')])).toEqual([{ model: 'x', score: 1016, games: 1, wins: 1 }, { model: 'y', score: 984, games: 1, wins: 0 }]);
     expect(ratings([v('x', 'y', 'tie')]).map((r) => r.score)).toEqual([1000, 1000]);
   });
+  it('uses the launcher of TRL for several graphics cards', () => {
+    const c = trainCommand(plan({ cards: '4', split_model: true })); expect(c.slice(0, 5).join(' ')).toMatch(/^uv tool run --from trl\[peft\]==/); expect(c.join(' ')).toContain('trl sft --nproc_per_node 4 --fsdp full_shard --model_name_or_path');
+  });
+  it('uses its own program for other adapters and methods, on one line', () => {
+    const c = trainCommand(plan({ kind: 'lokr', r: '8' })), at = c.indexOf('-c'); expect(c[at + 1]).not.toContain('\n'); expect(c.slice(at + 2, at + 5)).toEqual(['sft', 'lokr', '8']); expect(c).not.toContain('--use_peft');
+    expect(trainCommand(plan({ method: 'orpo', peft: false })).slice(-30).join(' ')).toContain('orpo none 16');
+    expect(asLine(plan({ method: 'cpo' }))).toContain('cpo lora 16 \\\n  --model_name_or_path');
+    expect(problems(plan({ name: 'x', kind: 'oft', method: 'grpo' })).join()).toMatch(/LoRA only/); expect(problems(plan({ name: 'x', kind: 'oft', cards: '2' })).join()).toMatch(/Several graphics cards/);
+  });
 });
