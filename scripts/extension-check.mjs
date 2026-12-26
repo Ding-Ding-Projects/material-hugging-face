@@ -27,8 +27,8 @@ try {
   // The extension's own page may use everything its worker may, and answers more readily.
   const w = await step('its window opens', async () => {
     const t = await (await fetch(`http://127.0.0.1:${port}/json/new?chrome-extension://${id}/popup.html`, { method: 'PUT', signal: AbortSignal.timeout(10_000) })).json();
-    const p = await connect(t); await wait(1200);
-    if (!(await p.js(`!!document.querySelector('#capture')`))) throw new Error(`it shows ${(await p.js('location.href + " " + document.body.innerText')).slice(0, 200)}`);
+    const p = await connect(t); 
+    await until(() => p.js(`!!document.querySelector('#name')?.textContent`), 'it stays empty');
     return p;
   });
   if (!w) throw new Error('nothing more can be checked without it');
