@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-85 done, 13 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+88 done, 10 partly, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -75,11 +75,11 @@
 | Universal visual installer builder | Partly | Setup.exe, Inno Setup, NSIS, MSI and a portable zip from one project, with the script to read; each is built, installed, updated and removed on Windows in GitHub Actions; Squirrel, converting an installer into another kind and signing are missing |
 | Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, pages only for people who sign in, and real hosting in Docker on this computer or on another one over SSH; putting a site in a Space is not tried with an account; hosting at Amazon is missing |
 | Full Minecraft server creator and manager | Partly | On this computer or in its Docker; the container part is tried on GitHub Actions with a small server of our own; Minecraft itself was never started by us, because its licence is the player’s to accept; other computers over SSH are missing |
-| Minecraft whitelist-player Docker-hosted web app | Partly | The approval page and its codes run from the app itself; tested with a stand-in player and server, not in Docker |
+| Minecraft whitelist-player Docker-hosted web app | Done | The approval page and its door run in the app or in a container of their own; the container is tried on GitHub Actions, and a whole visit with a stand-in player and stand-in Mojang |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
 | Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; several models can be picked with their sizes and wait in line, from the Ollama library by name or from the GGUF models on Hugging Face by search; the whole library is listed, a model of your own can be made, and coding agents start with it |
 | API running machine with Postman parity | Done |  |
-| External editor and VS Code hand-off | Partly | Built; not tried on Windows |
+| External editor and VS Code hand-off | Done | VSCodium is found, and opens a folder, a file with Chinese letters and an export on Windows in GitHub Actions |
 | Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium with the real Hugging Face, in GitHub Actions |
 | Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
 | Progress where it started, recovery where it broke | Done | Everything that takes longer than a moment is in the bar at the foot and on the Right now page, with its progress; what broke says why there and can be tried again |
@@ -87,7 +87,7 @@
 | Drawing and annotation with Drawesome | Done | The same seven pens, eraser, shape-changing toolbar and exports, built natively; any picture in the app can be drawn on from its right-click menu |
 | Per-surface completeness inventory and parity | Done | This list for the features and [design-parity.json](design-parity.json) for the screens, each checked by a test |
 | Front-screen version and updated-at provenance | Done | On the first page, the welcome steps and Updates, from facts written when the build is made |
-| Real screenshots wherever a surface is described | Partly | The README and every article have pictures of the running app; the dialogs and the older feature pages have none yet |
+| Real screenshots wherever a surface is described | Done | The README and every article have pictures of the running app, the search and the lists over a page among them; tools that need Windows have none, since the pictures are taken on Linux |
 | Committed screen recording | Done | `docs/pictures/tour.webp` |
 | Checked-in design-reference parity | Done | Each of the 109 boards in design/ is tied to its screen in [design-parity.json](design-parity.json), with what differs; GitHub Actions keeps a page with every pair side by side |
 | Layout clipping defect matrix for every built surface | Done | GitHub Actions opens every page at 1500, 960 and 560 pixels in English, Cantonese and the plain look, and fails on anything cut off or overlapping |

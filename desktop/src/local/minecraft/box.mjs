@@ -1,12 +1,15 @@
 // A server in a Docker container of this computer. The folder of the server is lent to the container, and
 // Docker's own program stands where Java would, so the console, stopping and backups work the same way.
 import { execFile, spawn } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { refuse } from './say.mjs';
 
 /** The Java images that are published; a server gets the lowest one that is new enough. */
 const JAVAS = [8, 11, 17, 21, 25];
 export const image = (java) => `eclipse-temurin:${JAVAS.find((v) => v >= java) ?? java}-jre`;
 export const boxName = (id) => `material-minecraft-${id}`;
+const NODE = 'node:24-alpine';
 
 export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell = () => {} } = {}) {
   const ask = (args, timeout = 30_000) => new Promise((done) => execFile(docker.command, [...docker.prefix, ...args], { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out, err) => done({ ok: !e, out: String(out).trim(), err: e ? String(err || e.message).trim() : '', missing: e?.code === 'ENOENT' })));
@@ -31,5 +34,40 @@ export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell =
       return spawn(docker.command, [...docker.prefix, 'run', '--rm', '-i', '--name', boxName(id), '--label', 'material-hugging-face.minecraft', '--memory', `${Math.ceil(memoryMb * 1.25) + 512}m`, '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--stop-timeout', '60', ...who, '-p', `${port}:${port}`, '-v', `${files}:/server`, '-w', '/server', '-e', 'HOME=/server', name, 'java', `-Xmx${memoryMb}M`, ...args, 'nogui'], { stdio: 'pipe', windowsHide: true });
     },
     kill: (id) => ask(['kill', boxName(id)]),
+    /** The approval door in a container of its own. It has the same shape as the door that runs in the app. */
+    door({ id, folder, port, name, lists, approve, note }) {
+      const box = `${boxName(id)}-door`;
+      let child, codes = 0, closed = Promise.resolve();
+      const tellIt = (o) => { if (child?.stdin.writable) child.stdin.write(`${JSON.stringify(o)}\n`); };
+      const hear = async (m) => {
+        if (m.note) note(m.note);
+        else if (typeof m.codes === 'number') codes = m.codes;
+        else if (m.ask) { try { tellIt({ id: m.id, value: m.ask === 'lists' ? await lists() : m.ask === 'approve' ? await approve(m.who) : null }); } catch (e) { tellIt({ id: m.id, error: e.message }); } }
+      };
+      return {
+        codes: { count: () => codes, forget: () => { codes = 0; tellIt({ forget: true }); } },
+        async start(gamePort, pagePort) {
+          const now = await state();
+          if (now !== 'running') refuse('Docker is not running. Start it, then open the door.', 'Docker 未開。開咗先再開門。');
+          await need(NODE); await ask(['rm', '-f', box]);
+          await mkdir(folder, { recursive: true });
+          for (const f of ['door.mjs', 'door-run.mjs']) await writeFile(join(folder, f), await readFile(new URL(f, import.meta.url)));
+          child = spawn(docker.command, [...docker.prefix, 'run', '--rm', '-i', '--name', box, '--label', 'material-hugging-face.minecraft', '--memory', '128m', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', '1000:1000', '--add-host', 'host.docker.internal:host-gateway', '-p', `${gamePort}:${gamePort}`, '-p', `${pagePort}:${pagePort}`, '-e', `MC_PORT=${port}`, '-e', `DOOR_PORT=${gamePort}`, '-e', `PAGE_PORT=${pagePort}`, '-e', 'SERVER_NAME', '-v', `${folder}:/door:ro`, NODE, 'node', '/door/door-run.mjs'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, SERVER_NAME: name } });
+          closed = new Promise((d) => { child.on('close', d); child.on('error', d); });
+          let wrong = ''; child.stderr.setEncoding('utf8').on('data', (d) => { wrong = (wrong + d).slice(-2000); }); child.stdin.on('error', () => {});
+          return new Promise((ok, no) => {
+            const late = setTimeout(() => { child.kill(); no(new Error('The container of the door did not start in time.')); }, 60_000);
+            let rest = '';
+            child.stdout.setEncoding('utf8').on('data', (d) => {
+              const lines = (rest + d).split('\n'); rest = lines.pop().slice(-100_000);
+              for (const l of lines) { let m; try { m = JSON.parse(l); } catch { continue; } if (m.at) { clearTimeout(late); ok(m.at); } else void hear(m); }
+            });
+            void closed.then(() => { clearTimeout(late); codes = 0; const used = /port is already allocated|address already in use/.test(wrong); no(Object.assign(new Error(used ? `Port ${gamePort} or ${pagePort} is used by something else.` : `The container of the door ended. ${wrong.trim().split('\n').slice(-2).join(' ').slice(0, 300)}`))); });
+          });
+        },
+        onEnd: (fn) => void closed.then(fn),
+        async stop() { child?.stdin.end(); await Promise.race([closed, new Promise((d) => setTimeout(d, 5000).unref())]); await ask(['rm', '-f', box]); },
+      };
+    },
   };
 }

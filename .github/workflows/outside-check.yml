@@ -55,6 +55,7 @@ jobs:
         with:
           sparse-checkout: |
             desktop/src
+            desktop/test
             scripts
       - uses: actions/setup-node@v4
         with:

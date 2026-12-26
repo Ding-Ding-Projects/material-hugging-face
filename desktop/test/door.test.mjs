@@ -80,35 +80,41 @@ test('codes end after ten minutes, when withdrawn, and when a newer one is given
   assert.equal(c.give(p), null, 'five in ten minutes at most');
 });
 
-test('the manager opens the door only for a checked whitelist, and approves on the real list of the server', async () => {
+for (const where of ['here', 'docker']) test(`the manager opens the door only for a checked whitelist, and approves on the real list of the server (${where})`, async () => {
   const { createManager } = await import('../src/local/minecraft/manager.mjs');
-  const { mkdtemp, rm, writeFile, readFile } = await import('node:fs/promises');
+  const { mkdtemp, rm, writeFile, readFile } = await import('node:fs/promises'), { writeFileSync } = await import('node:fs');
   const path = await import('node:path');
   const dir = await mkdtemp(path.join((await import('node:os')).tmpdir(), 'mc-door-'));
-  const known = new Map();
+  const known = new Map(), mojang = path.join(dir, 'mojang.json'), log = path.join(dir, 'docker.log'); await writeFile(mojang, '{}');
+  const joined = (n, h) => { known.set(n, h); writeFileSync(mojang, JSON.stringify(Object.fromEntries(known))); };
+  Object.assign(process.env, { FAKE_MOJANG: mojang, FAKE_DOCKER_LOG: log });
   process.env.FAKE_UUID = 'abababab-abab-abab-abab-abababababab';
-  const m = createManager({ dir, java: { command: process.execPath, prefix: [path.join(import.meta.dirname, 'fake-java.mjs')] }, fetcher: async (url) => { const q = new URL(url).searchParams; return known.get(q.get('username')) === q.get('serverId') ? Response.json({ id: 'ab'.repeat(16), name: q.get('username') }) : new Response(null, { status: 204 }); } });
+  const m = createManager({ dir: path.join(dir, 'servers'), docker: { command: process.execPath, prefix: [path.join(import.meta.dirname, 'fake-docker.mjs')] }, java: { command: process.execPath, prefix: [path.join(import.meta.dirname, 'fake-java.mjs')] }, fetcher: async (url) => { const q = new URL(url).searchParams; return known.get(q.get('username')) === q.get('serverId') ? Response.json({ id: 'ab'.repeat(16), name: q.get('username') }) : new Response(null, { status: 204 }); } });
   const ask = async (op, more = {}) => { const r = await m.action({ op, ...more }); return r.ok ? JSON.parse(r.output) : r; };
   const free = () => new Promise((r) => { const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => r(port)); }); });
   try {
-    const { id } = await ask('mc-create', { name: 'Garden', version: '1.21.4' });
-    await writeFile(path.join(dir, id, 'files', 'server.jar'), 'x');
+    const { id } = await ask('mc-create', { name: 'Garden', version: '1.21.4', where, port: await free() });
+    await writeFile(path.join(dir, 'servers', id, 'files', 'server.jar'), 'x');
     const ports = { port: await free(), pagePort: await free() };
     assert.match((await ask('mc-door-set', { id, on: true, ...ports })).error, /whitelist on first/);
     await ask('mc-settings-set', { id, values: { 'online-mode': 'false', 'white-list': 'true' } });
     assert.match((await ask('mc-door-set', { id, on: true, ...ports })).error, /proves nothing/);
     await ask('mc-settings-set', { id, values: { 'online-mode': 'true' } });
-    assert.match((await ask('mc-door-set', { id, on: true, port: 25565, pagePort: 25580 })).error, /own/);
+    assert.match((await ask('mc-door-set', { id, on: true, port: 25580, pagePort: 25580 })).error, /own/);
     assert.equal((await ask('mc-door-set', { id, on: true, ...ports })).open, true);
     await ask('mc-accept', { id, accept: true }); await ask('mc-start', { id });
     for (let i = 0; i < 100 && (await ask('mc-view', { id })).state !== 'running'; i++) await new Promise((r) => setTimeout(r, 30));
-    const { words } = await join(ports.port, 'Kim_B', { joined: (n, h) => known.set(n, h) });
+    const { words } = await join(ports.port, 'Kim_B', { joined });
     const r = await fetch(`http://127.0.0.1:${ports.pagePort}/`, { method: 'POST', body: new URLSearchParams({ code: /code: (\S+)/.exec(words)[1] }) });
     assert.equal(r.status, 200);
-    assert.match(await readFile(path.join(dir, id, 'files', 'whitelist.json'), 'utf8'), /Kim_B/);
+    assert.match(await readFile(path.join(dir, 'servers', id, 'files', 'whitelist.json'), 'utf8'), /Kim_B/);
     const v = await ask('mc-door', { id });
     assert.deepEqual(v.history.map((x) => [x.what, x.name]), [['approved', 'Kim_B'], ['code', 'Kim_B']]);
+    if (where === 'docker') {
+      const run = (await readFile(log, 'utf8')).trim().split('\n').map((l) => JSON.parse(l)).find((l) => l.includes('/door/door-run.mjs')); assert.ok(run, 'the door ran in a container');
+      for (const x of ['--read-only', '--cap-drop']) assert.ok(run.includes(x)); assert.ok(run.filter((x, i) => run[i - 1] === '-v').every((x) => x.endsWith('/door:/door:ro')), 'only its own program is lent to it');
+    }
     assert.equal((await ask('mc-door-set', { id, on: false, ...ports })).open, false);
     await assert.rejects(fetch(`http://127.0.0.1:${ports.pagePort}/`));
-  } finally { delete process.env.FAKE_UUID; await m.shutdown(); await rm(dir, { recursive: true, force: true }); }
+  } finally { for (const k of ['FAKE_UUID', 'FAKE_MOJANG', 'FAKE_DOCKER_LOG']) delete process.env[k]; await m.shutdown(); await rm(dir, { recursive: true, force: true }); }
 });

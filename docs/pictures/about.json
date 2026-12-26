@@ -1,12 +1,14 @@
 {
  "about": "Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.",
- "commit": "a9e2708366579a2106be8f622c746e80f8ffb256",
+ "commit": "ec0fae3beff1477620cd8614b9789978b99288f2",
  "changedSince": true,
  "pictures": {
   "actions.webp": "e152c3003c4a272d0a70d43af8d0dcec4bca8bb3ce413d0d53c35c83c34193d4",
   "agents.webp": "198abe2b79e5d14cc68fdb7108c97fd3c3e98539f95e61059d81571762c9511d",
   "cantonese.webp": "a5811ac3d69ef4070ab8e68dad69f8a5a07f378340f8619bca747a7c3a70f232",
   "chat.webp": "9246cd0f948eac6cfa3aef7760f395d1a6164f9f56b49c47c8a1acc92478fbe6",
+  "choose-from-list.webp": "fd7c4b65880a1a127b0d1aae13535b791bd6af4d4bc64a55b4b91e02451941b1",
+  "colours.webp": "ff0aaa0c0317f07c71d8ac1314ba17f37566405d520d4f9d95e8412d2deac0ec",
   "commands.webp": "1118beefaf4be27b53e778614a8a404f2c7c507ce11dadcff1a39329d0fc7a1a",
   "configuration.webp": "d59ebc993ec3b0d1139164e7be848500448b5965a90126e9626ebfe51b2ecec5",
   "converter.webp": "3da8cf678bc85e0efc3c1c996033c7fdc4a3dd32322e2c2fb14ad4d9b9d82558",
@@ -19,20 +21,24 @@
   "home.webp": "26e016d4db45636d3d58c782b07ac4c0878ce5df78b9dac198cda97c68db9f32",
   "jobs.webp": "fdf74baa8c892949181939f31e4225f64127b860a15b156e3a1b199d17e01ae7",
   "locks.webp": "d40eefaa61ebddb8343c18009c26b88a3df967ed3aa0444b84de049c50c1eb05",
+  "minecraft.webp": "33ada0e48e7aaadace99a451e72f69193f265f487fb11cd7cc457f8c67cbbdf3",
   "model.webp": "77fbf0dfbe8e9d2017a16daf283b13a7909c9c4ff4ed52754778eb5c9d4c9263",
   "models-dark.webp": "77ea54cded3a2f6ff2a5a38d4a6a297bc41ea5917d11f76d7495cd0b0411ba3b",
   "models.webp": "b5098d4c2004ed41c6fe0b1d6a5a43b0bde69ea570864d3cbcdbed13aad4be4a",
   "narrow.webp": "074d9ed504ac10c04871d63639368a55d4e71472a2a335b6e7d6540d3ec7d995",
   "organization.webp": "148d6ea86fb1f6350f04653b18a6bc027a9a399c1c35d3471d6faec140b5de8a",
+  "patterns.webp": "090752c500a6dd9d44484965c08325a2a6feafd280c4e22231dfae3bd2c1822c",
   "plain.webp": "e03948a9315d5030d029b04e1aed35899d09fb95b73b162bcb73966ba73bc5e2",
   "publish.webp": "5797bda09b200a12885f29e92724aa5957ddc78de76e3c23ba2c38c720f1b678",
+  "requests.webp": "f2d383ef3a9d412a05cf999c52b7ce88571c42ed80a202666e4ae85704a4254f",
   "right-now.webp": "a996c4be625c2998fdb965496058d44d6fc94c64b2cccb27a3e9402f8c989662",
   "rows.webp": "8aef1f7907029f574f42581abeca7cf60972912c91fca136db3f5948202d4576",
+  "search-everything.webp": "de31ce11da3873d4b3f521a0d37de4e5693682ae0ce3ee872f3d64c367a90203",
   "sessions.webp": "4872f2352900d7fa6ffff78a13a502fcd5ae66fe5c4aa5d7ec1e08d90d3cfd8f",
   "settings.webp": "14e4f215ee1a1934cb601c3de6b88cc78f65dac2a5f9a54fc52da744aa4f32e3",
   "tour.webp": "90ca450e84a464a1c31ff8854a64d6febd2c5f096561670fa092306e355f3aa0",
   "training-guide.webp": "6fae70dcc13fab110be9e0d7bbdf0b3fac8ec97f75ef6e8bfd6652c32a3417a9",
   "training.webp": "d7b3aaa522e61ab42d8454a16742b4490a6417ae8dc4b41fa93f361e90a580c9",
-  "web-builder.webp": "94c8af4aeb1b86c95e69ea1955c78b475dd8f23a061304c0b1dd8408c141a697"
+  "web-builder.webp": "4f9de4171305d236cbd6d80ea6344096e2b96e13d5fc97b629818f5b15793d72"
  }
 }

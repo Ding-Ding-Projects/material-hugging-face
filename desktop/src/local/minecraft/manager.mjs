@@ -211,6 +211,8 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     if (!['here', 'docker'].includes(where)) refuse('Choose where it runs.', '揀喺邊度行。');
     if (m.where === 'docker' && await boxes.runs(id)) refuse('A container of this server still runs. Stop it first.', '呢個伺服器嘅容器仲行緊，先停咗佢。');
     await save({ ...m, where });
+    // An open door moves along with its server.
+    if (doors.has(id)) { await closeDoor(id); await openDoor(id); }
   });
 
   async function properties(id) {
@@ -272,8 +274,8 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   async function openDoor(id) {
     const m = await meta(id);
     const d = await doorFile(id);
-    const door = createDoor({
-      port: m.port, name: () => m.name, lists: () => lists(id), fetcher,
+    const own = {
+      port: m.port, lists: () => lists(id),
       note: (n) => { void only_(id, async () => { const now = await doorFile(id); now.history = [{ at: new Date().toISOString(), what: n.what, name: n.name }, ...now.history].slice(0, 200); await write(at(id, 'door.json'), JSON.stringify(now, null, 1)); }); },
       // The server looks the name up itself. It counts only when its own file holds this very account.
       approve: async (who) => {
@@ -282,8 +284,12 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
         for (let i = 0; i < 80; i++) { if ((await people(id, 'whitelist.json')).some((p) => p.uuid?.toLowerCase() === who.id)) return true; await new Promise((r) => setTimeout(r, 100)); }
         return false;
       },
-    });
-    doors.set(id, { door, at: await door.start(d.port, d.pagePort) });
+    };
+    // A server that lives in Docker has its door there too.
+    const door = m.where === 'docker' ? boxes.door({ ...own, id, folder: at(id, 'door'), name: m.name }) : createDoor({ ...own, name: () => m.name, fetcher });
+    const o = { door, at: await door.start(d.port, d.pagePort) };
+    doors.set(id, o);
+    door.onEnd?.(() => { if (doors.get(id) !== o) return; void closeTunnel(id); doors.delete(id); void only_(id, async () => write(at(id, 'door.json'), JSON.stringify({ ...(await doorFile(id)), problem: 'The container of the door has ended. Open the door again.', problemZh: '個門嘅容器停咗。再開門啦。' }, null, 1))); });
   }
   // One write at a time to the door's own file.
   let writing = Promise.resolve();

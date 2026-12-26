@@ -74,9 +74,10 @@ export function createCodes({ now = Date.now } = {}) {
       live.set(profile.id, { sum: sum(code), until: now() + LIFE, profile });
       return { code: `${code.slice(0, 4)}-${code.slice(4)}`, minutes: LIFE / 60_000 };
     },
-    /** Takes the code out before anything else happens, so two at once cannot both use it. */
+    /** `address` is null for visitors who all seem to come from one place; the limit for everyone still counts.
+     *  Takes the code out before anything else happens, so two at once cannot both use it. */
     take(typed, address) {
-      if (!recent(tried, address, 10) || !recent(tried, '', 200)) return { why: 'slow' };
+      if ((address !== null && !recent(tried, address, 10)) || !recent(tried, '', 200)) return { why: 'slow' };
       const code = String(typed ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       const s = sum(code);
       for (const [id, c] of live) {
@@ -98,7 +99,7 @@ const dashed = (id) => id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3
  * `lists()` gives the server's own { allowed, ops, banned } as { name, uuid }; `approve(profile)` adds one and says
  * whether the server's file really holds it now. `port` is the server's own port on this computer.
  */
-export function createDoor({ port, host = '127.0.0.1', lists, approve, name, fetcher = fetch, codes = createCodes(), note = () => {}, wait = 30_000 }) {
+export function createDoor({ port, host = '127.0.0.1', lists, approve, name, fetcher = fetch, codes = createCodes(), note = () => {}, wait = 30_000, shared = '' }) {
   const keys = generateKeyPairSync('rsa', { modulusLength: 1024, publicKeyEncoding: { type: 'spki', format: 'der' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
   const open = new Set();
   const same = (p, who) => p.name?.toLowerCase() === who.name.toLowerCase();
@@ -201,7 +202,8 @@ export function createDoor({ port, host = '127.0.0.1', lists, approve, name, fet
     return req.on('end', async () => {
       // A tunnel on this computer says who is behind it. Nobody else is believed.
       const near = /^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress ?? '');
-      const address = (near && String(req.headers['cf-connecting-ip'] ?? '')) || req.socket.remoteAddress || 'unknown';
+      const passed = shared && String(req.socket.remoteAddress ?? '').replace(/^::ffff:/, '') === shared;
+      const address = passed ? null : (near && String(req.headers['cf-connecting-ip'] ?? '')) || req.socket.remoteAddress || 'unknown';
       const r = codes.take(new URLSearchParams(body).get('code'), address);
       if (r.why === 'slow') return send(429, visitorPage(name(), 'Too many tries. Wait ten minutes.'));
       if (r.why) return send(400, visitorPage(name(), 'That code is not right, or it is too late for it. Join the server again for a new one.'));
