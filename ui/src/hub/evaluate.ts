@@ -11,6 +11,7 @@ import { get, hub, WHY_NO_HUB } from './api';
 import { at, repoHref } from './format';
 import { act, code } from './form';
 import { me, onStream } from './state';
+import { runHere } from './programs';
 import { rendered } from '../records/rendered';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 
@@ -43,7 +44,7 @@ function runPart(): TemplateResult {
       ${chip(say('Keep the results in a dataset of mine'), setup.share, () => set({ share: !setup.share }))}
       ${wrong.length > 1 ? html`<ul class="h-notes">${wrong.map((x) => html`<li>${x}</li>`)}</ul>` : nothing}
       ${btn(say('Start measuring'), () => void go(), { icon: 'play_arrow', important: true, disabled: !me() || !!wrong.length, why: !me() ? say('Add an account first') : wrong[0] })}`)}
-      ${card(html`<h2>${say('Or on your own computer')}</h2>${code(line, 'a.sh')}${btn(t('action.copy'), () => copy(line, 'Command'), { icon: 'content_copy', kind: 'tonal' })}`)}</div></div>`;
+      ${card(html`<h2>${say('Or on your own computer')}</h2>${code(line, 'a.sh')}${btn(t('action.copy'), () => copy(line, 'Command'), { icon: 'content_copy', kind: 'tonal' })}${runHere(['tool', 'run', ...evalArgs(setup).slice(1)], say`Measure ${setup.model}`, 'evaluate', wrong[0])}`)}</div></div>`;
 }
 
 // Leaderboards

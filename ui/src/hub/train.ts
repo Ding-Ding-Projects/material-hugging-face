@@ -1,5 +1,6 @@
 // Training a language model: a form that writes the command for TRL, shows it, and runs it as a job
 // at Hugging Face or hands it over for a computer of your own.
+import { runHere } from './programs';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, select, textField, toggle } from '../c';
@@ -124,6 +125,6 @@ export function trainView(params: string[] = []): TemplateResult {
         ${wrong.length > 1 ? html`<ul class="h-notes">${wrong.map((x) => html`<li>${x}</li>`)}</ul>` : nothing}
         ${btn(say('Start training'), () => void start(), { icon: 'play_arrow', important: true, disabled: !me() || !!wrong.length, why: !me() ? say('Add an account first') : wrong[0] })}
         ${btn(say('Look over the job first'), () => openAction('job.run', { namespace: me()?.name, dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: trainCommand(plan).join('\n'), flavor: plan.flavor, timeoutSeconds: String(Math.round(Number(plan.hours) * 3600)), secrets: 'HF_TOKEN=' }), { kind: 'text', disabled: !me(), why: say('Add an account first') })}`)}
-      ${card(html`<h2>${say('Or on your own computer')}</h2><p class="muted">${say('It needs uv and a graphics card with enough memory. Sign in with hf auth login first.')}</p>${code(asLine(plan), 'a.sh')}${btn(t('action.copy'), () => copy(asLine(plan), 'Command'), { icon: 'content_copy', kind: 'tonal' })}`)}
+      ${card(html`<h2>${say('Or on your own computer')}</h2><p class="muted">${say('It needs a graphics card with enough memory. The app fetches what else it needs and uses the account in use here.')}</p>${code(asLine(plan), 'a.sh')}${btn(t('action.copy'), () => copy(asLine(plan), 'Command'), { icon: 'content_copy', kind: 'tonal' })}${runHere(trainCommand(plan).slice(1), say`Train ${plan.name}`, 'train', wrong[0])}`)}
     </div></div>`;
 }

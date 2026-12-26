@@ -18,6 +18,7 @@ export const PAGES: Page[] = [
   { id: 'local', key: 'nav.local', icon: 'computer', group: 'hub' },
   { id: 'publish', key: 'nav.publish', icon: 'upload', group: 'hub' },
   { id: 'actions', key: 'nav.actions', icon: 'list_alt', group: 'hub' },
+  { id: 'commands', key: 'nav.commands', icon: 'terminal', group: 'hub' },
   { id: 'config', key: 'nav.config', icon: 'tune', group: 'hub' },
   { id: 'account', key: 'nav.account', icon: 'account_circle', group: 'hub' },
   { id: 'notifications', key: 'nav.notifications', icon: 'notifications', group: 'work' },

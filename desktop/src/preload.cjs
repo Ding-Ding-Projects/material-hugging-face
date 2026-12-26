@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const group = (prefix, names) => Object.fromEntries(Object.entries(names).map(([name, channel]) => [name, invoke(`${prefix}:${channel}`)]));
-const EVENTS = ['downloads', 'downloaded', 'stream', 'account', 'upload'];
+const EVENTS = ['downloads', 'downloaded', 'stream', 'account', 'upload', 'program'];
 
 contextBridge.exposeInMainWorld('materialHuggingFace', {
   window: {
@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
       cache: 'cache', removeFromCache: 'cache-remove', removePartial: 'cache-partial', verifyCache: 'cache-verify', openCache: 'cache-open',
       pick: 'pick', commit: 'commit', stopCommit: 'commit-stop',
       chat: 'chat', follow: 'follow', stopStream: 'stream-stop', servers: 'servers', serverModels: 'server-models',
-      inferTasks: 'infer-tasks', infer: 'infer', stopInfer: 'infer-stop', save: 'save',
+      inferTasks: 'infer-tasks', infer: 'infer', stopInfer: 'infer-stop', save: 'save', programs: 'program-status', runProgram: 'program-run', stopProgram: 'program-stop',
       mcpList: 'mcp-list', mcpSave: 'mcp-save', mcpRemove: 'mcp-remove', mcpTools: 'mcp-tools', mcpCall: 'mcp-call', mcpStop: 'mcp-stop',
     }),
     dropped: (files, into) => ipcRenderer.invoke('hub:dropped', files.map((f) => webUtils.getPathForFile(f)).filter(Boolean), into),

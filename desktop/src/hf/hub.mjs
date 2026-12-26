@@ -12,6 +12,7 @@ import { findServers, models } from './local-servers.mjs';
 import { asCurl, build, Refused } from './request.mjs';
 import { createLive } from './live.mjs';
 import { createMcp } from './mcp.mjs';
+import { createPrograms } from './programs.mjs';
 import * as cache from './cache.mjs';
 
 const prefix = { model: '', dataset: 'datasets/', space: 'spaces/' };
@@ -26,6 +27,7 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   const infer = createInfer({ token, config, fetch: send });
   const live = createLive({ client, config, file: join(dir, 'openapi.json') });
   const mcp = await createMcp({ file: join(dir, 'tool-servers.json'), fetch: send, token, hub: () => config.hosts().hub, safeStorage, version, env });
+  const programs = createPrograms({ dir, fetch: send, token, config, env, emit: (e) => emit('program', e) });
   accounts.watch(() => emit('account', accounts.current()));
   const uploads = new Map();
   const picked = new Set(); // only files a person chose in the system dialog or dropped may be sent
@@ -63,7 +65,7 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   }
 
   return {
-    config, accounts, client, downloads, streams, infer, live, mcp,
+    config, accounts, client, downloads, streams, infer, live, mcp, programs,
     call: (op, values) => client.call(op, withToken(op, values ?? {})),
     page: (url, as) => client.page(url, as),
     curl: (op, values) => { try { return { ok: true, text: asCurl(build(op, values ?? {}, config.hosts())) }; } catch (e) { return { ok: false, error: e.message }; } },
@@ -93,6 +95,6 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
     writeText: async (path, text) => { await writeFile(path, text); return { ok: true, path }; },
     readPicked: async (path, max = 30 * 1024 * 1024) => { if (!picked.has(path)) return { ok: false, error: 'Choose the file again.' }; const s = await stat(path); if (s.size > max) return { ok: false, error: 'That file is too large for this.' }; return { ok: true, name: basename(path), folder: dirname(path), data: new Uint8Array(await readFile(path)) }; },
     webBase: () => config.hosts().hub, HOSTS,
-    close: () => { downloads.stopAll(); streams.stopAll(); mcp.closeAll(); for (const s of uploads.values()) s.abort(new Error('closing')); },
+    close: () => { downloads.stopAll(); streams.stopAll(); mcp.closeAll(); programs.stopAll(); for (const s of uploads.values()) s.abort(new Error('closing')); },
   };
 }

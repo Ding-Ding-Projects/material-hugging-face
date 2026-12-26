@@ -121,6 +121,8 @@ export async function createConfig({ file, home, env = process.env }) {
       return { ok: true };
     },
     async reset() { saved = { variables: {}, app: {} }; await write(); return { ok: true }; },
+    /** Only what was changed here, for programs this app starts. */
+    changed: () => ({ ...saved.variables }),
     /** The changed values as lines for a terminal or a file. */
     lines(kind) {
       const list = Object.entries(saved.variables);

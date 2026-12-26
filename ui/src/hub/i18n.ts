@@ -1,7 +1,7 @@
 // Copy for the Hugging Face pages that is looked up by key, as [English, Hong Kong Cantonese].
 // It comes last, so an entry here replaces an older one of the same name.
 export const HUB_COPY: Record<string, [string, string]> = {
-  'nav.agents': ['Agents', '代理'], 'nav.train': ['Train', '訓練'], 'nav.evaluate': ['Evaluate', '評估'],
+  'nav.agents': ['Agents', '代理'], 'nav.train': ['Train', '訓練'], 'nav.evaluate': ['Evaluate', '評估'], 'nav.commands': ['Commands', '指令'],
   'nav.chat': ['Chat', '傾偈'], 'nav.hub': ['Hub', 'Hub'], 'nav.inference': ['Inference', '推理'], 'nav.compute': ['Compute', '運算'], 'nav.local': ['Local', '本機'], 'nav.publish': ['Publish', '發佈'], 'nav.actions': ['Every action', '所有動作'], 'nav.config': ['Configuration', '配置'],
   'catalog.group.hub': ['Hugging Face', 'Hugging Face'], 'catalog.recent': ['Opened lately', '最近開過'], 'command.group.hub': ['Opened lately', '最近開過'],
   'notices.about': ['Finished work, problems and changes in repositories you watch. Kept on this computer.', '做完嘅嘢、出過嘅問題，同埋你追蹤嘅倉庫有乜變。只留喺呢部電腦。'],

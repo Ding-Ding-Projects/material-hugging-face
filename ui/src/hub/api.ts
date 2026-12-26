@@ -63,7 +63,10 @@ export interface HubBridge {
   mcpCall(name: string, tool: string, args: object): Promise<Result<{ text: string; failed: boolean }>>;
   mcpStop(name: string): Promise<Result>;
   save(name: string, data: string | Uint8Array): Promise<Result<{ path?: string }>>;
-  on(name: 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload', fn: (value: any) => void): () => void;
+  programs(): Promise<{ uv: string; own: boolean; hf: string; can: boolean; uvVersion: string; hfVersion: string; running: string[] }>;
+  runProgram(r: { key: string; kind: 'hf' | 'uv'; args: string[]; command?: string; cwd?: string }): Promise<Result>;
+  stopProgram(key: string): Promise<Result>;
+  on(name: 'program' | 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload', fn: (value: any) => void): () => void;
 }
 
 export const WHY_NO_HUB = 'This works in the desktop app. A browser page cannot reach Hugging Face with your account.';

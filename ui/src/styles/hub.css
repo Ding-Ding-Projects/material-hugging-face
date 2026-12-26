@@ -140,3 +140,5 @@ ul.h-settings.card { padding: 8px 20px; gap: 0; } .h-setting .path-field { max-w
 .h-plot .dot { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 2px var(--s1, Canvas); pointer-events: none; } .h-plot .h-mark { position: absolute; left: 0; padding: 1px 6px 1px 0; color: var(--on2, GrayText); pointer-events: none; font-variant-numeric: tabular-nums; }
 .h-long li { grid-template-columns: minmax(110px, 2fr) minmax(80px, 5fr) auto; min-height: 34px; } .h-len { display: block; height: 14px; border-radius: 2px 4px 4px 2px; background: var(--k1); }
 .h-pick { max-height: 44vh; overflow: auto; display: grid; gap: 2px; }
+.h-said-by { white-space: pre-line; } .h-fields .path-field ~ .h-theirs { display: block; }
+.h-op .h-fields > div { display: grid; gap: 4px; } .h-op .h-fields > div > :first-child { width: 100%; } .h-op .h-fields .h-theirs { padding: 0 14px; }

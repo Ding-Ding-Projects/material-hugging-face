@@ -71,6 +71,13 @@ export function registerHandlers({ hub, workspace, localRun, editors, pathInfo, 
   handle('hub:infer', (_e, request) => hub.infer.run(request ?? {}));
   handle('hub:infer-stop', (_e, key) => hub.infer.stop(String(key)));
   for (const what of ['list', 'save', 'remove', 'tools', 'call', 'stop']) handle(`hub:mcp-${what}`, (_e, ...a) => hub.mcp[what](...a));
+  // A command that changes something is shown in a dialog of the main process first, so no page can start one by itself.
+  handle('hub:program-status', () => hub.programs.status());
+  handle('hub:program-run', (event, request) => hub.programs.run(request ?? {}, async ({ line, folder, fetches }) => {
+    const r = await dialog.showMessageBox(windowOf(event), { type: 'question', title: 'Run this on your computer?', message: 'Run this on your computer?', detail: `${line.length > 1500 ? `${line.slice(0, 1500)}…` : line}\n\nIn: ${folder}${fetches ? '\n\nuv is needed for this. It is fetched first and kept in the app\'s own folder.' : ''}`, buttons: ['Run it', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true });
+    return r.response === 0;
+  }));
+  handle('hub:program-stop', (_e, key) => hub.programs.stop(key));
   handle('hub:save', async (event, name, data) => {
     const r = await dialog.showSaveDialog(windowOf(event), { defaultPath: join(app.getPath('downloads'), String(name).replace(/[\\/:*?"<>|]/g, '_')) });
     return r.canceled || !r.filePath ? { ok: false, cancelled: true } : hub.writeText(r.filePath, typeof data === 'string' ? data : Buffer.from(data));

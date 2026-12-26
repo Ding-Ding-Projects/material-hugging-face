@@ -34,6 +34,7 @@ Nothing is signed, so Windows may show an unknown publisher.
 - **Publish:** new repositories, uploads, pull requests and collections.
 - **Organizations:** members, resource groups, rules, tokens, the log, downloads by day, and spending.
 - **Every action:** a form for each of the 170 documented actions, and for newer ones read from Hugging Face's own live description.
+- **Commands:** a form for each of the 168 commands of hf, Hugging Face's own program, run here or copied. A folder can be kept up to date with it.
 - **Configuration:** each setting the Hugging Face tools read, as a control.
 - **Your way:** tabs you can dock, a command palette, English and Hong Kong Cantonese, an appearance editor, sounds, focus aids, and a plain look that saves memory.
 
