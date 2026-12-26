@@ -280,6 +280,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
 
   async function doorView(id) {
     const m = await meta(id);
+    await writing; // what just happened is in the answer
     const d = await doorFile(id);
     const o = doors.get(id);
     const values = parse((await properties(id)).text);
