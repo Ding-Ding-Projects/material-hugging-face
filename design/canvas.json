@@ -13,6 +13,10 @@
   {
    "id": "chat",
    "name": "Chat"
+  },
+  {
+   "id": "look",
+   "name": "Look and motion"
   }
  ],
  "boards": {
@@ -75,6 +79,56 @@
    "page": "chat",
    "expand": "fill",
    "is_interactive": true
+  },
+  "Look.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Colour, type and shape",
+   "page": "look",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Components.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1180,
+   "title": "Controls",
+   "page": "look",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Icons.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1060,
+   "title": "Icons",
+   "page": "look",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Motion.dc.html": {
+   "x": 0,
+   "y": 1400,
+   "w": 1440,
+   "h": 1120,
+   "title": "Motion and moments",
+   "page": "look",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Shell.dc.html": {
+   "x": 1920,
+   "y": 1400,
+   "w": 1440,
+   "h": 1080,
+   "title": "Workspace and states",
+   "page": "look",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -83,7 +137,12 @@
   "ChatTools.dc.html",
   "ChatCompare.dc.html",
   "ChatLibrary.dc.html",
-  "ChatServer.dc.html"
+  "ChatServer.dc.html",
+  "Look.dc.html",
+  "Components.dc.html",
+  "Icons.dc.html",
+  "Motion.dc.html",
+  "Shell.dc.html"
  ],
  "notes": {
   "nMain": {
@@ -147,6 +206,59 @@
    "kind": "title1",
    "maxW": 5680,
    "page": "chat"
+  },
+  "nLook": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The look: a Hong Kong night market in Material Design 3. Dark jade ground, marigold light, jade and coral for meaning. Use the Tweaks tab to swap the accent, go light, or stop all motion. Every board shares the same three Tweaks.",
+   "page": "look",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nComponents": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Every control the app uses. The open dropdown is the only dropdown allowed: search bar, regex button, own listbox. The main button in each view glows and has a sheen, ordinary buttons never do. Greyed-out buttons say why.",
+   "page": "look",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nIcons": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Own icon set, drawn for this app. One line weight, with a soft filled part that takes the accent colour. The app logo is new too, so it borrows nothing from the real Hugging Face face.",
+   "page": "look",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nMotion": {
+   "x": 1480,
+   "y": 1400,
+   "w": 320,
+   "text": "How things move. Big drama only for moments that earn it: finished, stopped, starting up, writing. Everything else gets a short spring. The Motion Tweak and the reduced-motion setting still every one of them, and each picture still reads when frozen.",
+   "page": "look",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nShell": {
+   "x": 3400,
+   "y": 1400,
+   "w": 320,
+   "text": "The window itself: frameless title bar, browser-style tabs, docked panes you can drag and split, and the four honest states a pane can be in. Tabs open by default and closed ones stay closed.",
+   "page": "look",
+   "fill": "teal",
+   "size": "l"
+  },
+  "tlook": {
+   "x": 0,
+   "y": -260,
+   "text": "Look and motion",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "look"
   }
  },
  "designSystems": []
