@@ -8,7 +8,7 @@ import { facts, shown } from '../desktop/src/local/minecraft/facts.mjs';
 import { design } from '../desktop/src/local/minecraft/generate.mjs';
 
 const newest = (await catalogue.versions()).find((v) => v.type === 'release').id;
-const versions = process.argv.slice(2).length ? process.argv.slice(2) : [newest, '1.21.4', '1.20.1', '1.19'];
+const versions = process.argv.slice(2).length ? process.argv.slice(2) : [newest, '1.21.4', '1.20.1', '1.19.3'];
 const root = await mkdtemp(join(tmpdir(), 'mc-check-'));
 let bad = 0;
 await Promise.all(versions.map(async (version) => {
@@ -26,6 +26,8 @@ await Promise.all(versions.map(async (version) => {
     }
     for (const [name, list] of Object.entries({ presets: c.presets, biomes: c.biomes, structures: c.structures, blocks: c.blocks, rules: c.rules, terrain: Object.keys(c.noise) })) if (!list.length) throw new Error(`no ${name}`);
     console.log(`ok   ${version} (Java ${java}): ${c.presets.length} world types, ${Object.keys(c.flats).length} flat ones, ${c.biomes.length} biomes, ${c.structures.length} structures, ${c.blocks.length} blocks, ${c.rules.length} rules (${c.rules.filter((r) => r.type === 'unknown').length} of an unknown kind), terrain ${Object.keys(c.noise).join(' ')}, world ${Object.keys(c.dimension).join(' ')}, pack ${JSON.stringify(f.pack)}`);
+    const odd = f.rules.filter((r) => r.type === 'unknown');
+    if (odd.length) { bad++; console.log(`FAIL ${version}: unknown rules, such as ${odd.slice(0, 4).map((r) => `${r.name} ${JSON.stringify(r.node).slice(0, 300)}`).join(' | ')}; terrain has ${Object.keys(f.noise.overworld).join(' ')}; world ${JSON.stringify(f.dimensions.overworld).slice(0, 1500)}`); }
   } catch (e) { bad++; console.log(`FAIL ${version}: ${e.message}`); }
 }));
 await rm(root, { recursive: true, force: true });

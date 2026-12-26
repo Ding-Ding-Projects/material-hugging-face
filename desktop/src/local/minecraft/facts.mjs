@@ -9,6 +9,7 @@ import { refuse } from './say.mjs';
 
 const DATA = 'data/minecraft/';
 const short = (id) => String(id).replace(/^minecraft:/, '');
+const PARSERS = new Set(['brigadier:bool', 'brigadier:integer']);
 const SHAPE = 2; // raised when what is kept changes
 
 const kept = (all, folder) => all.filter((e) => e.name.startsWith(`${DATA}${folder}/`) && e.name.endsWith('.json'));
@@ -30,7 +31,7 @@ export async function facts(folder, java) {
   const outer = join(folder, 'server.jar');
   if (!existsSync(outer)) refuse('Download the server file first.', '要下載咗伺服器檔先。');
   const inside = (await zip.entries(outer, undefined, true)).find((e) => /^META-INF\/versions\/[^/]+\/[^/]+\.jar$/.test(e.name));
-  if (!inside) refuse('This version is too old for these choices: they begin with Minecraft 1.19.', '呢個版本太舊，冇得咁樣揀，要 Minecraft 1.19 或以上。');
+  if (!inside) refuse('This version is too old for these choices: they begin with Minecraft 1.19.3. Its world generation number and type are under Settings.', '呢個版本太舊，冇得咁樣揀，要 Minecraft 1.19.3 或以上。生成碼同種類喺「設定」改。');
   const work = join(folder, 'reading');
   await rm(work, { recursive: true, force: true });
   await mkdir(work, { recursive: true });
@@ -42,13 +43,13 @@ export async function facts(folder, java) {
     const whole = async (folderName) => Object.fromEntries(await Promise.all(kept(all, folderName).map(async (e) => [id(e, folderName), await json(e)])));
     const names = (folderName) => kept(all, folderName).map((e) => id(e, folderName)).sort();
     const presets = await whole('worldgen/world_preset');
-    if (!presets.normal?.dimensions) refuse('This version is too old for these choices: they begin with Minecraft 1.19.', '呢個版本太舊，冇得咁樣揀，要 Minecraft 1.19 或以上。');
+    if (!presets.normal?.dimensions) refuse('This version is too old for these choices: they begin with Minecraft 1.19.3. Its world generation number and type are under Settings.', '呢個版本太舊，冇得咁樣揀，要 Minecraft 1.19.3 或以上。生成碼同種類喺「設定」改。');
     const about = await json(all.find((e) => e.name === 'version.json') ?? refuse('The server file does not say which version it is.', '伺服器檔冇講自己係邊個版本。'));
     await reports(java, folder);
     const report = async (name) => JSON.parse(await readFile(join(folder, 'reports', 'reports', `${name}.json`), 'utf8'));
     const rules = Object.entries((await report('commands')).children?.gamerule?.children ?? {}).map(([name, node]) => {
       const value = Object.values(node.children ?? {}).find((c) => c.type === 'argument');
-      return { name, type: { 'brigadier:bool': 'boolean', 'brigadier:integer': 'number' }[value?.parser] ?? 'unknown', min: value?.properties?.min, max: value?.properties?.max };
+      return { name, type: { 'brigadier:bool': 'boolean', 'brigadier:integer': 'number' }[value?.parser] ?? 'unknown', ...(PARSERS.has(value?.parser) ? {} : { node }), min: value?.properties?.min, max: value?.properties?.max };
     }).sort((a, b) => a.name.localeCompare(b.name));
     const blocks = Object.keys((await report('registries'))['minecraft:block']?.entries ?? {}).map(short).sort();
     if (!rules.length || !blocks.length) refuse('The server file did not list its blocks and game rules.', '伺服器檔冇列出方塊同遊戲規則。');
