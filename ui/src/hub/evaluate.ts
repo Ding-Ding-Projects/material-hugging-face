@@ -6,7 +6,7 @@ import { html, say } from '../words';
 import { btn, chip, icon, select, textField } from '../c';
 import { load, redraw } from '../load';
 import { copy } from '../ui';
-import { t } from '../i18n';
+import { t , tp } from '../i18n';
 import { card, empty, pageHeader } from '../views/parts';
 import { get, hub, WHY_NO_HUB } from './api';
 import { at, repoHref } from './format';
@@ -38,16 +38,16 @@ function runPart(): TemplateResult {
     const r = await act('job.run', { namespace: me()?.name, dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: evalArgs(setup).join('\n'), flavor: setup.flavor, timeoutSeconds: String(Math.round(Number(setup.hours) * 3600)), secrets: 'HF_TOKEN=', labels: 'made-with=material-hugging-face\nkind=evaluation' }, say`Measure ${setup.model}`);
     if (r?.data?.id) location.hash = at('compute', 'jobs', me()!.name, r.data.id);
   };
-  return html`<div class="h-two-col"><div class="h-main">${card(html`<h2>${say('Model')}</h2>${text('model', say('Model to measure'), { placeholder: 'owner/name' })}${select(say('Number format'), setup.dtype, [['bfloat16', 'bfloat16'], ['float16', 'float16'], ['float32', 'float32'], ['', say('Usual one')]], (v) => set({ dtype: v }), 'eval-dtype')}`)}
-    ${card(html`<h2>${say('Tests')}</h2><div class="row wrap h-chips">${TASKS.map(([id, about, short]) => chip(`${say(about)} (${short})`, setup.tasks.includes(id), () => set({ tasks: setup.tasks.includes(id) ? setup.tasks.filter((x) => x !== id) : [...setup.tasks, id] })))}</div>
+  return html`<div class="h-two-col"><div class="h-main">${card(html`<h2>${icon('deployed_code')}${say('Model')}</h2>${text('model', say('Model to measure'), { placeholder: 'owner/name' })}${select(say('Number format'), setup.dtype, [['bfloat16', 'bfloat16'], ['float16', 'float16'], ['float32', 'float32'], ['', say('Usual one')]], (v) => set({ dtype: v }), 'eval-dtype')}`)}
+    ${card(html`<div class="row sb"><h2>${icon('checklist')}${say('Tests')}</h2><small class="muted">${tp(`${allTasks(setup).length} picked`, `揀咗 ${allTasks(setup).length} 個`)}</small></div><ul class="h-picks">${TASKS.map(([id, about, short]) => { const on = setup.tasks.includes(id); return html`<li><button role="checkbox" aria-checked=${String(on)} class=${on ? 'on' : ''} @click=${() => set({ tasks: on ? setup.tasks.filter((x) => x !== id) : [...setup.tasks, id] })}><i>${on ? icon('check') : nothing}</i><span><strong>${short}</strong><small>${say(about)}</small></span></button></li>`; })}</ul>
       ${text('more', say('Other tests of lighteval'), { multiline: true, rows: 3, supporting: say('One on each line, written as test|examples shown first') })}
       ${text('samples', say('Only this many questions of each'), { type: 'number', supporting: say('Leave empty for all of them. A small number is quick but tells you little.') })}`)}</div>
-    <div class="h-side">${card(html`<h2>${say('Run it at Hugging Face')}</h2>${load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => html`${select(say('Hardware'), setup.flavor, [...(l.some((h) => h.name === setup.flavor) ? [] : [[setup.flavor, setup.flavor] as [string, string]]), ...l.map((h): [string, string] => [h.name, h.prettyName ?? h.name])], (v) => set({ flavor: v }), 'eval-flavor')}`)}
+    <div class="h-side">${card(html`<h2>${icon('memory')}${say('Run it at Hugging Face')}</h2>${load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => html`${select(say('Hardware'), setup.flavor, [...(l.some((h) => h.name === setup.flavor) ? [] : [[setup.flavor, setup.flavor] as [string, string]]), ...l.map((h): [string, string] => [h.name, h.prettyName ?? h.name])], (v) => set({ flavor: v }), 'eval-flavor')}`)}
       ${text('hours', say('Stop after this many hours at the latest'), { type: 'number' })}<p class="muted">${say('You pay for each minute it runs. It stops by itself when it is done.')}</p>
       ${chip(say('Keep the results in a dataset of mine'), setup.share, () => set({ share: !setup.share }))}
       ${wrong.length > 1 ? html`<ul class="h-notes">${wrong.map((x) => html`<li>${x}</li>`)}</ul>` : nothing}
       ${btn(say('Start measuring'), () => void go(), { icon: 'play_arrow', important: true, disabled: !me() || !!wrong.length, why: !me() ? say('Add an account first') : wrong[0] })}`)}
-      ${card(html`<h2>${say('Or on your own computer')}</h2>${code(line, 'a.sh')}${btn(t('action.copy'), () => copy(line, 'Command'), { icon: 'content_copy', kind: 'tonal' })}${runHere(['tool', 'run', ...evalArgs(setup).slice(1)], say`Measure ${setup.model}`, 'evaluate', wrong[0])}`)}</div></div>`;
+      ${card(html`<h2>${icon('computer')}${say('Or on your own computer')}</h2>${code(line, 'a.sh')}${btn(t('action.copy'), () => copy(line, 'Command'), { icon: 'content_copy', kind: 'tonal' })}${runHere(['tool', 'run', ...evalArgs(setup).slice(1)], say`Measure ${setup.model}`, 'evaluate', wrong[0])}`)}</div></div>`;
 }
 
 // Leaderboards
@@ -59,7 +59,8 @@ function boardsPart(params: string[]): TemplateResult {
     ${load(`board:${id}`, () => get<any[]>('dataset.leaderboard', { repo_id: id }), (l) => {
       const found = filterBy(find, l, (r) => `${r.modelId} ${r.author?.name ?? ''}`, redraw);
       const most = Math.max(...l.map((r) => Number(r.value) || 0));
-      return l.length ? html`${searchBox({ label: say('Find a model'), state: find, onChange: redraw, id: 'board-search' })}<div class="h-table"><table><thead><tr><th>#</th><th>${say('Model')}</th><th>${say('Score')}</th><th>${say('Checked')}</th></tr></thead><tbody>${found.items.map((r) => html`<tr data-key=${r.modelId}><th scope="row">${r.rank}</th><td><a href=${repoHref('model', r.modelId)}>${r.modelId}</a>${r.notes ? html`<small class="muted"> ${r.notes}</small>` : nothing}</td><td><span class="row"><strong>${r.value}</strong><meter class="f1" min="0" max=${most || 1} value=${Number(r.value) || 0}></meter></span></td><td>${r.verified ? html`<span class="badge state-done">${say('Yes')}</span>` : html`<small class="muted">${say('As reported')}</small>`}</td></tr>`)}</tbody></table></div>` : empty(say('No results yet.'), 'leaderboard');
+      const top = l[0], mine = me() ? l.filter((r) => [me()!.name, ...me()!.orgs.map((o) => o.name)].includes(String(r.modelId).split('/')[0])) : [];
+      return l.length ? html`<div class="h-numbers"><div class="card h-live"><small>${tp('Best score', '最高分')}</small><strong>${top.value}</strong><small>${top.modelId}</small></div><div class="card"><small>${say('Models')}</small><strong>${l.length}</strong></div><div class="card"><small>${say('Checked')}</small><strong>${l.filter((r) => r.verified).length}</strong></div>${mine.length ? html`<div class="card h-warm"><small>${tp('Your best place', '你最高排第')}</small><strong>${mine[0].rank}</strong><small>${mine[0].modelId}</small></div>` : nothing}</div>${searchBox({ label: say('Find a model'), state: find, onChange: redraw, id: 'board-search' })}<div class="h-table"><table><thead><tr><th>#</th><th>${say('Model')}</th><th>${say('Score')}</th><th>${say('Checked')}</th></tr></thead><tbody>${found.items.map((r) => html`<tr data-key=${r.modelId}><th scope="row">${r.rank}</th><td><a href=${repoHref('model', r.modelId)}>${r.modelId}</a>${r.notes ? html`<small class="muted"> ${r.notes}</small>` : nothing}</td><td><span class="row"><strong>${r.value}</strong><meter class="f1" min="0" max=${most || 1} value=${Number(r.value) || 0}></meter></span></td><td>${r.verified ? html`<span class="badge state-done">${say('Yes')}</span>` : html`<small class="muted">${say('As reported')}</small>`}</td></tr>`)}</tbody></table></div>` : empty(say('No results yet.'), 'leaderboard');
     })}`;
 }
 

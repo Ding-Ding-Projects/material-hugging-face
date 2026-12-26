@@ -16,6 +16,7 @@ import { get, hub, RepoType, WHY_NO_HUB } from './api';
 import { me, namespaces, onUpload } from './state';
 import { bytes, repoHref } from './format';
 import { fail } from './form';
+import { sift } from './glob';
 import { factsForm, missing, outlineButton, readCard } from './cards';
 import { provide } from '../workbar';
 import { workChanged } from '../work-news';
@@ -23,12 +24,12 @@ import { rendered } from '../records/rendered';
 import { canFormat, richField } from '../rich/box';
 
 interface Item { path: string; from: string; size: number }
-interface Plan { files: Item[]; into: string; title: string; description: string; pr: boolean; sending?: { step: string; sent: number; total: number; file?: string }; error?: string; key: string; notes?: string[] }
+interface Plan { files: Item[]; into: string; title: string; description: string; pr: boolean; sending?: { step: string; sent: number; total: number; file?: string }; error?: string; key: string; notes?: string[]; only: string; leave: string; there?: Map<string, number>; asked?: string }
 const plans = new Map<string, Plan>();
 /** Uploads that were started. One repository takes one at a time, in order; different ones run together. */
 const going = new Map<string, Plan[]>(), lanes = new Map<string, Promise<unknown>>();
 const inTurn = <T>(id: string, work: () => Promise<T>): Promise<T> => { const p = (lanes.get(id) ?? Promise.resolve()).then(work, work); lanes.set(id, p.catch(() => {})); return p; };
-const planFor = (id: string): Plan => { if (!plans.has(id)) plans.set(id, { files: [], into: '', title: '', description: '', pr: false, key: `up-${Date.now()}-${++count}-${id}` }); return plans.get(id)!; };
+const planFor = (id: string): Plan => { if (!plans.has(id)) plans.set(id, { files: [], into: '', title: '', description: '', pr: false, only: '', leave: '', key: `up-${Date.now()}-${++count}-${id}` }); return plans.get(id)!; };
 let listening = false, count = 0;
 provide('uploads', () => [...going.entries()].flatMap(([id, l]) => l.filter((p) => p.sending).map((p, i) => ({ id: `u:${p.key}`, icon: 'upload', title: p.title || id, waiting: p.sending!.step === 'wait' && i > 0, detail: `${bytes(p.sending!.sent)} / ${bytes(p.sending!.total)}`, share: p.sending!.total ? p.sending!.sent / p.sending!.total : undefined, href: `${repoHref(id.split('/')[0] as RepoType, id.split('/').slice(1).join('/'))}/upload`, stop: () => { void hub()?.stopCommit(p.key); } }))));
 function listen(): void {
@@ -59,11 +60,19 @@ export async function send(type: RepoType, repo: string, o: { title: string; des
   return true;
 }
 
+/** What the repository already has of these files, so the list can say what is new. Asked again when the list changes. */
+function askThere(p: Plan, type: RepoType, repo: string, revision: string): void {
+  const paths = p.files.slice(0, 500).map((f) => f.path), key = `${revision} ${paths.join('\n')}`;
+  if (!paths.length || p.asked === key) return;
+  p.asked = key; p.there = undefined;
+  void get<any[]>('repo.paths', { repo_type: type, repo_id: repo, revision, paths }).then((l) => { if (p.asked === key) { p.there = new Map(l.map((x) => [x.path, Number(x.size) || 0])); redraw(); } }, () => { /* a new branch or an empty repository: nothing is said about the files */ });
+}
 export function uploadPanel(type: RepoType, repo: string, revision = 'main'): TemplateResult {
   listen();
   if (!hub()) return html`<p class="muted">${WHY_NO_HUB}</p>`;
   const p = planFor(`${type}/${repo}`);
-  const total = p.files.reduce((n, f) => n + f.size, 0);
+  askThere(p, type, repo, revision);
+  const chosen = sift(p.files, p.only, p.leave), total = chosen.reduce((n, f) => n + f.size, 0), kept = new Set(chosen), sent = p.there;
   const id = `${type}/${repo}`, busy = going.get(id) ?? [];
   const begin = async (q: Plan) => {
     q.error = undefined; q.sending = { step: 'wait', sent: 0, total: q.files.reduce((n, f) => n + f.size, 0) };
@@ -73,21 +82,22 @@ export function uploadPanel(type: RepoType, repo: string, revision = 'main'): Te
     redraw();
   };
   // The next upload can be put together at once, while this one is on its way.
-  const go = () => { if (going.get(id)?.includes(p)) return; plans.delete(id); going.set(id, [...(going.get(id) ?? []), p]); void begin(p); redraw(); };
+  const go = () => { if (going.get(id)?.includes(p)) return; p.files = chosen; plans.delete(id); going.set(id, [...(going.get(id) ?? []), p]); void begin(p); redraw(); };
   const drop = (q: Plan) => going.set(id, (going.get(id) ?? []).filter((x) => x !== q));
   const check = async () => { const r = await runBridge({ op: 'ext-run', hook: 'commit.message', input: { message: `${p.title}${p.description ? `\n\n${p.description}` : ''}` } }); if (r.ok) p.notes = JSON.parse(r.output).results.flatMap((x: any) => x.answer?.notes ?? [x.error].filter(Boolean)); redraw(); };
   return html`<section class="card h-upload" @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); (e.currentTarget as HTMLElement).classList.add('over'); } }} @dragleave=${(e: DragEvent) => (e.currentTarget as HTMLElement).classList.remove('over')}
       @drop=${(e: DragEvent) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).classList.remove('over'); void take(p, hub()!.dropped([...(e.dataTransfer?.files ?? [])], p.into)); }}>
-    <h2>${say('Upload files')}</h2>
-    <div class="h-drop">${icon('upload_file')}<p>${say('Drop files or folders here, or choose them.')}</p><div class="row wrap center">${btn(say('Choose files'), () => void take(p, hub()!.pick('file', p.into)), { kind: 'tonal', icon: 'draft' })}${btn(say('Choose a folder'), () => void take(p, hub()!.pick('folder', p.into)), { kind: 'tonal', icon: 'folder_open' })}</div></div>
-    ${textField(say('Folder in the repository'), p.into, (v) => { p.into = v; redraw(); }, { placeholder: 'data/', supporting: say('Used for the next files you add') })}
-    ${p.files.length ? html`<p class="muted">${say`${p.files.length} files, ${bytes(total)}`}</p><ul class="h-rows small">${p.files.slice(0, 200).map((f) => html`<li data-key=${f.path}>${icon('draft')}<span class="f1"><code>${f.path}</code></span><small>${bytes(f.size)}</small>${iconBtn('close', say('Leave this one out'), () => { p.files = p.files.filter((x) => x !== f); redraw(); })}</li>`)}</ul>${p.files.length > 200 ? html`<p class="muted">${say`and ${p.files.length - 200} more`}</p>` : nothing}` : nothing}
-    ${presetBar('commit', () => ({ summary: p.title, description: p.description }), (v) => { p.title = v.summary ?? p.title; p.description = v.description ?? p.description; redraw(); })}
-    ${textField(say('What changed'), p.title, (v) => { p.title = v; redraw(); }, { id: 'upload-title' })}
-    ${richField(say('More about it'), p.description, (v) => { p.description = v; redraw(); }, { rows: 3 })}
-    ${toggle(say('Open a pull request instead'), p.pr, (v) => { p.pr = v; redraw(); }, say('The owner decides whether it goes in'))}
-    ${p.notes?.length ? html`<ul class="h-notes">${p.notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
-    <div class="row wrap">${btn(p.pr ? say('Open the pull request') : say('Upload'), go, { important: true, icon: 'upload', disabled: !p.files.length || !me(), why: !me() ? say('Add an account first') : !p.files.length ? say('Choose at least one file') : undefined })}${btn(say('Check the message'), () => void check(), { kind: 'text', disabled: !p.title })}</div>
+    <div class="h-two-col"><div class="h-main"><h2>${say('Upload files')}</h2>
+      <div class="h-drop">${icon('upload_file')}<p>${say('Drop files or folders here, or choose them.')}</p><div class="row wrap center">${btn(say('Choose files'), () => void take(p, hub()!.pick('file', p.into)), { kind: 'tonal', icon: 'draft' })}${btn(say('Choose a folder'), () => void take(p, hub()!.pick('folder', p.into)), { kind: 'tonal', icon: 'folder_open' })}</div></div>
+      ${p.files.length ? html`<div class="row sb"><h3>${tp(`${chosen.length} files ready`, `${chosen.length} 個檔案準備好`)}, ${bytes(total)}</h3>${btn(say('Clear'), () => { p.files = []; redraw(); }, { kind: 'text' })}</div>
+        <div class="h-table h-ready"><table><thead><tr>${[tp('File', '檔案'), tp('Size', '大細'), tp('State', '狀態')].map((x) => html`<th scope="col">${x}</th>`)}<th></th></tr></thead><tbody>${p.files.slice(0, 200).map((f) => { const old = sent?.get(f.path), skip = !kept.has(f); return html`<tr data-key=${f.path} class=${skip ? 'skip' : ''}><td><code>${f.path}</code></td><td>${bytes(f.size)}</td><td>${skip ? html`<span class="badge">${tp('Left out', '唔要')}</span>` : !sent ? nothing : old === undefined ? html`<span class="badge state-done">${tp('New', '新')}</span>` : old === f.size ? html`<span class="badge">${tp('Same size', '一樣大')}</span>` : html`<span class="badge good">${tp('Changed', '改咗')}</span>`}</td><td>${iconBtn('close', say('Leave this one out'), () => { p.files = p.files.filter((x) => x !== f); redraw(); })}</td></tr>`; })}</tbody></table></div>${p.files.length > 200 ? html`<p class="muted">${say`and ${p.files.length - 200} more`}</p>` : nothing}` : nothing}
+      ${presetBar('commit', () => ({ summary: p.title, description: p.description }), (v) => { p.title = v.summary ?? p.title; p.description = v.description ?? p.description; redraw(); })}
+      ${textField(say('What changed'), p.title, (v) => { p.title = v; redraw(); }, { id: 'upload-title' })}
+      ${richField(say('More about it'), p.description, (v) => { p.description = v; redraw(); }, { rows: 3 })}
+      ${p.notes?.length ? html`<ul class="h-notes">${p.notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}</div>
+    <div class="h-side"><div class="h-box"><h3>${icon('folder')}${tp('Where and how', '去邊同點樣')}</h3>${textField(say('Folder in the repository'), p.into, (v) => { p.into = v; redraw(); }, { placeholder: 'data/', supporting: say('Used for the next files you add') })}${toggle(say('Open a pull request instead'), p.pr, (v) => { p.pr = v; redraw(); }, say('The owner decides whether it goes in'))}</div>
+      <div class="h-box"><h3>${icon('filter_alt')}${tp('Rules', '規則')}</h3>${textField(tp('Only these', '淨係要'), p.only, (v) => { p.only = v; redraw(); }, { id: 'upload-only', placeholder: '*.parquet, *.jsonl' })}${textField(say('Leave out'), p.leave, (v) => { p.leave = v; redraw(); }, { id: 'upload-leave', placeholder: '*.tmp, .DS_Store' })}<p class="muted">${tp('A pattern can use * for anything. Write a comma between two.', '用 * 代表任何嘢，兩個之間用逗號。')}</p></div>
+      ${btn(p.pr ? say('Open the pull request') : total ? tp(`Upload ${bytes(total)}`, `上載 ${bytes(total)}`) : say('Upload'), go, { important: true, icon: 'upload', disabled: !chosen.length || !me(), why: !me() ? say('Add an account first') : !chosen.length ? say('Choose at least one file') : undefined })}${btn(say('Check the message'), () => void check(), { kind: 'text', disabled: !p.title })}</div></div>
     ${busy.length ? html`<h3>${say('On the way')}</h3><ul class="h-stack">${busy.map((q) => { const s = q.sending; return html`<li class="h-sending" data-key=${q.key}><div class="row"><span class="f1"><strong>${q.title || say`Upload ${q.files.length} files`}</strong></span>${s ? btn(say('Stop'), () => { void hub()!.stopCommit(q.key); }, { kind: 'text', icon: 'stop', disabled: s.step === 'wait' && busy[0] !== q, why: say('It waits for the one before it') }) : html`${btn(t('action.retry'), () => { void begin(q); redraw(); }, { kind: 'tonal' })}${btn(say('Take it back'), () => { drop(q); plans.set(id, q); redraw(); }, { kind: 'text', disabled: !!p.files.length, why: say('Send or empty the list above first') })}${iconBtn('close', say('Leave it out'), () => { drop(q); redraw(); })}`}</div>
       ${s ? html`${s.total && s.step !== 'wait' ? html`<div class="h-bar" role="progressbar" aria-label=${say('Sent')} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round((s.sent / s.total) * 100)}><i style=${`width:${Math.min(100, (s.sent / s.total) * 100)}%`}></i></div>` : progress()}<p class="muted" role="status">${s.step === 'wait' && busy[0] !== q ? say('Waits for the one before it') : ['wait', 'asking', 'reading'].includes(s.step) ? say('Reading the files') : s.step === 'saving' ? say('Finishing') : say`${bytes(s.sent)} of ${bytes(s.total)} sent`}${s.file ? html` <code>${s.file}</code>` : nothing}</p>` : html`<p class="h-error" role="alert">${q.error}</p>`}</li>`; })}</ul>` : nothing}
   </section>`;

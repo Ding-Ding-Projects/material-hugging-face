@@ -4,7 +4,9 @@ import { html } from '../words';
 import { settings, defaults } from '../settings';
 import { pageHeader, card, empty } from '../views/parts';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
-import { tp } from '../i18n';
+import { t, tp } from '../i18n';
+import { icon } from '../c';
+import { ITEMS } from '../views/settings-items';
 import { record, toast, confirm, formatTime } from '../ui';
 import { appearance } from './appearance';
 import { editRule, resetAllAppearance } from './appearance-editor';
@@ -32,12 +34,30 @@ export function measureMemory(): string {
     : tp('This browser does not report memory use.', '呢個瀏覽器唔會報記憶體用量。');
 }
 
+/** Parts of the app to press. Each stands for all of its kind, so a change shows everywhere at once. */
+const PARTS: [string, string, string][] = [['.me > .c-bub', 'My messages', '我嘅訊息'], ['.c-bub.tail', 'Answers', '答案'], ['md-filled-button', 'Main buttons', '主要按鈕'], ['md-filled-tonal-button', 'Other buttons', '其他按鈕'], ['.card', 'Cards', '卡片'], ['.label-chip', 'Labels', '標籤'], ['.h-tabs a.on', 'The tab in use', '用緊嘅分頁'], ['h1', 'Page titles', '頁面標題']];
+let part = '';
+function tryPart(): TemplateResult {
+  const name = (sel: string) => { const p = PARTS.find(([x]) => x === sel)!; return tp(p[1], p[2]); };
+  const edit = (sel: string, el: Element) => { part = sel; editRule(sel, '*', name(sel), el); };
+  const press = (e: Event) => { const el = (e.target as Element).closest<HTMLElement>('[data-part]'); if (!el) return; e.preventDefault(); e.stopPropagation(); edit(el.dataset.part!, el); };
+  return html`<section class="card h-try"><h2>${icon('touch_app')}${tp('Press a part', '撳一部分')}</h2><p class="muted">${tp('Then change its colour, shape, text or motion. It changes everywhere in the app.', '之後改佢嘅顏色、形狀、文字或者動畫。成個 app 都會跟。')}</p>
+    <div class="h-sample" @click=${press} aria-hidden="true"><h1 data-part="h1">${tp('Dim sum', '點心')}</h1><nav class="h-tabs"><a class="on" data-part=".h-tabs a.on">${tp('Baskets', '蒸籠')}</a><a>${tp('Tea', '茶')}</a></nav>
+      <div class="c-msg"><div class="c-stack"><div class="c-bub tail" data-part=".c-bub.tail">${tp('Four har gow, ready to eat.', '四隻蝦餃，食得。')}</div></div></div><div class="c-msg me"><div class="c-bub" data-part=".me > .c-bub">${tp('And the siu mai?', '燒賣呢？')}</div></div>
+      <div class="card" data-part=".card"><span class="label-chip" data-part=".label-chip">${tp('Steamed', '蒸')}</span><div class="row"><md-filled-button data-part="md-filled-button" tabindex="-1">${tp('Order', '落單')}</md-filled-button><md-filled-tonal-button data-part="md-filled-tonal-button" tabindex="-1">${tp('Later', '遲啲')}</md-filled-tonal-button></div></div></div>
+    <div class="h-chips row wrap" role="group" aria-label=${tp('Parts', '部分')}>${PARTS.map(([sel]) => html`<button class="h-pill ${part === sel ? 'on' : ''}" @click=${(e: Event) => edit(sel, e.currentTarget as Element)}>${name(sel)}</button>`)}</div></section>`;
+}
+
 export function appearanceView(update: () => void): TemplateResult {
   const s = settings.get();
   const rules = appearance.get().rules;
   const found = filterBy(ruleSearch, rules, (r) => `${r.name} ${r.page} ${r.selector}`, update);
   const current = logoStore.get().src;
   return html`${pageHeader(tp('Appearance', '外觀'), tp('Your own colours and mark. Right-click anything to change just that thing.', '自己揀顏色同標誌。喺任何嘢按右鍵就可以淨係改嗰樣。'))}
+    <div class="h-look">${tryPart()}<div class="h-stack">${card(html`<h2 class="md-typescale-title-large">${tp('Accent colour', '主色')}</h2>
+      ${ITEMS.find((x) => x.id === 'colour')?.wide?.(s, update)}
+      <div class="row"><span class="colour-chip" style=${`background:${s.seedColor}`}></span><code>${s.seedColor}</code>
+        <button class="plain-btn" @click=${(e: Event) => openPicker({ title: tp('Accent colour', '主色'), value: s.seedColor, rainbow: true, anchor: e.currentTarget as Element, onPick: (hex) => { settings.set({ seedColor: hex }); record('setting', 'theme colour'); update(); }, onReset: () => { settings.set({ seedColor: defaults.seedColor }); rainbowStore.reset(); update(); } })}>${tp('Open the colour picker', '打開揀色器')}</button></div>`)}
     ${card(html`<h2 class="md-typescale-title-large">${tp('App mark', '程式標誌')}</h2>
       <div class="marks" role="group" aria-label=${tp('Ready marks', '現成標誌')}>${MARKS.map(([colour, shape]) => { const src = markSrc(colour, shape); return html`<button class="mark" aria-pressed=${String(src === current)} aria-label=${colour ? `${tp('Mark', '標誌')} ${shape}` : tp('The mark the app came with', '原裝標誌')} @click=${() => setLogo(src, update)}><img alt="" width="40" height="40" src=${src || './icon.svg'}></button>`; })}</div>
       <div class="row"><label class="file-btn">${tp('Use your own picture', '用自己張圖')}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" @change=${async (e: Event) => {
@@ -49,22 +69,20 @@ export function appearanceView(update: () => void): TemplateResult {
         if ('src' in r) setLogo(r.src, update); else update();
       }}></label><img class="mark-now" alt=${tp('The mark in use', '用緊嘅標誌')} width="32" height="32" src=${logoSrc()}></div>
       <p class="regex-error" role="status">${logoNote}</p>
-      <p class="help">${tp('The picture is cropped to a square and stays on this computer. The installed app keeps its own icon.', '張圖會裁成正方形，只留喺呢部機。裝好個程式嘅圖示唔會變。')}</p>`)}
-    ${card(html`<h2 class="md-typescale-title-large">${tp('Accent colour', '主色')}</h2>
-      <div class="row"><span class="colour-chip" style=${`background:${s.seedColor}`}></span><code>${s.seedColor}</code>
-        <button class="plain-btn" @click=${(e: Event) => openPicker({ title: tp('Accent colour', '主色'), value: s.seedColor, rainbow: true, anchor: e.currentTarget as Element, onPick: (hex) => { settings.set({ seedColor: hex }); record('setting', 'theme colour'); update(); }, onReset: () => { settings.set({ seedColor: defaults.seedColor }); rainbowStore.reset(); update(); } })}>${tp('Open the colour picker', '打開揀色器')}</button></div>`)}
+      <p class="help">${tp('The picture is cropped to a square and stays on this computer. The installed app keeps its own icon.', '張圖會裁成正方形，只留喺呢部機。裝好個程式嘅圖示唔會變。')}</p>`)}</div>
+    <div class="h-stack">${card(html`<h2>${icon('tune')}${tp('Whole app', '成個 app')}</h2>${ITEMS.filter((x) => ['theme', 'look', 'density', 'size', 'motion', 'shine', 'font'].includes(x.id)).map((x) => html`<div class="look-row"><span>${t(x.label)}</span>${x.control(s, update)}</div>`)}<p><a href="#/settings/appearance">${tp('Everything about the look', '所有外觀設定')}</a></p>`)}
+    ${card(html`<h2 class="md-typescale-title-large">${tp('Modern look and plain look', '新款外觀同樸素外觀')}</h2>
+      <p>${tp('The plain look drops the custom styles and motion and keeps every feature.', '樸素外觀會拎走自訂樣式同動畫，功能一樣都唔少。')}</p>
+      <div class="row"><button class="plain-btn" @click=${() => { settings.set({ look: s.look === 'plain' ? 'modern' : 'plain' }); record('setting', 'look'); memory = null; update(); }}>${s.look === 'plain' ? tp('Switch to the modern look', '轉新款外觀') : tp('Switch to the plain look', '轉樸素外觀')}</button>
+        <button class="plain-btn" @click=${() => { memory = { at: Date.now(), text: measureMemory() }; update(); }}>${tp('Measure memory now', '而家量記憶體')}</button></div>
+      <p role="status" class="help">${memory ? `${s.look === 'plain' ? tp('Plain look', '樸素外觀') : tp('Modern look', '新款外觀')}: ${memory.text} · ${formatTime(memory.at)}` : ''}</p>`)}</div></div>
     ${card(html`<h2 class="md-typescale-title-large">${tp('Edited elements', '改過嘅元件')} (${rules.length})</h2>
       ${rules.length ? html`${searchBox({ label: tp('Search edited elements', '搜尋改過嘅元件'), state: ruleSearch, onChange: update })}
         <ul class="personal-list">${found.items.map((r) => html`<li><div class="grow"><strong>${r.name}</strong><span class="help">${r.page === '*' ? tp('Every page', '每一頁') : r.page}</span></div>
           <button class="plain-btn" @click=${(e: Event) => editRule(r.selector, r.page, r.name, e.currentTarget as Element)}>${tp('Edit', '修改')}</button>
           <button class="plain-btn" @click=${() => { appearance.update((a) => ({ ...a, rules: a.rules.filter((x) => !(x.selector === r.selector && x.page === r.page)) })); record('appearance', `reset ${r.name}`); update(); }}>${tp('Reset', '還原')}</button></li>`)}</ul>
         <div class="row"><button class="plain-btn" @click=${async () => { if (await confirm(tp('Reset every element', '還原所有元件'), tp('Every edited element goes back to the app look. Saved presets stay.', '所有改過嘅元件會變返原本。儲低嘅樣式會留低。'), tp('Reset all', '全部還原'))) { resetAllAppearance(); update(); } }}>${tp('Reset all', '全部還原')}</button></div>`
-        : empty(tp('Nothing is edited yet. Right-click anything and choose Edit appearance.', '仲未改過嘢。喺任何嘢按右鍵，揀「改外觀」。'), 'palette')}`)}
-    ${card(html`<h2 class="md-typescale-title-large">${tp('Modern look and plain look', '新款外觀同樸素外觀')}</h2>
-      <p>${tp('The plain look drops the custom styles and motion and keeps every feature.', '樸素外觀會拎走自訂樣式同動畫，功能一樣都唔少。')}</p>
-      <div class="row"><button class="plain-btn" @click=${() => { settings.set({ look: s.look === 'plain' ? 'modern' : 'plain' }); record('setting', 'look'); memory = null; update(); }}>${s.look === 'plain' ? tp('Switch to the modern look', '轉新款外觀') : tp('Switch to the plain look', '轉樸素外觀')}</button>
-        <button class="plain-btn" @click=${() => { memory = { at: Date.now(), text: measureMemory() }; update(); }}>${tp('Measure memory now', '而家量記憶體')}</button></div>
-      <p role="status" class="help">${memory ? `${s.look === 'plain' ? tp('Plain look', '樸素外觀') : tp('Modern look', '新款外觀')}: ${memory.text} · ${formatTime(memory.at)}` : ''}</p>`)}`;
+        : empty(tp('Nothing is edited yet. Right-click anything and choose Edit appearance.', '仲未改過嘢。喺任何嘢按右鍵，揀「改外觀」。'), 'palette')}`)}`;
 }
 
 export function locksView(update: () => void): TemplateResult {

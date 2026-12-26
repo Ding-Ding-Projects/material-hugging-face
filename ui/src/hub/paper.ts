@@ -1,6 +1,7 @@
 // One paper, one collection and one person or organization.
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
+import { tp } from '../i18n';
 import { btn, icon, iconBtn } from '../c';
 import { load, refresh } from '../load';
 import { avatar, card, empty, pageHeader, when } from '../views/parts';
@@ -40,6 +41,19 @@ export function collectionView(params: string[]): TemplateResult {
   });
 }
 
+/** A year of days, darker where more of the person's public repositories were made or last changed. */
+export function yearOf(times: string[], now = Date.now()): { day: string; n: number }[] {
+  const by = new Map<string, number>(), end = new Date(new Date(now).toISOString().slice(0, 10)).getTime(), start = end - (52 * 7 + new Date(end).getUTCDay()) * 86_400_000;
+  for (const x of times) { const d = String(x ?? '').slice(0, 10); if (d) by.set(d, (by.get(d) ?? 0) + 1); }
+  return Array.from({ length: Math.round((end - start) / 86_400_000) + 1 }, (_x, i) => { const day = new Date(start + i * 86_400_000).toISOString().slice(0, 10); return { day, n: by.get(day) ?? 0 }; });
+}
+function year(name: string): TemplateResult {
+  return load(`own:${name}:year`, async () => (await Promise.all(['models', 'datasets', 'spaces'].map((k) => get<any[]>(`${k}.list`, { author: name, limit: 500, sort: 'lastModified', full: true }).catch(() => [] as any[])))).flat(), (l) => {
+    const days = yearOf(l.flatMap((r) => (r.createdAt?.slice(0, 10) === r.lastModified?.slice(0, 10) ? [r.createdAt] : [r.createdAt, r.lastModified]))), sum = days.reduce((a, d) => a + d.n, 0), top = Math.max(1, ...days.map((d) => d.n));
+    return sum ? html`<section class="card"><div class="row sb"><h2>${icon('calendar_month')}${tp('A year of repositories', '一年嘅倉庫')}</h2><small class="muted">${tp(`${sum} made or last changed`, `${sum} 個開咗或者最後改過`)}</small></div>
+      <div class="h-year" role="img" aria-label=${tp(`${sum} public repositories made or last changed in a year`, `一年入面有 ${sum} 個公開倉庫開咗或者最後改過`)}>${days.map((d) => html`<i class="n${d.n ? Math.min(4, Math.ceil((d.n / top) * 4)) : 0}" title=${`${d.day}: ${d.n}`}></i>`)}</div></section>` : html``;
+  }, () => html``);
+}
 export function userView(params: string[]): TemplateResult {
   const name = params[0] ?? '';
   const tab = params[1] ?? 'models';
@@ -61,6 +75,6 @@ export function userView(params: string[]): TemplateResult {
       return load(`own:${name}:${kind}`, () => get<any[]>(`${kind}.list`, { author: name, limit: 60, sort: 'lastModified', full: true }), (l) => (l.length ? html`<ul class="h-grid">${l.map((x) => repoCard(kind.slice(0, -1), x))}</ul>${l.length === 60 ? btn(say('Search all of them'), () => openWith(kind, { author: name }), { kind: 'tonal' }) : nothing}` : empty(say('Nothing public here yet.'))));
     };
     return html`<header class="h-who">${avatar(name, d.avatarUrl, 88)}<div class="f1"><h1>${d.fullname ?? name}</h1><p class="muted">${name}${d.isPro ? html` <span class="badge">PRO</span>` : nothing}${d.isVerified ? html` <span class="badge">${say('Verified')}</span>` : nothing}</p>${d.details ? html`<p>${d.details}</p>` : nothing}<p class="row wrap">${(d.orgs ?? []).slice(0, 12).map((o: any) => html`<a class="h-pill" href=${at('user', o.name)}>${o.fullname ?? o.name}</a>`)}</p></div>${org && me()?.orgs.some((o) => o.name === name) ? html`<a class="h-pill" href=${at('org', name)}>${icon('settings')}${say('Look after it')}</a>` : nothing}${openWeb(encodeURIComponent(name))}</header>
-      <nav class="h-tabs">${tabs.map(([k, label, n]) => html`<a href=${at('user', name, k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}><span>${label}</span>${n ? html`<small>${count(n)}</small>` : nothing}</a>`)}</nav>${body()}`;
+      <nav class="h-tabs">${tabs.map(([k, label, n]) => html`<a href=${at('user', name, k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}><span>${label}</span>${n ? html`<small>${count(n)}</small>` : nothing}</a>`)}</nav>${tab === 'models' && (d.numModels || d.numDatasets || d.numSpaces) ? year(name) : nothing}${body()}`;
   });
 }
