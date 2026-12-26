@@ -1,0 +1,87 @@
+name: Generate Inference Providers Documentation
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *" # Every day at 3am
+
+concurrency:
+  group: generate_inference_providers_documentation
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  pull_request:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      # Setup
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
+      - uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610  # v3
+        with:
+          node-version: "20"
+      - name: Install pnpm
+        uses: pnpm/action-setup@eae0cfeb286e66ffb5155f1a79b90583a127a68b  # v2
+        with:
+          run_install: |
+            - recursive: true
+              cwd: ./scripts/inference-providers
+              args: [--frozen-lockfile]
+          package_json_file: ./scripts/inference-providers/package.json
+      - name: Update huggingface/tasks package
+        working-directory: ./scripts/inference-providers
+        run: |
+          pnpm update @huggingface/tasks@latest @huggingface/inference@latest
+      # Generate
+      - name: Generate Inference Providers documentation
+        run: pnpm run generate
+        working-directory: ./scripts/inference-providers
+
+      # Check changes
+      - name: Check changes
+        run: |
+          git diff --name-only > changed_files.txt
+          if grep -v -E "^(scripts/inference-providers/package.json|scripts/inference-providers/pnpm-lock.yaml)$" changed_files.txt | grep -q '.'; then
+            echo "changes_detected=true" >> $GITHUB_ENV
+          else
+            echo "changes_detected=false" >> $GITHUB_ENV
+          fi
+          rm changed_files.txt
+
+      # Skip PR if only certain files are updated
+      - name: Skip PR creation if no meaningful changes
+        if: env.changes_detected == 'false'
+        run: echo "No meaningful changes. Skipping PR creation."
+
+      # Create or update Pull Request
+      - name: Create Pull Request
+        id: create_pr
+        if: env.changes_detected == 'true'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676  # v7
+        with:
+          token: ${{ secrets.TOKEN_INFERENCE_SYNC_BOT }}
+          commit-message: Update Inference Providers documentation (automated)
+          branch: update-inference-providers-docs-automated-pr
+          delete-branch: true
+          title: "[Bot] Update Inference Providers documentation"
+          body: |
+            This PR automatically upgrades the `@huggingface/tasks` and `@huggingface/inference` packages and regenerates the Inference Providers documentation by running:
+            ```sh
+            cd scripts/inference-providers
+            pnpm update @huggingface/tasks@latest @huggingface/inference@latest
+            pnpm run generate
+            ```
+
+            This PR was automatically created (and merged) by the [Update Inference Providers Documentation workflow](https://github.com/huggingface/hub-docs/blob/main/.github/workflows/generate_inference_providers_documentation.yml).
+          reviewers: |
+            Wauplin
+            hanouticelina
+
+      # Merge the Pull Request using --admin to bypass branch protection checks
+      - name: Merge Pull Request
+        if: env.changes_detected == 'true' && steps.create_pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.TOKEN_INFERENCE_SYNC_BOT }}
+        run: gh pr merge --squash --admin --delete-branch "${{ steps.create_pr.outputs.pull-request-number }}"

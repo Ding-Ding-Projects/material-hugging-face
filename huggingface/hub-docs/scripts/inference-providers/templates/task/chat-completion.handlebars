@@ -1,0 +1,60 @@
+## Chat Completion
+
+Generate a response given a list of messages in a conversational context, supporting both conversational Language Models (LLMs) and conversational Vision-Language Models (VLMs).
+This is a subtask of [`text-generation`](https://huggingface.co/docs/inference-providers/tasks/text-generation) and [`image-text-to-text`](https://huggingface.co/docs/inference-providers/tasks/image-text-to-text).
+
+### API Playground
+
+For Chat Completion models, we provide an interactive UI Playground for easier testing:
+
+- Quickly iterate on your prompts from the UI.
+- Set and override system, assistant and user messages.
+- Browse and select models currently available on Inference Providers.
+- Compare the output of two models side-by-side.
+- Adjust requests parameters from the UI.
+- Easily switch between UI view and code snippets.
+
+<a href="https://huggingface.co/playground" target="_blank"><img src="https://cdn-uploads.huggingface.co/production/uploads/5f17f0a0925b9863e28ad517/9_Tgf0Tv65srhBirZQMTp.png" style="max-width: 400px; width: 100%;"/></a>
+
+Access the Inference UI Playground and start exploring: [https://huggingface.co/playground](https://huggingface.co/playground)
+
+### Available models
+
+Browse all chat completion models (including pricing, context length, and provider support) on the [Inference Models page](https://huggingface.co/inference/models), or filter on the Hub for [conversational models](https://huggingface.co/models?other=conversational&inference_provider=all&sort=trending).
+
+### Using the API
+
+The API supports:
+
+* Using the chat completion API compatible with the OpenAI SDK.
+* Using grammars, constraints, and tools.
+* Streaming the output
+
+#### Code snippet example for conversational LLMs
+
+{{{snippets.chat-completion}}}
+
+#### Code snippet example for conversational VLMs
+
+{{{snippets.conversational-image-text-to-text}}}
+
+### API specification
+
+#### Request
+
+{{{constants.specsHeaders}}}
+
+{{{specs.chat-completion.input}}}
+
+#### Response
+
+Output type depends on the `stream` input parameter.
+If `stream` is `false` (default), the response will be a JSON object with the following fields:
+
+{{{specs.chat-completion.output}}}
+
+If `stream` is `true`, generated tokens are returned as a stream, using Server-Sent Events (SSE).
+For more information about streaming, check out [this guide](../guides/streaming).
+
+{{{specs.chat-completion.stream_output}}}
+
