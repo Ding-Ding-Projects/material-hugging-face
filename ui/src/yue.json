@@ -1494,5 +1494,6 @@
   "Nothing changed yet": "仲未改過",
   "Only CSV, TSV and JSON Lines files can be changed here. This dataset has none.": "呢度淨係改到 CSV、TSV 同 JSON Lines 檔案。呢個數據集冇。",
   "Which file?": "邊個檔案？",
-  "What you changed here is lost.": "你喺度改咗嘅嘢會冇晒。"
+  "What you changed here is lost.": "你喺度改咗嘅嘢會冇晒。",
+  "See its curves": "睇佢啲曲線"
 }
