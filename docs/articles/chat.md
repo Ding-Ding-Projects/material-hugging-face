@@ -12,7 +12,7 @@ The list on the left holds your chats. The panel on the right holds the settings
 
 - Edit a message of yours to send it again. The old version stays: the arrows under the message move between versions.
 - Ask again makes another answer beside the first one.
-- Compare opens up to four models beside each other and sends one message to all of them.
+- Compare opens up to six models beside each other and sends one message to all of them.
 
 ## Where a model runs
 

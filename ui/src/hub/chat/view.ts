@@ -20,6 +20,8 @@ import { shapeAvatar } from '../shape';
 import { again, answerTool, askForName, choose, isLive, liveMessage, lookAt, requestFor, rewrite, send, stopChat } from './engine';
 import { Chat, chatDefaults, chats, drop, fromFile, keepDefaults, Message, newChat, Params, Picture, siblings, thread, toMarkdown, ToolCall } from './store';
 import { customTools, TOOLS } from './tools';
+import { serverTool, toolServers } from './servers';
+import { editAgent, fromChat } from './agents';
 
 const find = newSearch();
 let folder = '', filter: 'all' | 'unread' | 'archived' = 'all';
@@ -137,11 +139,11 @@ export function splitThought(m: Message): { thought: string; text: string } {
 const shownThoughts = new Set<string>();
 
 function toolRow(c: Chat, m: Message, x: ToolCall, waiting: boolean): TemplateResult {
-  const tool = TOOLS.find((k) => k.id === x.name);
+  const tool = TOOLS.find((k) => k.id === x.name), far = serverTool(x.name), ours = !!tool || !!far;
   let args = x.arguments; try { args = JSON.stringify(JSON.parse(x.arguments || '{}'), null, 2); } catch { /* shown as sent */ }
   const badge = { asking: say('Waits for you'), running: say('Working'), done: x.ms !== undefined ? say`Done, ${duration(x.ms)}` : say('Done'), failed: say('Did not work'), declined: say('Declined') }[x.state ?? 'running'];
-  return html`<div class="c-tool state-${x.state ?? 'running'}"><details><summary><span class="h-shape type-dataset">${icon(tool?.icon ?? 'extension')}</span><span class="f1"><strong>${tool ? tp(...tool.title) : x.name}</strong><small>${args.replace(/\s+/g, ' ').slice(0, 90)}</small></span><span class="badge">${badge}</span></summary>${code(args)}${x.result ? code(x.result, x.result.startsWith('{') || x.result.startsWith('[') ? 'a.json' : 'a.txt') : nothing}</details>
-    ${waiting && x.state === 'asking' ? html`<div class="row wrap">${tool ? btn(say('Allow'), () => void answerTool(c, m, x, 'run'), { kind: 'tonal' }) : btn(say('Give the result'), async () => { const r = await promptText(say`What does ${x.name} answer?`); if (r !== null) void answerTool(c, m, x, { result: r }); }, { kind: 'tonal' })}${tool ? btn(say('Always here'), () => { c.auto = true; save(c); void answerTool(c, m, x, 'run'); }, { kind: 'text' }) : nothing}${btn(say('Decline'), () => void answerTool(c, m, x, 'no'), { kind: 'text' })}</div>` : nothing}</div>`;
+  return html`<div class="c-tool state-${x.state ?? 'running'}"><details><summary><span class="h-shape type-dataset">${icon(tool?.icon ?? 'extension')}</span><span class="f1"><strong>${tool ? tp(...tool.title) : far ? `${far.tool.title} · ${far.server.name}` : x.name}</strong><small>${args.replace(/\s+/g, ' ').slice(0, 90)}</small></span><span class="badge">${badge}</span></summary>${code(args)}${x.result ? code(x.result, x.result.startsWith('{') || x.result.startsWith('[') ? 'a.json' : 'a.txt') : nothing}</details>
+    ${waiting && x.state === 'asking' ? html`<div class="row wrap">${ours ? btn(say('Allow'), () => void answerTool(c, m, x, 'run'), { kind: 'tonal' }) : btn(say('Give the result'), async () => { const r = await promptText(say`What does ${x.name} answer?`); if (r !== null) void answerTool(c, m, x, { result: r }); }, { kind: 'tonal' })}${tool ? btn(say('Always here'), () => { c.auto = true; save(c); void answerTool(c, m, x, 'run'); }, { kind: 'text' }) : nothing}${btn(say('Decline'), () => void answerTool(c, m, x, 'no'), { kind: 'text' })}</div>` : nothing}</div>`;
 }
 
 let speaking = '';
@@ -250,7 +252,7 @@ function composer(c: Chat): TemplateResult {
     redraw();
     queueMicrotask(() => { const el = document.querySelector<HTMLTextAreaElement>('.c-box textarea'); if (el) { grow(el); el.focus(); } });
   };
-  const toolNames = c.tools.length + customTools(c.custom).list.length;
+  const toolNames = c.tools.length + customTools(c.custom).list.length + (c.servers?.length ?? 0);
   return html`${c.waiting.length ? html`<ul class="c-queue" aria-label=${say('Waiting to be sent')}>${c.waiting.map((w, i) => html`<li>${icon('schedule')}<span class="f1">${w.text || w.files?.[0]?.name || w.pictures?.[0]?.name}</span>${iconBtn('edit', say('Change'), () => { c.waiting.splice(i, 1); d.text = w.text; d.pictures = w.pictures ?? []; d.files = w.files ?? []; redraw(); })}${iconBtn('close', say('Do not send'), () => { c.waiting.splice(i, 1); void chats.save(c); redraw(); })}</li>`)}</ul>` : nothing}
     <div class="c-box" @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); e.stopPropagation(); } }} @drop=${(e: DragEvent) => { if (e.dataTransfer?.files.length) { e.preventDefault(); e.stopPropagation(); void attach(c, [...e.dataTransfer.files]); } }}>
       ${d.pictures.length || d.files.length ? html`<div class="c-att">${d.pictures.map((p) => html`<span class="c-thumb"><img src=${p.url} alt=${p.name}><button aria-label=${say`Take out ${p.name}`} @click=${() => { d.pictures = d.pictures.filter((x) => x !== p); redraw(); }}>×</button></span>`)}${d.files.map((f) => html`<span class="h-pill">${icon('draft')}${f.name}<button aria-label=${say`Take out ${f.name}`} @click=${() => { d.files = d.files.filter((x) => x !== f); redraw(); }}>×</button></span>`)}</div>` : nothing}
@@ -271,6 +273,8 @@ function openTools(c: Chat): void {
     <p>${say('A model can use these while it answers. They only read public things on Hugging Face or work something out here.')}</p>
     ${TOOLS.map((x) => toggle(tp(...x.title), c.tools.includes(x.id), (v) => { c.tools = v ? [...c.tools, x.id] : c.tools.filter((k) => k !== x.id); save(c); m.redraw(); }, tp(...x.about)))}
     ${toggle(say('Run them without asking'), c.auto, (v) => { c.auto = v; save(c); m.redraw(); }, say('When this is off, every call waits for your yes'))}
+    ${toolServers().length ? html`<h3>${say('Tool servers')}</h3>${toolServers().map((s) => toggle(s.name, !!c.servers?.includes(s.name), (v) => { c.servers = v ? [...(c.servers ?? []), s.name] : (c.servers ?? []).filter((k) => k !== s.name); save(c); m.redraw(); }, s.trusted ? say('Runs without asking') : say('Asks before each call')))}` : nothing}
+    <div class="row wrap">${btn(say('Manage tool servers'), () => { m.close(); location.hash = '#/agents/servers'; }, { icon: 'extension', kind: 'text' })}${btn(say('Keep this as an agent'), () => { m.close(); editAgent(fromChat(c), true); }, { icon: 'smart_toy', kind: 'text' })}</div>
     ${select(say('When a tool is used'), c.params.tool_choice ?? 'auto', [['auto', say('The model decides')], ['required', say('It must use one')], ['none', say('Never')]], (v) => { c.params.tool_choice = v; save(c); m.redraw(); })}
     ${textField(say('Your own tools'), c.custom ?? '', (v) => { c.custom = v; save(c); m.redraw(); }, { multiline: true, rows: 6, placeholder: '[{ "name": "get_weather", "description": "…", "parameters": { "type": "object", "properties": { "city": { "type": "string" } } } }]', supporting: own.error || say('Written as JSON. You answer these calls yourself.') })}`; }, { label: say('Tools'), className: 'sheet' });
 }

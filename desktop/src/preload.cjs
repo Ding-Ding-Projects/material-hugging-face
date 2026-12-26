@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
       pick: 'pick', commit: 'commit', stopCommit: 'commit-stop',
       chat: 'chat', follow: 'follow', stopStream: 'stream-stop', servers: 'servers', serverModels: 'server-models',
       inferTasks: 'infer-tasks', infer: 'infer', stopInfer: 'infer-stop', save: 'save',
+      mcpList: 'mcp-list', mcpSave: 'mcp-save', mcpRemove: 'mcp-remove', mcpTools: 'mcp-tools', mcpCall: 'mcp-call', mcpStop: 'mcp-stop',
     }),
     dropped: (files, into) => ipcRenderer.invoke('hub:dropped', files.map((f) => webUtils.getPathForFile(f)).filter(Boolean), into),
     on: (name, fn) => {

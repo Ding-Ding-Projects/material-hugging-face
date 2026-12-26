@@ -18,6 +18,8 @@ export interface CacheRepo { type: RepoType; repo: string; folder: string; path:
 export interface Cache { path: string; repos: CacheRepo[]; problems: { folder: string; error: string }[]; size: number }
 type Result<T = {}> = { ok: boolean; error?: string; cancelled?: boolean; needs?: string } & T;
 
+export interface ToolServer { name: string; kind: 'http' | 'program'; url?: string; account?: boolean; command?: string; args?: string[]; names: string[]; trusted: boolean; running: boolean; problem: string; kept: boolean }
+export interface ServerTool { name: string; title: string; description: string; parameters: any; reads: boolean }
 export interface HubBridge {
   call(op: string, values?: Record<string, unknown>): Promise<Answer>;
   page(url: string, as?: string): Promise<Answer>;
@@ -54,6 +56,12 @@ export interface HubBridge {
   inferTasks(): Promise<{ id: string; gives: string; needs: string[] }[]>;
   infer(r: object): Promise<Result<{ value: any; ms: number }>>;
   stopInfer(key: string): Promise<Result>;
+  mcpList(): Promise<ToolServer[]>;
+  mcpSave(s: object, before?: string): Promise<Result>;
+  mcpRemove(name: string): Promise<Result>;
+  mcpTools(name: string): Promise<Result<{ title: string; tools: ServerTool[] }>>;
+  mcpCall(name: string, tool: string, args: object): Promise<Result<{ text: string; failed: boolean }>>;
+  mcpStop(name: string): Promise<Result>;
   save(name: string, data: string | Uint8Array): Promise<Result<{ path?: string }>>;
   on(name: 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload', fn: (value: any) => void): () => void;
 }

@@ -70,6 +70,7 @@ export function registerHandlers({ hub, workspace, localRun, editors, pathInfo, 
   handle('hub:infer-tasks', () => hub.infer.tasks);
   handle('hub:infer', (_e, request) => hub.infer.run(request ?? {}));
   handle('hub:infer-stop', (_e, key) => hub.infer.stop(String(key)));
+  for (const what of ['list', 'save', 'remove', 'tools', 'call', 'stop']) handle(`hub:mcp-${what}`, (_e, ...a) => hub.mcp[what](...a));
   handle('hub:save', async (event, name, data) => {
     const r = await dialog.showSaveDialog(windowOf(event), { defaultPath: join(app.getPath('downloads'), String(name).replace(/[\\/:*?"<>|]/g, '_')) });
     return r.canceled || !r.filePath ? { ok: false, cancelled: true } : hub.writeText(r.filePath, typeof data === 'string' ? data : Buffer.from(data));

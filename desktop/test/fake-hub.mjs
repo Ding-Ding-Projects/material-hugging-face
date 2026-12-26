@@ -97,6 +97,7 @@ export function createFakeHub() {
         for (const p of all) { const r = folder ? p.slice(folder.length + 1) : p; if (r.includes('/')) { const d = [folder, r.split('/')[0]].filter(Boolean).join('/'); if (!seen.has(d)) { seen.add(d); out.push({ type: 'directory', path: d, oid: SHA, size: 0 }); } } else out.push(entry(p)); }
         return json(out);
       }
+      if (rest === 'leaderboard') return json([{ rank: 1, modelId: 'tiny/chat-7b', value: 87.5, filename: '.eval_results/questions.yaml', verified: true, source: null, author: { type: 'org', name: 'tiny' } }, { rank: 2, modelId: 'tiny/other', value: 61, filename: '.eval_results/questions.yaml', verified: false, source: null, author: { type: 'user', name: 'tester' }, notes: 'without tools' }]);
       if (rest.startsWith('commits/')) return json([{ id: SHA, title: 'First files', message: '', authors: [{ user: 'ana', avatar: '' }], date: '2026-12-01T10:00:00.000Z' }]);
       if (rest === 'refs') return json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: SHA }], tags: [{ name: 'v1', ref: 'refs/tags/v1', targetCommit: SHA }], converts: [], pullRequests: [] });
       if (rest === 'discussions' && req.method === 'GET') return json({ discussions: state.discussions, count: state.discussions.length, start: 0 });
@@ -142,6 +143,8 @@ export function createFakeHub() {
       say({ role: 'assistant', content: '' });
       if (/think/i.test(asked)) say({ reasoning_content: 'Let me see. ' });
       if (/weather/i.test(asked) && b.tools) { say({ tool_calls: [{ index: 0, id: 't1', type: 'function', function: { name: 'get_weather', arguments: '{"city":' } }] }); say({ tool_calls: [{ index: 0, function: { arguments: '"Hong Kong"}' } }] }); }
+      const adder = b.tools?.find((t) => t.function.name.endsWith('__add'))?.function.name;
+      if (/add up/i.test(asked) && adder) { say({ tool_calls: [{ index: 0, id: 't2', type: 'function', function: { name: adder, arguments: '{"a":2,"b":40}' } }] }); say({}, { finish_reason: 'tool_calls' }); res.write('data: [DONE]\n\n'); return res.end(); }
       const text = state.reply ?? `You said: "${asked}". This is a **stand-in** answer from a test server, with a list:\n\n- one\n- two\n\n\`\`\`python\nprint("hello")\n\`\`\`\n`;
       for (const word of text.split(/(?<= )/)) { if (res.destroyed) return; say({ content: word }); await new Promise((r) => setTimeout(r, state.slow || 2)); }
       say({}, { finish_reason: 'stop' });

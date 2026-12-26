@@ -10,8 +10,9 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Chat with streaming, versions, tools, a waiting line and side-by-side comparison, tested against a made-up Hub
 - [ ] Chat with a real provider and with a real model server on the computer
 - [x] Inference forms, jobs, schedules, endpoints, buckets and webhooks, tested against a made-up Hub
-- [ ] Pages of their own for training and evaluation; today they are ready-made jobs
-- [ ] Agents and MCP servers
+- [x] Training page for seven methods and evaluation page with leaderboards, a blind comparison and benchmarks; the commands they write are tested, no paid run was started
+- [x] Agents and tool servers (MCP), tested with a small server on the computer and a made-up Hub
+- [ ] A tool server of a real Space
 - [ ] The rest of the design boards, as they are finished
 
 ## App

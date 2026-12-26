@@ -3,6 +3,7 @@
 // answered by hand.
 import { get } from '../api';
 import { readText } from '../files';
+import { serverSpecs } from './servers';
 import type { RepoType } from '../api';
 
 export interface Tool { id: string; icon: string; title: [string, string]; about: [string, string]; spec: { description: string; parameters: any }; run: (a: any) => Promise<unknown> }
@@ -63,4 +64,4 @@ export function customTools(text = ''): { list: any[]; error: string } {
     return bad ? { list: [], error: 'Every tool needs a name of letters, numbers, - or _.' } : { list, error: '' };
   } catch (e) { return { list: [], error: `This is not valid JSON: ${(e as Error).message}` }; }
 }
-export const specs = (ids: string[], custom?: string): any[] => [...TOOLS.filter((x) => ids.includes(x.id)).map((x) => ({ type: 'function', function: { name: x.id, ...x.spec } })), ...customTools(custom).list];
+export const specs = (ids: string[], custom?: string, servers: string[] = []): any[] => [...serverSpecs(servers), ...TOOLS.filter((x) => ids.includes(x.id)).map((x) => ({ type: 'function', function: { name: x.id, ...x.spec } })), ...customTools(custom).list];

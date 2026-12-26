@@ -324,3 +324,11 @@ test('files of a repository can be read in part', async () => {
   assert.equal(r.data.length, 100);
   assert.equal((await hub.file({ repo: 'tiny/chat-7b', path: '../x' })).ok, false);
 });
+
+test('a job that saves gets the token here, and a page never sees it', async () => {
+  await signIn();
+  fake.state.requests.length = 0;
+  await hub.call('job.run', { namespace: 'tester', dockerImage: 'python:3.12', command: 'python\n-V', flavor: 'cpu-basic', secrets: 'HF_TOKEN=' });
+  const sent = fake.state.requests.find((r) => r.method === 'POST' && r.path?.includes('/jobs/'));
+  assert.equal(JSON.parse(sent.body).secrets.HF_TOKEN, fake.TOKEN);
+});

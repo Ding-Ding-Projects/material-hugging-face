@@ -26,7 +26,7 @@ Nothing is signed, so Windows may show an unknown publisher.
 
 ## What it does
 
-- **Chat:** bubbles, versions of every message, several chats answering at once, a waiting line for the next message, pictures, tools the model may use, and up to four models side by side. Models run at Hugging Face, at your own address, or on this computer.
+- **Chat:** bubbles, versions of every message, several chats answering at once, a waiting line for the next message, pictures, tools the model may use, and up to six models side by side. Models run at Hugging Face, at your own address, or on this computer.
 - **Hub:** search models, datasets, Spaces, papers and collections. Read cards, files, history and discussions. Look through dataset rows with charts.
 - **Inference:** a form for each task, from pictures and speech to translation.
 - **Local:** downloads that pause, resume and check themselves, the shared cache, and model servers on this computer.

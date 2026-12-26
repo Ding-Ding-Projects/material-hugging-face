@@ -10,7 +10,7 @@ export interface Message {
 export interface Params { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number; seed?: number; stop?: string[]; reasoning_effort?: string; response_format?: any; tool_choice?: string; logprobs?: boolean; top_logprobs?: number }
 export interface Chat {
   id: string; title: string; named?: boolean; made: number; at: number; pinned?: boolean; folder?: string; archived?: boolean; unread?: number;
-  model: string; provider: string; server?: string; system: string; params: Params; tools: string[]; custom?: string; keep: number; auto: boolean;
+  model: string; provider: string; server?: string; system: string; params: Params; tools: string[]; custom?: string; servers?: string[]; rounds?: number; agent?: string; keep: number; auto: boolean;
   messages: Record<string, Message>; pick: Record<string, string>; waiting: { text: string; pictures?: Picture[]; files?: { name: string; text: string }[] }[]; draft?: string;
 }
 export const ROOT = '';

@@ -6,6 +6,7 @@ import { redraw } from '../../load';
 import { notifications } from '../../notifications';
 import { add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
 import { specs, TOOLS } from './tools';
+import { serverTool, wake } from './servers';
 
 interface Live { stream?: number; chat: Chat; message: Message; started: number; thinking?: number; rounds: number; stopped?: boolean }
 const live = new Map<string, Live>(); // by the id of the message being written
@@ -37,7 +38,7 @@ export function requestFor(c: Chat, upTo?: Message): { server?: string; model: s
     if (m.text) messages.push({ role: 'assistant', content: m.text });
   }
   for (const b of upTo?.before ?? []) messages.push({ role: 'assistant', content: b.text, tool_calls: b.tools.map(called) }, ...answered(b.tools));
-  const tools = specs(c.tools, c.custom);
+  const tools = specs(c.tools, c.custom, c.servers);
   const { tool_choice, ...params } = c.params;
   return { ...(c.server ? { server: c.server } : {}), model: c.server || !c.provider ? c.model : `${c.model}:${c.provider}`, messages, params: { ...params, ...(tools.length ? { tools, ...(tool_choice && tool_choice !== 'auto' ? { tool_choice } : {}) } : {}) } };
 }
@@ -81,8 +82,8 @@ async function finish(l: Live, e: any): Promise<void> {
 async function runTools(l: Live): Promise<void> {
   const m = l.message;
   await Promise.all(m.tools!.map(async (t) => {
-    const tool = TOOLS.find((x) => x.id === t.name);
-    if (!tool || !l.chat.auto) { t.state = 'asking'; return; }
+    const tool = TOOLS.find((x) => x.id === t.name), far = serverTool(t.name);
+    if (far ? !far.server.trusted : !tool || !l.chat.auto) { t.state = 'asking'; return; }
     await runTool(t);
   }));
   void chats.save(l.chat);
@@ -90,10 +91,14 @@ async function runTools(l: Live): Promise<void> {
   await goOn(l.chat, m, l.rounds + 1, l.started);
 }
 async function runTool(t: ToolCall): Promise<void> {
-  const tool = TOOLS.find((x) => x.id === t.name)!;
+  const tool = TOOLS.find((x) => x.id === t.name), far = serverTool(t.name);
   const from = Date.now();
   t.state = 'running'; soon();
-  try { const v = await tool.run(JSON.parse(t.arguments || '{}')); t.result = (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 30_000); t.state = 'done'; }
+  try {
+    const args = JSON.parse(t.arguments || '{}');
+    if (far) { const r = await hub()!.mcpCall(far.server.name, far.tool.name, args); if (!r.ok) throw new Error(r.error); t.result = r.text.slice(0, 60_000); t.state = r.failed ? 'failed' : 'done'; }
+    else { const v = await tool!.run(args); t.result = (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 30_000); t.state = 'done'; }
+  }
   catch (e) { t.result = `Error: ${(e as Error).message}`; t.state = 'failed'; }
   t.ms = Date.now() - from; soon();
 }
@@ -103,12 +108,13 @@ export async function answerTool(c: Chat, m: Message, t: ToolCall, how: 'run' | 
   else if (how === 'no') { t.state = 'declined'; t.result = 'The person declined this call.'; }
   else { t.state = 'done'; t.result = how.result; }
   void chats.save(c); redraw();
-  if (!m.tools!.some((x) => x.state === 'asking' || x.state === 'running')) await goOn(c, m, 1, Date.now());
+  if (!m.tools!.some((x) => x.state === 'asking' || x.state === 'running')) await goOn(c, m, (m.before?.length ?? 0) + 1, Date.now());
 }
 async function goOn(c: Chat, m: Message, rounds: number, started: number): Promise<void> {
   m.before = [...(m.before ?? []), { text: m.text, tools: m.tools! }];
   m.tools = undefined; m.text = ''; m.error = undefined;
-  if (rounds > MAX_ROUNDS) { m.error = `Stopped after ${MAX_ROUNDS} rounds of tools.`; end({ chat: c, message: m, started, rounds }); return; }
+  const most = c.rounds ?? MAX_ROUNDS;
+  if (rounds > most) { m.error = `Stopped after ${most} rounds of tools.`; end({ chat: c, message: m, started, rounds }); return; }
   await start(c, m, rounds, started);
 }
 
@@ -129,6 +135,7 @@ async function start(c: Chat, m: Message, rounds = 0, started = Date.now()): Pro
   const l: Live = { chat: c, message: m, started, rounds };
   live.set(m.id, l);
   redraw();
+  if (c.servers?.length) { const bad = await wake(c.servers); if (bad) { m.error = bad; m.ms = 0; end(l); return; } if (l.stopped) { m.stopped = true; end(l); return; } }
   const r = await hub()!.chat(requestFor(c, m));
   if (r.ok) { l.stream = r.id; if (l.stopped) void hub()!.stopStream(r.id); }
   else { m.error = r.error; m.needs = r.needs; m.ms = 0; end(l); }

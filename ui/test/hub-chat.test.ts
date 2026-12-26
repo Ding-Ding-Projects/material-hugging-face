@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { backend, until } from './hub-backend';
 import { startState, state } from '../src/hub/state';
 import { add, chats, fromFile, newChat, siblings, thread, toMarkdown, drop } from '../src/hub/chat/store';
-import { again, choose, isLive, requestFor, rewrite, send } from '../src/hub/chat/engine';
+import { again, answerTool, choose, isLive, requestFor, rewrite, send } from '../src/hub/chat/engine';
 import { calculate, customTools } from '../src/hub/chat/tools';
+import { readServers } from '../src/hub/chat/servers';
+import { resolve } from 'node:path';
 
 describe('a conversation is a tree', () => {
   it('keeps every version and shows one line through it', () => {
@@ -58,6 +60,25 @@ describe('talking to a model', () => {
     expect(isLive(a) && isLive(d)).toBe(true);
     await until(() => !isLive(a) && !isLive(d), 'both answers');
     expect(thread(d)[1].text).toContain('"D"');
+  });
+  it('asks before a tool of a server runs, gives the model its result, and does not ask once the server is trusted', async () => {
+    const server = { name: 'demo', kind: 'program', command: process.execPath, args: [resolve(__dirname, '../../desktop/test/mcp-program.mjs')] };
+    expect(await b.hub.mcp.save(server)).toEqual({ ok: true });
+    await readServers();
+    const c = chat(); c.servers = ['demo'];
+    await send(c, 'Please add up 2 and 40');
+    await until(() => thread(c)[1]?.tools?.[0]?.state === 'asking', 'the question');
+    const m = thread(c)[1], call = m.tools![0];
+    expect(call.name).toBe('demo__add');
+    await answerTool(c, m, call, 'run');
+    await until(() => !isLive(c) && m.text, 'the answer');
+    expect(m.before![0].tools[0]).toMatchObject({ state: 'done', result: '42' });
+    expect(await b.hub.mcp.save({ ...server, trusted: true }, 'demo')).toEqual({ ok: true });
+    await readServers();
+    const d = chat(); d.servers = ['demo'];
+    await send(d, 'Please add up 2 and 40');
+    await until(() => !isLive(d) && thread(d)[1]?.text, 'the answer without a question');
+    expect(thread(d)[1].before![0].tools[0].result).toBe('42');
   });
   it('keeps the old version when a message is changed or asked again', async () => {
     const c = chat();

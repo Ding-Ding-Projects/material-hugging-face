@@ -11,6 +11,7 @@ import { commit, expand } from './commit.mjs';
 import { findServers, models } from './local-servers.mjs';
 import { asCurl, build, Refused } from './request.mjs';
 import { createLive } from './live.mjs';
+import { createMcp } from './mcp.mjs';
 import * as cache from './cache.mjs';
 
 const prefix = { model: '', dataset: 'datasets/', space: 'spaces/' };
@@ -24,9 +25,19 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   const streams = createStreams({ client, config, token, emit: (e) => emit('stream', e) });
   const infer = createInfer({ token, config, fetch: send });
   const live = createLive({ client, config, file: join(dir, 'openapi.json') });
+  const mcp = await createMcp({ file: join(dir, 'tool-servers.json'), fetch: send, token, hub: () => config.hosts().hub, safeStorage, version, env });
   accounts.watch(() => emit('account', accounts.current()));
   const uploads = new Map();
   const picked = new Set(); // only files a person chose in the system dialog or dropped may be sent
+
+  /** A job that saves to the account needs the token. The page writes HF_TOKEN with no value, and it is filled in here. */
+  const withToken = (op, values) => {
+    const key = ['job.run', 'schedule.create'].includes(op) ? (op === 'job.run' ? 'secrets' : 'jobSpec.secrets') : '';
+    const t = key && token();
+    if (!t || !values[key]) return values;
+    const fill = (s) => s.replace(/^HF_TOKEN=\s*$/m, `HF_TOKEN=${t}`);
+    return { ...values, [key]: typeof values[key] === 'string' ? fill(values[key]) : { ...values[key], ...(values[key].HF_TOKEN === '' ? { HF_TOKEN: t } : {}) } };
+  };
 
   /** Checks a token by itself, without making it the one in use. */
   async function whois(t) {
@@ -52,8 +63,8 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
   }
 
   return {
-    config, accounts, client, downloads, streams, infer, live,
-    call: (op, values) => client.call(op, values ?? {}),
+    config, accounts, client, downloads, streams, infer, live, mcp,
+    call: (op, values) => client.call(op, withToken(op, values ?? {})),
     page: (url, as) => client.page(url, as),
     curl: (op, values) => { try { return { ok: true, text: asCurl(build(op, values ?? {}, config.hosts())) }; } catch (e) { return { ok: false, error: e.message }; } },
     file, whois,
@@ -82,6 +93,6 @@ export async function createHub({ dir, home, safeStorage, fetch: send = fetch, v
     writeText: async (path, text) => { await writeFile(path, text); return { ok: true, path }; },
     readPicked: async (path, max = 30 * 1024 * 1024) => { if (!picked.has(path)) return { ok: false, error: 'Choose the file again.' }; const s = await stat(path); if (s.size > max) return { ok: false, error: 'That file is too large for this.' }; return { ok: true, name: basename(path), folder: dirname(path), data: new Uint8Array(await readFile(path)) }; },
     webBase: () => config.hosts().hub, HOSTS,
-    close: () => { downloads.stopAll(); streams.stopAll(); for (const s of uploads.values()) s.abort(new Error('closing')); },
+    close: () => { downloads.stopAll(); streams.stopAll(); mcp.closeAll(); for (const s of uploads.values()) s.abort(new Error('closing')); },
   };
 }

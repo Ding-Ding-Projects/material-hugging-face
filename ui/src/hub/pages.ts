@@ -12,8 +12,11 @@ import { publishView } from './publish';
 import { actionsView } from './actions';
 import { configView } from './config';
 import { accountView } from './account';
+import { agentsView } from './chat/agents';
+import { trainView } from './train';
+import { evaluateView } from './evaluate';
 
 const VIEWS: Record<string, (params: string[]) => TemplateResult> = {
-  home: homeView, hub: browseView, repo: repoView, paper: paperView, collection: collectionView, user: userView, chat: chatView, inference: playgroundView, compute: computeView, local: localView, publish: publishView, actions: actionsView, config: configView, account: accountView,
+  agents: agentsView, train: trainView, evaluate: evaluateView, home: homeView, hub: browseView, repo: repoView, paper: paperView, collection: collectionView, user: userView, chat: chatView, inference: playgroundView, compute: computeView, local: localView, publish: publishView, actions: actionsView, config: configView, account: accountView,
 };
 export const hubPage = (name: string, params: string[]): TemplateResult | undefined => VIEWS[name]?.(params);
