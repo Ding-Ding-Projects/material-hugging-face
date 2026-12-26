@@ -53,6 +53,14 @@
   {
    "id": "agents",
    "name": "Agents"
+  },
+  {
+   "id": "account",
+   "name": "Account and organizations"
+  },
+  {
+   "id": "req",
+   "name": "App features"
   }
  ],
  "boards": {
@@ -640,7 +648,7 @@
    "x": 1920,
    "y": 1450,
    "w": 1440,
-   "h": 1140,
+   "h": 920,
    "title": "Make your own test",
    "page": "evalu",
    "expand": "fill",
@@ -660,7 +668,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1210,
+   "h": 1120,
    "title": "Agent at work",
    "page": "agents",
    "expand": "fill",
@@ -693,6 +701,226 @@
    "h": 1150,
    "title": "Agent traces",
    "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Tokens.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1180,
+   "title": "Sign in and access tokens",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Profile.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1130,
+   "title": "Profile",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Security.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Security",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Notifications.dc.html": {
+   "x": 0,
+   "y": 1400,
+   "w": 1440,
+   "h": 1150,
+   "title": "Notifications and webhooks",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Organization.dc.html": {
+   "x": 1920,
+   "y": 1400,
+   "w": 1440,
+   "h": 1290,
+   "title": "Organization",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Billing.dc.html": {
+   "x": 3840,
+   "y": 1400,
+   "w": 1440,
+   "h": 1170,
+   "title": "Billing and usage",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OAuthApps.dc.html": {
+   "x": 0,
+   "y": 2850,
+   "w": 1440,
+   "h": 990,
+   "title": "Connected apps",
+   "page": "account",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsHome.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Settings",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Setup.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "First start",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Appearance.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1280,
+   "title": "Look editor",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Voice.dc.html": {
+   "x": 0,
+   "y": 1440,
+   "w": 1440,
+   "h": 1310,
+   "title": "Words and voice",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CommandPalette.dc.html": {
+   "x": 1920,
+   "y": 1440,
+   "w": 1440,
+   "h": 1080,
+   "title": "Command palette and regex builder",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Activity.dc.html": {
+   "x": 3840,
+   "y": 1440,
+   "w": 1440,
+   "h": 1210,
+   "title": "Activity",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Updates.dc.html": {
+   "x": 0,
+   "y": 2910,
+   "w": 1440,
+   "h": 1140,
+   "title": "Updates and what changed",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "History.dc.html": {
+   "x": 1920,
+   "y": 2910,
+   "w": 1440,
+   "h": 1170,
+   "title": "History, export and bulk",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Locks.dc.html": {
+   "x": 3840,
+   "y": 2910,
+   "w": 1440,
+   "h": 1190,
+   "title": "Locks and big decisions",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Authenticator.dc.html": {
+   "x": 0,
+   "y": 4260,
+   "w": 1440,
+   "h": 960,
+   "title": "Authenticator",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Extensions.dc.html": {
+   "x": 1920,
+   "y": 4260,
+   "w": 1440,
+   "h": 1020,
+   "title": "Extensions",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Help.dc.html": {
+   "x": 3840,
+   "y": 4260,
+   "w": 1440,
+   "h": 1120,
+   "title": "Help and docs",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Menus.dc.html": {
+   "x": 0,
+   "y": 5540,
+   "w": 1440,
+   "h": 960,
+   "title": "Menus and small helpers",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Surprises.dc.html": {
+   "x": 1920,
+   "y": 5540,
+   "w": 1440,
+   "h": 900,
+   "title": "Surprises",
+   "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "StatusHub.dc.html": {
+   "x": 3840,
+   "y": 5540,
+   "w": 1440,
+   "h": 990,
+   "title": "Status",
+   "page": "req",
    "expand": "fill",
    "is_interactive": true
   }
@@ -761,7 +989,29 @@
   "AgentRun.dc.html",
   "McpServers.dc.html",
   "AgentSkills.dc.html",
-  "AgentTraces.dc.html"
+  "AgentTraces.dc.html",
+  "Tokens.dc.html",
+  "Profile.dc.html",
+  "Security.dc.html",
+  "Notifications.dc.html",
+  "Organization.dc.html",
+  "Billing.dc.html",
+  "OAuthApps.dc.html",
+  "SettingsHome.dc.html",
+  "Setup.dc.html",
+  "Appearance.dc.html",
+  "Voice.dc.html",
+  "CommandPalette.dc.html",
+  "Activity.dc.html",
+  "Updates.dc.html",
+  "History.dc.html",
+  "Locks.dc.html",
+  "Authenticator.dc.html",
+  "Extensions.dc.html",
+  "Help.dc.html",
+  "Menus.dc.html",
+  "Surprises.dc.html",
+  "StatusHub.dc.html"
  ],
  "notes": {
   "nMain": {
@@ -1427,6 +1677,220 @@
    "kind": "title1",
    "maxW": 5680,
    "page": "agents"
+  },
+  "nTokens": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Several accounts at once, each token kept in the Windows credential vault. Making a fine-grained token is a set of plain switches, with the reach of it spelled out before it exists.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nProfile": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "The profile people see, edited beside a live copy of it: picture, bio, links, interests, pinned work, activity and followers.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nSecurity": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Password changes stay on the site. Here: two-step codes, passkeys, SSH and GPG keys, signed-in devices, and Trusted Publishers so a build can upload with no saved token.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nNotifications": {
+   "x": 1480,
+   "y": 1400,
+   "w": 320,
+   "text": "One inbox for the Hub and this app. Pick what arrives, where, and what waits until later. Webhooks are built beside it and can start a job.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nOrganization": {
+   "x": 3400,
+   "y": 1400,
+   "w": 320,
+   "text": "The organization desk: people and roles, resource groups, sign-on, network rules, token approval and the audit log. Locked rows say which plan opens them.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nBilling": {
+   "x": 5320,
+   "y": 1400,
+   "w": 320,
+   "text": "What it costs, before it costs. Usage by thing and by day, a limit that stops spending, and an honest look at the plan. Buying and card details open on the Hugging Face site.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "nOAuthApps": {
+   "x": 1480,
+   "y": 2850,
+   "w": 320,
+   "text": "Apps that can act as you and what each may do, plus a maker for a new “Sign in with Hugging Face” app.",
+   "page": "account",
+   "fill": "purple",
+   "size": "l"
+  },
+  "taccount": {
+   "x": 0,
+   "y": -260,
+   "text": "Account and organizations",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "account"
+  },
+  "nSettingsHome": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Every setting in one searchable place. Each row says what it does, what it is now and what it was at the start. Plain mode, folders, updates and the running-work rules sit up front.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nSetup": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "The first start does real work: signs in, picks folders, checks the graphics card and starts the first download, which carries on behind the next step. Every step can be skipped and a tour follows.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nAppearance": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Click any part of the app, change it, see it at once. Colours come as wheel, numbers or words, in every format. Logo, name, shape, spacing and motion too, each with its own way back.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nVoice": {
+   "x": 1480,
+   "y": 1440,
+   "w": 320,
+   "text": "English, Cantonese or both. Funny level for each. A personal words file dropped on the window changes the wording. School mode, a narrator with real voice pickers, action sounds, schedules and ADHD modes.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nCommandPalette": {
+   "x": 3400,
+   "y": 1440,
+   "w": 320,
+   "text": "Ctrl+Shift+F finds every screen, setting, model and action, and lets you flip a switch right in the result. The regex builder opens from every search box and explains the pattern in plain words.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nActivity": {
+   "x": 5320,
+   "y": 1440,
+   "w": 320,
+   "text": "The Activity tab: what the app is doing right now, what waits and for what, and what broke with a button that fixes it. Everything here runs while you does the next thing.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nUpdates": {
+   "x": 1480,
+   "y": 2910,
+   "w": 320,
+   "text": "“Update coming soon” shows the real build as it happens on GitHub Actions, stage by stage. Below it every version with its dim sum name, date and commit, searchable.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nHistory": {
+   "x": 3400,
+   "y": 2910,
+   "w": 320,
+   "text": "Every change is saved in a local history with a way back. Everything can be exported in many formats, and lists take bulk actions with an exact count first.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nLocks": {
+   "x": 5320,
+   "y": 2910,
+   "w": 320,
+   "text": "Toy locks on any part of the app, a two-key confirmation for anything that destroys, and the unlock ladder with dim sum, sums and whack-a-mole when you is locked out.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nAuthenticator": {
+   "x": 1480,
+   "y": 4260,
+   "w": 320,
+   "text": "A whole authenticator inside the app: codes for any account, added by picture, camera, clipboard or by hand, with a backup.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nExtensions": {
+   "x": 3400,
+   "y": 4260,
+   "w": 320,
+   "text": "Add-ons that bring new screens, commands and tools. Each shows exactly what it may do, asks again if that changes, and runs apart from the app.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nHelp": {
+   "x": 5320,
+   "y": 4260,
+   "w": 320,
+   "text": "All the docs work with no internet: an article for every feature, regex search, FAQs with short true answers, and a “show me” button that points at the real control.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nMenus": {
+   "x": 1480,
+   "y": 5540,
+   "w": 320,
+   "text": "Right-click works on everything, with a filter box, live switches and true shortcuts. A greyed control says why and how to wake it. Settings pointers have a quick add right there.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nSurprises": {
+   "x": 3400,
+   "y": 5540,
+   "w": 320,
+   "text": "The small joys: a dim sum surprise now and then on start, never during work, and a drumroll before the big reveal. School mode and Low stimulation turn both off.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nStatusHub": {
+   "x": 5320,
+   "y": 5540,
+   "w": 320,
+   "text": "What the Status Hub sees: the Hugging Face services, this app, its builds and where alerts go.",
+   "page": "req",
+   "fill": "orange",
+   "size": "l"
+  },
+  "treq": {
+   "x": 0,
+   "y": -260,
+   "text": "App features",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "req"
   }
  },
  "designSystems": []
