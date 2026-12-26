@@ -9,8 +9,17 @@ import { refuse } from './say.mjs';
 
 const DATA = 'data/minecraft/';
 const short = (id) => String(id).replace(/^minecraft:/, '');
-const PARSERS = new Set(['brigadier:bool', 'brigadier:integer']);
-const SHAPE = 2; // raised when what is kept changes
+const KINDS = { 'brigadier:bool': 'boolean', 'brigadier:integer': 'number', 'minecraft:bool': 'boolean', 'minecraft:integer': 'number' };
+/** The game rules in the command tree. Versions from 2026 describe a value as `argument`, older ones as `parser`, and list each rule once more with minecraft: in front. */
+export function rulesOf(tree) {
+  return Object.entries(tree).filter(([name]) => !(name.startsWith('minecraft:') && Object.hasOwn(tree, short(name)))).map(([name, node]) => {
+    const value = Object.values(node.children ?? {}).find((c) => c.type === 'argument');
+    const about = value?.argument ?? value?.properties ?? {};
+    const type = KINDS[value?.parser ?? value?.argument?.type] ?? 'unknown';
+    return { name, type, ...(type === 'unknown' ? { node } : {}), min: about.min, max: about.max };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+const SHAPE = 3; // raised when what is kept changes
 
 const kept = (all, folder) => all.filter((e) => e.name.startsWith(`${DATA}${folder}/`) && e.name.endsWith('.json'));
 const id = (e, folder) => e.name.slice(DATA.length + folder.length + 1, -'.json'.length);
@@ -47,10 +56,7 @@ export async function facts(folder, java) {
     const about = await json(all.find((e) => e.name === 'version.json') ?? refuse('The server file does not say which version it is.', '伺服器檔冇講自己係邊個版本。'));
     await reports(java, folder);
     const report = async (name) => JSON.parse(await readFile(join(folder, 'reports', 'reports', `${name}.json`), 'utf8'));
-    const rules = Object.entries((await report('commands')).children?.gamerule?.children ?? {}).map(([name, node]) => {
-      const value = Object.values(node.children ?? {}).find((c) => c.type === 'argument');
-      return { name, type: { 'brigadier:bool': 'boolean', 'brigadier:integer': 'number' }[value?.parser] ?? 'unknown', ...(PARSERS.has(value?.parser) ? {} : { node }), min: value?.properties?.min, max: value?.properties?.max };
-    }).sort((a, b) => a.name.localeCompare(b.name));
+    const rules = rulesOf((await report('commands')).children?.gamerule?.children ?? {});
     const blocks = Object.keys((await report('registries'))['minecraft:block']?.entries ?? {}).map(short).sort();
     if (!rules.length || !blocks.length) refuse('The server file did not list its blocks and game rules.', '伺服器檔冇列出方塊同遊戲規則。');
     const out = {
@@ -75,7 +81,7 @@ export function shown(f) {
   return {
     version: f.version, presets: Object.keys(f.presets), biomes: f.biomes, structures: f.structures, blocks: f.blocks, rules: f.rules,
     flats: Object.fromEntries(Object.entries(f.flats).map(([name, p]) => [name, p.settings])),
-    noise: Object.fromEntries(NOISE.filter((k) => k in noise).map((k) => [k, noise[k]?.Name ? short(noise[k].Name) : noise[k]])),
+    noise: Object.fromEntries(NOISE.filter((k) => k in noise).map((k) => [k, typeof noise[k]?.Name === 'string' ? short(noise[k].Name) : noise[k]]).filter(([, v]) => typeof v !== 'object')),
     dimension: Object.fromEntries(Object.keys(DIMENSION).filter((k) => typeof type[k] === DIMENSION[k].type).map((k) => [k, type[k]])),
     limits: DIMENSION,
   };

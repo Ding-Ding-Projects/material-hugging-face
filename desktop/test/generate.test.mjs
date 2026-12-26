@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createManager } from '../src/local/minecraft/manager.mjs';
 import { batches, design } from '../src/local/minecraft/generate.mjs';
+import { rulesOf } from '../src/local/minecraft/facts.mjs';
 import * as zip from '../src/local/minecraft/zip.mjs';
 
 const noise = { sea_level: 63, default_block: { Name: 'minecraft:stone' }, default_fluid: { Name: 'minecraft:water', Properties: { level: '0' } }, aquifers_enabled: true, ore_veins_enabled: true, disable_mob_generation: false };
@@ -99,4 +100,10 @@ test('what the version does not have, or would stop the server, is refused', asy
   for (const w of [{ preset: 'amplified' }, { preset: 'flat', flat: { ...flat, layers: [] } }, { preset: 'flat', flat: { ...flat, layers: [{ block: 'cheese', height: 1 }] } }, { dimension: { height: 100 } }, { dimension: { logical_height: 400 } }, { dimension: { piglin_safe: true } }, { rules: { randomTickSpeed: -1 } }, { rules: { nothing: true } }, { area: { ...area, width: 5000 } }, { noise: { sea_level: 1.5 } }]) {
     assert.throws(() => design(f, { preset: 'normal', area, ...w }), (e) => Boolean(e.zh), JSON.stringify(w));
   }
+});
+
+test('game rules are read from the command tree of old and new versions', () => {
+  const argument = (type, more) => ({ type: 'literal', children: { value: { type: 'argument', argument: { type, ...more }, executable: true } } });
+  assert.deepEqual(rulesOf({ advance_time: argument('minecraft:bool'), 'minecraft:advance_time': argument('minecraft:bool'), speed: argument('minecraft:integer', { min: 0 }), odd: argument('minecraft:colour') }).map((r) => [r.name, r.type, r.min]),
+    [['advance_time', 'boolean', undefined], ['odd', 'unknown', undefined], ['speed', 'number', 0]]);
 });
