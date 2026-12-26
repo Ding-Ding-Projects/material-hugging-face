@@ -5,8 +5,8 @@ import { reported } from './motion/events';
 import { reportAnswer } from './personal/drumroll';
 import { jobs } from './jobs';
 
-export type BridgeOp = { op: `ext-${string}` | `api-${string}` | `ollama-${string}` | `mc-${string}`; [k: string]: unknown };
-export interface BridgeResult { ok: boolean; output: string; error?: string; errorZh?: string; changed?: boolean }
+export type BridgeOp = { op: `ext-${string}` | `api-${string}` | `ollama-${string}` | `mc-${string}` | `conv-${string}`; [k: string]: unknown };
+export interface BridgeResult { ok: boolean; output: string; error?: string; errorZh?: string; changed?: boolean; data?: Uint8Array }
 
 interface DesktopBridge { run(op: BridgeOp): Promise<BridgeResult> }
 const desktop = (): DesktopBridge | undefined => (globalThis as any).materialHuggingFace?.bridge;

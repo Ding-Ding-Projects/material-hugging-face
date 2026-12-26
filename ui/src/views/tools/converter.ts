@@ -6,7 +6,7 @@ import { btn, icon, iconBtn, select, textField } from '../../c';
 import { redraw } from '../../load';
 import { go } from '../../router';
 import { newSearch, searchBox, filterBy } from '../../regex/search-box';
-import { FORMATS, Kind, TARGETS, byId, detect, freeName } from '../../tools/convert/catalog';
+import { FORMATS, Kind, TARGETS, borrow, byId, detect, freeName, resultName } from '../../tools/convert/catalog';
 import { convertMedia, isMedia } from '../../tools/convert/media';
 import type { Converted } from '../../tools/convert/convert';
 import { PageRef, PdfState, splitRefs } from '../../tools/convert/pdf';
@@ -15,6 +15,7 @@ import { record } from '../../tools/record';
 import { start, Running, Cancelled } from '../../tools/run';
 import { drop, head, note, panel, saveBytes, seg, tabs } from './parts';
 import { named, say } from './messages';
+import { askBridge, canAct } from '../../bridge';
 
 export const FILE_LIMIT = 200_000_000;
 type State = 'ready' | 'pick' | 'working' | 'done' | 'failed';
@@ -33,7 +34,18 @@ const kinds = (): [Kind, string, string][] => [
   ['documents', 'description', tp('Documents and PDF', '文件同 PDF')], ['images', 'image', tp('Images', '圖片')], ['audio', 'music_note', tp('Audio', '聲音')],
   ['video', 'movie', tp('Video', '影片')], ['archives', 'folder_zip', tp('Archives', '壓縮檔')], ['data', 'table', tp('Tables and data', '表格同資料')],
   ['code', 'code', tp('Code and text', '程式碼同文字')], ['binary', 'memory', tp('Binary encodings', '二進制編碼')]];
-const why = (missing: string) => tp(`Needs ${missing}, which is not in the app`, `要 ${named(missing)}，程式冇帶`);
+let asked = false;
+/** Asks once which programs of this computer can help with more kinds of file. */
+export async function askComputer(): Promise<void> {
+  if (asked || !canAct()) return;
+  asked = true;
+  const r = await askBridge({ op: 'conv-status' });
+  if (!r.ok) return;
+  borrow(JSON.parse(r.output));
+  for (const i of items) if (i.state === 'pick' && !i.to && (i.to = firstTarget(i.from))) i.state = 'ready';
+  redraw();
+}
+const why = (missing: string) => tp(`Needs ${missing}, which is neither in the app nor on this computer`, `要 ${named(missing)}，程式同呢部電腦都冇`);
 
 /** A first choice that is a real conversion, not the Base64 every file offers. */
 const firstTarget = (from: string) => { const f = byId(from); return f.to.find((x) => x !== 'base64' && x !== from) ?? (f.kind === 'binary' ? f.to[0] : ''); };
@@ -69,7 +81,11 @@ export async function convertAll(): Promise<void> {
       if (stopping) throw new Cancelled('Stopped.');
       let out: Converted & { sha?: string };
       if (isMedia(item.from, item.to)) out = await convertMedia(bytes, item.name, item.from, item.to);
-      else {
+      else if (byId(item.from).borrowed && item.to !== 'base64') {
+        const r = await askBridge({ op: 'conv-file', data: bytes, from: item.from, to: item.to });
+        if (!r.ok || !r.data) throw new Error(tp(r.error ?? '', r.errorZh ?? r.error ?? ''));
+        out = { bytes: r.data, name: resultName(item.name, item.to) };
+      } else {
         current = start('convert', [bytes, item.name, item.from, item.to]);
         out = (await current.done) as Converted & { sha: string };
       }
@@ -117,6 +133,7 @@ function targets(item: Item): TemplateResult {
 }
 
 function queue(): TemplateResult {
+  void askComputer();
   const ready = items.filter((i) => i.state === 'ready').length, done = items.filter((i) => i.state === 'done').length, failed = items.filter((i) => i.state === 'failed').length;
   const item = items.find((i) => i.id === picked) ?? items[0];
   const choose = drop({ title: tp('Drop files here', '拖啲檔案落嚟'), sub: tp('Any number of files, up to 200 MB each. Each file is looked at first, so a wrong name does not matter.', '幾多個都得，每個最多 200 MB。每個都會先睇清楚，改錯名都唔緊要。'), button: tp('Choose files', '揀檔案'), multiple: true, files: (f) => void add(f) });
@@ -138,6 +155,7 @@ function queue(): TemplateResult {
 let kind: Kind = 'images', only = 'all';
 function formats(): TemplateResult {
   const inKind = FORMATS.filter((f) => f.kind === kind && f.id !== 'binary').filter((f) => only === 'all' || (only === 'yes') === !!f.to.length);
+  void askComputer();
   const { items: rows } = filterBy(kindSearch, inKind, (f) => `${f.name} ${f.reads} ${f.to.map((x) => TARGETS[x].name).join(' ')} ${f.missing ?? ''}`, redraw);
   return html`<div class="t-split rev">
     ${panel(tp('Kinds', '類別'), html`<ul class="t-list">${kinds().map(([k, ic, name]) => { const all = FORMATS.filter((f) => f.kind === k && f.id !== 'binary'); return html`<li class=${k === kind ? 'on' : ''}><button type="button" aria-pressed=${String(k === kind)} @click=${() => { kind = k; redraw(); }}>${icon(ic)}<span class="t-grow"><strong>${name}</strong><span class="muted">${tp(`${all.filter((f) => f.to.length).length} of ${all.length} work`, `${all.length} 樣入面 ${all.filter((f) => f.to.length).length} 樣做到`)}</span></span></button></li>`; })}</ul>`)}

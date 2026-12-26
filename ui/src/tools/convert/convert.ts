@@ -4,6 +4,9 @@ import { Marked, marked } from 'marked';
 import { Entries, pack, readTar, readZip, unpack, writeTar, writeZip } from './archive';
 import { readData, writeData } from './data';
 import { resultName } from './catalog';
+import { docxToHtml, epubToHtml, markdownToDocx, odtToHtml, readXlsx, rtfToHtml, tidyToMarkdown, tidyToText, writeXlsx } from './office';
+import { Decompress } from 'fzstd';
+import { UNPACK_LIMIT } from './archive';
 import { fromAscii85, fromBase32, fromHex, toAscii85, toBase32, toHex, textToBytes, decodeBase64, encodeBase64 } from '../bytes';
 
 export interface Converted { bytes: Uint8Array; name: string }
@@ -48,6 +51,36 @@ function archiveEntries(bytes: Uint8Array, from: string): Entries {
   return from === 'zip' ? readZip(bytes) : readTar(from === 'targz' ? unpack(bytes) : bytes);
 }
 
+const OFFICE: Record<string, (b: Uint8Array) => string> = { docx: docxToHtml, odt: odtToHtml, epub: epubToHtml, rtf: (b) => rtfToHtml(Array.from(b, (c) => String.fromCharCode(c)).join('')) };
+
+export function unpackZst(bytes: Uint8Array): Uint8Array {
+  const parts: Uint8Array[] = []; let total = 0;
+  const z = new Decompress((c) => { total += c.length; if (total > UNPACK_LIMIT) throw new Error('Unpacked, this file is over the 500 MB limit.'); parts.push(c.slice()); });
+  try { for (let i = 0; i < bytes.length; i += 65_536) z.push(bytes.subarray(i, i + 65_536), i + 65_536 >= bytes.length); }
+  catch (e) { if (/500 MB/.test((e as Error).message)) throw e; throw new Error('The compressed data is damaged.'); }
+  const all = new Uint8Array(total); let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all;
+}
+/** The rows of a table with headings on top. The same way for every kind of data. */
+const grid = (value: unknown): unknown[][] => {
+  const list = (Array.isArray(value) ? value : [value]).map((v) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : { value: v } as Record<string, unknown>));
+  const names = [...new Set(list.flatMap((o) => Object.keys(o)))];
+  return [names, ...list.map((o) => names.map((n) => o[n]))];
+};
+function sheets(bytes: Uint8Array, to: string): unknown {
+  const objects = (rows: unknown[][]) => {
+    const width = rows.reduce((n, r) => Math.max(n, r.length), 0);
+    const used = new Set<string>();
+    const names = Array.from({ length: width }, (_, i) => { let n = String(rows[0]?.[i] ?? '') || `column_${i + 1}`; while (used.has(n)) n = `${n}_${i + 1}`; used.add(n); return n; });
+    return rows.slice(1).filter((r) => r.some((v) => v !== null)).map((r) => Object.fromEntries(names.map((n, i) => [n, r[i] ?? null])));
+  };
+  const all = readXlsx(bytes).filter((s) => s.rows.length);
+  if (!all.length) throw new Error('This workbook has no filled cells.');
+  // Formats that can hold more than one table keep every sheet; the others take the first.
+  return all.length > 1 && (to === 'json' || to === 'yaml') ? Object.fromEntries(all.map((s) => [s.name, objects(s.rows)])) : objects(all[0].rows);
+}
+
 function produce(bytes: Uint8Array, name: string, from: string, to: string): Uint8Array {
   if (to === 'base64') return out(encodeBase64(bytes));
   if (to === 'hex') return out(toHex(bytes));
@@ -60,7 +93,12 @@ function produce(bytes: Uint8Array, name: string, from: string, to: string): Uin
     return from === 'hex' ? fromHex(text) : from === 'base32' ? fromBase32(text) : fromAscii85(text);
   }
   if (to === 'gzip') return pack(bytes);
-  if (to === 'unpacked') return unpack(bytes);
+  if (to === 'unpacked') return from === 'zst' ? unpackZst(bytes) : unpack(bytes);
+  if (from === 'xlsx') return out(writeData(sheets(bytes, to), to));
+  if (OFFICE[from]) {
+    const html = OFFICE[from](bytes);
+    return out(to === 'html' ? page(name, html) : to === 'markdown' ? tidyToMarkdown(html) : tidyToText(html));
+  }
   if (to === 'zip' || to === 'tar' || to === 'targz') {
     const entries = archiveEntries(bytes, from);
     return to === 'zip' ? writeZip(entries) : to === 'tar' ? writeTar(entries) : pack(writeTar(entries));
@@ -68,9 +106,10 @@ function produce(bytes: Uint8Array, name: string, from: string, to: string): Uin
   const text = utf8(bytes);
   if (DATA_IN.includes(from)) {
     if (bytes.length > DATA_LIMIT) throw new Error('Tables and data are read whole, so the limit for them is 50 MB.');
-    return out(writeData(readData(text, from), to));
+    return to === 'xlsx' ? writeXlsx(grid(readData(text, from))) : out(writeData(readData(text, from), to));
   }
   switch (to) {
+    case 'docx': return markdownToDocx(from === 'html' ? htmlToMarkdown(text) : from === 'markdown' ? text : text.replace(/[\\`*_[\]<>#|~]/g, '\\$&').replace(/^([-+]|\d+(?=[.)]\s))(?=[.)]?\s)/gm, (m) => (/\d/.test(m) ? `${m}\\` : `\\${m}`)).replace(/\r?\n/g, '\n\n'));
     case 'utf-16': return Uint8Array.from([0xff, 0xfe, ...textToBytes(text, 'utf-16le')]);
     case 'lf': return out(text.replace(/\r\n?/g, '\n'));
     case 'crlf': return out(text.replace(/\r\n?|\n/g, '\r\n'));
@@ -96,7 +135,21 @@ function check(source: Uint8Array, result: Uint8Array, from: string, to: string)
     const before = archiveEntries(source, from), after = archiveEntries(result, to);
     ok = Object.keys(before).length === Object.keys(after).length && Object.entries(before).every(([n, v]) => after[n] && same(v, after[n]));
   } else if (['json', 'yaml', 'toml', 'json-2', 'json-4', 'json-min', 'ndjson', 'csv', 'tsv', 'xml'].includes(to)) readData(utf8(result), to.startsWith('json') ? 'json' : to);
+  else if (to === 'docx') docxToHtml(result);
+  else if (to === 'xlsx') { const r = readXlsx(result)[0]?.rows ?? []; ok = r.length > 0; }
   if (!ok) throw new Error('The result did not match the original when read back, so it was thrown away.');
+}
+
+/** Reads the rows of a Parquet file. The packed parts need the same unpackers as the dataset viewer. */
+export async function convertParquet(bytes: Uint8Array, name: string, to: string): Promise<Converted> {
+  const [{ parquetReadObjects }, { unpack: compressors }] = await Promise.all([import('hyparquet'), import('../../hub/unpack')]);
+  const file = bytes.slice().buffer as ArrayBuffer;
+  const tidy = (v: unknown): unknown => (typeof v === 'bigint' ? (v <= BigInt(Number.MAX_SAFE_INTEGER) && v >= -BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : String(v)) : v instanceof Date ? v.toISOString() : v instanceof Uint8Array ? encodeBase64(v) : Array.isArray(v) || ArrayBuffer.isView(v) ? Array.from(v as unknown[], tidy) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
+  let rows: unknown[];
+  try { rows = (await parquetReadObjects({ file, compressors })).map(tidy); } catch { throw new Error('This Parquet file is damaged, or packed in a way that cannot be read here.'); }
+  const result = to === 'xlsx' ? writeXlsx(grid(rows)) : out(writeData(rows, to));
+  check(bytes, result, 'parquet', to);
+  return { bytes: result, name: resultName(name, to) };
 }
 
 export function convert(bytes: Uint8Array, name: string, from: string, to: string): Converted {

@@ -2,6 +2,7 @@
 import { runExtensions } from './extensions.mjs';
 import { runApi } from './api-send.mjs';
 import { runOllama } from './ollama.mjs';
+import { runConvert } from './convert.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
 export async function runAction(op) {
@@ -9,6 +10,7 @@ export async function runAction(op) {
   if (kind === 'api') return runApi(op);
   if (kind === 'ollama') return runOllama(op);
   if (kind === 'ext') return runExtensions(op);
+  if (kind === 'conv') return runConvert(op);
   if (kind === 'mc') return hostMinecraft().action(op);
   return { ok: false, output: '', error: 'That action is not allowed.' };
 }

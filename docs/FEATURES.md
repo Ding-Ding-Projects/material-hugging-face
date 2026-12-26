@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-73 done, 20 partly, 8 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+74 done, 19 partly, 8 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -66,7 +66,7 @@
 | Non-blocking notifications and their centre | Done |  |
 | Workspaces use dockview | Done |  |
 | Every rich text box uses TinyMCE | Not yet |  |
-| Universal local file converter | Partly | Pictures, sound, tables, archives and PDF pages; Word, HEIC and 7z are missing |
+| Universal local file converter | Done | 7z, RAR, HEIC, TIFF and more video kinds use programs already on the computer, and the list says when one is missing |
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |
 | Full Microsoft Windows virtual disk manager | Partly | Only run against stand-ins |

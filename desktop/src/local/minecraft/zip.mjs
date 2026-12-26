@@ -125,7 +125,7 @@ export async function pack(base, roots, target, skip = () => false) {
   const names = [];
   async function walk(rel) {
     for (const e of await readdir(join(base, rel), { withFileTypes: true })) {
-      const next = `${rel}/${e.name}`;
+      const next = rel ? `${rel}/${e.name}` : e.name;
       if (skip(e.name)) continue;
       if (e.isSymbolicLink()) refuse(`${next} is a link to somewhere else, so it cannot be packed.`, `${next} 係連結，打唔到包。`);
       if (e.isDirectory()) await walk(next);

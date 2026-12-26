@@ -2,20 +2,20 @@
 // page and the tests, so the list cannot promise more than the converter does.
 
 export type Kind = 'documents' | 'images' | 'audio' | 'video' | 'archives' | 'data' | 'code' | 'binary';
-export interface Format { id: string; name: string; reads: string; kind: Kind; to: string[]; missing?: string }
+export interface Format { id: string; name: string; reads: string; kind: Kind; to: string[]; missing?: string; borrowed?: boolean }
 
 const f = (id: string, name: string, reads: string, kind: Kind, to: string[], missing?: string): Format => ({ id, name, reads, kind, to, missing });
 const data = (...to: string[]) => [...to, 'base64'];
 
 export const FORMATS: Format[] = [
   f('pdf', 'PDF', 'pdf', 'documents', data()),
-  f('markdown', 'Markdown', 'md', 'documents', data('html', 'text')),
-  f('html', 'HTML', 'html htm', 'documents', data('markdown', 'text')),
-  f('text', 'Plain text', 'txt log', 'documents', data('html', 'markdown', 'utf-16', 'lf', 'crlf', 'spaces', 'tabs')),
-  f('docx', 'Word', 'docx', 'documents', [], 'LibreOffice'),
-  f('odt', 'OpenDocument text', 'odt', 'documents', [], 'LibreOffice'),
-  f('rtf', 'Rich text', 'rtf', 'documents', [], 'LibreOffice'),
-  f('epub', 'E-book', 'epub', 'documents', [], 'Pandoc'),
+  f('markdown', 'Markdown', 'md', 'documents', data('html', 'text', 'docx')),
+  f('html', 'HTML', 'html htm', 'documents', data('markdown', 'text', 'docx')),
+  f('text', 'Plain text', 'txt log', 'documents', data('html', 'markdown', 'docx', 'utf-16', 'lf', 'crlf', 'spaces', 'tabs')),
+  f('docx', 'Word', 'docx', 'documents', data('html', 'markdown', 'text')),
+  f('odt', 'OpenDocument text', 'odt', 'documents', data('html', 'markdown', 'text')),
+  f('rtf', 'Rich text', 'rtf', 'documents', data('html', 'markdown', 'text')),
+  f('epub', 'E-book', 'epub', 'documents', data('html', 'markdown', 'text')),
   f('png', 'PNG', 'png', 'images', data('jpeg', 'webp', 'ico', 'png')),
   f('jpeg', 'JPEG', 'jpg jpeg', 'images', data('png', 'webp', 'ico')),
   f('webp', 'WebP', 'webp', 'images', data('png', 'jpeg', 'ico')),
@@ -43,16 +43,16 @@ export const FORMATS: Format[] = [
   f('gzip', 'GZIP', 'gz', 'archives', data('unpacked')),
   f('7z', '7z', '7z', 'archives', [], '7-Zip'),
   f('rar', 'RAR', 'rar', 'archives', [], '7-Zip'),
-  f('zst', 'Zstandard', 'zst', 'archives', [], 'zstd'),
-  f('csv', 'CSV', 'csv', 'data', data('json', 'ndjson', 'tsv', 'yaml')),
-  f('tsv', 'TSV', 'tsv', 'data', data('csv', 'json', 'ndjson')),
-  f('json', 'JSON', 'json', 'data', data('csv', 'yaml', 'toml', 'xml', 'ndjson', 'json-2', 'json-4', 'json-min')),
-  f('ndjson', 'NDJSON', 'ndjson jsonl', 'data', data('csv', 'json')),
+  f('zst', 'Zstandard', 'zst', 'archives', data('unpacked')),
+  f('csv', 'CSV', 'csv', 'data', data('json', 'ndjson', 'tsv', 'yaml', 'xlsx')),
+  f('tsv', 'TSV', 'tsv', 'data', data('csv', 'json', 'ndjson', 'xlsx')),
+  f('json', 'JSON', 'json', 'data', data('csv', 'xlsx', 'yaml', 'toml', 'xml', 'ndjson', 'json-2', 'json-4', 'json-min')),
+  f('ndjson', 'NDJSON', 'ndjson jsonl', 'data', data('csv', 'json', 'xlsx')),
   f('yaml', 'YAML', 'yaml yml', 'data', data('json', 'toml')),
   f('toml', 'TOML', 'toml', 'data', data('json', 'yaml')),
   f('xml', 'XML', 'xml', 'data', data('json')),
-  f('xlsx', 'Excel', 'xlsx xls', 'data', [], 'a spreadsheet reader'),
-  f('parquet', 'Parquet', 'parquet', 'data', [], 'a Parquet reader'),
+  f('xlsx', 'Excel', 'xlsx', 'data', data('csv', 'json', 'ndjson', 'tsv', 'yaml')),
+  f('parquet', 'Parquet', 'parquet', 'data', data('csv', 'json', 'ndjson', 'xlsx')),
   f('code', 'Source code', 'ts js py rs go c h cpp java css sh', 'code', data('lf', 'crlf', 'spaces', 'tabs', 'utf-16')),
   f('base64', 'Base64', 'b64 base64', 'binary', ['original']),
   f('hex', 'Hex', 'hex', 'binary', ['original']),
@@ -60,6 +60,11 @@ export const FORMATS: Format[] = [
   f('ascii85', 'Ascii85', 'a85 ascii85', 'binary', ['original']),
   f('binary', 'Other file', 'any', 'binary', ['base64', 'hex', 'base32', 'ascii85', 'gzip']),
 ];
+
+/** Kinds that a program already on this computer can read. The desktop app says which are here. */
+export function borrow(here: Record<string, { to: string[] }>): void {
+  for (const x of FORMATS) if (here[x.id]) { x.to = here[x.id].to.filter((id) => TARGETS[id]); delete x.missing; x.borrowed = true; }
+}
 
 export const byId = (id: string): Format => FORMATS.find((x) => x.id === id) ?? FORMATS[FORMATS.length - 1];
 
@@ -76,6 +81,8 @@ export const TARGETS: Record<string, Target> = Object.fromEntries([
   to('html', 'HTML', 'html', 'One page, no scripts', '一版，冇腳本'),
   to('markdown', 'Markdown', 'md', 'Headings, lists and links kept', '保留標題、清單同連結', STYLE),
   to('text', 'Plain text', 'txt', 'Without the marks', '唔要格式記號', STYLE),
+  to('docx', 'Word', 'docx', 'Headings, lists, tables and links', '標題、清單、表格同連結', STYLE),
+  to('xlsx', 'Excel', 'xlsx', 'One sheet with a heading row', '一張工作表，第一行係標題', ['Nesting', '巢狀結構']),
   to('utf-16', 'UTF-16', 'txt', 'The same text in UTF-16', '同一段字，UTF-16'),
   to('lf', 'LF line endings', 'txt', 'Unix style line ends', 'Unix 式換行'),
   to('crlf', 'CRLF line endings', 'txt', 'Windows style line ends', 'Windows 式換行'),
@@ -84,6 +91,8 @@ export const TARGETS: Record<string, Target> = Object.fromEntries([
   to('wav', 'WAV', 'wav', 'Not packed, 16 bit', '無壓縮，16 bit', ['Song title and artist', '歌名同歌手']),
   to('still-png', 'Still as PNG', 'png', 'The picture one second in', '第一秒嗰格畫面', ['Everything but one picture, and the sound', '淨返一格畫面，冇聲']),
   to('still-jpeg', 'Still as JPEG', 'jpg', 'The same still, smaller', '同一格，細啲', ['Everything but one picture, and the sound', '淨返一格畫面，冇聲']),
+  to('mp4', 'MP4 video', 'mp4', 'Plays nearly everywhere', '差唔多邊度都播到', ['Some picture detail, and extra sound tracks', '少少畫面細節同額外聲軌']),
+  to('mp3', 'MP3', 'mp3', 'Small sound file', '細嘅聲檔', ['The picture, and some sound detail', '畫面同少少聲音細節']),
   to('zip', 'ZIP', 'zip', 'Opens everywhere', '邊度都開到', ['Owners and permissions', '擁有者同權限']),
   to('tar', 'TAR', 'tar', 'One file, not packed', '一個檔，唔壓縮'),
   to('targz', 'TAR.GZ', 'tar.gz', 'TAR, packed', '壓縮咗嘅 TAR'),
@@ -123,6 +132,9 @@ export function detect(bytes: Uint8Array, name: string): { id: string; misnamed:
   else if (starts(bytes, 0, 0, 1, 0)) id = 'ico';
   else if (ascii(bytes, 0, 5) === '%PDF-') id = 'pdf';
   else if (starts(bytes, 0x50, 0x4b, 3, 4)) id = ['docx', 'odt', 'epub', 'xlsx'].includes(byName ?? '') ? byName : 'zip';
+  else if (starts(bytes, 0x28, 0xb5, 0x2f, 0xfd)) id = 'zst';
+  else if (ascii(bytes, 0, 4) === 'PAR1') id = 'parquet';
+  else if (ascii(bytes, 0, 5) === '{\\rtf') id = 'rtf';
   else if (starts(bytes, 0x1f, 0x8b)) id = byName === 'targz' ? 'targz' : 'gzip';
   else if (ascii(bytes, 257, 262) === 'ustar') id = 'tar';
   else if (ascii(bytes, 0, 4) === 'fLaC') id = 'flac';
@@ -145,7 +157,7 @@ export function detect(bytes: Uint8Array, name: string): { id: string; misnamed:
 
 /** The result's name: the old name with the new ending, or the ending removed when unpacking. */
 export function resultName(name: string, target: string): string {
-  if (target === 'unpacked' || target === 'original') return name.replace(/\.(gz|b64|base64|hex|b32|a85|ascii85)$/i, '') === name ? `${name}.out` : name.replace(/\.(gz|b64|base64|hex|b32|a85|ascii85)$/i, '');
+  if (target === 'unpacked' || target === 'original') return name.replace(/\.(gz|zst|b64|base64|hex|b32|a85|ascii85)$/i, '') === name ? `${name}.out` : name.replace(/\.(gz|zst|b64|base64|hex|b32|a85|ascii85)$/i, '');
   if (['lf', 'crlf', 'spaces', 'tabs', 'utf-16', 'json-2', 'json-4', 'json-min'].includes(target)) return name.replace(/(\.[^.]*)?$/, (ext) => `-${target}${ext}`);
   if (['base64', 'hex', 'base32', 'ascii85', 'gzip'].includes(target)) return `${name}.${TARGETS[target].ext}`;
   return `${name.replace(/\.(tar\.gz|[^.]+)$/i, '')}.${TARGETS[target].ext}`;
