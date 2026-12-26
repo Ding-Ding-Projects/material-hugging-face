@@ -46,14 +46,14 @@ body{margin:0}
 <section class="card "><div class="row sb"><div class="row g8 f1"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="ic"><path d="M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg><h2>Timing</h2></div></div><div class="tw"><table class="tbl"><thead><tr><th scope="col" style="width: 26%">Movement</th><th scope="col" style="width: 14%">Length</th><th scope="col" style="width: 30%">Curve</th><th scope="col" style="width: 30%">Used for</th></tr></thead><tbody><tr><th scope="row">Spring pop</th><td>320 ms</td><td>cubic-bezier(.3, 1.5, .5, 1)</td><td>Menus, bubbles, chips</td></tr><tr><th scope="row">Rise</th><td>500 ms</td><td>cubic-bezier(.2, .9, .3, 1)</td><td>A screen arriving</td></tr><tr><th scope="row">Switch</th><td>320 ms</td><td>cubic-bezier(.3, 1.6, .5, 1)</td><td>Switches, rail pill, buttons</td></tr><tr><th scope="row">Glow and sheen</th><td>3.2 s and 4.6 s</td><td>ease-in-out, loops</td><td>Main button only</td></tr><tr><th scope="row">Drift</th><td>18 s</td><td>ease-in-out, loops</td><td>Background light</td></tr><tr><th scope="row">Off</th><td>0</td><td>none</td><td>Motion off, reduced motion, low stimulation</td></tr></tbody></table></div></section></div></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"enum","options":["marigold","jade","coral","sky"],"default":"marigold","section":"Look"},"dark":{"editor":"boolean","default":true,"section":"Look"},"motion":{"editor":"boolean","default":true,"section":"Look"},"$preview":{"width":1440,"height":1120}}'>
-const CTL = [];
 class Component extends DCLogic {
-constructor(...a) { super(...a); const v = {}; CTL.forEach((k) => { v[k.id] = k.d; }); this.state = { v, open: null, q: {}, r: {}, x: {} }; }
+ctl = [];
+constructor(...a) { super(...a); const v = {}; this.ctl.forEach((k) => { v[k.id] = k.d; }); this.state = { v, open: null, q: {}, r: {}, x: {} }; }
 put(id, val) { this.setState({ v: { ...this.state.v, [id]: val } }); }
 ext(o) { this.setState({ x: { ...this.state.x, ...o } }); }
 renderVals() {
 const S = this.state, c = {}, p = this.props;
-CTL.forEach((k) => { const v = S.v[k.id], on = !!v; let m;
+this.ctl.forEach((k) => { const v = S.v[k.id], on = !!v; let m;
 if (k.k === 'sw') m = { on, sw: 'sw' + (on ? ' on' : ''), ck: 'ck' + (on ? ' on' : ''), ch: 'ch' + (on ? ' on' : ''), rx: 'rx' + (on ? ' on' : ''), tap: () => this.put(k.id, !on) };
 if (k.k === 'tx') m = { val: v, set: (e) => this.put(k.id, e.target.value) };
 if (k.k === 'sl') m = { val: v, pct: Math.max(0, Math.min(100, (v - k.min) / (k.max - k.min) * 96)) + '%', set: (e) => this.put(k.id, Number(e.target.value)) };
