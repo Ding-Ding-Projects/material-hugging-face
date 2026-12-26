@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-81 done, 16 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+79 done, 18 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -69,7 +69,7 @@
 | Universal local file converter | Done | 7z, RAR, HEIC, TIFF and more video kinds use programs already on the computer, and the list says when one is missing |
 | Full local Base64 toolkit | Done |  |
 | Universal quicktype type generator and GUI JSON editor | Done |  |
-| Full Microsoft Windows virtual disk manager | Done | Making, attaching, detaching, growing, converting and compacting ran for real on Windows in GitHub Actions |
+| Full Microsoft Windows virtual disk manager | Partly | Making, attaching, detaching, growing, converting and compacting ran for real on Windows in GitHub Actions; shrinking, disk sets, chains of disks and starting from a disk are missing |
 | Quick pack on a public GitHub Actions GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | The setup it makes is built, installed, updated and removed on Windows in GitHub Actions; other kinds of installer are missing |
@@ -80,7 +80,7 @@
 | Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; the whole model catalogue, picking several models at once and starting coding agents with it are missing |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
-| Browser-extension download hand-off surfaces | Done | The windows are tested in the running app, and the extension in a real Chromium in GitHub Actions |
+| Browser-extension download hand-off surfaces | Partly | The windows are tested in the running app; the extension is being tried in a real Chromium |
 | Publishing to a forge | Done | Several accounts, the owner, and a copy by way of this computer when Hugging Face cannot copy |
 | Progress where it started, recovery where it broke | Partly | Downloads and chats; not every tool |
 | Queue it instead of making the user wait | Done | Downloads, chats, uploads, jobs and model tests run beside each other; uploads to one repository wait in a line |

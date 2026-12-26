@@ -8,12 +8,12 @@ import { join, resolve } from 'node:path';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), profile = mkdtempSync(join(tmpdir(), 'mhf-ext-')), port = 9444;
 const browser = spawn(process.argv[2], [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, `--load-extension=${resolve('browser-extension')}`, '--disable-features=DisableLoadExtensionCommandLineSwitch', '--no-first-run', '--no-sandbox', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 let said = ''; browser.stderr.on('data', (d) => { said = (said + d).slice(-3000); });
-const targets = () => fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json(), () => []);
+const targets = () => fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(3000) }).then((r) => r.json(), () => []);
 async function connect(t) {
   const ws = new WebSocket(t.webSocketDebuggerUrl), waiting = new Map(); let n = 0;
-  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('the browser did not let the check in')); setTimeout(() => no(new Error('the browser did not answer')), 15_000).unref(); });
   ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
-  const send = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const send = (method, params = {}) => new Promise((r, no) => { const id = ++n; waiting.set(id, r); setTimeout(() => no(new Error(`no answer to ${method} ${String(params.expression ?? '').slice(0, 80)}`)), 25_000).unref(); ws.send(JSON.stringify({ id, method, params })); });
   return { send, js: async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.error || r.result.exceptionDetails) throw new Error(r.error?.message ?? r.result.exceptionDetails.exception?.description); return r.result.result.value; } };
 }
 let bad = 0;
@@ -42,5 +42,5 @@ try {
     if ((await w.js(`chrome.downloads.search({ state: 'in_progress' }).then((l) => l.length)`)) !== 0) throw new Error('the browser goes on downloading it');
     return link;
   });
-} finally { browser.kill('SIGKILL'); await wait(500); rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
+} catch (e) { bad++; console.log(`FAIL ${e.message}\n${said.slice(-800)}`); } finally { browser.kill('SIGKILL'); await wait(500); rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
 process.exit(bad ? 1 : 0);

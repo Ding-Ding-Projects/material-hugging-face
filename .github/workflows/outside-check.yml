@@ -69,4 +69,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: xvfb-run -a node scripts/extension-check.mjs "$(command -v chromium || command -v chromium-browser)"
+      - run: |
+          B="$(command -v chromium || command -v chromium-browser)"; echo "$B"; "$B" --version
+          xvfb-run -a node scripts/extension-check.mjs "$B"
