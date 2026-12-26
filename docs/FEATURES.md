@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-77 done, 20 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+79 done, 18 partly, 1 not yet, 4 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -72,12 +72,12 @@
 | Full Microsoft Windows virtual disk manager | Partly | Only run against stand-ins |
 | Quick pack on a public GitHub Actions GitHub Actions runner | Partly | Only run against stand-ins |
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
-| Universal visual installer builder | Partly | First version, only run against stand-ins |
+| Universal visual installer builder | Partly | The setup it makes is built, installed, updated and removed on Windows in GitHub Actions; other kinds of installer are missing |
 | Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, and real hosting in Docker on this computer; putting a site in a Space is not tried with an account; other computers, Amazon and sign-in pages are missing |
 | Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
 | Minecraft whitelist-player Docker-hosted web app | Partly | The approval page and its codes run from the app itself; tested with a stand-in player and server, not in Docker |
 | Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
-| Universal local Ollama suite manager | Partly | Built; not run against a real Ollama here |
+| Universal local Ollama suite manager | Partly | Fetches, checks, starts and removes a real Ollama; a model was downloaded and answered on Windows and Linux in GitHub Actions; the whole model catalogue, picking several models at once and starting coding agents with it are missing |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
 | Browser-extension download hand-off surfaces | Partly | The windows are tested in the running app; the extension itself has not been tried in a browser |
@@ -90,7 +90,7 @@
 | Real screenshots wherever a surface is described | Partly | The main screens are in the README; the articles and dialogs have none yet |
 | Committed screen recording | Done | `docs/pictures/tour.webp` |
 | Checked-in design-reference parity | Partly | The look and the chat follow their boards; the other boards are still being drawn |
-| Layout clipping defect matrix for every built surface | Partly | Looked at by hand at 1500 and 560 pixels wide |
+| Layout clipping defect matrix for every built surface | Done | GitHub Actions opens every page at 1500, 960 and 560 pixels in English, Cantonese and the plain look, and fails on anything cut off or overlapping |
 | Complete, scripted font vendoring | Done |  |
 | Private vocabulary only after authentication | Done | The app and its files use ordinary words; your own words come only from a file you open |
 | Status Hub registration and status surface | Partly | A status list of the project’s own checks is under Updates; the app is not registered on a hub |
@@ -98,7 +98,7 @@
 | Verified panic dispatch | Not needed here | It belongs to the status hub, which is another app |
 | Tidbyt status frames | Not needed here | It belongs to the status hub, which is another app |
 | One-command setup with an interactive TUI for every value | Done |  |
-| Every application bundles its dependencies and prerequisites | Partly | Everything but Java and Ollama |
+| Every application bundles its dependencies and prerequisites | Done | Java and Ollama are fetched by the app when they are first needed |
 | Genuine Squirrel.Windows installers | Done |  |
 | Installing puts the application's command on PATH | Done | Installed for real on Windows by GitHub Actions |
 | Chrome-style automatic updates | Done | An installed older version updated itself on Windows, checked by GitHub Actions |

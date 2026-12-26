@@ -9,6 +9,10 @@ const GB = 1024 ** 3;
 export const MAX_GB = { '.vhd': 2040, '.vhdx': 65536 };
 
 /** A path inside a diskpart script. A quote or line break there would start another command. */
+/** Said when nothing came out: the words of diskpart itself cannot be read back through the prompt. */
+const failed = (target) => (/[^\x00-\x7f]/.test(target)
+  ? problem('Windows did not allow it, or it failed. diskpart may not read the letters in this path, so try a folder with plain letters. The original file is as it was.', 'Windows 唔批，或者做唔成。可能 diskpart 讀唔到路徑啲字，試下用英文名嘅資料夾。原本個檔案冇改過。')
+  : problem('Windows did not allow it, or it failed. The original file is as it was.', 'Windows 唔批，或者做唔成。原本個檔案冇改過。'));
 function scripted(path) {
   if (/["\x00-\x1f]/.test(path)) throw problem('That path has a character diskpart cannot take.', '呢個路徑有 diskpart 食唔落嘅字元。');
   return `"${path}"`;
@@ -20,7 +24,10 @@ function scripted(path) {
  */
 export function diskpartScript(lines, mounted) {
   return `$ErrorActionPreference='Stop'; $f = Join-Path $env:SystemRoot ('Temp\\mr-' + [guid]::NewGuid() + '.txt'); `
-    + `Set-Content -LiteralPath $f -Encoding Unicode -Value @(${lines.map(quoted).join(',')}); `
+    + `$l = @(${lines.map(quoted).join(',')}); `
+    // diskpart reads its script in the letters of this Windows only. A path that does not survive that is refused here.
+    + `foreach ($x in $l) { if ([Text.Encoding]::Default.GetString([Text.Encoding]::Default.GetBytes($x)) -cne $x) { exit 113 } }; `
+    + `Set-Content -LiteralPath $f -Encoding Default -Value $l; `
     + `try { diskpart.exe /s $f | Out-Null; $code = $LASTEXITCODE } finally { Remove-Item -LiteralPath $f -Force`
     + (mounted ? `; Dismount-DiskImage -ImagePath ${quoted(mounted)} -ErrorAction SilentlyContinue | Out-Null` : '')
     + ` }; exit $code`;
@@ -38,7 +45,7 @@ async function intoNewFile(target, make, good) {
     const done = await make();
     const now = done.ok ? await inspect(target).catch(() => null) : null;
     if (now && good(now)) return now;
-    throw problem('Windows did not allow it, or it failed. The original file is as it was.', 'Windows 唔批，或者做唔成。原本個檔案冇改過。');
+    throw failed(target);
   } catch (e) {
     await unlink(target).catch(() => {});
     throw e;

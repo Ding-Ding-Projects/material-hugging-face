@@ -27,6 +27,8 @@ import { editAgent, fromChat } from './agents';
 const find = newSearch();
 let folder = '', filter: 'all' | 'unread' | 'archived' = 'all';
 let sideOpen = localStorage.getItem('mhf.chat.side') !== 'no' && innerWidth > 1180, listOpen = false;
+// Beside the chat there is room for the settings; over it they would cover what is being said.
+globalThis.matchMedia?.('(max-width: 1180px)')?.addEventListener?.('change', (e) => { sideOpen = !e.matches && localStorage.getItem('mhf.chat.side') !== 'no'; redraw(); });
 let ready = false;
 interface Compose { text: string; pictures: Picture[]; files: { name: string; text: string }[] }
 const drafts = new Map<string, Compose>();

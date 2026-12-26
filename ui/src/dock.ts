@@ -341,6 +341,19 @@ function create(element: HTMLElement): void {
     location.hash = hashFor(panel.id);
   });
   api.onWillDragPanel((e) => { if (narrow || isLocked(e.panel.id)) e.nativeEvent.preventDefault(); });
+  // The open tab, with its Close button, stays in the bar when the window narrows or its name grows.
+  let settle = 0;
+  const keep = () => { clearTimeout(settle); settle = window.setTimeout(() => {
+    for (const bar of element.querySelectorAll<HTMLElement>('.dv-tabs-container')) {
+      const on = bar.querySelector<HTMLElement>('.dv-active-tab'); if (!on) continue;
+      watch?.observe(on);
+      const a = on.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      if (a.right > b.right || a.width > b.width) bar.scrollLeft += Math.min(a.right - b.right, a.left - b.left); else if (a.left < b.left) bar.scrollLeft += a.left - b.left;
+    }
+  }, 60); };
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(keep) : undefined;
+  addEventListener('resize', keep);
+  api.onDidActivePanelChange(() => { watch?.disconnect(); keep(); });
   api.onDidLayoutChange(() => {
     requestAnimationFrame(placeTools);
     if (busy || narrow || !api || !api.panels.length) return;
