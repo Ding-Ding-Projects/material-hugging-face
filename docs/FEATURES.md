@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-71 done, 18 partly, 12 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+72 done, 19 partly, 10 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -76,7 +76,7 @@
 | Universal Docker-hosted web app builder studio | Not yet |  |
 | Full Minecraft server creator and manager | Partly | Only run against a stand-in for Java |
 | Minecraft whitelist-player Docker-hosted web app | Not yet |  |
-| Minecraft world generator in every server tab | Not yet |  |
+| Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
 | Universal local Ollama suite manager | Partly | Built; not run against a real Ollama here |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Partly | Built; not tried on Windows |
@@ -97,7 +97,7 @@
 | Discord status bridge | Not yet |  |
 | Verified panic dispatch | Not yet |  |
 | Tidbyt status frames | Not yet |  |
-| One-command setup with an interactive TUI for every value | Not yet |  |
+| One-command setup with an interactive TUI for every value | Done |  |
 | Every application bundles its dependencies and prerequisites | Partly | Everything but Java and Ollama |
 | Genuine Squirrel.Windows installers | Done |  |
 | Installing puts the application's command on PATH | Partly | Tested on Windows in a scratch place of the registry; not yet with a real install |

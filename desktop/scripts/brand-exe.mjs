@@ -15,7 +15,8 @@ export function brand(bytes, icon, { name, company, version, description }) {
   for (const lang of info.getAllLanguagesForStringValues()) info.removeAllStringValues(lang);
   info.setFileVersion(major, minor, patch, 0, LANG.lang);
   info.setProductVersion(major, minor, patch, 0, LANG.lang);
-  info.setStringValues(LANG, { ProductName: name, FileDescription: name, CompanyName: company, Comments: description, FileVersion: version, ProductVersion: version, InternalName: name, OriginalFilename: `${name}.exe`, LegalCopyright: company });
+  // Setup only runs the app's own install steps, such as its command on PATH, when it finds this mark.
+  info.setStringValues(LANG, { SquirrelAwareVersion: '1', ProductName: name, FileDescription: name, CompanyName: company, Comments: description, FileVersion: version, ProductVersion: version, InternalName: name, OriginalFilename: `${name}.exe`, LegalCopyright: company });
   info.outputToResourceEntries(res.entries);
   const group = Resource.IconGroupEntry.fromEntries(res.entries)[0];
   Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, Data.IconFile.from(icon).icons.map((i) => i.data));

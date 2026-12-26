@@ -1,0 +1,32 @@
+// Reads what several real Minecraft versions offer for a new world, from Mojang's own server files.
+// No server is started, so no licence is accepted here.
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as catalogue from '../desktop/src/local/minecraft/catalogue.mjs';
+import { facts, shown } from '../desktop/src/local/minecraft/facts.mjs';
+import { design } from '../desktop/src/local/minecraft/generate.mjs';
+
+const newest = (await catalogue.versions()).find((v) => v.type === 'release').id;
+const versions = process.argv.slice(2).length ? process.argv.slice(2) : [newest, '1.21.4', '1.20.1', '1.19'];
+const root = await mkdtemp(join(tmpdir(), 'mc-check-'));
+let bad = 0;
+await Promise.all(versions.map(async (version) => {
+  try {
+    const folder = join(root, version);
+    await mkdir(folder);
+    const { java } = await catalogue.download(version, join(folder, 'server.jar'));
+    const f = await facts(folder, { command: 'java', prefix: [] });
+    const c = shown(f);
+    const area = { x: -50, z: -50, width: 100, depth: 100 };
+    const noise = Object.fromEntries(Object.entries(c.noise).map(([k, v]) => [k, typeof v === 'number' ? v + 5 : v]));
+    for (const preset of c.presets) {
+      const flat = Object.values(c.flats)[0];
+      design(f, { preset, area, noise, dimension: c.dimension, biome: 'desert', flat: { biome: flat.biome, layers: flat.layers, structures: c.structures.slice(0, 2) }, rules: Object.fromEntries(c.rules.filter((r) => r.type !== 'unknown').map((r) => [r.name, r.type === 'boolean' ? true : r.min ?? 1])) });
+    }
+    for (const [name, list] of Object.entries({ presets: c.presets, biomes: c.biomes, structures: c.structures, blocks: c.blocks, rules: c.rules, terrain: Object.keys(c.noise) })) if (!list.length) throw new Error(`no ${name}`);
+    console.log(`ok   ${version} (Java ${java}): ${c.presets.length} world types, ${Object.keys(c.flats).length} flat ones, ${c.biomes.length} biomes, ${c.structures.length} structures, ${c.blocks.length} blocks, ${c.rules.length} rules (${c.rules.filter((r) => r.type === 'unknown').length} of an unknown kind), terrain ${Object.keys(c.noise).join(' ')}, world ${Object.keys(c.dimension).join(' ')}, pack ${JSON.stringify(f.pack)}`);
+  } catch (e) { bad++; console.log(`FAIL ${version}: ${e.message}`); }
+}));
+await rm(root, { recursive: true, force: true });
+process.exit(bad ? 1 : 0);

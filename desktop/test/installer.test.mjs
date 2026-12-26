@@ -53,3 +53,13 @@ test('the setup exe installs, updates and removes only its own files', { skip: p
   assert.equal(await readFile(join(into, 'mine.txt'), 'utf8'), 'keep');
   assert.equal((await run(made.value.target, [`/dir=${dir}`, '/quiet', '/plain'])).ok, false);
 });
+
+test('the branded program carries the mark that makes Setup run its install steps', { skip: process.platform !== 'win32' && 'needs a Windows program to brand' }, async () => {
+  const { brand } = await import('../scripts/brand-exe.mjs');
+  const { readFileSync } = await import('node:fs');
+  const made = brand(readFileSync(process.execPath), readFileSync(new URL('../build/icon.ico', import.meta.url)), { name: 'The App', company: 'Us', version: '1.2.3', description: 'About it' });
+  const { NtExecutable, NtExecutableResource, Resource } = await import('resedit');
+  const values = Resource.VersionInfo.fromEntries(NtExecutableResource.from(NtExecutable.from(made, { ignoreCert: true })).entries)[0].getStringValues({ lang: 1033, codepage: 1200 });
+  assert.equal(values.SquirrelAwareVersion, '1');
+  assert.equal(values.ProductName, 'The App');
+});

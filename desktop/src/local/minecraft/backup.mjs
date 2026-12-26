@@ -11,7 +11,7 @@ export const SKIP = new Set(['server.jar', 'session.lock', 'libraries', 'version
 // Left out at the top of the server folder only: a world or a data pack may use these names deeper down.
 const keep = (root) => (path) => { const parts = relative(root, path).split(/[\\/]/); return !SKIP.has(parts[0]) && parts.at(-1) !== 'session.lock'; };
 
-async function fingerprint(root) {
+export async function fingerprint(root) {
   const out = [];
   async function walk(dir) {
     for (const e of await readdir(dir, { withFileTypes: true })) {

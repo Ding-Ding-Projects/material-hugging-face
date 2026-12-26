@@ -10,6 +10,7 @@ import { confirm } from '../../ui';
 import { askBridge, canAct } from '../../bridge';
 import { newSearch, searchBox, filterBy } from '../../regex/search-box';
 import { head, note, panel, tabs } from './parts';
+import { newWorldPage } from './new-world';
 
 interface Server { id: string; name: string; version: string; kind: Kind; build?: number; loader?: string; port: number; memoryMb: number; java: number | null; eula: boolean; state: 'stopped' | 'starting' | 'running' | 'stopping' | 'unknown'; downloaded: boolean; busy?: string; players: string[] }
 interface Live extends Server { since?: string; stopAsked?: number; forceAfter: number; crashed: boolean; log: string[] }
@@ -78,7 +79,7 @@ function list(): TemplateResult {
       ${load<{ java: number | null; folder: string }>('mc:status', () => ask('mc-status'), (h) => panel(tp('The host', '電腦'), html`<div class="t-pad t-stack">
         ${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('Java was not found. A server cannot start until Java is installed on the host.', '搵唔到 Java。電腦裝咗 Java 先開到伺服器。'))}
         <p class="muted">${tp('Files are kept in', '檔案放喺')} <span class="mc-path">${h.folder}</span></p>
-        <p class="muted">${tp('Java edition only, on this host: Vanilla, Paper or Fabric. Docker, SSH, a world generator and whitelist approval by code are not built yet.', '淨係得 Java 版，喺呢部電腦行：Vanilla、Paper 或者 Fabric。Docker、SSH、世界產生器同用碼批白名單仲未做。')}</p></div>`))}
+        <p class="muted">${tp('Java edition only, on this host: Vanilla, Paper or Fabric. Docker and SSH are not built yet.', '淨係得 Java 版，喺呢部電腦行：Vanilla、Paper 或者 Fabric。Docker 同 SSH 仲未做。')}</p></div>`))}
     </div>`;
 }
 
@@ -312,7 +313,7 @@ function schedulePage(s: Live): TemplateResult {
 }
 
 const PAGES: [string, string, string, (s: Live) => TemplateResult][] = [
-  ['', 'Overview', '概覽', overview], ['console', 'Console', '主控台', consolePage], ['settings', 'Settings', '設定', settingsPage], ['players', 'Players', '玩家', playersPage], ['worlds', 'Worlds', '世界', worldsPage], ['addons', 'Add-ons', '附加元件', addonsPage], ['backups', 'Backups', '備份', backupsPage], ['schedule', 'Schedule', '排程', schedulePage],
+  ['', 'Overview', '概覽', overview], ['console', 'Console', '主控台', consolePage], ['settings', 'Settings', '設定', settingsPage], ['players', 'Players', '玩家', playersPage], ['worlds', 'Worlds', '世界', worldsPage], ['new-world', 'New world', '新世界', (s) => newWorldPage(s, ask)], ['addons', 'Add-ons', '附加元件', addonsPage], ['backups', 'Backups', '備份', backupsPage], ['schedule', 'Schedule', '排程', schedulePage],
 ];
 
 function one(id: string, sub: string): TemplateResult {

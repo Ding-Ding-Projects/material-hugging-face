@@ -21,7 +21,7 @@ export function checkName(name) {
 const folders = async (files) => (await readdir(files, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).map((e) => e.name);
 
 /** A name is free when nothing has it, in any letter case, nor the names that would travel with it. */
-async function free(files, name) {
+export async function free(files, name) {
   const have = new Set((await readdir(files).catch(() => [])).map((n) => n.toLowerCase()));
   if ([name, ...BESIDE.map((s) => name + s)].some((n) => have.has(n.toLowerCase()))) refuse(`Something is already called ${name}.`, `已經有嘢叫 ${name}。`);
 }

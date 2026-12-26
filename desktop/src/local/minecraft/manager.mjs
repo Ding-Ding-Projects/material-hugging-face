@@ -3,7 +3,7 @@
 import { spawn, execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile, rename, rm, stat, open } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, writeFile, rename, rm, stat, open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import * as catalogue from './catalogue.mjs';
@@ -11,6 +11,8 @@ import * as backup from './backup.mjs';
 import * as worlds from './worlds.mjs';
 import * as addons from './addons.mjs';
 import * as schedule from './schedule.mjs';
+import { facts, shown } from './facts.mjs';
+import * as generate from './generate.mjs';
 import { KNOWN, parse, change, worldInside } from './settings.mjs';
 import { Refusal, refuse } from './say.mjs';
 import { dataDir } from '../where.mjs';
@@ -30,7 +32,7 @@ const home = () => resolve(process.env.MINECRAFT_DIR ?? join(dataDir(), 'minecra
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-export function createManager({ dir, fetcher = fetch, java = { command: process.env.MINECRAFT_JAVA || 'java', prefix: [] }, forceAfter = 60_000, saveWait = 60_000 } = {}) {
+export function createManager({ dir, fetcher = fetch, java = { command: process.env.MINECRAFT_JAVA || 'java', prefix: [] }, forceAfter = 60_000, saveWait = 60_000, look } = {}) {
   const root = () => dir ?? home();
   const at = (id, ...more) => join(root(), id, ...more);
   const running = new Map(); // id -> { child, state, log, since, players, stopAsked, waiting }
@@ -375,6 +377,70 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
     },
   };
 
+  /* New worlds. Mojang's own server makes them in a folder apart, so this server may run meanwhile. */
+  const reading = new Map(); // version -> its facts being read
+  const making = new Map(); // id -> what the page is told
+  const factsFolder = (version) => join(root(), 'versions', version);
+
+  async function versionFacts(id) {
+    const m = await meta(id);
+    if (!reading.has(m.version)) reading.set(m.version, (async () => {
+      const folder = factsFolder(m.version);
+      const jar = join(folder, 'server.jar');
+      await mkdir(folder, { recursive: true });
+      const need = existsSync(jar) ? 0 : (await catalogue.download(m.version, jar, fetcher)).java;
+      if (need) await write(join(folder, 'java'), String(need));
+      await javaFor(Number(await readFile(join(folder, 'java'), 'utf8').catch(() => 0)));
+      return facts(folder, java);
+    })().finally(() => reading.delete(m.version)));
+    return reading.get(m.version);
+  }
+  async function javaFor(least) {
+    const have = await javaVersion();
+    if (have === null) refuse(`Java was not found on the host. Install Java ${least || 21} or newer first.`, `主機搵唔到 Java。裝咗 Java ${least || 21} 或以上先。`);
+    if (least && have < least) refuse(`This version needs Java ${least}, and the host has Java ${have}. Install the newer one first.`, `呢個版本要 Java ${least}，主機得 Java ${have}。裝咗新啲嗰個先。`);
+  }
+
+  async function newWorld(id, world) {
+    const m = await meta(id);
+    if (making.get(id)?.state === 'working') refuse('A world is being made for this server already.', '呢個伺服器已經整緊一個世界。');
+    if (!m.eula) refuse('Read and accept the Minecraft licence first.', '要睇同同意 Minecraft 授權條款先。');
+    if (!world || typeof world !== 'object') refuse('There is nothing to make.', '冇嘢要整。');
+    const name = String(world.name ?? '').trim();
+    const to = await generate.destination(world.to, name);
+    if (to.kind === 'server') { await still(id); if (existsSync(at(id, 'files', name))) refuse(`Something is already called ${name}.`, `已經有嘢叫 ${name}。`); }
+    const plan = generate.design(await versionFacts(id), world);
+    const stopper = new AbortController();
+    const now = { state: 'working', step: 'start', done: 0, total: plan.area.width * plan.area.depth, name, since: Date.now(), stopper };
+    making.set(id, now);
+    now.end = (async () => {
+      const stage = at(id, 'making');
+      let result;
+      try {
+        await rm(stage, { recursive: true, force: true });
+        await mkdir(stage, { recursive: true });
+        await copyFile(join(factsFolder(m.version), 'server.jar'), join(stage, 'server.jar'));
+        await generate.make({ stage, plan, java, memoryMb: m.memoryMb, signal: stopper.signal, tell: (p) => Object.assign(now, p), look });
+        now.step = 'copy';
+        if (to.kind === 'server') {
+          // The server may have been started since. The world is kept as a ZIP then, not lost.
+          if (busy.has(id) || (await state(id)) !== 'stopped') {
+            await mkdir(at(id, 'exports'), { recursive: true });
+            const kept = { kind: 'zip', path: at(id, 'exports', `${name}-${Date.now()}.zip`) };
+            await generate.deliver(stage, name, kept);
+            now.path = kept.path;
+          } else await changeWorlds(id, async () => { await worlds.free(at(id, 'files'), name); return () => rename(join(stage, 'world'), at(id, 'files', name)); });
+        } else { await generate.deliver(stage, name, to); now.path = to.path; }
+        result = { state: 'done' };
+      } catch (e) { result = { state: stopper.signal.aborted ? 'stopped' : 'failed', error: e.message, errorZh: e.zh }; }
+      // Said only once its folder is gone, because the next world uses the same one.
+      await rm(stage, { recursive: true, force: true }).catch(() => {});
+      Object.assign(now, result, { ended: Date.now() });
+    })();
+    return true;
+  }
+  const newWorldView = (id) => { const w = making.get(id); if (!w) return null; const { stopper: _s, end: _e, ...rest } = w; return { ...rest, now: Date.now() }; };
+
   let ticking = false;
   /** Does what is due. A server that is busy is tried again at the next tick. */
   async function tick(now = new Date()) {
@@ -422,6 +488,10 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
       case 'mc-world-piece': return receive(op.id, op.offset, op.data);
       case 'mc-world-add': return addWorld(op.id, op.name);
       case 'mc-world-export': return exportWorld(op.id, op.name);
+      case 'mc-new-world-choices': return shown(await versionFacts(op.id));
+      case 'mc-new-world': return newWorld(op.id, op.world);
+      case 'mc-new-world-view': await meta(op.id); return newWorldView(op.id);
+      case 'mc-new-world-stop': await meta(op.id); making.get(op.id)?.stopper.abort(new Error('Stopped.')); return null;
       case 'mc-addons': return addons.list(await meta(op.id), at(op.id));
       case 'mc-addon-search': return addons.search(await meta(op.id), op.query, fetcher);
       case 'mc-addon-install': return changeAddons(op.id, (m) => addons.plan(m, at(m.id), op.project, fetcher));
@@ -461,9 +531,10 @@ export function createManager({ dir, fetcher = fetch, java = { command: process.
     async shutdown() {
       clearInterval(timer);
       timer = undefined;
+      for (const w of making.values()) w.stopper.abort(new Error('Stopped.'));
       const all_ = [...running.entries()];
       for (const [id] of all_) await stop(id).catch(() => {});
-      await Promise.race([Promise.all(all_.map(([, r]) => r.gone)), new Promise((d) => setTimeout(d, 30_000).unref())]);
+      await Promise.race([Promise.all([...all_.map(([, r]) => r.gone), ...[...making.values()].map((w) => w.end)]), new Promise((d) => setTimeout(d, 30_000).unref())]);
     },
   };
 }

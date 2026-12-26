@@ -3,9 +3,9 @@
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, open, readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { Transform } from 'node:stream';
+import { Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { crc32, createDeflateRaw, createInflateRaw } from 'node:zlib';
+import { crc32, createDeflateRaw, createInflateRaw, inflateRawSync } from 'node:zlib';
 import { refuse } from './say.mjs';
 
 const LOCAL = 0x04034b50, CENTRAL = 0x02014b50, END = 0x06054b50;
@@ -36,8 +36,8 @@ export function safeParts(name) {
   return parts;
 }
 
-/** The files a ZIP says it holds. */
-export async function entries(file, limits = LIMITS) {
+/** The files a ZIP says it holds. `readOnly` is for a file that is never unpacked whole, such as a program whose parts are called aux or con. */
+export async function entries(file, limits = LIMITS, readOnly = false) {
   const fh = await open(file, 'r');
   try {
     const { size } = await fh.stat();
@@ -66,7 +66,7 @@ export async function entries(file, limits = LIMITS) {
       if (flags & 1) refuse('This ZIP is locked with a password.', '呢個 ZIP 有密碼。');
       if (type === 0o120000) refuse('This ZIP holds a link, so it was not unpacked.', '呢個 ZIP 有連結檔，所以冇解壓。');
       if (e.size === FULL || e.packed === FULL || e.at === FULL || (method !== 0 && method !== 8)) bad();
-      safeParts(e.name);
+      if (!readOnly) safeParts(e.name);
       total += e.size;
       if (total > limits.bytes) refuse('Unpacked, this ZIP is too large.', '呢個 ZIP 解壓之後太大。');
       out.push(e);
@@ -75,22 +75,45 @@ export async function entries(file, limits = LIMITS) {
   } finally { await fh.close(); }
 }
 
-/** Unpacks the chosen entries into `to`; `name` of each is a path below it. */
+/** The bytes of one entry. */
+export async function read(file, e) {
+  const fh = await open(file, 'r');
+  try {
+    const head = Buffer.alloc(30);
+    await fh.read(head, 0, 30, e.at);
+    if (head.readUInt32LE(0) !== LOCAL) bad();
+    const packed = Buffer.alloc(e.packed);
+    await fh.read(packed, 0, e.packed, e.at + 30 + head.readUInt16LE(26) + head.readUInt16LE(28));
+    let out;
+    try { out = e.method === 8 ? inflateRawSync(packed, { maxOutputLength: Math.max(e.size, 1) }) : packed; } catch { bad(); }
+    if (out.length !== e.size || crc32(out) !== e.crc) bad();
+    return out;
+  } finally { await fh.close(); }
+}
+
+/** Reads every file in the ZIP back and checks its sum. Gives how many there are. */
+export async function check(file) {
+  const all = await entries(file);
+  await unpack(file, all, null);
+  return all.length;
+}
+
+/** Unpacks the chosen entries into `to`; `name` of each is a path below it. With no `to` they are only checked. */
 export async function unpack(file, chosen, to) {
   const fh = await open(file, 'r');
   try {
     for (const e of chosen) {
-      const path = join(to, ...safeParts(e.name));
-      if (e.name.endsWith('/')) { await mkdir(path, { recursive: true }); continue; }
+      const path = to && join(to, ...safeParts(e.name));
+      if (e.name.endsWith('/')) { if (to) await mkdir(path, { recursive: true }); continue; }
       const head = Buffer.alloc(30);
       await fh.read(head, 0, 30, e.at);
       if (head.readUInt32LE(0) !== LOCAL) bad();
       const from = e.at + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
-      await mkdir(dirname(path), { recursive: true });
+      if (to) await mkdir(dirname(path), { recursive: true });
       const count = counted(e.size);
       const source = e.packed ? createReadStream(file, { start: from, end: from + e.packed - 1 }) : [];
       try {
-        await pipeline(source, ...(e.method === 8 ? [createInflateRaw()] : []), count, createWriteStream(path, { flags: 'wx' }));
+        await pipeline(source, ...(e.method === 8 ? [createInflateRaw()] : []), count, to ? createWriteStream(path, { flags: 'wx' }) : new Writable({ write: (_c, _e, done) => done() }));
       } catch { refuse(`${e.name.slice(0, 120)} in the ZIP is damaged.`, `ZIP 入面嘅 ${e.name.slice(0, 120)} 壞咗。`); }
       if (count.bytes !== e.size || count.crc !== e.crc) refuse(`${e.name.slice(0, 120)} in the ZIP is damaged.`, `ZIP 入面嘅 ${e.name.slice(0, 120)} 壞咗。`);
     }

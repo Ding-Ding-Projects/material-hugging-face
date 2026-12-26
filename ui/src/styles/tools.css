@@ -114,4 +114,19 @@
 .mc-settings > div { min-width: 0; display: grid; }
 .mc-rows > li > div { flex-wrap: wrap; row-gap: 4px; }
 .mc-rows .t-grow { flex-basis: 180px; }
+/* A new world: the map of chunks, the layers and the counters. */
+.mc-map { width: 100%; max-width: 460px; aspect-ratio: 1; justify-self: center; border-radius: 16px; background: var(--md-sys-color-surface-container); touch-action: none; cursor: crosshair; }
+.mc-map:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.mc-map line { stroke: var(--md-sys-color-outline-variant); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.mc-map line.zero { stroke: var(--md-sys-color-outline); stroke-width: 2; }
+.mc-map .area { fill: color-mix(in srgb, var(--md-sys-color-primary) 32%, transparent); stroke: var(--md-sys-color-primary); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: move; }
+.mc-map .grip { fill: var(--md-sys-color-surface); stroke: var(--md-sys-color-primary); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+.mc-map .start { fill: var(--md-sys-color-tertiary); }
+.mc-count { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; }
+.mc-layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mc-layers > li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) auto; gap: 8px; align-items: center; }
+.mc-more > summary { cursor: pointer; padding: 4px 0 12px; }
+.mc-new { margin-bottom: 16px; }
+.mc-making progress { width: 100%; height: 10px; accent-color: var(--md-sys-color-primary); }
+@media (max-width: 700px) { .mc-layers > li { grid-template-columns: minmax(0, 1fr); } }
 .t-stack > .file-btn { align-self: flex-start; justify-self: start; }

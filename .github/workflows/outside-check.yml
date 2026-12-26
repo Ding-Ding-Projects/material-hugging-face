@@ -1,0 +1,32 @@
+# What the app reads from other publishers, tried against the real ones.
+name: Outside check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 7 * * 1'
+  push:
+    branches: [main]
+    paths: ['desktop/src/local/minecraft/**', 'scripts/minecraft-check.mjs', '.github/workflows/outside-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  minecraft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/src
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: node scripts/minecraft-check.mjs
