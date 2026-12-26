@@ -15,6 +15,7 @@ import { communityView } from './community';
 import { spaceApp, spaceControls } from './space';
 import { viewerView } from './viewer';
 import { snippets } from './snippets';
+import { OUTLINE } from './cards';
 import { editFile, uploadPanel } from './upload';
 import { openDownload } from './local';
 import { me, namespaces } from './state';
@@ -62,8 +63,8 @@ function cardPage(type: RepoType, id: string, info: any): TemplateResult {
       ${type === 'space' ? spaceApp(id, info) : nothing}
       ${info.gated ? card(html`<div class="row">${icon('key')}<div class="f1"><h2>${say('This one asks for permission')}</h2><p>${say('Its owner wants to know who uses it. You agree to the terms on the website, then the files open here too.')}</p></div></div><div class="row wrap">${openWeb(`${type === 'model' ? '' : `${type}s/`}${id}`, say('Read the terms on the website'))}${btn(say('Look again whether I may'), async () => { try { await get('repo.access', { repo_type: type, repo_id: id }); toast(say('You may use it.')); } catch (e) { toast((e as Error).message, { tone: 'error' }); } }, { kind: 'text' })}</div>`, 'h-warm') : nothing}
       ${card(load(`repo:${type}:${id}:readme`, () => readText(type, id, 'main', 'README.md').catch((e) => { if (e.status === 404) return { text: '', cut: false, size: 0 }; throw e; }), (f) => (f.text
-        ? rendered(f.text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, ''), { label: say('Card'), base, pictures: base.replace('/blob/', '/resolve/'), link: inApp(base) })
-        : empty(say('This repository has no card yet.'), 'article', me() ? btn(say('Write one'), () => editFile(type, id, 'README.md', `---\nlicense: mit\ntags: []\n---\n\n# ${id.split('/').pop()}\n\n## Use\n\n## Limitations\n`), { kind: 'tonal' }) : nothing as any))))}
+        ? html`${me() && !f.cut ? html`<div class="h-corner">${btn(namespaces().includes(id.split('/')[0]) ? say('Edit the card') : say('Suggest a change'), () => editFile(type, id, 'README.md', f.text), { kind: 'text', icon: 'edit' })}</div>` : nothing}${rendered(f.text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n?/, ''), { label: say('Card'), base, pictures: base.replace('/blob/', '/resolve/'), link: inApp(base) })}`
+        : empty(say('This repository has no card yet.'), 'article', me() ? btn(say('Write one'), () => editFile(type, id, 'README.md', OUTLINE[type as 'model'].replace('{}', id.split('/').pop()!).trimStart()), { kind: 'tonal' }) : nothing as any))))}
       ${useIt(type, id, info)}</div>
     <aside class="h-side facts">${facts(type, id, info)}</aside></div>`;
 }

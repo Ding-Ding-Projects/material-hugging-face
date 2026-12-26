@@ -65,6 +65,7 @@ export function createFakeHub() {
     if (/^\/api\/(users|organizations)\/[^/]+\/(followers|following|members)$/.test(path)) return json([{ user: 'ana', fullname: 'Ana' }, { user: 'bo', fullname: 'Bo' }]);
     if (path === '/api/settings/billing/credits') return auth ? json({ balanceUsd: 12.5, credits: [{ type: 'included', amountUsd: 12.5 }] }) : no(401, 'Sign in');
     if (path === '/api/settings/webhooks') return auth ? json([{ id: 'w1', url: 'https://example.com/hook', watched: [{ type: 'user', name: 'tester' }], domains: ['repo'], disabled: false }]) : no(401, 'Sign in');
+    if (path === '/api/validate-yaml') { const b = body(); return /^---\n[\s\S]*\n---/.test(b.content) ? json({ errors: [], warnings: /license/.test(b.content) ? [] : [{ message: 'no license' }] }) : json({ error: 'No header', errors: [{ message: 'No header' }] }, 400); }
     if (path === '/api/repos/create') return auth ? json({ url: `${base}/tester/${body().name}`, name: `tester/${body().name}` }) : no(401, 'Sign in');
     if (path === '/api/repos/delete') return auth ? json({}) : no(401, 'Sign in');
     if (path === '/api/jobs/hardware' || path === '/api/spaces/hardware') return json([{ name: 'cpu-basic', prettyName: 'CPU Basic', cpu: '2 vCPU', ram: '16 GB', accelerator: null, unitCostUSD: 0, unitLabel: 'minute' }, { name: 'a10g-small', prettyName: 'Nvidia A10G small', cpu: '4 vCPU', ram: '15 GB', accelerator: { type: 'gpu', model: 'A10G', quantity: '1', vram: '24 GB' }, unitCostUSD: 0.0167, unitLabel: 'minute' }]);
