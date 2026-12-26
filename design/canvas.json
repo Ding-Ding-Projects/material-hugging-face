@@ -61,6 +61,18 @@
   {
    "id": "req",
    "name": "App features"
+  },
+  {
+   "id": "tools",
+   "name": "Built-in tools"
+  },
+  {
+   "id": "plain",
+   "name": "Plain mode"
+  },
+  {
+   "id": "small",
+   "name": "Small windows"
   }
  ],
  "boards": {
@@ -718,7 +730,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1130,
+   "h": 1190,
    "title": "Profile",
    "page": "account",
    "expand": "fill",
@@ -758,7 +770,7 @@
    "x": 3840,
    "y": 1400,
    "w": 1440,
-   "h": 1170,
+   "h": 1240,
    "title": "Billing and usage",
    "page": "account",
    "expand": "fill",
@@ -768,7 +780,7 @@
    "x": 0,
    "y": 2850,
    "w": 1440,
-   "h": 990,
+   "h": 890,
    "title": "Connected apps",
    "page": "account",
    "expand": "fill",
@@ -778,7 +790,7 @@
    "x": 0,
    "y": 0,
    "w": 1440,
-   "h": 1240,
+   "h": 1190,
    "title": "Settings",
    "page": "req",
    "expand": "fill",
@@ -788,7 +800,7 @@
    "x": 1920,
    "y": 0,
    "w": 1440,
-   "h": 1000,
+   "h": 880,
    "title": "First start",
    "page": "req",
    "expand": "fill",
@@ -798,7 +810,7 @@
    "x": 3840,
    "y": 0,
    "w": 1440,
-   "h": 1280,
+   "h": 1100,
    "title": "Look editor",
    "page": "req",
    "expand": "fill",
@@ -806,7 +818,7 @@
   },
   "Voice.dc.html": {
    "x": 0,
-   "y": 1440,
+   "y": 1350,
    "w": 1440,
    "h": 1310,
    "title": "Words and voice",
@@ -816,9 +828,9 @@
   },
   "CommandPalette.dc.html": {
    "x": 1920,
-   "y": 1440,
+   "y": 1350,
    "w": 1440,
-   "h": 1080,
+   "h": 870,
    "title": "Command palette and regex builder",
    "page": "req",
    "expand": "fill",
@@ -826,9 +838,9 @@
   },
   "Activity.dc.html": {
    "x": 3840,
-   "y": 1440,
+   "y": 1350,
    "w": 1440,
-   "h": 1210,
+   "h": 1180,
    "title": "Activity",
    "page": "req",
    "expand": "fill",
@@ -836,9 +848,9 @@
   },
   "Updates.dc.html": {
    "x": 0,
-   "y": 2910,
+   "y": 2820,
    "w": 1440,
-   "h": 1140,
+   "h": 1180,
    "title": "Updates and what changed",
    "page": "req",
    "expand": "fill",
@@ -846,7 +858,7 @@
   },
   "History.dc.html": {
    "x": 1920,
-   "y": 2910,
+   "y": 2820,
    "w": 1440,
    "h": 1170,
    "title": "History, export and bulk",
@@ -856,9 +868,9 @@
   },
   "Locks.dc.html": {
    "x": 3840,
-   "y": 2910,
+   "y": 2820,
    "w": 1440,
-   "h": 1190,
+   "h": 1150,
    "title": "Locks and big decisions",
    "page": "req",
    "expand": "fill",
@@ -866,9 +878,9 @@
   },
   "Authenticator.dc.html": {
    "x": 0,
-   "y": 4260,
+   "y": 4160,
    "w": 1440,
-   "h": 960,
+   "h": 920,
    "title": "Authenticator",
    "page": "req",
    "expand": "fill",
@@ -876,9 +888,9 @@
   },
   "Extensions.dc.html": {
    "x": 1920,
-   "y": 4260,
+   "y": 4160,
    "w": 1440,
-   "h": 1020,
+   "h": 940,
    "title": "Extensions",
    "page": "req",
    "expand": "fill",
@@ -886,7 +898,7 @@
   },
   "Help.dc.html": {
    "x": 3840,
-   "y": 4260,
+   "y": 4160,
    "w": 1440,
    "h": 1120,
    "title": "Help and docs",
@@ -896,7 +908,7 @@
   },
   "Menus.dc.html": {
    "x": 0,
-   "y": 5540,
+   "y": 5440,
    "w": 1440,
    "h": 960,
    "title": "Menus and small helpers",
@@ -906,9 +918,9 @@
   },
   "Surprises.dc.html": {
    "x": 1920,
-   "y": 5540,
+   "y": 5440,
    "w": 1440,
-   "h": 900,
+   "h": 860,
    "title": "Surprises",
    "page": "req",
    "expand": "fill",
@@ -916,11 +928,231 @@
   },
   "StatusHub.dc.html": {
    "x": 3840,
-   "y": 5540,
+   "y": 5440,
    "w": 1440,
-   "h": 990,
+   "h": 910,
    "title": "Status",
    "page": "req",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ToolsHub.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1190,
+   "title": "Built-in tools",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Converter.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1060,
+   "title": "File converter",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OllamaSuite.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1140,
+   "title": "Ollama",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ApiMachine.dc.html": {
+   "x": 0,
+   "y": 1350,
+   "w": 1440,
+   "h": 1140,
+   "title": "API machine",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Quicktype.dc.html": {
+   "x": 1920,
+   "y": 1350,
+   "w": 1440,
+   "h": 1020,
+   "title": "Types from JSON",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Base64.dc.html": {
+   "x": 3840,
+   "y": 1350,
+   "w": 1440,
+   "h": 940,
+   "title": "Base64",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Drawing.dc.html": {
+   "x": 0,
+   "y": 2650,
+   "w": 1440,
+   "h": 1020,
+   "title": "Drawing",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Writer.dc.html": {
+   "x": 1920,
+   "y": 2650,
+   "w": 1440,
+   "h": 1040,
+   "title": "Writer",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VirtualDisks.dc.html": {
+   "x": 3840,
+   "y": 2650,
+   "w": 1440,
+   "h": 1060,
+   "title": "Virtual disks",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "VirtualMachines.dc.html": {
+   "x": 0,
+   "y": 3870,
+   "w": 1440,
+   "h": 1110,
+   "title": "Virtual machines",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "InstallerMaker.dc.html": {
+   "x": 1920,
+   "y": 3870,
+   "w": 1440,
+   "h": 1120,
+   "title": "Installer maker",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WebAppMaker.dc.html": {
+   "x": 3840,
+   "y": 3870,
+   "w": 1440,
+   "h": 1140,
+   "title": "Web app maker",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Minecraft.dc.html": {
+   "x": 0,
+   "y": 5170,
+   "w": 1440,
+   "h": 1150,
+   "title": "Minecraft servers",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "QuickPack.dc.html": {
+   "x": 1920,
+   "y": 5170,
+   "w": 1440,
+   "h": 940,
+   "title": "Quick pack",
+   "page": "tools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainChat.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Plain mode: chat",
+   "page": "plain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainModels.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Plain mode: model browser",
+   "page": "plain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainSettings.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Plain mode: settings",
+   "page": "plain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainSwitch.dc.html": {
+   "x": 0,
+   "y": 980,
+   "w": 1440,
+   "h": 940,
+   "title": "Choosing plain mode",
+   "page": "plain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SmallChat.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 440,
+   "h": 980,
+   "title": "Chat, narrow window",
+   "page": "small",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SmallModels.dc.html": {
+   "x": 920,
+   "y": 0,
+   "w": 440,
+   "h": 980,
+   "title": "Models, narrow window",
+   "page": "small",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SmallHome.dc.html": {
+   "x": 1840,
+   "y": 0,
+   "w": 440,
+   "h": 980,
+   "title": "Home, narrow window",
+   "page": "small",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SmallMenu.dc.html": {
+   "x": 0,
+   "y": 1140,
+   "w": 440,
+   "h": 980,
+   "title": "All screens, narrow window",
+   "page": "small",
    "expand": "fill",
    "is_interactive": true
   }
@@ -1011,7 +1243,29 @@
   "Help.dc.html",
   "Menus.dc.html",
   "Surprises.dc.html",
-  "StatusHub.dc.html"
+  "StatusHub.dc.html",
+  "ToolsHub.dc.html",
+  "Converter.dc.html",
+  "OllamaSuite.dc.html",
+  "ApiMachine.dc.html",
+  "Quicktype.dc.html",
+  "Base64.dc.html",
+  "Drawing.dc.html",
+  "Writer.dc.html",
+  "VirtualDisks.dc.html",
+  "VirtualMachines.dc.html",
+  "InstallerMaker.dc.html",
+  "WebAppMaker.dc.html",
+  "Minecraft.dc.html",
+  "QuickPack.dc.html",
+  "PlainChat.dc.html",
+  "PlainModels.dc.html",
+  "PlainSettings.dc.html",
+  "PlainSwitch.dc.html",
+  "SmallChat.dc.html",
+  "SmallModels.dc.html",
+  "SmallHome.dc.html",
+  "SmallMenu.dc.html"
  ],
  "notes": {
   "nMain": {
@@ -1778,7 +2032,7 @@
   },
   "nVoice": {
    "x": 1480,
-   "y": 1440,
+   "y": 1350,
    "w": 320,
    "text": "English, Cantonese or both. Funny level for each. A personal words file dropped on the window changes the wording. School mode, a narrator with real voice pickers, action sounds, schedules and ADHD modes.",
    "page": "req",
@@ -1787,7 +2041,7 @@
   },
   "nCommandPalette": {
    "x": 3400,
-   "y": 1440,
+   "y": 1350,
    "w": 320,
    "text": "Ctrl+Shift+F finds every screen, setting, model and action, and lets you flip a switch right in the result. The regex builder opens from every search box and explains the pattern in plain words.",
    "page": "req",
@@ -1796,7 +2050,7 @@
   },
   "nActivity": {
    "x": 5320,
-   "y": 1440,
+   "y": 1350,
    "w": 320,
    "text": "The Activity tab: what the app is doing right now, what waits and for what, and what broke with a button that fixes it. Everything here runs while you does the next thing.",
    "page": "req",
@@ -1805,7 +2059,7 @@
   },
   "nUpdates": {
    "x": 1480,
-   "y": 2910,
+   "y": 2820,
    "w": 320,
    "text": "“Update coming soon” shows the real build as it happens on GitHub Actions, stage by stage. Below it every version with its dim sum name, date and commit, searchable.",
    "page": "req",
@@ -1814,7 +2068,7 @@
   },
   "nHistory": {
    "x": 3400,
-   "y": 2910,
+   "y": 2820,
    "w": 320,
    "text": "Every change is saved in a local history with a way back. Everything can be exported in many formats, and lists take bulk actions with an exact count first.",
    "page": "req",
@@ -1823,7 +2077,7 @@
   },
   "nLocks": {
    "x": 5320,
-   "y": 2910,
+   "y": 2820,
    "w": 320,
    "text": "Toy locks on any part of the app, a two-key confirmation for anything that destroys, and the unlock ladder with dim sum, sums and whack-a-mole when you is locked out.",
    "page": "req",
@@ -1832,7 +2086,7 @@
   },
   "nAuthenticator": {
    "x": 1480,
-   "y": 4260,
+   "y": 4160,
    "w": 320,
    "text": "A whole authenticator inside the app: codes for any account, added by picture, camera, clipboard or by hand, with a backup.",
    "page": "req",
@@ -1841,7 +2095,7 @@
   },
   "nExtensions": {
    "x": 3400,
-   "y": 4260,
+   "y": 4160,
    "w": 320,
    "text": "Add-ons that bring new screens, commands and tools. Each shows exactly what it may do, asks again if that changes, and runs apart from the app.",
    "page": "req",
@@ -1850,7 +2104,7 @@
   },
   "nHelp": {
    "x": 5320,
-   "y": 4260,
+   "y": 4160,
    "w": 320,
    "text": "All the docs work with no internet: an article for every feature, regex search, FAQs with short true answers, and a “show me” button that points at the real control.",
    "page": "req",
@@ -1859,7 +2113,7 @@
   },
   "nMenus": {
    "x": 1480,
-   "y": 5540,
+   "y": 5440,
    "w": 320,
    "text": "Right-click works on everything, with a filter box, live switches and true shortcuts. A greyed control says why and how to wake it. Settings pointers have a quick add right there.",
    "page": "req",
@@ -1868,7 +2122,7 @@
   },
   "nSurprises": {
    "x": 3400,
-   "y": 5540,
+   "y": 5440,
    "w": 320,
    "text": "The small joys: a dim sum surprise now and then on start, never during work, and a drumroll before the big reveal. School mode and Low stimulation turn both off.",
    "page": "req",
@@ -1877,7 +2131,7 @@
   },
   "nStatusHub": {
    "x": 5320,
-   "y": 5540,
+   "y": 5440,
    "w": 320,
    "text": "What the Status Hub sees: the Hugging Face services, this app, its builds and where alerts go.",
    "page": "req",
@@ -1891,6 +2145,228 @@
    "kind": "title1",
    "maxW": 5680,
    "page": "req"
+  },
+  "nToolsHub": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Every built-in tool on one shelf. All of them work with no internet and none sends a file away.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nConverter": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Drop anything. It looks inside to know the type, then offers what it can really become, and says what would be lost before it starts. Runs behind other work.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nOllamaSuite": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Installs its own Ollama if there is none, then handles models, a Modelfile maker with plain controls, the server and its log. One level switch from new to expert.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nApiMachine": {
+   "x": 1480,
+   "y": 1350,
+   "w": 320,
+   "text": "A full request workbench: collections, environments, every body and sign-in type, scripts before and after, tests and a runner. Several requests can be in the air at once.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nQuicktype": {
+   "x": 3400,
+   "y": 1350,
+   "w": 320,
+   "text": "Paste JSON, a schema, TypeScript or GraphQL and get typed models in any language. The JSON side is also a real tree editor.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nBase64": {
+   "x": 5320,
+   "y": 1350,
+   "w": 320,
+   "text": "Text or files, both ways, with every variant. If something is wrong in the middle, it points at the exact letter.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nDrawing": {
+   "x": 1480,
+   "y": 2650,
+   "w": 320,
+   "text": "Draw on a picture, a preview or an empty board: seven pens, a real eraser, shapes, arrows and notes. The bar changes shape into colours and sizes.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nWriter": {
+   "x": 3400,
+   "y": 2650,
+   "w": 320,
+   "text": "Rich text for cards, posts and notes, with a model beside it that suggests and never overwrites. Opens in VS Code or exports to anything.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nVirtualDisks": {
+   "x": 5320,
+   "y": 2650,
+   "w": 320,
+   "text": "Make, mount, grow, shrink, compact, convert and chain virtual disks. Every step says what it touches before it does it, and asks Windows for permission itself.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nVirtualMachines": {
+   "x": 1480,
+   "y": 3870,
+   "w": 320,
+   "text": "One press makes a clean machine in VirtualBox or VMware: Windows, Ubuntu or Debian, set up without questions, with a snapshot to fall back to.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nInstallerMaker": {
+   "x": 3400,
+   "y": 3870,
+   "w": 320,
+   "text": "A visual installer studio: files, shortcuts, registry, conditions and screens, with a live look at the installer being made and a check before it builds.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nWebAppMaker": {
+   "x": 5320,
+   "y": 3870,
+   "w": 320,
+   "text": "Drag blocks onto a page, change every setting of each one, wire it to a model, then host it with Docker, on a Space or over SSH.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nMinecraft": {
+   "x": 1480,
+   "y": 5170,
+   "w": 320,
+   "text": "Make a server of any version and flavour, run it here, in Docker or over SSH, add plugins, approve players and draw the world before it is made.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "nQuickPack": {
+   "x": 3400,
+   "y": 5170,
+   "w": 320,
+   "text": "Pack or unpack huge files here, or on a borrowed GitHub Actions computer. Files are locked with a password from this Windows before they leave and the copy is removed after.",
+   "page": "tools",
+   "fill": "teal",
+   "size": "l"
+  },
+  "ttools": {
+   "x": 0,
+   "y": -260,
+   "text": "Built-in tools",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "tools"
+  },
+  "nPlainChat": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The same chat with nothing fancy: system font, no motion, no web fonts, no gradients. Every button of the modern chat is still here.",
+   "page": "plain",
+   "fill": "gray",
+   "size": "l"
+  },
+  "nPlainModels": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "All the filters, as plain lists. Dropdowns keep their search and regex bar even here.",
+   "page": "plain",
+   "fill": "gray",
+   "size": "l"
+  },
+  "nPlainSettings": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Settings as a plain form. The switch back to the modern look is the first thing on it.",
+   "page": "plain",
+   "fill": "gray",
+   "size": "l"
+  },
+  "nPlainSwitch": {
+   "x": 1480,
+   "y": 980,
+   "w": 320,
+   "text": "One switch turns the whole app plain at once with no restart. This page shows both looks side by side and what each costs in memory. The modern look stays the start setting.",
+   "page": "plain",
+   "fill": "gray",
+   "size": "l"
+  },
+  "tplain": {
+   "x": 0,
+   "y": -260,
+   "text": "Plain mode",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "plain"
+  },
+  "nSmallChat": {
+   "x": 480,
+   "y": 0,
+   "w": 320,
+   "text": "The chat in a window a phone wide. Bubbles stay bubbles, the side panels become drawers, and running work stays in view.",
+   "page": "small",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nSmallModels": {
+   "x": 1400,
+   "y": 0,
+   "w": 320,
+   "text": "The model browser as cards. Filters fold away and say how many are on.",
+   "page": "small",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nSmallHome": {
+   "x": 2320,
+   "y": 0,
+   "w": 320,
+   "text": "The front screen in a thin window: one box to start anything, what is running, what is new.",
+   "page": "small",
+   "fill": "blue",
+   "size": "l"
+  },
+  "nSmallMenu": {
+   "x": 480,
+   "y": 1140,
+   "w": 320,
+   "text": "Every screen is still here in the thinnest window, in one list with a search and regex bar.",
+   "page": "small",
+   "fill": "blue",
+   "size": "l"
+  },
+  "tsmall": {
+   "x": 0,
+   "y": -260,
+   "text": "Small windows",
+   "kind": "title1",
+   "maxW": 2680,
+   "page": "small"
   }
  },
  "designSystems": []
