@@ -1,0 +1,153 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-26T02:42:00Z"
+ },
+ "title": "Material Hugging Face",
+ "launch": {
+  "view": "canvas",
+  "page": "chat"
+ },
+ "pages": [
+  {
+   "id": "chat",
+   "name": "Chat"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1120,
+   "title": "Chat window",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ChatSettings.dc.html": {
+   "x": 1920,
+   "y": 0,
+   "w": 1440,
+   "h": 1180,
+   "title": "Generation settings",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ChatTools.dc.html": {
+   "x": 3840,
+   "y": 0,
+   "w": 1440,
+   "h": 1040,
+   "title": "Chat tools and MCP servers",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ChatCompare.dc.html": {
+   "x": 0,
+   "y": 1340,
+   "w": 1440,
+   "h": 1080,
+   "title": "Compare models",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ChatLibrary.dc.html": {
+   "x": 1920,
+   "y": 1340,
+   "w": 1440,
+   "h": 1000,
+   "title": "Chat library",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ChatServer.dc.html": {
+   "x": 3840,
+   "y": 1340,
+   "w": 1440,
+   "h": 1180,
+   "title": "Chat server settings",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "ChatSettings.dc.html",
+  "ChatTools.dc.html",
+  "ChatCompare.dc.html",
+  "ChatLibrary.dc.html",
+  "ChatServer.dc.html"
+ ],
+ "notes": {
+  "nMain": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The chat window. Bubbles have tails and sides, you on one side and the model on the other, with times, sent ticks, reactions, tool cards and typing dots. Try it: type a message and press Send. Model settings sit in the side panel. Every dropdown has its own search and regex bar.",
+   "page": "chat",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nChatSettings": {
+   "x": 3400,
+   "y": 0,
+   "w": 320,
+   "text": "Every setting a chat request can carry, straight from the Inference Providers chat API, each with a real control. The request at the side changes shape with the settings in the app.",
+   "page": "chat",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nChatTools": {
+   "x": 5320,
+   "y": 0,
+   "w": 320,
+   "text": "Tools the chat can use: the Hugging Face MCP server, any Space as a tool, and your own servers. One tool is asking for a yes in the approval card, which is how every tool call looks when “ask first” is on.",
+   "page": "chat",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nChatCompare": {
+   "x": 1480,
+   "y": 1340,
+   "w": 320,
+   "text": "One message, several models, side by side. Also holds the Omni router: which route each message takes, and the fallback.",
+   "page": "chat",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nChatLibrary": {
+   "x": 3400,
+   "y": 1340,
+   "w": 320,
+   "text": "All chats in one place: folders, saved prompts and assistants, sharing, import, export in every format, and picking many at once. Three chats are picked, so the bulk bar is showing.",
+   "page": "chat",
+   "fill": "orange",
+   "size": "l"
+  },
+  "nChatServer": {
+   "x": 5320,
+   "y": 1340,
+   "w": 320,
+   "text": "Everything the Chat UI server reads from its settings file, as real controls. you can point the chat window at Hugging Face, this PC, or any OpenAI-style address. Secrets stay in the Windows credential vault and are never shown.",
+   "page": "chat",
+   "fill": "orange",
+   "size": "l"
+  },
+  "tchat": {
+   "x": 0,
+   "y": -260,
+   "text": "Chat",
+   "kind": "title1",
+   "maxW": 5680,
+   "page": "chat"
+  }
+ },
+ "designSystems": []
+}
