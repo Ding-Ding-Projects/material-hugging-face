@@ -40,6 +40,44 @@ Or take the newest release from the [Releases page](https://github.com/Ding-Ding
 
 Nothing is signed, so Windows may show an unknown publisher.
 
+## What it looks like
+
+<img src="docs/pictures/tour.webp" alt="A recording: the models list, a model, the rows of a dataset, a chat answered word by word, and jobs" width="100%">
+
+Pictures of the real app against the made-up Hub of its tests, so the models, answers and names in them are not real. `scripts/take-pictures.mjs` takes them again.
+
+<details><summary><strong>Chat and Hub</strong></summary>
+
+<img src="docs/pictures/chat.webp" alt="The chat window: two messages from a person in bubbles, answers with a list and code, and the model settings beside them" width="49%">
+<img src="docs/pictures/models.webp" alt="The Hub page with models in cards, filters on the left and sorting above" width="49%">
+<img src="docs/pictures/model.webp" alt="A model page with its card, facts, code to copy and where it runs" width="49%">
+<img src="docs/pictures/files.webp" alt="The files of a model with sizes, scan results and download buttons" width="49%">
+<img src="docs/pictures/rows.webp" alt="The rows of a dataset in a table with search and a filter" width="49%">
+<img src="docs/pictures/home.webp" alt="The home page with search, recent places, chats and popular models" width="49%">
+
+</details>
+
+<details><summary><strong>Work and settings</strong></summary>
+
+<img src="docs/pictures/jobs.webp" alt="The compute page: ready-made jobs and an empty list of jobs" width="49%">
+<img src="docs/pictures/training.webp" alt="The training page with nine ways to teach a model" width="49%">
+<img src="docs/pictures/actions.webp" alt="A form for one of the documented actions, here a new repository" width="49%">
+<img src="docs/pictures/configuration.webp" alt="Each setting of the Hugging Face tools as a control, with drop targets for folders" width="49%">
+<img src="docs/pictures/settings.webp" alt="The appearance settings: look, theme, colours, density, text size and motion" width="49%">
+<img src="docs/pictures/converter.webp" alt="The file converter and the kinds of file that work on this computer" width="49%">
+
+</details>
+
+<details><summary><strong>Dark, narrow, Cantonese and plain</strong></summary>
+
+<img src="docs/pictures/home-dark.webp" alt="The home page in the dark theme" width="49%">
+<img src="docs/pictures/models-dark.webp" alt="The models page in the dark theme" width="49%">
+<img src="docs/pictures/cantonese.webp" alt="The home page in Hong Kong Cantonese" width="49%">
+<img src="docs/pictures/plain.webp" alt="The plain look, which uses the ordinary controls of the system and less memory" width="49%">
+<img src="docs/pictures/narrow.webp" alt="The models page in a narrow window, with the navigation at the bottom" width="49%">
+
+</details>
+
 ## What it does
 
 - **Chat:** bubbles, versions of every message, several chats answering at once, a waiting line for the next message, pictures, tools the model may use, and up to six models side by side. Models run at Hugging Face, at your own address, or on this computer.

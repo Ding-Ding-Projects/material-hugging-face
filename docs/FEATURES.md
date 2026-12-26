@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-74 done, 19 partly, 8 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+75 done, 20 partly, 6 not yet, 1 not needed here, of 102. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -87,8 +87,8 @@
 | Drawing and annotation with Drawesome | Done | The same seven pens, eraser, shape-changing toolbar and exports, built natively; any picture in the app can be drawn on from its right-click menu |
 | Per-surface completeness inventory and parity | Partly | This list |
 | Front-screen version and updated-at provenance | Done | On the first page, the welcome steps and Updates, from facts written when the build is made |
-| Real screenshots wherever a surface is described | Not yet |  |
-| Committed screen recording | Not yet |  |
+| Real screenshots wherever a surface is described | Partly | The main screens are in the README; the articles and dialogs have none yet |
+| Committed screen recording | Done | `docs/pictures/tour.webp` |
 | Checked-in design-reference parity | Partly | The look and the chat follow their boards; the other boards are still being drawn |
 | Layout clipping defect matrix for every built surface | Partly | Looked at by hand at 1500 and 560 pixels wide |
 | Complete, scripted font vendoring | Done |  |

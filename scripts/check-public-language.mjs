@@ -6,7 +6,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 
 // huggingface/ holds copies of upstream repositories and is not ours to reword.
-const files = execSync("git ls-files -- . ':!huggingface'", { encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('package-lock.json') && !/\.(png|jpg|woff2?|ico)$/.test(f));
+const files = execSync("git ls-files -- . ':!huggingface'", { encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('package-lock.json') && !/\.(png|jpg|webp|woff2?|ico)$/.test(f));
 const list = process.env.PRIVATE_WORDS_FILE && existsSync(process.env.PRIVATE_WORDS_FILE)
   ? readFileSync(process.env.PRIVATE_WORDS_FILE, 'utf8').split('\n').map((w) => w.trim()).filter(Boolean)
   : [];

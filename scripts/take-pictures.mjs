@@ -18,18 +18,23 @@ const SETTINGS = 'material-hugging-face.settings.v1';
 const hub = createFakeHub(), base = await hub.listen(), port = 9300 + Math.floor(Math.random() * 500);
 const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
 
-let ws, n = 0;
-const waiting = new Map();
-async function connect() {
+async function connect(address) {
   for (let i = 0; i < 80; i++) {
-    const page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.startsWith('app://ui')), () => undefined);
-    if (page) { ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; }); ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); }; return; }
+    const page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.startsWith(address)), () => undefined);
+    if (page) {
+      let n = 0;
+      const ws = new WebSocket(page.webSocketDebuggerUrl), waiting = new Map();
+      await new Promise((r) => { ws.onopen = r; });
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); waiting.delete(m.id); };
+      const send = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+      const js = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? expression); return r.result.result.value; };
+      return { send, js };
+    }
     await wait(250);
   }
   throw new Error('The app did not open.');
 }
-const send = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
-const js = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? expression); return r.result.result.value; };
+let send, js;
 const set = async (o) => { await js(`(()=>{const s=JSON.parse(localStorage.getItem('${SETTINGS}')||'{}');Object.assign(s,${JSON.stringify(o)});localStorage.setItem('${SETTINGS}',JSON.stringify(s));setTimeout(()=>location.reload(),20)})()`); await wait(2500); };
 const go = async (address, ms = 1500) => { await js(`location.hash='#/${address}'`); await wait(ms); };
 const shape = (width, height, deviceScaleFactor = 1) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
@@ -43,9 +48,9 @@ async function picture(name) {
   taken.push(name);
 }
 const say = async (text, letter = 0) => {
-  await js(`(async()=>{const a=[...document.querySelectorAll('.c-composer textarea, textarea')].at(-1);a.focus();for(const c of ${letter ? `[...${JSON.stringify(text)}]` : `[${JSON.stringify(text)}]`}){a.value+=c;a.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,${letter}))}})()`);
+  await js(`(async()=>{const a=document.querySelector('.c-box textarea');a.focus();for(const c of ${letter ? `[...${JSON.stringify(text)}]` : `[${JSON.stringify(text)}]`}){a.value+=c;a.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,${letter}))}})()`);
   await wait(150);
-  await js(`[...document.querySelectorAll('textarea')].at(-1).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
+  await js(`document.querySelector('.c-box textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))`);
 };
 
 async function film(name, steps) {
@@ -62,12 +67,16 @@ async function film(name, steps) {
 
 try {
   mkdirSync(out, { recursive: true });
-  await connect(); await wait(1500);
+  ({ send, js } = await connect('app://ui')); await wait(1500);
   await shape(1280, 820);
   await set({ onboarded: true, tourDone: true, theme: 'light', look: 'modern', language: 'en' });
+  // The made-up account of the tests, given the way a person gives theirs: in the app's own window for it.
+  await js('void materialHuggingFace.hub.addAccount(); 1');
+  await (await connect('app://prompt')).js(`setTimeout(()=>{const i=document.querySelector('input');i.value='${hub.TOKEN}';document.querySelector('form').requestSubmit()},300); 1`);
+  await wait(1800);
   for (const [name, address] of [['home', 'home'], ['models', 'hub/models'], ['model', 'repo/model/tiny%2Fchat-7b'], ['files', 'repo/model/tiny%2Fchat-7b/files'], ['rows', 'repo/dataset/tiny%2Fquestions/viewer'], ['jobs', 'compute/jobs'], ['training', 'train'], ['actions', 'actions/repo.create'], ['configuration', 'config'], ['settings', 'settings/appearance'], ['converter', 'tools/converter']]) { await go(address, 2000); await picture(name); }
   await go('chat/new'); await say('Hello there, who are you?'); await wait(3000); await say('Show me a short Python loop'); await wait(4000); await picture('chat');
-  await set({ theme: 'dark' }); await go('home', 2000); await picture('home-dark'); await js('history.length'); await go('hub/models', 2000); await picture('models-dark');
+  await set({ theme: 'dark' }); await go('home', 2000); await picture('home-dark'); await go('hub/models', 2000); await picture('models-dark');
   await shape(440, 860); await go('hub/models', 1800); await picture('narrow'); await shape(1280, 820);
   await set({ theme: 'light', language: 'yue' }); await go('home', 2000); await picture('cantonese');
   await set({ look: 'plain', language: 'en' }); await go('hub/models', 2000); await picture('plain');
