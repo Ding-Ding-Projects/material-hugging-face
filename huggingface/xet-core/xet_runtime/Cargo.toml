@@ -1,0 +1,104 @@
+[package]
+name = "xet-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Async runtime, configuration, logging, and utility infrastructure for the Hugging Face Xet client tools."
+readme = "README.md"
+keywords = ["huggingface"]
+categories = ["artificial-intelligence", "asynchronous"]
+
+[lib]
+name = "xet_runtime"
+path = "src/lib.rs"
+
+[dependencies]
+colored = { workspace = true }
+const-str = { workspace = true }
+dirs = { workspace = true }
+jiff = { workspace = true }
+konst = { workspace = true }
+libc = { workspace = true }
+pastey = { workspace = true }
+more-asserts = { workspace = true }
+oneshot = { workspace = true }
+rand = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+async-trait = { workspace = true }
+bytes = { workspace = true }
+futures = { workspace = true }
+pin-project = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+console-subscriber = { workspace = true, optional = true }
+ctor = { workspace = true, optional = true }
+pyo3 = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+winapi = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+whoami = { workspace = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+# The current time comes from the JS host on wasm32-unknown-unknown.
+jiff = { workspace = true, features = ["js"] }
+tokio = { workspace = true, features = [
+    "sync",
+    "macros",
+    "io-util",
+    "rt",
+    "time",
+] }
+tokio_with_wasm = { workspace = true, features = ["rt", "sync", "time"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# Local-time log file names need the system time zone.
+jiff = { workspace = true, features = ["default"] }
+shellexpand = { workspace = true, features = ["path"] }
+sysinfo = { workspace = true }
+tracing-appender = { workspace = true }
+tokio = { workspace = true, features = [
+    "time",
+    "rt",
+    "macros",
+    "sync",
+    "test-util",
+    "io-util",
+    "rt-multi-thread",
+] }
+tokio-util = { workspace = true, features = ["io"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = { workspace = true }
+
+[features]
+strict = []
+smoke-test = []
+elevated_information_level = []
+no-default-cache = []
+fd-track = []
+python = ["dep:pyo3"]
+tokio-console = ["dep:console-subscriber"]
+simulation = []
+# `test_set_constants!` / `test_set_config!` for tests in dependent crates. Keeps `ctor`, whose
+# load-time hooks can break large downstream links, out of production builds.
+test-utils = ["dep:ctor"]
+
+[[bin]]
+name = "log_test_executable"
+path = "tests/bin/log_test_executable.rs"
+
+[dev-dependencies]
+anyhow = { workspace = true }
+futures-util = { workspace = true }
+rand = { workspace = true }
+serial_test = { workspace = true }
+tempfile = { workspace = true }
+tracing-test = { workspace = true }
