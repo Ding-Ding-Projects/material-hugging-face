@@ -126,4 +126,5 @@ ul.h-settings.card { padding: 8px 20px; gap: 0; } .h-setting .path-field { max-w
 .h-card-text { max-height: 52vh; overflow: auto; padding: 4px 2px; }
 .sheet .h-two { align-items: start; }
 .h-corner { float: right; margin: -6px -8px 4px 12px; }
-.h-two > div > :is(md-outlined-text-field, md-filled-text-field), .h-main .card > :is(md-outlined-text-field, md-filled-text-field), .h-side .card > :is(md-outlined-text-field, md-filled-text-field) { width: 100%; }
+.h-two > div > :is(md-outlined-text-field, md-filled-text-field), .h-main .card > :is(md-outlined-text-field, md-filled-text-field), .h-side .card > :is(md-outlined-text-field, md-filled-text-field) { width: 100%; max-width: none; }
+.h-part { align-items: center; gap: 8px; } .h-part > :first-child { flex: 3; } .h-part > md-outlined-text-field:not(:first-child) { flex: 1; min-width: 90px; }

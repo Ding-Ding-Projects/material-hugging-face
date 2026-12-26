@@ -9,6 +9,12 @@
 
 The job runs in the background. You can start the next one, chat, or close the app while it runs.
 
+**Mix models** puts several finished models into one, in six ways. They must have the same shape.
+
+**Make small** turns a model into GGUF files for llama.cpp, Ollama and LM Studio on a home computer. Q4_K_M is the usual size. The licence of the first model still applies.
+
+Both show the whole script before anything runs.
+
 **Evaluate** has three parts.
 
 - **Leaderboards** shows the results gathered for official benchmarks.

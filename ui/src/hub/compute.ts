@@ -20,7 +20,7 @@ const stage = (s: string) => html`<span class="badge state-${String(s).toLowerCa
 const STARTS: { title: string; about: string; icon: string; values: Record<string, unknown> }[] = [
   { title: 'Run a Python script', about: 'A few lines in a clean machine', icon: 'code', values: { dockerImage: 'python:3.12', command: 'python\n-c\nprint("Hello from Hugging Face")', flavor: 'cpu-basic' } },
   { title: 'Fine-tune a language model', about: 'TRL supervised training, saved to your account', icon: 'model_training', values: { dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: 'uv\nrun\nhttps://raw.githubusercontent.com/huggingface/trl/main/trl/scripts/sft.py\n--model_name_or_path\nQwen/Qwen2-0.5B\n--dataset_name\ntrl-lib/Capybara\n--output_dir\nmy-model\n--push_to_hub', flavor: 't4-small', timeoutSeconds: '7200', secrets: 'HF_TOKEN=' } },
-  { title: 'Measure a model', about: 'Runs a benchmark with lighteval', icon: 'speed', values: { dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: 'uvx\nlighteval\naccelerate\nmodel_name=Qwen/Qwen2-0.5B\nleaderboard|truthfulqa:mc|0', flavor: 't4-small', timeoutSeconds: '3600' } },
+  { title: 'Measure a model', about: 'Runs a benchmark with lighteval', icon: 'speed', values: { dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: 'uvx\n--from\nlighteval[extended_tasks]==0.13.0\n--with\nhuggingface_hub<2\nlighteval\naccelerate\nmodel_name=Qwen/Qwen2-0.5B\ntruthfulqa:mc|0', flavor: 't4-small', timeoutSeconds: '3600' } },
   { title: 'Run a container', about: 'Any image, any command', icon: 'deployed_code', values: { flavor: 'cpu-basic' } },
 ];
 

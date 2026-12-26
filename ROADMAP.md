@@ -11,7 +11,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [ ] Chat with a real provider and with a real model server on the computer
 - [x] Inference forms, jobs, schedules, endpoints, buckets and webhooks, tested against a made-up Hub
 - [x] A form for the facts of a card, a preview and a check by the Hub; several uploads in a line
-- [x] Training page for seven methods and evaluation page with leaderboards, a blind comparison and benchmarks; the commands they write are tested, no paid run was started
+- [x] Training page for seven methods and evaluation page with leaderboards, a blind comparison and benchmarks; every training command was accepted by the real TRL 1.20 and the benchmark command by lighteval 0.13, no paid run was started
+- [x] Mixing models and making GGUF files; each way and size was tried on tiny models with the real programs, not yet as a job
 - [x] Agents and tool servers (MCP), tested with a small server on the computer and a made-up Hub
 - [ ] A tool server of a real Space
 - [ ] The rest of the design boards, as they are finished

@@ -14,17 +14,17 @@ import { me, onStream } from './state';
 import { rendered } from '../records/rendered';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 
-// Benchmarks as a job
+// Benchmarks as a job. This version of lighteval does not start with huggingface_hub 2 or later.
 export const TASKS: [string, string, string][] = [
-  ['leaderboard|gsm8k|0', 'Word problems with numbers', 'gsm8k'], ['leaderboard|truthfulqa:mc|0', 'Common false beliefs', 'truthfulqa'], ['leaderboard|arc:challenge|0', 'School science', 'arc'], ['leaderboard|hellaswag|0', 'What happens next', 'hellaswag'], ['leaderboard|winogrande|0', 'Who a word points at', 'winogrande'], ['lighteval|math_500|0', 'Harder mathematics', 'math_500'], ['lighteval|gpqa:diamond|0', 'Science at expert level', 'gpqa'], ['extended|ifeval|0', 'Following instructions', 'ifeval'],
+  ['gsm8k|0', 'Word problems with numbers', 'gsm8k'], ['truthfulqa:mc|0', 'Common false beliefs', 'truthfulqa'], ['arc:challenge|0', 'School science', 'arc'], ['hellaswag|0', 'What happens next', 'hellaswag'], ['winogrande|0', 'Who a word points at', 'winogrande'], ['math_500|0', 'Harder mathematics', 'math_500'], ['gpqa:diamond|0', 'Science at expert level', 'gpqa'], ['ifeval|0', 'Following instructions', 'ifeval'],
 ];
 const KEY = 'material-hugging-face.evaluate.v1';
 interface Setup { model: string; tasks: string[]; more: string; samples: string; dtype: string; flavor: string; hours: string; share: boolean }
-const usual: Setup = { model: '', tasks: ['leaderboard|gsm8k|0'], more: '', samples: '', dtype: 'bfloat16', flavor: 'a10g-small', hours: '2', share: false };
+const usual: Setup = { model: '', tasks: ['gsm8k|0'], more: '', samples: '', dtype: 'bfloat16', flavor: 'a10g-small', hours: '2', share: false };
 let setup: Setup = (() => { try { return { ...usual, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return usual; } })();
 const set = (x: Partial<Setup>) => { setup = { ...setup, ...x }; localStorage.setItem(KEY, JSON.stringify(setup)); redraw(); };
 export const allTasks = (s: Setup): string[] => [...s.tasks, ...s.more.split('\n').map((x) => x.trim()).filter(Boolean)];
-export const evalArgs = (s: Setup): string[] => ['uvx', '--from', 'lighteval==0.13.0', 'lighteval', 'accelerate', `model_name=${s.model.trim()}${s.dtype ? `,dtype=${s.dtype}` : ''}`, allTasks(s).join(','), '--output-dir', 'results', ...(s.samples ? ['--max-samples', s.samples] : []), ...(s.share ? ['--push-to-hub', '--results-org', me()?.name ?? ''] : [])];
+export const evalArgs = (s: Setup): string[] => ['uvx', '--from', 'lighteval[extended_tasks]==0.13.0', '--with', 'huggingface_hub<2', 'lighteval', 'accelerate', `model_name=${s.model.trim()}${s.dtype ? `,dtype=${s.dtype}` : ''}`, allTasks(s).join(','), '--output-dir', 'results', ...(s.samples ? ['--max-samples', s.samples] : []), ...(s.share ? ['--push-to-hub', '--results-org', me()?.name ?? ''] : [])];
 
 function runPart(): TemplateResult {
   const wrong = [!/^[\w.-]+\/[\w.-]+$/.test(setup.model.trim()) && say('Write the model as owner/name.'), !allTasks(setup).length && say('Choose at least one test.'), !(Number(setup.hours) > 0) && say('Say when it has to stop at the latest.')].filter((x): x is string => !!x);
@@ -36,7 +36,7 @@ function runPart(): TemplateResult {
   };
   return html`<div class="h-two-col"><div class="h-main">${card(html`<h2>${say('Model')}</h2>${text('model', say('Model to measure'), { placeholder: 'owner/name' })}${select(say('Number format'), setup.dtype, [['bfloat16', 'bfloat16'], ['float16', 'float16'], ['float32', 'float32'], ['', say('Usual one')]], (v) => set({ dtype: v }), 'eval-dtype')}`)}
     ${card(html`<h2>${say('Tests')}</h2><div class="row wrap h-chips">${TASKS.map(([id, about, short]) => chip(`${say(about)} (${short})`, setup.tasks.includes(id), () => set({ tasks: setup.tasks.includes(id) ? setup.tasks.filter((x) => x !== id) : [...setup.tasks, id] })))}</div>
-      ${text('more', say('Other tests of lighteval'), { multiline: true, rows: 3, supporting: say('One on each line, written as suite|test|examples shown first') })}
+      ${text('more', say('Other tests of lighteval'), { multiline: true, rows: 3, supporting: say('One on each line, written as test|examples shown first') })}
       ${text('samples', say('Only this many questions of each'), { type: 'number', supporting: say('Leave empty for all of them. A small number is quick but tells you little.') })}`)}</div>
     <div class="h-side">${card(html`<h2>${say('Run it at Hugging Face')}</h2>${load('jobs-hardware', () => get<any[]>('jobs.hardware'), (l) => html`${select(say('Hardware'), setup.flavor, [...(l.some((h) => h.name === setup.flavor) ? [] : [[setup.flavor, setup.flavor] as [string, string]]), ...l.map((h): [string, string] => [h.name, h.prettyName ?? h.name])], (v) => set({ flavor: v }), 'eval-flavor')}`)}
       ${text('hours', say('Stop after this many hours at the latest'), { type: 'number' })}<p class="muted">${say('You pay for each minute it runs. It stops by itself when it is done.')}</p>

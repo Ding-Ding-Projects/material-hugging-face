@@ -11,6 +11,7 @@ import { get, hub, WHY_NO_HUB } from './api';
 import { at } from './format';
 import { act, code, openAction } from './form';
 import { me } from './state';
+import { mixPart, shapeTabs, shrinkPart } from './shape-model';
 
 export interface Method { id: string; name: string; about: string; needs: string[][]; data: string }
 /** What each method is for and which columns its data needs. Any one of the listed sets is enough. */
@@ -90,15 +91,17 @@ function dataCheck(m: Method): TemplateResult {
   }, () => html`<p class="muted">${say('Looking into the dataset…')}</p>`);
 }
 
-export function trainView(): TemplateResult {
+export function trainView(params: string[] = []): TemplateResult {
   if (!hub()) return html`${pageHeader(say('Train'))}${empty(WHY_NO_HUB, 'desktop_windows')}`;
+  if (params[0] === 'merge') return html`${pageHeader(say('Train'), say('Mix finished models into a new one.'))}${shapeTabs('merge')}${mixPart()}`;
+  if (params[0] === 'shrink') return html`${pageHeader(say('Train'), say('Make a model small enough for a home computer.'))}${shapeTabs('shrink')}${shrinkPart(params[1])}`;
   const m = METHODS.find((x) => x.id === plan.method) ?? METHODS[0], wrong = problems(plan), text = (k: keyof Plan, label: string, o: object = {}) => textField(label, String(plan[k] ?? ''), (v) => set({ [k]: v } as Partial<Plan>), { id: `train-${k}`, ...o });
   const start = async () => {
     const values = { namespace: me()?.name, dockerImage: 'ghcr.io/astral-sh/uv:python3.12-bookworm', command: trainCommand(plan).join('\n'), flavor: plan.flavor, timeoutSeconds: String(Math.round(Number(plan.hours) * 3600)), secrets: 'HF_TOKEN=', labels: `made-with=material-hugging-face\nmethod=${plan.method}`, ...(plan.report ? { environment: `TRACKIO_SPACE_ID=${me()?.name}/trackio` } : {}) };
     const r = await act('job.run', values, say`Train ${plan.name}`);
     if (r) { started = r.data?.id ?? ''; if (started) location.hash = at('compute', 'jobs', me()!.name, started); }
   };
-  return html`${pageHeader(say('Train'), say('Teach a language model something new. The result is saved to your account.'))}
+  return html`${pageHeader(say('Train'), say('Teach a language model something new. The result is saved to your account.'))}${shapeTabs('')}
     <h2>${say('How it learns')}</h2>
     <ul class="h-grid small">${METHODS.map((x) => html`<li class="h-card ${x.id === m.id ? 'on' : ''}"><button aria-pressed=${String(x.id === m.id)} @click=${() => set({ method: x.id, ...(METHODS.some((k) => k.data === plan.data) ? { data: x.data } : {}) })}><span class="row"><strong class="f1">${say(x.name)}</strong><span class="badge">${x.id.toUpperCase()}</span></span><p>${say(x.about)}</p></button></li>`)}</ul>
     <div class="h-two-col"><div class="h-main">

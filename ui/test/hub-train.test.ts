@@ -1,6 +1,7 @@
 // The commands that the training and evaluation pages write, and the ranking of the blind comparison.
 import { describe, expect, it } from 'vitest';
 import { asLine, METHODS, PLAN, problems, trainArgs, trainCommand } from '../src/hub/train';
+import { MIX, mixPlan, mixProblems, SHRINK, shrinkProblems, shrinkScript } from '../src/hub/shape-model';
 import { evalArgs, ratings } from '../src/hub/evaluate';
 
 const plan = (x = {}) => ({ ...PLAN(), name: 'my-chat', ...x });
@@ -34,10 +35,33 @@ describe('the training command', () => {
   });
 });
 
+describe('mixing and shrinking', () => {
+  const mix = (x = {}) => ({ ...MIX(), name: 'm', parts: [{ model: 'a/a', weight: '1' }, { model: 'b/b', weight: '0.5' }], ...x });
+  it('writes a plan for each way with only what it takes', () => {
+    expect(mixPlan(mix())).toBe('merge_method: linear\nmodels:\n  - model: a/a\n    parameters:\n      weight: 1\n  - model: b/b\n    parameters:\n      weight: 0.5\ndtype: bfloat16\n');
+    expect(mixPlan(mix({ method: 'slerp', t: '0.3' }))).toContain('base_model: a/a\nmodels:\n  - model: a/a\n  - model: b/b\nparameters:\n  t: 0.3');
+    expect(mixPlan(mix({ method: 'ties', base: 'c/c' }))).toContain('density: 0.5');
+  });
+  it('lets no name break out of the script', () => {
+    expect(mixProblems(mix())).toEqual([]);
+    expect(mixProblems(mix({ name: 'x; rm -rf /' }))).toHaveLength(1);
+    expect(mixProblems(mix({ parts: [{ model: 'a/a\nEND', weight: '1' }, { model: 'b/b', weight: '1' }] }))).toHaveLength(1);
+    expect(mixProblems(mix({ parts: [{ model: 'a/a+c/adapter', weight: '1' }, { model: 'b/b', weight: '1' }] }))).toEqual([]);
+    expect(mixProblems(mix({ method: 'model_stock' }))).toHaveLength(2);
+    expect(shrinkProblems({ ...SHRINK(), model: '$(x)/y' })).toHaveLength(1);
+  });
+  it('names the small files after the model and says where they come from', () => {
+    const s = shrinkScript({ ...SHRINK(), model: 'a/Chat-1B', sizes: ['Q4_K_M', 'Q8_0'] });
+    expect(s).toContain('for size in Q4_K_M Q8_0; do');
+    expect(s).toContain('base_model: a/Chat-1B\nbase_model_relation: quantized');
+    expect(s).toMatch(/hf upload [\w-]+\/Chat-1B-GGUF \/tmp\/out \. --private$/);
+  });
+});
+
 describe('measuring', () => {
   it('writes the lighteval command', () => {
-    expect(evalArgs({ model: 'tiny/chat-7b', tasks: ['leaderboard|gsm8k|0'], more: 'extended|ifeval|0\n', samples: '10', dtype: 'bfloat16', flavor: 'a10g-small', hours: '1', share: false }))
-      .toEqual(['uvx', '--from', 'lighteval==0.13.0', 'lighteval', 'accelerate', 'model_name=tiny/chat-7b,dtype=bfloat16', 'leaderboard|gsm8k|0,extended|ifeval|0', '--output-dir', 'results', '--max-samples', '10']);
+    expect(evalArgs({ model: 'tiny/chat-7b', tasks: ['gsm8k|0'], more: 'ifeval|0\n', samples: '10', dtype: 'bfloat16', flavor: 'a10g-small', hours: '1', share: false }))
+      .toEqual(['uvx', '--from', 'lighteval[extended_tasks]==0.13.0', '--with', 'huggingface_hub<2', 'lighteval', 'accelerate', 'model_name=tiny/chat-7b,dtype=bfloat16', 'gsm8k|0,ifeval|0', '--output-dir', 'results', '--max-samples', '10']);
   });
   it('ranks from every vote and leaves out the ones without a winner', () => {
     const v = (a: string, b: string, won: any) => ({ a, b, won, at: 1 });

@@ -17,12 +17,23 @@ const CALLS = [
   ['collections.list', { limit: 3 }, has], ['org.members', { organization: 'huggingface' }, has],
   ['viewer.splits', { dataset: data }, (x) => has(x.splits)], ['viewer.first', { dataset: data, config: 'plain_text', split: 'train' }, (x) => has(x.rows)], ['viewer.rows', { dataset: data, config: 'plain_text', split: 'train', offset: 0, length: 3 }, (x) => has(x.rows)], ['viewer.statistics', { dataset: data, config: 'plain_text', split: 'train' }, (x) => has(x.statistics)],
   ['router.models', {}, (x) => has(x.data)],
+  ['datasets.list', { filter: 'benchmark:official', limit: 5 }, has], ['dataset.leaderboard', { repo_id: 'cais/hle' }, (x) => has(x) && has(x[0].modelId) && x[0].value !== undefined],
+  ['card.check', { repoType: 'model', content: '---\nlicense: mit\n---\n# A\n' }, (x) => !has(x.errors)],
 ];
+// The datasets the training page suggests, with the columns each method needs.
+const LEARN = { 'trl-lib/Capybara': ['messages'], 'trl-lib/ultrafeedback_binarized': ['chosen', 'rejected'], 'trl-lib/kto-mix-14k': ['prompt', 'completion', 'label'], 'HuggingFaceH4/Polaris-Dataset-53K': ['prompt', 'solution'], 'trl-lib/ultrafeedback-prompt': ['prompt'] };
 let bad = 0;
 const say = (ok, name, why = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${why ? `: ${why}` : ''}`); if (!ok) bad++; };
 for (const [op, values, right] of CALLS) {
   try { const r = await hub.call(op, values); say(r.ok && right(r.data), `${op} ${values.repo_id ?? values.dataset ?? ''}`, r.ok ? (right(r.data) ? '' : JSON.stringify(r.data).slice(0, 160)) : `${r.status} ${r.error}`); }
   catch (e) { say(false, op, e.message); }
+}
+for (const [dataset, needs] of Object.entries(LEARN)) {
+  try {
+    const a = await hub.call('viewer.splits', { dataset }), one = a.data?.splits?.find((x) => x.split === 'train'), r = one ? await hub.call('viewer.first', { dataset, config: one.config, split: 'train' }) : a;
+    const columns = r.data?.features?.map((f) => f.name) ?? [];
+    say(needs.every((n) => columns.includes(n)), `columns of ${dataset}`, needs.every((n) => columns.includes(n)) ? '' : `${r.error ?? ''} ${columns.join(', ')}`);
+  } catch (e) { say(false, dataset, e.message); }
 }
 try { const r = await hub.live.list(true); say(r.ok && r.ops.length > 100, 'the live list of actions', r.ok ? `${r.ops.length} actions` : r.error); } catch (e) { say(false, 'the live list of actions', e.message); }
 try { const r = await hub.file({ type: 'model', repo: model, path: 'config.json' }); say(r.ok && r.data.length > 100, 'one small file', r.error ?? ''); } catch (e) { say(false, 'one small file', e.message); }
