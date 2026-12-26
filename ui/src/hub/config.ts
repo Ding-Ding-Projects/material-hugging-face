@@ -13,7 +13,7 @@ import { readConfig, state, namespaces } from './state';
 import { at } from './format';
 import { code } from './form';
 
-const GROUPS: Record<string, [string, string, string]> = { folders: ['Folders', '資料夾', 'folder'], network: ['Network', '網絡', 'lan'], transfer: ['Transfers', '傳送', 'swap_vert'], privacy: ['Privacy', '私隱', 'shield'], messages: ['Messages', '訊息', 'chat_info'], other: ['Other', '其他', 'more_horiz'], app: ['This app', '呢個程式', 'tune'], export: ['Use elsewhere', '喺其他地方用', 'terminal'] };
+const GROUPS: Record<string, [string, string, string]> = { folders: ['Folders', '資料夾', 'folder'], network: ['Network', '網絡', 'lan'], transfer: ['Transfers', '傳送', 'swap_vert'], privacy: ['Privacy', '私隱', 'shield'], libraries: ['Libraries', '函式庫', 'extension'], older: ['Older versions', '舊版本', 'history'], messages: ['Messages', '訊息', 'chat_info'], other: ['Other', '其他', 'more_horiz'], app: ['This app', '呢個程式', 'tune'], export: ['Use elsewhere', '喺其他地方用', 'terminal'] };
 const find = newSearch();
 const typed = new Map<string, string>(), errors = new Map<string, string>();
 let kind = navigator.userAgent.includes('Windows') ? 'powershell' : 'bash', lines = '';

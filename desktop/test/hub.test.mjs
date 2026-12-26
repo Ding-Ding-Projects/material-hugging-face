@@ -286,6 +286,11 @@ test('configuration is checked, kept and written out', async () => {
   assert.match(check('HF_ENDPOINT', 'http://hub.example'), /https/);
   assert.equal(check('HF_ENDPOINT', 'http://127.0.0.1:9'), '');
   assert.equal((await hub.config.set('HF_NOPE', '1')).ok, false);
+  assert.equal((await hub.config.set('HF_XET_SHARD_CACHE_SIZE_LIMIT', 'a lot')).ok, false);
+  for (const x of ['16gb', '16000000000']) assert.equal(check('HF_XET_SHARD_CACHE_SIZE_LIMIT', x), '');
+  await hub.config.set('TRANSFORMERS_OFFLINE', '1'); assert.equal(hub.config.offline(), true);
+  await hub.config.set('HF_HUB_OFFLINE', '0'); assert.equal(hub.config.offline(), false);
+  await hub.config.reset();
   assert.equal((await hub.config.set('HF_HUB_CACHE', join(dir, "it's here"))).ok, true);
   assert.equal(hub.config.cache(), join(dir, "it's here"));
   assert.match(hub.config.lines('bash'), /^export HF_HUB_CACHE='.*it'\\''s here'$/);
