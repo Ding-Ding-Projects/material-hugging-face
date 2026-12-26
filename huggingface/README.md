@@ -90,7 +90,14 @@ The script writes ordinary `git subtree --squash` commits, so `git subtree` itse
 
 ### Files that are not copied
 
-`huggingface_hub`, `datasets` and `dataset-viewer` have a few test files with access tokens for a Hugging Face test server written in them. GitHub refuses pushes that contain such tokens, so those files are left out. They are listed under `omit` in `subtrees.json`, and only the upstream projects' own tests use them. If GitHub refuses a push after a later update, add the file it names to `omit`, undo the update and run it again.
+`huggingface_hub`, `datasets` and `dataset-viewer` have a few test files with access tokens for a Hugging Face test server written in them. GitHub refuses pushes that contain such tokens, so those files are left out. They are listed under `omit` in `subtrees.json`, and only the upstream projects' own tests use them. 
+
+`transformers` (`src/transformers/testing_utils.py`) and `diffusers` (`tests/others/test_utils.py`) also contain one such test token. Hugging Face publishes it in both projects and it only works on their test server.
+
+If GitHub refuses a push after a later update, look at the line it names first:
+
+- A real token: add that file to `omit`, undo the update and run it again.
+- The class name `Mistral3ForConditionalGeneration`: this is a false alarm, because GitHub can mistake that name for a Mistral API key. Whoever owns this repository can allow it through the link GitHub prints.
 
 To add another repository, put an entry in `subtrees.json` and run `node huggingface/update.mjs update <name>`. Before adding one, check that it has a licence file, that no file name contains `: | ? * < > "` (Windows cannot check those out), and that it has no Git LFS files (their contents would be missing here and would break cloning).
 
