@@ -10,6 +10,8 @@ import { confirm, toast, record } from '../../../ui';
 import { askBridge } from '../../../bridge';
 import { go } from '../../../router';
 import { hasHost } from '../api/send';
+import { provide } from '../../../workbar';
+import { redraw } from '../../../load';
 import { get as askHub } from '../../../hub/api';
 import { size } from '../api/view';
 
@@ -42,16 +44,17 @@ async function refresh(): Promise<void> {
   } catch (e) { failed = String(e); }
   draw();
 }
-/** Asks about downloads while one is running and this page is open. */
+/** Asks about downloads while one is running, less often when another page is open. */
+provide('ollama', () => downloads.filter((d) => d.state === 'running' || d.state === 'waiting').map((d) => ({ id: `o:${d.name}`, icon: 'download', title: d.name, waiting: d.state === 'waiting', detail: d.total ? `${size(d.done)} / ${size(d.total)}` : undefined, share: d.total ? d.done / d.total : undefined, href: '#/tools/models/get', stop: () => { void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads); } })));
 async function watchDownloads(): Promise<void> {
   clearTimeout(timer);
   const next = await ask<Download[]>({ op: 'ollama-downloads' });
   if (!next) return;
   const finished = downloads.some((d) => d.state === 'running' && next.find((n) => n.name === d.name)?.state === 'done');
   downloads = next;
-  draw();
+  if (location.hash.startsWith('#/tools/models')) draw(); else redraw();
   if (finished) void refresh();
-  if (next.some((d) => d.state === 'running' || d.state === 'waiting') && location.hash.startsWith('#/tools/models')) timer = window.setTimeout(() => void watchDownloads(), 1000);
+  if (next.some((d) => d.state === 'running' || d.state === 'waiting')) timer = window.setTimeout(() => void watchDownloads(), location.hash.startsWith('#/tools/models') ? 1000 : 2500);
 }
 
 const fit = (m: Model) => {

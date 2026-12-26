@@ -14,9 +14,11 @@ import { t, tp } from '../i18n';
 import { runBridge } from '../bridge';
 import { get, hub, RepoType, WHY_NO_HUB } from './api';
 import { me, namespaces, onUpload } from './state';
-import { bytes } from './format';
+import { bytes, repoHref } from './format';
 import { fail } from './form';
 import { factsForm, missing, outlineButton, readCard } from './cards';
+import { provide } from '../workbar';
+import { workChanged } from '../work-news';
 import { rendered } from '../records/rendered';
 import { canFormat, richField } from '../rich/box';
 
@@ -28,10 +30,11 @@ const going = new Map<string, Plan[]>(), lanes = new Map<string, Promise<unknown
 const inTurn = <T>(id: string, work: () => Promise<T>): Promise<T> => { const p = (lanes.get(id) ?? Promise.resolve()).then(work, work); lanes.set(id, p.catch(() => {})); return p; };
 const planFor = (id: string): Plan => { if (!plans.has(id)) plans.set(id, { files: [], into: '', title: '', description: '', pr: false, key: `up-${Date.now()}-${++count}-${id}` }); return plans.get(id)!; };
 let listening = false, count = 0;
+provide('uploads', () => [...going.entries()].flatMap(([id, l]) => l.filter((p) => p.sending).map((p, i) => ({ id: `u:${p.key}`, icon: 'upload', title: p.title || id, waiting: p.sending!.step === 'wait' && i > 0, detail: `${bytes(p.sending!.sent)} / ${bytes(p.sending!.total)}`, share: p.sending!.total ? p.sending!.sent / p.sending!.total : undefined, href: `${repoHref(id.split('/')[0] as RepoType, id.split('/').slice(1).join('/'))}/upload`, stop: () => { void hub()?.stopCommit(p.key); } }))));
 function listen(): void {
   if (listening) return;
   listening = true;
-  onUpload((e) => { for (const p of [...going.values()].flat()) if (p.key === e.key && p.sending) { p.sending = e; redraw(); } });
+  onUpload((e) => { for (const p of [...going.values()].flat()) if (p.key === e.key && p.sending) { p.sending = e; redraw(); } workChanged(); });
 }
 
 async function take(p: Plan, r: Promise<{ ok: boolean; error?: string; cancelled?: boolean; files: Item[] }>): Promise<void> {

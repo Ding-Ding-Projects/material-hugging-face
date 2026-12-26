@@ -6,6 +6,7 @@ import { btn, progress } from '../c';
 import { redraw } from '../load';
 import { copy } from '../ui';
 import { jobs } from '../jobs';
+import { provide } from '../workbar';
 import { t } from '../i18n';
 import { hub, WHY_NO_HUB } from './api';
 import { fail } from './form';
@@ -15,6 +16,10 @@ export interface Run { key: string; title: string; line: string; text: string; s
 const runs: Run[] = [];
 const KEEP = 400_000;
 let n = 0, hearing = false;
+
+provide('programs', () => runs.filter((r) => !r.ended).map((r) => ({ id: `r:${r.key}`, icon: 'terminal', title: r.title, detail: r.state === 'starting' && r.all ? say`Fetching the program, ${bytes(r.got ?? 0)} of ${bytes(r.all)}` : r.text.trimEnd().split('\n').at(-1)?.slice(0, 90) || undefined, share: r.state === 'starting' && r.all ? (r.got ?? 0) / r.all : lastPercent(r.text), stop: () => { void hub()?.stopProgram(r.key); } })));
+/** How far a program says it is, from the last progress line it wrote. */
+export const lastPercent = (text: string): number | undefined => { const m = /(\d{1,3})%\|/.exec(text.slice(-400).split('\n').at(-1) ?? ''); return m && Number(m[1]) <= 100 ? Number(m[1]) / 100 : undefined; };
 
 /** Joins new text to old the way a terminal shows it: a lone return starts the last line again. */
 export function join(before: string, text: string): string {

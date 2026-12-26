@@ -7,9 +7,9 @@ import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { avatar, empty, pageHeader, when } from '../views/parts';
 import { exportData } from '../exports';
 import { tp } from '../i18n';
-import { Answer, ask, get, hub, more, WHY_NO_HUB } from './api';
+import { Answer, ask, get, hub, more, RepoType, WHY_NO_HUB } from './api';
 import { at, bytes, count, repoHref, stat, tagText, TYPE_ICON } from './format';
-import { me } from './state';
+import { me, state } from './state';
 import { openAction } from './form';
 
 type Kind = 'models' | 'datasets' | 'spaces' | 'papers' | 'collections';
@@ -30,6 +30,8 @@ interface Found { key: string; busy: boolean; items: any[]; next?: string; total
 const results = new Map<Kind, Found>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let showFilters = true;
+const AS = 'mhf.list-as';
+const asCards = (kind: Kind): boolean => (localStorage.getItem(`${AS}.${kind}`) ?? (kind === 'models' ? 'rows' : 'cards')) === 'cards';
 const tagSearch = newSearch();
 let tagKind = '';
 
@@ -71,6 +73,23 @@ function set(kind: Kind, change: Partial<Query>, slow = false): void {
 }
 /** Opens the finder with something already chosen, from a tag or a profile. */
 export function openWith(kind: Kind, change: Partial<Query>): void { queries.set(kind, { ...fresh(kind), ...change }); results.delete(kind); location.hash = at('hub', kind); redraw(); }
+
+/** Whether a model fits this computer, reckoned from its published size: as it is, or squeezed to four bits. */
+export function fitOf(m: any, memory = state.memory): { tone: 'ok' | 'warn' | 'bad'; text: string; why: string } | undefined {
+  const n = Number(m.safetensors?.total ?? m.gguf?.total); if (!n || !memory) return undefined;
+  const whole = m.gguf?.totalFileSize ?? Object.entries(m.safetensors?.parameters ?? { BF16: n }).reduce((s, [k, v]) => s + Number(v) * (/64/.test(k) ? 8 : /32/.test(k) ? 4 : /16/.test(k) ? 2 : /4/.test(k) ? 0.5 : 1), 0);
+  const small = n * 0.6, has = tp(`This computer has ${bytes(memory)} of memory.`, `呢部電腦有 ${bytes(memory)} 記憶體。`);
+  if (whole * 1.2 < memory * 0.75) return { tone: 'ok', text: tp('Runs well', '行得順'), why: `${tp(`It needs about ${bytes(whole * 1.2)}.`, `大約要 ${bytes(whole * 1.2)}。`)} ${has}` };
+  if (small * 1.2 < memory * 0.75) return { tone: 'warn', text: tp('Runs when quantized', '壓縮咗先行到'), why: `${tp(`It needs about ${bytes(whole * 1.2)} as it is, and ${bytes(small * 1.2)} in four bits.`, `原裝大約要 ${bytes(whole * 1.2)}，四位元就 ${bytes(small * 1.2)}。`)} ${has}` };
+  return { tone: 'bad', text: tp('Too big, use a provider', '太大，用供應商'), why: `${tp(`Even in four bits it needs about ${bytes(small * 1.2)}.`, `四位元都要大約 ${bytes(small * 1.2)}。`)} ${has}` };
+}
+/** One repository on one line, with what a person does most beside it. */
+export function repoRow(type: RepoType, r: any): TemplateResult {
+  const lead = r.pipeline_tag ?? (type === 'space' ? r.sdk : undefined), fit = type === 'model' ? fitOf(r) : undefined;
+  return html`<li class="h-repo" data-key=${`${type}/${r.id}`}><span class="h-shape type-${type}">${type === 'space' && r.cardData?.emoji ? r.cardData.emoji : icon(TYPE_ICON[type])}</span>
+    <a class="f1" href=${repoHref(type, r.id)}><strong>${r.id}</strong><span class="row h-stats">${lead ? html`<span class="label-chip lead">${lead}</span>` : nothing}${paramText(r) ? html`<small>${say`${paramText(r)} parameters`}</small>` : nothing}${stat('download', count(r.downloads), say('Downloads'))}${stat('favorite', count(r.likes), say('Likes'))}${r.gated ? html`<span class="label-chip warm">${icon('key')}${tp('Asks first', '要先問')}</span>` : nothing}${r.private ? html`<span class="label-chip">${icon('lock')}${say('Private')}</span>` : nothing}${fit ? html`<span class="label-chip fit-${fit.tone}" title=${fit.why}>${fit.text}<span class="sr-only">. ${fit.why}</span></span>` : nothing}</span></a>
+    ${type === 'model' && /^(text-generation|image-text-to-text|conversational)$/.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}${type === 'space' ? nothing : iconBtn('download', `${say('Download')}: ${r.id}`, () => { void import('./local').then((m) => m.openDownload(type, r.id)); })}</li>`;
+}
 
 const paramText = (m: any): string => count(m.safetensors?.total ?? m.gguf?.total);
 export function repoCard(type: string, r: any): TemplateResult {
@@ -129,6 +148,7 @@ export function browseView(params: string[]): TemplateResult {
     <nav class="h-tabs" aria-label=${say('Kinds')}>${KINDS.map(([k, name, i]) => html`<a href=${at('hub', k)} class=${k === kind ? 'on' : ''} aria-current=${k === kind ? 'page' : nothing}>${icon(i)}<span>${tp(...name)}</span></a>`)}</nav>
     <div class="h-find row wrap"><label class="h-search f1">${icon('search')}<input type="search" id="hub-search" aria-label=${say`Search ${title}`} placeholder=${say`Search ${title}`} .value=${q.search} @input=${(e: Event) => set(kind, { search: (e.target as HTMLInputElement).value }, true)}></label>
       ${select(say('Sort by'), q.sort, SORTS[kind].map(([v, en, yue]): [string, string] => [v, tp(en, yue)]), (v) => set(kind, { sort: v }), 'hub-sort')}
+      ${kind === 'models' || kind === 'datasets' || kind === 'spaces' ? iconBtn(asCards(kind) ? 'view_list' : 'grid_view', asCards(kind) ? tp('Show as a list', '用清單睇') : tp('Show as cards', '用卡片睇'), () => { localStorage.setItem(`${AS}.${kind}`, asCards(kind) ? 'rows' : 'cards'); redraw(); }) : nothing}
       ${iconBtn('tune', showFilters ? say('Hide filters') : say('Show filters'), () => { showFilters = !showFilters; redraw(); })}
       ${iconBtn('download', say('Export this list'), () => exportData(kind, f?.items ?? []), !f?.items.length)}</div>
     ${active.length ? html`<div class="row wrap h-chips">${active.map(([label, change]) => html`<button class="h-pill" @click=${() => set(kind, change as Partial<Query>)}>${label}<span aria-hidden="true">×</span><span class="sr-only">${say('Remove')}</span></button>`)}${btn(say('Clear all'), () => { queries.set(kind, fresh(kind)); void search(kind); }, { kind: 'text' })}</div>` : nothing}
@@ -136,7 +156,7 @@ export function browseView(params: string[]): TemplateResult {
       ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : f?.error ? errorView(f.error, () => void search(kind)) : nothing}
       ${f?.busy ? progress() : nothing}
       <p class="muted" role="status">${f && !f.busy && !f.error ? (f.total ? say`${count(f.total)} found` : say`${f.items.length}${f.next ? '+' : ''} shown`) : ''}</p>
-      ${f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'papers' ? paperCard(x) : kind === 'collections' ? collectionCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
+      ${f?.items.length && kind !== 'papers' && kind !== 'collections' && !asCards(kind) ? html`<ul class="h-repos">${f.items.map((x) => repoRow(type as RepoType, x))}</ul>` : f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'papers' ? paperCard(x) : kind === 'collections' ? collectionCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
       ${f?.next && !f.busy ? html`<div class="row center">${btn(say('Load more'), () => void next(kind), { kind: 'tonal', icon: 'expand_more' })}</div>` : nothing}
     </div></div>`;
 }

@@ -98,6 +98,7 @@ export function createFakeHub() {
     if (path === '/api/validate-yaml') { const b = body(); return /^---\n[\s\S]*\n---/.test(b.content) ? json({ errors: [], warnings: /license/.test(b.content) ? [] : [{ message: 'no license' }] }) : json({ error: 'No header', errors: [{ message: 'No header' }] }, 400); }
     if (path === '/api/repos/create') { if (auth) state.made.add(`${body().organization ?? 'tester'}/${body().name}`); return auth ? json({ url: `${base}/tester/${body().name}`, name: `tester/${body().name}` }) : no(401, 'Sign in'); }
     if (path === '/api/repos/delete') return auth ? json({}) : no(401, 'Sign in');
+    if (/^\/api\/jobs\/(tester|tiny)$/.test(path) && req.method === "GET" && state.jobs) return auth ? json(state.jobs) : no(401, "Sign in");
     if (path === '/api/jobs/hardware' || path === '/api/spaces/hardware') return json([{ name: 'cpu-basic', prettyName: 'CPU Basic', cpu: '2 vCPU', ram: '16 GB', accelerator: null, unitCostUSD: 0, unitLabel: 'minute' }, { name: 'a10g-small', prettyName: 'Nvidia A10G small', cpu: '4 vCPU', ram: '15 GB', accelerator: { type: 'gpu', model: 'A10G', quantity: '1', vram: '24 GB' }, unitCostUSD: 0.0167, unitLabel: 'minute' }]);
     if (/^\/api\/jobs\/[^/]+$/.test(path)) {
       if (!auth) return no(401, 'Sign in');

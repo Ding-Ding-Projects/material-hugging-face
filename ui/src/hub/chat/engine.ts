@@ -3,6 +3,7 @@
 import { hub } from '../api';
 import { onStream } from '../state';
 import { redraw } from '../../load';
+import { provide } from '../../workbar';
 import { notifications } from '../../notifications';
 import { add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
 import { specs, TOOLS } from './tools';
@@ -15,6 +16,7 @@ let looking = ''; // the chat on screen
 export const lookAt = (id: string): void => { looking = id; const c = chats.get(id); if (c?.unread) { c.unread = 0; void chats.save(c); } };
 export const isLive = (c: Chat): boolean => [...live.values()].some((l) => l.chat.id === c.id);
 export const liveMessage = (id: string): boolean => live.has(id);
+provide('replies', () => [...live.entries()].map(([id, l]) => ({ id: `c:${id}`, icon: 'forum', title: l.chat.title || l.chat.model, detail: l.message.model ?? l.chat.model, href: `#/chat/${l.chat.id}`, stop: () => stopChat(l.chat) })));
 export const liveCount = (): number => live.size;
 
 type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };

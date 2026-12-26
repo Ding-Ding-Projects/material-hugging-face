@@ -1,5 +1,6 @@
 // What every page may want to know at any time: who is signed in, the configuration of this
 // computer and the downloads. The main process tells us when something changes.
+import { workChanged } from '../work-news';
 import { came } from './speed';
 import { hub, Account, Config, Download } from './api';
 import { redraw, refresh } from '../load';
@@ -15,6 +16,7 @@ export const state = {
   config: undefined as Config | undefined,
   downloads: [] as Download[],
   free: undefined as number | undefined,
+  memory: undefined as number | undefined,
 };
 export const me = (): Account | undefined => state.accounts.find((a) => a.active);
 /** The names repositories, jobs and collections can be made under. */
@@ -40,7 +42,7 @@ export function startState(): void {
   if (!h) { state.ready = true; return; }
   void readAccounts();
   void readConfig();
-  void h.downloads().then((d) => { state.downloads = d.list; state.free = d.free; redraw(); });
+  void h.downloads().then((d) => { state.downloads = d.list; state.free = d.free; state.memory = d.memory; redraw(); });
   h.on('downloads', (e: { list: Download[] }) => {
     const before = new Map(state.downloads.map((d) => [d.id, d.state]));
     state.downloads = e.list;
@@ -48,6 +50,7 @@ export function startState(): void {
     for (const d of e.list) {
       if (d.state === 'failed' && before.get(d.id) !== 'failed') { notifications.add({ source: 'action', tone: 'error', title: `${d.repo} could not be downloaded`, detail: d.error, href: '#/local/downloads' }); moment('failed', d.repo); }
     }
+    workChanged();
     const l = location.hash;
     if (l.startsWith('#/local') || l.startsWith('#/home') || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
   });

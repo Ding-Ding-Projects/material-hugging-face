@@ -3,7 +3,8 @@ import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, icon, iconBtn, select, textField } from '../c';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
+import { filterBy, newSearch, searchBox } from '../regex/search-box';
 import { openWeb } from './paper';
 import { runList, startProgram } from './programs';
 import { load, redraw, refresh } from '../load';
@@ -28,12 +29,26 @@ const STARTS: { title: string; about: string; icon: string; values: Record<strin
   { title: 'Run a container', about: 'Any image, any command', icon: 'deployed_code', values: { flavor: 'cpu-basic' } },
 ];
 
+const ON = ['RUNNING', 'SCHEDULING', 'UPDATING'];
+const lasted = (j: any): number | undefined => { const from = Date.parse(j.startedAt ?? j.createdAt), to = ON.includes(j.status?.stage) ? Date.now() : Date.parse(j.finishedAt ?? j.updatedAt ?? ''); return to > from ? to - from : undefined; };
+const findJob = newSearch();
+let onlyJobs = '';
+/** The jobs with their numbers on top, a search and what can be done with each. */
+function jobTable(l: any[], key: string): TemplateResult {
+  const of = (...s: string[]) => l.filter((j) => s.includes(String(j.status?.stage))).length, good = of('COMPLETED'), ended = l.filter((j) => !ON.includes(j.status?.stage)).length, time = l.reduce((n, j) => n + (lasted(j) ?? 0), 0);
+  const found = filterBy(findJob, onlyJobs ? l.filter((j) => j.status?.stage === onlyJobs) : l, (j) => `${j.dockerImage ?? ''} ${j.spaceId ?? ''} ${(j.command ?? []).join(' ')} ${j.flavor} ${Object.entries(j.labels ?? {}).flat().join(' ')}`, redraw);
+  const again = () => refresh(key, true);
+  return html`<div class="h-numbers"><div class="card ${of(...ON) ? 'h-live' : ''}"><small>${tp('Running now', '而家行緊')}</small><strong>${of(...ON)}</strong></div><div class="card"><small>${tp('Finished well', '順利完成')}</small><strong>${tp(`${good} of ${ended}`, `${ended} 個入面 ${good} 個`)}</strong></div>${time ? html`<div class="card"><small>${tp('Time used by these', '呢啲用咗')}</small><strong>${duration(time)}</strong></div>` : nothing}</div>
+    ${card(html`<div class="row wrap h-find">${searchBox({ label: tp('Search by image, command or label', '用映像、指令或者標籤搵'), state: findJob, onChange: redraw, id: 'job-search' })}${select(tp('State', '狀態'), onlyJobs, [['', say('All')], ...[...new Set(l.map((j) => String(j.status?.stage)))].map((s): [string, string] => [s, s.replace(/_/g, ' ').toLowerCase()])], (v) => { onlyJobs = v; redraw(); }, 'job-state')}</div>
+      ${found.items.length ? html`<div class="h-table"><table><thead><tr>${[tp('Job', '工作'), tp('State', '狀態'), say('Hardware'), tp('Time', '時間'), say('Labels')].map((x) => html`<th scope="col">${x}</th>`)}<th></th></tr></thead><tbody>${found.items.map((j) => html`<tr data-key=${j.id}><td><a href=${at('compute', 'jobs', ns(), j.id)}><strong>${j.dockerImage ?? j.spaceId ?? j.id}</strong></a><br><small class="muted">${(j.command ?? []).join(' ').slice(0, 90)}</small></td><td>${stage(j.status?.stage)}</td><td>${j.flavor}</td><td>${lasted(j) ? duration(lasted(j)!) : nothing} <small class="muted">${when(j.createdAt)}</small></td><td>${Object.entries(j.labels ?? {}).map(([a, b]) => html`<span class="label-chip">${a}${b ? `=${b}` : ''}</span>`)}</td>
+        <td class="h-acts">${ON.includes(j.status?.stage) ? iconBtn('stop', `${say('Stop it')}: ${j.id}`, async () => { if (await act('job.cancel', { namespace: ns(), job_id: j.id })) again(); }) : iconBtn('replay', `${say('Run it again')}: ${j.id}`, async () => { if (await act('job.rerun', { namespace: ns(), job_id: j.id })) again(); })}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">${say('Nothing matches.')}</p>`}`)}`;
+}
 function jobs(params: string[]): TemplateResult {
   if (params[0]) return job(params[0], params[1] ?? '');
   const key = `jobs:${ns()}`;
   return html`<div class="row wrap">${whose()}${btn(say('Run a job'), () => openAction('job.run', { namespace: ns(), flavor: 'cpu-basic' }, { done: () => refresh(key) }), { icon: 'play_arrow', important: true })}${iconBtn('refresh', say('Look again'), () => refresh(key, true))}</div>
     <h2>${say('Start from')}</h2><ul class="h-grid small">${STARTS.map((s) => html`<li class="h-card"><button @click=${() => openAction('job.run', { namespace: ns(), ...s.values }, { title: say(s.title), done: () => refresh(key) })}><span class="row"><span class="h-shape">${icon(s.icon)}</span><strong>${say(s.title)}</strong></span><p>${say(s.about)}</p></button></li>`)}</ul>
-    <h2>${say('Your jobs')}</h2>${load(key, () => get<any[]>('jobs.list', { namespace: ns() }), (l) => (l.length ? html`<ul class="h-rows">${l.map((j) => html`<li data-key=${j.id}>${icon('terminal')}<a class="f1" href=${at('compute', 'jobs', ns(), j.id)}><strong>${j.dockerImage ?? j.spaceId ?? j.id}</strong><small class="muted">${(j.command ?? []).join(' ').slice(0, 120)}</small></a><small class="muted">${j.flavor} ${when(j.createdAt)}</small>${stage(j.status?.stage)}</li>`)}</ul>` : empty(say('No jobs yet.'), 'terminal')))}`;
+    <h2>${say('Your jobs')}</h2>${load(key, () => get<any[]>('jobs.list', { namespace: ns() }), (l) => (l.length ? jobTable(l, key) : empty(say('No jobs yet.'), 'terminal')))}`;
 }
 function job(namespace: string, id: string): TemplateResult {
   const base = { namespace, job_id: id };

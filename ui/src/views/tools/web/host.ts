@@ -6,6 +6,7 @@ import { btn, select, textField, toggle } from '../../../c';
 import { load, redraw, refresh } from '../../../load';
 import { askBridge, canAct, runBridge, WHY_NO_BRIDGE } from '../../../bridge';
 import { confirm, copy, toast } from '../../../ui';
+import { provide } from '../../../workbar';
 import { note, panel, saveBytes } from '../parts';
 import { zipFiles } from './zip';
 import { buildSite, checks, elements, slug } from '../../../web/build';
@@ -17,6 +18,15 @@ import { flush, pick, w } from './state';
 interface Here { why?: string; docker: string; folder: string; here: { name: string; state: string; status: string; url: string; trial?: boolean }[]; job?: { step: string; done: boolean; error?: string; url?: string; log: string[] } }
 const form = { port: '', everyone: false, token: false, owner: '', space: '', visibility: 'private', where: '', fresh: '' };
 const STEPS: Record<string, string> = { Starting: '開始緊', 'Building the image': '整緊映像', 'Trying it before it takes over': '接手之前試行緊', 'Taking over': '接手緊', Running: '行緊' };
+interface Going { name: string; where?: string; step: string }
+const hosting = new Map<string, Going>();
+provide('sites', () => [...hosting].map(([id, g]) => ({ id: `s:${id}`, icon: 'rocket_launch', title: g.name, detail: tp(g.step, STEPS[g.step] ?? g.step), href: `#/tools/web/${id}/host`, stop: () => { void ask({ op: 'site-host-stop', id, where: g.where }); } })));
+/** Follows a start to its end, whichever page is open. */
+async function follow(id: string, g: Going): Promise<void> {
+  hosting.set(id, g); redraw();
+  for (;;) { await new Promise((r) => setTimeout(r, 1500)); const s = await ask<Here>({ op: 'site-state', id, where: g.where }).catch(() => undefined); if (!s?.job || s.job.done) break; g.step = s.job.step; redraw(); }
+  hosting.delete(id); redraw();
+}
 let timer: ReturnType<typeof setTimeout> | undefined, sending = false;
 const ask = async <T>(o: object): Promise<T> => { const r = await askBridge(o as never); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output) as T; };
 const uses = (kind: string) => elements(w.site!).some((e) => e.kind === kind);
@@ -32,7 +42,7 @@ function docker(): TemplateResult {
       if (form.everyone && !(await confirm(tp('Open it to the network?', '開放畀成個網絡？'), tp(`Everyone on the same network can open this site${form.token ? ' and ask the model with your account, which can cost credit' : ''}.`, `同一個網絡嘅人都開到呢個網站${form.token ? '，仲可以用你個戶口問模型，可能會用你嘅額度' : ''}。`)))) return;
       if (!(await flush())) return;
       const r = await runBridge({ op: 'site-host', id, where, port: Number(form.port) || 0, everyone: form.everyone, withToken: form.token });
-      if (!r.ok) toast(r.error ?? '', { tone: 'error' });
+      if (!r.ok) toast(r.error ?? '', { tone: 'error' }); else void follow(id, { name: w.site!.name, where, step: 'Starting' });
       refresh(key, true);
     };
     const far = form.where.replace(/^.*@|:\d+$/g, ''), link = on?.url ? `http://${where && on.url.startsWith('0.0.0.0') ? on.url.replace('0.0.0.0', far) : on.url.replace('0.0.0.0', 'localhost')}` : '';

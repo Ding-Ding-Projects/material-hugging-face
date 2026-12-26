@@ -40,9 +40,11 @@ export const PAGES: Page[] = [
   { id: 'settings', key: 'nav.settings', icon: 'settings', group: 'app' },
 ];
 
-/** The rail stays short: the everyday pages, then More, with the account and Settings at the foot.
- * Every other page is in More, in Search and, once opened, in the tabs. */
-export const RAIL = ['home', 'chat', 'hub', 'inference', 'compute', 'local', 'tools'];
+/** The rail: the everyday pages, then More, with the account and Settings at the foot. A low window shows
+ * fewer, in the order of RAIL_FIRST. Every other page is in More, in Search and in the tabs. */
+export const RAIL = ['home', 'chat', 'hub', 'inference', 'compute', 'local', 'train', 'evaluate', 'agents', 'tools'];
+const RAIL_FIRST = ['home', 'chat', 'hub', 'local', 'tools', 'inference', 'compute', 'train', 'agents', 'evaluate'];
+export const railFor = (height: number): string[] => { const room = Math.max(4, Math.floor((height - 56 - 3 * 64 - 60) / 62)); const keep = RAIL_FIRST.slice(0, room); return RAIL.filter((id) => keep.includes(id)); };
 export const RAIL_FOOT = ['account', 'settings'];
 
 /** The destinations kept in the bottom bar on a narrow window; the rest are behind More. */

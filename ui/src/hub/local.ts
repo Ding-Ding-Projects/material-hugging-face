@@ -9,9 +9,10 @@ import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { card, empty, idChip, pageHeader, when } from '../views/parts';
 import { openModal } from '../modal';
 import { superConfirm, toast } from '../ui';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
-import { at, bytes, duration, repoHref, TYPE_ICON, typeName } from './format';
+import { ring } from './ring';
+import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
 import { state } from './state';
 import { fail } from './form';
 
@@ -59,6 +60,27 @@ export function downloadRow(d: Download): TemplateResult {
 
 const speedCard = () => { const c = speedChart(state.downloads.some((d) => d.state === 'running')); return c === nothing ? nothing : html`<section class="card">${c}</section>`; };
 
+const want = { type: 'model' as RepoType, repo: '' };
+/** What comes in now, what waits and what is here, with a new one beside it. */
+function downloadsView(): TemplateResult {
+  const l = state.downloads, main = l.find((d) => d.state === 'running'), rest = l.filter((d) => d !== main), share = main?.total ? main.done / main.total : undefined;
+  const left = main && main.speed > 0 ? ((main.total - main.done) / main.speed) * 1000 : 0;
+  const web = fromWeb(want.repo.trim()), hit = web ? /^#\/repo\/(model|dataset|space)\/(.+?)(?:\/|$)/.exec(web) : null;
+  const type = (hit?.[1] as RepoType) ?? want.type, repo = hit ? decodeURIComponent(hit[2]) : want.repo.trim(), good = /^[\w.-]+(\/[\w.-]+)?$/.test(repo);
+  const go = () => openDownload(type, repo);
+  return html`<div class="h-two-col"><div class="h-main">
+      ${main ? card(html`<div class="row h-now">${ring(share)}<span class="f1"><h2><a href=${repoHref(main.type, main.repo)}>${main.repo}</a></h2><p>${bytes(main.done)} / ${bytes(main.total)}, ${bytes(main.speed)}/s${left ? html`, ${say`${duration(left)} left`}` : nothing}</p></span>${iconBtn('pause', say('Pause'), () => act(hub()?.pauseDownload(main.id)))}${iconBtn('folder_open', say('Open the folder'), () => act(hub()?.openDownload(main.id)))}${iconBtn('close', say('Cancel'), () => act(hub()?.removeDownload(main.id)))}</div>
+        <div class="h-bar live" role="progressbar" aria-label=${main.repo} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round((share ?? 0) * 100)}><i style=${`width:${(share ?? 0) * 100}%`}></i></div>
+        ${main.now.length ? html`<p class="muted">${tp('Now', '而家')}: ${main.now.slice(0, 3).map((f) => html`<code>${f}</code> `)}</p>` : nothing}${main.count > 1 ? html`<p class="muted">${say`${main.finished} of ${main.count} files`}</p>` : nothing}`, 'h-warm') : nothing}
+      ${speedCard()}
+      ${rest.length ? html`<div class="row sb"><h2>${main ? tp('The others', '其他') : tp('Downloads', '下載')}</h2>${rest.some((d) => d.state === 'done') ? btn(tp('Clear the finished ones', '清走完成咗嘅'), () => { for (const d of rest.filter((x) => x.state === 'done')) act(hub()?.removeDownload(d.id)); }, { kind: 'text' }) : nothing}</div><ul class="h-stack">${rest.map(downloadRow)}</ul>` : main ? nothing : empty(say('Nothing downloaded yet. Find a model and press Download.'), 'download', btn(say('Find a model'), () => { location.hash = at('hub', 'models'); }))}</div>
+    <aside class="h-side">${card(html`<h2>${icon('add')}${tp('New download', '新下載')}</h2><form class="h-stack" @submit=${(e: Event) => { e.preventDefault(); if (good) go(); }}>
+        ${textField(tp('Repository or its address', '儲存庫或者網址'), want.repo, (v) => { want.repo = v; redraw(); }, { id: 'download-repo', placeholder: 'owner/name' })}
+        ${hit ? nothing : select(say('Kind'), want.type, [['model', say('Models')], ['dataset', say('Datasets')], ['space', 'Spaces']], (v) => { want.type = v as RepoType; redraw(); }, 'download-kind')}
+        <p class="muted">${tp('The next step shows its files and their size, and where they go.', '下一步會見到有咩檔案、幾大同放喺邊。')}</p>${btn(tp('Look first', '睇吓先'), go, { icon: 'visibility', disabled: !good })}</form>`)}
+      ${card(html`<h2>${icon('hard_drive')}${say('Free on this drive')}</h2><p class="h-big">${bytes(state.free)}</p><p class="muted">${tp('Another download can be added while one runs. They wait in line by themselves.', '下載緊都可以再加，會自己排隊。')}</p>`)}</aside></div>`;
+}
+
 const find = newSearch();
 let order = 'size', only = '';
 const checks = new Map<string, string>();
@@ -94,10 +116,10 @@ function serversView(): TemplateResult {
 
 export function localView(params: string[]): TemplateResult {
   const tab = params[0] ?? 'downloads';
-  const tabs: [string, string, string][] = [['downloads', say('Downloads'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['servers', say('Model servers'), 'memory']];
+  const tabs: [string, string, string][] = [['downloads', tp('Downloads', '下載'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['servers', say('Model servers'), 'memory']];
   const live = state.downloads.filter((d) => d.state !== 'done').length;
   return html`${pageHeader(say('On this computer'), undefined, btn(say('Settings of the folders'), () => { location.hash = at('config', 'folders'); }, { kind: 'text', icon: 'tune' }))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('local', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span>${k === 'downloads' && live ? html`<small>${live}</small>` : nothing}</a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'servers' ? serversView() : state.downloads.length ? html`${speedCard()}<ul class="h-stack">${state.downloads.map(downloadRow)}</ul>` : empty(say('Nothing downloaded yet. Find a model and press Download.'), 'download', btn(say('Find a model'), () => { location.hash = at('hub', 'models'); }))}`;
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'servers' ? serversView() : downloadsView()}`;
 }
 export { card };

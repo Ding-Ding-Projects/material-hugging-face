@@ -38,7 +38,7 @@ export interface HubBridge {
   configLines(kind: string): Promise<string>;
   planDownload(r: object): Promise<Result<{ files: { path: string; size: number }[]; total: number; of: number; commit: string }>>;
   download(r: object): Promise<Result<{ id: string }>>;
-  downloads(): Promise<{ list: Download[]; free?: number }>;
+  downloads(): Promise<{ list: Download[]; free?: number; memory?: number }>;
   pauseDownload(id: string): Promise<Result>; resumeDownload(id: string): Promise<Result>; removeDownload(id: string): Promise<Result>; openDownload(id: string): Promise<Result>;
   cache(): Promise<Cache>;
   removeFromCache(folder: string, commits: string[]): Promise<Result<{ freed: number }>>;

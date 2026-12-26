@@ -10,7 +10,7 @@ import { icon, plain } from './c';
 import { setRerender } from './load';
 import { jobs } from './jobs';
 import { contextMenu, copy, toast, sound, formatTime } from './ui';
-import { PAGES, BOTTOM_BAR, RAIL, RAIL_FOOT, Page } from './pages';
+import { PAGES, BOTTOM_BAR, RAIL_FOOT, railFor, Page } from './pages';
 import { tabKey, ensureTab, closeTab, reopenTab, openEveryTab } from './tabs';
 import { drawView } from './views/draw';
 import { syncDock, dockMenu, openLayouts, openTabSearch, resetLayout, scrollTop } from './dock';
@@ -39,6 +39,8 @@ import { notificationsView } from './views/notifications';
 import { hubPage } from './hub/pages';
 import { accountBanner } from './hub/banner';
 import { html } from './words';
+import { statusLine, workBar } from './workbar';
+import { onWork } from './work-news';
 import { glideMarks, moving } from './motion/list';
 import { changeScreen, scrollFor, watchPresses } from './motion/screens';
 import { useAppMotion } from './motion/setup';
@@ -98,8 +100,8 @@ const byId = (id: string) => PAGES.find((p) => p.id === id)!;
 const moreButton = (shown: string[]) => html`<button class="more-btn ${shown.some((id) => isActive(byId(id))) ? '' : 'active'}" aria-haspopup="dialog" @click=${openCatalog}>${icon('more_horiz')}<span class="nav-label">${t('shell.more')}</span></button>`;
 
 function rail(): TemplateResult {
-  const shown = [...RAIL, ...RAIL_FOOT];
-  return html`<nav class="rail" aria-label=${t('shell.nav')}>${RAIL.map((id) => navLink(byId(id)))}${moreButton(shown)}<span class="rail-gap"></span>${RAIL_FOOT.map((id) => navLink(byId(id)))}</nav>`;
+  const top = railFor(innerHeight), shown = [...top, ...RAIL_FOOT];
+  return html`<nav class="rail" aria-label=${t('shell.nav')}>${top.map((id) => navLink(byId(id)))}${moreButton(shown)}<span class="rail-gap"></span>${RAIL_FOOT.map((id) => navLink(byId(id)))}</nav>`;
 }
 
 function bottomBar(): TemplateResult {
@@ -158,12 +160,20 @@ function drawNow(): void {
         ${aidStrip(draw)}
         <main id="content" class="dock-main" tabindex="-1"><div class="dock-host"></div></main>
       </div>
-      ${narrow ? bottomBar() : nothing}
+      ${narrow ? html`<div class="foot"><div class="work-host"></div>${bottomBar()}</div>` : nothing}
     </div>
+    ${narrow ? nothing : html`<div class="work-host"></div>`}
   </div>`, root);
   drawBusyOnly();
+  drawWork();
   syncDock(root.querySelector('.dock-host') as HTMLElement, viewFor, narrow, dockTools);
   queueMicrotask(() => drafts.sync(root));
+}
+
+/** Draws the bar of running work alone; the shell template leaves its place empty. */
+function drawWork(): void {
+  const el = root.querySelector<HTMLElement>('.work-host'), narrow = !!narrowQuery?.matches;
+  if (el) render(html`${workBar(narrow)}${narrow ? nothing : statusLine()}`, el);
 }
 
 function arrive(): void {
@@ -177,6 +187,7 @@ export function startShell(el: HTMLElement): void {
   setRerender(draw);
   addEventListener('records-redraw', draw);
   trackSettings();
+  onWork(drawWork);
   startTidy();
   startUpdates();
   startProblemLog();
@@ -187,6 +198,8 @@ export function startShell(el: HTMLElement): void {
   history.subscribe(() => { if (current.name === 'history') draw(); });
   settings.subscribe(() => draw());
   narrowQuery?.addEventListener('change', draw);
+  let was = railFor(innerHeight).length;
+  addEventListener('resize', () => { const n = railFor(innerHeight).length; if (n !== was) { was = n; draw(); } });
   watchPresses();
   addEventListener('hashchange', () => {
     const left = current.raw;

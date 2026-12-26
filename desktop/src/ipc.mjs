@@ -1,5 +1,6 @@
 // The requests the page may make of the main process. Every one checks that it comes from the
 // app's own page.
+import { totalmem } from 'node:os';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,7 +45,7 @@ export function registerHandlers({ hub, first, workspace, localRun, editors, pat
     } else delete r.dir;
     return hub.downloads.add(r);
   });
-  handle('hub:downloads', async () => ({ list: await hub.downloads.list(), free: await hub.downloads.free() }));
+  handle('hub:downloads', async () => ({ list: await hub.downloads.list(), free: await hub.downloads.free(), memory: totalmem() }));
   for (const what of ['pause', 'resume', 'remove']) handle(`hub:download-${what}`, (_e, id) => hub.downloads[what](String(id)));
   handle('hub:download-open', async (_e, id) => { const d = (await hub.downloads.list()).find((x) => x.id === id); return d ? reveal(d.path) : { ok: false, error: 'It is no longer in the list.' }; });
   handle('hub:cache', () => hub.cache.scan());
