@@ -1,0 +1,45 @@
+[package]
+name = "git_xet"
+version = "0.2.1"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "git-xet"
+path = "src/bin/main.rs"
+
+[dependencies]
+git_extension_common = { path = "../git_extension_common" }
+git_xet_v2 = { path = "../git_xet_v2" }
+xet-data = { path = "../xet_data" }
+xet-runtime = { path = "../xet_runtime" }
+xet-client = { path = "../xet_client" }
+xet-pkg = { package = "hf-xet", path = "../xet_pkg" }
+
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+clap = { workspace = true }
+git-url-parse = { workspace = true }
+git2 = { workspace = true }
+http = { workspace = true }
+rust-netrc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+git_extension_common = { path = "../git_extension_common", features = ["test-utils"] }
+serial_test = { workspace = true }
+tempfile = { workspace = true }
+xet-core-structures = { path = "../xet_core_structures" }
+
+[features]
+smoke-test = []
+git-xet-for-integration-test = []
+git2-vendored-openssl = ["git_extension_common/git2-vendored-openssl"]
+simulation = ["xet-data/simulation", "xet-client/simulation", "xet-pkg/simulation"]
+
+# tell cargo-machete a renamed crate
+[package.metadata.cargo-machete.renamed]
+rust-netrc = "netrc"
