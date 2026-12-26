@@ -3,7 +3,7 @@ export type Width = 'base' | 'tablet' | 'phone';
 export type State = Width | 'hover';
 export type Css = Record<string, string>;
 export interface El { id: string; kind: string; name?: string; set: Record<string, string>; css: Partial<Record<State, Css>>; kids?: El[]; hidden?: boolean; locked?: boolean }
-export interface Page { id: string; name: string; path: string; title: string; about: string; body: El[] }
+export interface Page { id: string; name: string; path: string; title: string; about: string; body: El[]; /** Only for people who sign in. */ closed?: boolean }
 export interface Site { v: 1; name: string; look: Record<string, string>; header: El[]; footer: El[]; pages: Page[]; data: Record<string, Record<string, string>[]>; parts: El[]; css: string }
 
 let last = 0;
@@ -68,7 +68,7 @@ export function readSite(raw: unknown, kinds: (k: string) => boolean, box: (k: s
   };
   const list = (l: unknown, depth = 0): El[] => (Array.isArray(l) ? l.flatMap((e) => el(e, depth)) : []);
   const paths = new Set<string>();
-  const pages = r.pages.slice(0, 500).map((p: any, i): Page => { let path = i === 0 ? '' : pathOf(text(p?.path, 200)) || `page-${i + 1}`; while (paths.has(path)) path = `${path}-${i + 1}`; paths.add(path); return { id: newId(), name: text(p?.name, 80) || `Page ${i + 1}`, path, title: text(p?.title, 200), about: text(p?.about, 500), body: list(p?.body) }; });
+  const pages = r.pages.slice(0, 500).map((p: any, i): Page => { let path = i === 0 ? '' : pathOf(text(p?.path, 200)) || `page-${i + 1}`; while (paths.has(path)) path = `${path}-${i + 1}`; paths.add(path); return { id: newId(), name: text(p?.name, 80) || `Page ${i + 1}`, path, title: text(p?.title, 200), about: text(p?.about, 500), body: list(p?.body), ...(p?.closed === true ? { closed: true } : {}) }; });
   const data = Object.fromEntries(Object.entries(r.data ?? {}).filter(([k, v]) => /^[\w -]{1,60}$/.test(k) && Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).slice(0, 5000).map((row) => Object.fromEntries(Object.entries(row && typeof row === 'object' ? row : {}).map(([a, b]) => [a.slice(0, 60), typeof b === 'string' ? b : b === null || b === undefined ? '' : typeof b === 'object' ? JSON.stringify(b) : String(b)])))]));
   return { v: 1, name: text(r.name, 80) || 'Site', look: { ...LOOK, ...strings(r.look, 300) }, header: list(r.header), footer: list(r.footer), pages, data, parts: list(r.parts), css: text(r.css, 200_000) };
 }

@@ -2,7 +2,7 @@
 import { nothing, TemplateResult } from 'lit';
 import { html } from '../../../words';
 import { tp } from '../../../i18n';
-import { btn, select, textField, toggle } from '../../../c';
+import { btn, iconBtn, select, textField, toggle } from '../../../c';
 import { load, redraw, refresh } from '../../../load';
 import { askBridge, canAct, runBridge, WHY_NO_BRIDGE } from '../../../bridge';
 import { confirm, copy, toast } from '../../../ui';
@@ -31,6 +31,16 @@ let timer: ReturnType<typeof setTimeout> | undefined, sending = false;
 const ask = async <T>(o: object): Promise<T> => { const r = await askBridge(o as never); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output) as T; };
 const uses = (kind: string) => elements(w.site!).some((e) => e.kind === kind);
 
+const closed = () => w.site!.pages.some((p) => p.closed) || uses('signin');
+const person = { name: '', word: '' };
+/** The people who may open the closed pages. A password goes to the site and is not kept here. */
+function people(id: string, where: string | undefined, key: string): TemplateResult {
+  const list = `web:people:${key}`, again = () => refresh(list, true);
+  const add = async () => { try { await ask({ op: 'site-people-add', id, where, name: person.name.trim(), word: person.word }); toast(tp(`${person.name.trim()} can sign in now.`, `${person.name.trim()} 而家登入到。`)); person.name = person.word = ''; } catch (e) { toast((e as Error).message, { tone: 'error' }); } again(); };
+  return html`<h3>${tp('Who may sign in', '邊個可以登入')}</h3>${load(list, () => ask<string[]>({ op: 'site-people', id, where }), (l) => (l.length ? html`<ul class="t-list">${l.map((n) => html`<li><div><span class="t-grow"><strong data-user-text>${n}</strong></span>${iconBtn('close', `${tp('Take off the list', '由名單拎走')}: ${n}`, async () => { if (!(await confirm(tp(`Take ${n} off the list?`, `拎走 ${n}？`), tp('Their visit ends at once, and they cannot sign in again.', '佢會即刻登出，亦唔可以再登入。')))) return; try { await ask({ op: 'site-people-remove', id, where, name: n }); } catch (e) { toast((e as Error).message, { tone: 'error' }); } again(); })}</div></li>`)}</ul>` : html`<p class="muted">${tp('Nobody yet, so nobody can open the closed pages.', '未有人，所以冇人開到嗰啲頁面。')}</p>`))}
+    ${textField(tp('Name', '名'), person.name, (v) => { person.name = v; redraw(); }, { id: 'web-person' })}${textField(tp('Their password, at least 8 characters', '佢嘅密碼，最少 8 個字'), person.word, (v) => { person.word = v; redraw(); }, { id: 'web-word', type: 'password' })}
+    <div class="row">${btn(tp('Add this person', '加呢個人'), () => void add(), { kind: 'tonal', icon: 'person_add', disabled: !person.name.trim() || person.word.length < 8 })}</div>`;
+}
 function docker(): TemplateResult {
   if (!canAct()) return panel(tp('Docker on this computer', '呢部電腦嘅 Docker'), html`<p class="t-pad">${WHY_NO_BRIDGE}</p>`);
   const id = w.id, where = form.where || undefined, key = `web:host:${id}:${form.where}`;
@@ -57,6 +67,7 @@ function docker(): TemplateResult {
       <div class="row">${btn(on ? tp('Put up this version', '換上呢個版本') : tp('Build and start', '整好同開始'), () => void start(), { kind: 'filled', icon: 'rocket_launch', disabled: busy || s.docker !== 'running' })}</div>
       <p class="muted">${tp('The one running now stays up until the new one answers.', '新版本答到先會接手，之前嗰個會一直行。')}</p>
       ${s.job?.log.length ? html`<details><summary>${tp('What Docker said', 'Docker 講咗咩')}</summary><pre class="t-area">${s.job.log.join('\n')}</pre></details>` : nothing}
+      ${closed() && on ? people(id, where, key) : closed() ? html`<p class="muted">${tp('Once it runs, you add the people who may sign in here.', '行咗之後，喺呢度加可以登入嘅人。')}</p>` : nothing}
       ${uses('form') && on ? html`<details @toggle=${(e: Event) => { if ((e.target as HTMLDetailsElement).open) refresh(`web:answers:${id}:${form.where}`); }}><summary>${tp('What people sent', '人哋送咗咩嚟')}</summary>${load(`web:answers:${id}:${form.where}`, () => ask<{ at: string; form: string; values: Record<string, string> }[]>({ op: 'site-answers', id, where }), (l) => (l.length ? html`<ul class="t-list">${l.map((a) => html`<li><div><span class="t-grow"><strong>${a.form}, ${new Date(a.at).toLocaleString(undefined, { hour12: false })}</strong><span class="muted">${Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></span></div></li>`)}</ul>` : html`<p>${tp('Nothing yet.', '未有。')}</p>`))}</details>` : nothing}
     </div>`;
   })}`);
@@ -77,7 +88,7 @@ let adding = '';
 
 /** What a Space gets: the plain pages when nothing needs the server, and the whole project otherwise. */
 export function spaceFiles(site = w.site!): { sdk: 'static' | 'docker'; files: Record<string, Uint8Array | string> } {
-  const all = buildSite(site), needs = elements(site).some((e) => e.kind === 'form' || e.kind === 'chat');
+  const all = buildSite(site), needs = elements(site).some((e) => e.kind === 'form' || e.kind === 'chat' || e.kind === 'signin') || site.pages.some((p) => p.closed);
   const head = (sdk: string, more: string) => `---\ntitle: ${JSON.stringify(site.name)}\nsdk: ${sdk}\n${more}pinned: false\n---\n\n`;
   if (!needs) return { sdk: 'static', files: { ...Object.fromEntries(Object.entries(all).filter(([n]) => n.startsWith('site/')).map(([n, b]) => [n.slice(5), b])), 'README.md': head('static', '') + all['README.md'] } };
   const { 'compose.yaml': _c, 'project.site.json': _p, ...rest } = all;

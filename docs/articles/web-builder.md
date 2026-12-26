@@ -33,3 +33,9 @@ The site is built there. Without **Others on this network can open it**, only th
 ## Not there yet
 
 Hosting on Amazon or as a system image of its own; pages with a sign-in; and dragging a frame around several elements.
+
+## Pages only for some people
+
+Turn on **Only for people who sign in** in the settings of a page. Whoever opens it is sent to a page to sign in. The builder makes that page, or uses yours when an open page has the **Sign in** element. When the site runs, add people under **Who may sign in** with a name and a password. The site keeps a sum of each password and never the password. A visit lasts 12 hours, and ends at once when you take the person off the list. Pictures on a closed page can still be opened by anyone who knows their address.
+
+On a host where nothing can be kept in a file, such as a free Space, put the line that `node people.mjs hash NAME` prints into a secret called `PEOPLE`.

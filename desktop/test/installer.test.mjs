@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMachines } from '../src/machines/index.mjs';
+import { asRtf, idFor, innoScript, msiVersion, nsisScript, toolFor, TOOLS, wixScript } from '../src/machines/installer-kinds.mjs';
 import { setupSource } from '../src/machines/installer.mjs';
 import { compiler } from '../src/machines/pack.mjs';
 import { run } from '../src/machines/run.mjs';
@@ -62,4 +63,40 @@ test('the branded program carries the mark that makes Setup run its install step
   const values = Resource.VersionInfo.fromEntries(NtExecutableResource.from(NtExecutable.from(made, { ignoreCert: true })).entries)[0].getStringValues({ lang: 1033, codepage: 1200 });
   assert.equal(values.SquirrelAwareVersion, '1');
   assert.equal(values.ProductName, 'The App');
+});
+
+const odd = { name: 'Demo Tool', version: '1.2.0', publisher: 'A & "B" {c} $d', main: 'tool.exe', desktop: true, open: true, everyone: false, files: [{ from: 'C:\\in\\tool.exe', name: 'tool.exe' }, { from: 'C:\\in\\da{ta\\$a & b.txt', name: 'da{ta/deep/$a & b.txt' }] };
+test('the scripts for the other kinds keep odd names as they are', () => {
+  const inno = innoScript(odd), nsis = nsisScript(odd), wix = wixScript(odd);
+  assert.match(inno, /AppPublisher=A & "B" \{\{c\} \$d/);
+  assert.match(inno, /Source: "C:\\in\\da\{\{ta\\\$a & b\.txt"; DestDir: "\{app\}\\da\{\{ta\\deep"; DestName: "\$a & b\.txt"/);
+  assert.match(inno, /PrivilegesRequired=lowest/);
+  assert.match(nsis, /File "\/oname=\$\$a & b\.txt" "C:\\in\\da\{ta\\\$\$a & b\.txt"/);
+  assert.match(nsis, /"Publisher" "A & \$\\"B\$\\" \{c\} \$\$d"/);
+  // Never a removal of a folder with what is in it.
+  assert.doesNotMatch(nsis, /RMDir \/r/i);
+  assert.match(nsis, /RMDir "\$INSTDIR\\da\{ta\\deep"\n {2}RMDir "\$INSTDIR\\da\{ta"\n {2}RMDir "\$INSTDIR"/);
+  assert.match(wix, /Manufacturer="A &#38; &#34;B&#34; \{c\} \$d"/);
+  assert.match(wix, /<File Id="main" Name="tool\.exe"/);
+  assert.equal([...wix.matchAll(/<Component Id="(\w+)"/g)].length, [...wix.matchAll(/<ComponentRef Id="(\w+)"/g)].length);
+  for (const s of [innoScript, nsisScript, wixScript].map((f) => f({ ...odd, everyone: true }))) assert.match(s, /admin|perMachine/);
+});
+test('a product keeps its id, an MSI takes only versions it can hold, and a licence becomes a document', () => {
+  assert.equal(idFor('a', 'b'), idFor('a', 'b')); assert.notEqual(idFor('a', 'b'), idFor('a', 'c')); assert.match(idFor('a', 'b'), /^[0-9A-F]{8}-[0-9A-F]{4}-5[0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/);
+  assert.equal(msiVersion('2'), '2.0.0'); for (const v of ['1.2.3.4', '300.1', '1.1.70000']) assert.throws(() => msiVersion(v));
+  assert.equal(asRtf('a{b}\\\n權'), '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}}\\fs18 a\\{b\\}\\\\\\par\n\\u27402?}');
+});
+test('a compiler with another sum is never unpacked', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'mr-tool-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  let ran = 0, asked = '';
+  const fetch = async (url) => { asked = url; return new Response('something else'); };
+  await assert.rejects(toolFor('nsis', { run: async () => { ran++; return { ok: true, output: '' }; }, env: {}, dir, fetch }), /does not match/);
+  assert.equal(ran, 0); assert.equal(asked, `https://api.nuget.org/v3-flatcontainer/nsis-tool/${TOOLS.nsis.version}/nsis-tool.${TOOLS.nsis.version}.nupkg`); assert.deepEqual(await readdir(dir), []);
+});
+test('the portable zip and the scripts are made without a compiler', async (t) => {
+  const { dir, root } = await demo(t), machines = createMachines({ platform: 'win32', appData: dir, documents: dir, run: async () => ({ ok: false, output: '' }) });
+  const zip = await machines({ op: 'setup-build', folder: root, ...about, kind: 'zip' });
+  assert.equal(zip.value?.target, `${root}-portable-1.2.0.zip`, zip.error); assert.equal((await readFile(zip.value.target)).subarray(0, 2).toString(), 'PK');
+  const s = await machines({ op: 'setup-script', folder: root, ...about, kind: 'msi' }); assert.equal(s.value?.name, 'setup.wxs', s.error); assert.ok(!s.value.text.includes('.env'));
+  for (const more of [{ kind: 'other' }, { kind: 'exe' }, { kind: 'inno', licence: 'C:\\x.exe' }]) assert.equal((await machines({ op: 'setup-script', folder: root, ...about, ...more })).ok, false);
 });

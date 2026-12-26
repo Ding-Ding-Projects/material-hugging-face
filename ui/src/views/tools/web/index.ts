@@ -100,6 +100,7 @@ function pages(): TemplateResult {
     ${at ? textField(tp('Address', '地址'), p.path, (v) => { const path = pathOf(v); if (!path || s.pages.some((x) => x !== p && x.path === path)) return; change('Changed page address', () => { p.path = path; }); }) : nothing}
     ${textField(tp('Title in the browser', '瀏覽器標題'), p.title, (v) => change('Changed page title', () => { p.title = v; }))}
     ${textField(tp('In one sentence, for search engines', '一句講晒，畀搜尋器睇'), p.about, (v) => change('Changed page words', () => { p.about = v; }), { multiline: true, rows: 3 })}
+    ${toggle(tp('Only for people who sign in', '要登入先睇到'), !!p.closed, (v) => change(v ? 'Closed a page' : 'Opened a page', () => { if (v) p.closed = true; else delete p.closed; }), tp('You say who, once the site runs. Pictures on the page can still be opened by who knows their address.', '網站行咗之後，由你話邊個得。頁面嘅圖片，知道網址嘅人仲係開到。'))}
     ${at ? html`<div class="row">${btn(tp('Move up', '移上'), () => change('Moved a page', () => { if (at < 2) return false; s.pages.splice(at, 1); s.pages.splice(at - 1, 0, p); return true; }), { kind: 'text', disabled: at < 2 })}${btn(tp('Delete this page', '刪除呢頁'), () => change('Deleted a page', () => { s.pages.splice(at, 1); w.page = s.pages[0].id; w.picked = []; }), { kind: 'text', icon: 'delete' })}</div>` : nothing}`;
 }
 

@@ -343,7 +343,8 @@ function create(element: HTMLElement): void {
   api.onWillDragPanel((e) => { if (narrow || isLocked(e.panel.id)) e.nativeEvent.preventDefault(); });
   // The open tab, with its Close button, stays in the bar when the window narrows or its name grows.
   let settle = 0;
-  const keep = () => { clearTimeout(settle); settle = window.setTimeout(() => {
+  // Asked again and again, it still has its turn: a wait that starts anew each time might never end.
+  const keep = () => { if (settle) return; settle = window.setTimeout(() => { settle = 0;
     for (const bar of element.querySelectorAll<HTMLElement>('.dv-tabs-container')) {
       const on = bar.querySelector<HTMLElement>('.dv-active-tab'); if (!on) continue;
       // Any tab before it that grows, and a bar that shrinks, push it out as well.

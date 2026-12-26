@@ -6,11 +6,11 @@ import { run as runProgram } from './run.mjs';
 import { allAttached, createVhd, inspect, listFolder, seen, setAttached } from './disks.mjs';
 import * as change from './disk-change.mjs';
 import { pack, preview } from './pack.mjs';
-import { build as buildSetup, preview as previewSetup } from './installer.mjs';
+import { build as buildSetup, preview as previewSetup, script as setupScript } from './installer.mjs';
 import { createMachine } from './new-vm.mjs';
 import { createVms, findVmrun, machineFiles } from './vms.mjs';
 
-export function createMachines({ run = runProgram, platform = process.platform, env = process.env, appData, documents, vmrun = () => findVmrun(env), fetcher = globalThis.fetch, files = () => machineFiles({ appData, documents }) }) {
+export function createMachines({ run = runProgram, platform = process.platform, env = process.env, appData, documents, tools = join(appData ?? '.', 'installer-tools'), vmrun = () => findVmrun(env), fetcher = globalThis.fetch, files = () => machineFiles({ appData, documents }) }) {
   const vms = createVms({ run, vmrun, files });
 
   async function check() {
@@ -56,7 +56,8 @@ export function createMachines({ run = runProgram, platform = process.platform, 
     'pack-preview': ({ folder, kind }) => preview(folder, kind),
     'pack-make': ({ folder, kind }) => pack(run, env, folder, kind),
     'setup-preview': ({ folder }) => previewSetup(folder),
-    'setup-build': (request) => buildSetup(run, env, request),
+    'setup-script': (request) => setupScript(request),
+    'setup-build': (request) => buildSetup(run, env, request, { dir: tools, fetch: fetcher }),
     'vm-list': () => vms.list(),
     'vm-create': (request) => createMachine({ run, vmrun, documents, fetcher }, request),
     'vm-open': ({ path }) => vms.open(path),

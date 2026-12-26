@@ -5,8 +5,10 @@ import { constants, copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compiler, freeName, plan } from './pack.mjs';
+import { fullPath } from './disks.mjs';
 import { writeZip } from './zip.mjs';
 import { problem } from './problem.mjs';
+import { compile, KINDS, SCRIPT_NAMES, scriptFor } from './installer-kinds.mjs';
 
 export function product({ name, version, publisher = '' }) {
   if (typeof name !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9 ._-]{0,38}[A-Za-z0-9_-])?$/.test(name) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name))
@@ -139,17 +141,37 @@ export async function preview(folder) {
   return { folder: p.root, count: p.files.length, bytes: p.bytes, programs, left: p.left.slice(0, 500), leftCount: p.left.length };
 }
 
-export async function build(run, env, request) {
-  const about = product(request);
+/** What every kind needs to know, checked before anything is written. */
+async function checked(request) {
+  const about = product(request), kind = request.kind ?? 'exe';
+  if (!Object.hasOwn(KINDS, kind)) throw problem('That kind of installer is not known.', '唔識呢種安裝程式。');
   const p = await plan(request.folder);
   if (!p.files.some((f) => f.name === request.main && /\.exe$/i.test(f.name))) throw problem('Choose the program that the Start menu opens.', '揀開始功能表要開邊個程式。');
-  if (p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
-  const target = await freeName(`${p.root}-setup-${about.version}`, '.exe');
+  if (kind !== 'zip' && kind !== 'inno' && kind !== 'msi' && p.files.some((f) => /^(installed-files\.txt|uninstall\.exe)$/i.test(f.name))) throw problem('The folder has a file named uninstall.exe or installed-files.txt. The installer needs those names.', '資料夾入面有 uninstall.exe 或者 installed-files.txt，安裝程式要用呢兩個名。');
+  if (request.licence && !/\.txt$/i.test(request.licence)) throw problem('Choose the licence as a text file (.txt).', '授權文字要揀 .txt 檔。');
+  return { kind, p, all: { ...about, main: request.main, everyone: request.everyone === true, desktop: request.desktop === true, open: request.open === true, licence: request.licence ? fullPath(request.licence) : undefined, files: p.files } };
+}
+/** The script a compiler would be given, to read or to take along. */
+export async function script(request) {
+  const { kind, all } = await checked(request);
+  if (!SCRIPT_NAMES[kind]) throw problem('This kind has no script.', '呢種冇腳本。');
+  return { name: SCRIPT_NAMES[kind], text: scriptFor(kind, { ...all, licence: all.licence && (kind === 'msi' ? 'licence.rtf' : 'licence.txt') }) };
+}
+
+export async function build(run, env, request, { dir, fetch } = {}) {
+  const { kind, p, all } = await checked(request);
+  const target = await freeName(kind === 'zip' ? `${p.root}-portable-${all.version}` : `${p.root}-setup-${all.version}${kind === 'inno' || kind === 'nsis' ? `-${kind}` : ''}`, KINDS[kind]);
   const work = await mkdtemp(join(tmpdir(), 'mr-setup-'));
   try {
+    if (kind !== 'exe') {
+      let made = join(work, 'portable.zip');
+      if (kind === 'zip') await writeZip(made, p.files); else made = await compile(kind, all, work, { run, env, dir, fetch });
+      await copyFile(made, target, constants.COPYFILE_EXCL);
+      return { target, count: p.files.length, leftCount: p.left.length };
+    }
     const [zip, source, exe] = ['payload.zip', 'setup.cs', 'setup.exe'].map((n) => join(work, n));
     await writeZip(zip, p.files);
-    await writeFile(source, setupSource({ ...about, main: request.main }));
+    await writeFile(source, setupSource(all));
     const r = await run(compiler(env), ['/nologo', '/target:winexe', `/out:${exe}`, `/resource:${zip},payload`, '/reference:System.IO.Compression.dll', '/reference:System.IO.Compression.FileSystem.dll', '/reference:System.Windows.Forms.dll', source], { timeoutMs: 10 * 60_000 });
     if (!r.ok) throw problem('The Windows C# compiler could not make the installer.', 'Windows 嘅 C# 編譯器整唔到個安裝程式。');
     await copyFile(exe, target, constants.COPYFILE_EXCL);

@@ -13,6 +13,7 @@ import * as addons from './addons.mjs';
 import * as schedule from './schedule.mjs';
 import { facts, shown } from './facts.mjs';
 import { createJava } from './java.mjs';
+import { createBoxes } from './box.mjs';
 import { createDoor } from './door.mjs';
 import * as generate from './generate.mjs';
 import { KNOWN, parse, change, worldInside } from './settings.mjs';
@@ -34,11 +35,13 @@ const home = () => resolve(process.env.MINECRAFT_DIR ?? join(dataDir(), 'minecra
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-export function createManager({ dir, fetcher = fetch, java: fixed = process.env.MINECRAFT_JAVA ? { command: process.env.MINECRAFT_JAVA, prefix: [] } : undefined, forceAfter = 60_000, saveWait = 60_000, look } = {}) {
+export function createManager({ dir, fetcher = fetch, java: fixed = process.env.MINECRAFT_JAVA ? { command: process.env.MINECRAFT_JAVA, prefix: [] } : undefined, docker, forceAfter = 60_000, saveWait = 60_000, look } = {}) {
   const root = () => dir ?? home();
   const at = (id, ...more) => join(root(), id, ...more);
   let fetchingJava = null; // how far a Java download is
   const javas = createJava({ root: () => join(root(), 'java'), fixed, fetcher, tell: (p) => { fetchingJava = p; } });
+  let fetchingImage = null; // the image Docker is fetching
+  const boxes = createBoxes({ docker, tell: (p) => { fetchingImage = p; } });
   const running = new Map(); // id -> { child, state, log, since, players, stopAsked, waiting }
   const busy = new Map(); // id -> what is being done to its files
 
@@ -81,13 +84,14 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async function create({ name, version, kind = 'vanilla', port = 25565, memoryMb = 2048 }) {
+  async function create({ name, version, kind = 'vanilla', port = 25565, memoryMb = 2048, where = 'here' }) {
     if (!catalogue.KINDS.includes(kind)) refuse('Choose a kind of server.', '揀一種伺服器。');
+    if (!['here', 'docker'].includes(where)) refuse('Choose where it runs.', '揀喺邊度行。');
     if (typeof name !== 'string' || !name.trim() || name.length > 60 || /[\0\r\n]/.test(name)) refuse('Give the server a name of up to 60 characters.', '幫個伺服器改個名，最多 60 個字。');
     if (typeof version !== 'string' || !/^[A-Za-z0-9 ._-]{1,40}$/.test(version)) refuse('Choose a version.', '揀個版本。');
     if (!(Number.isInteger(port) && port >= 1024 && port <= 65535)) refuse('The port is a number from 1024 to 65535.', '埠號要喺 1024 至 65535 之間。');
     if (!(Number.isInteger(memoryMb) && memoryMb >= 512 && memoryMb <= 65536)) refuse('Memory is from 512 to 65536 MB.', '記憶體要喺 512 至 65536 MB 之間。');
-    const m = { id: randomBytes(6).toString('hex'), name: name.trim(), version, kind, port, memoryMb, java: null, eula: false, created: new Date().toISOString() };
+    const m = { id: randomBytes(6).toString('hex'), name: name.trim(), version, kind, port, memoryMb, where, java: null, eula: false, created: new Date().toISOString() };
     await mkdir(at(m.id, 'files'), { recursive: true });
     await write(at(m.id, 'files', 'server.properties'), `server-port=${port}\n`);
     await save(m);
@@ -121,11 +125,11 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     if (s !== 'stopped') refuse('The server is already running.', '伺服器已經行緊。');
     if (!existsSync(at(id, 'files', 'server.jar'))) refuse('Download the server file first.', '要下載咗伺服器檔先。');
     if (!m.eula) refuse('Read and accept the Minecraft licence first.', '要睇同同意 Minecraft 授權條款先。');
-    const java = await javas.need(m.java || 8);
+    const boxed = m.where === 'docker', java = boxed ? undefined : await javas.need(m.java || 8);
     const what = m.kind === 'fabric'
-      ? ['-Dfabric.gameJarPath=server.jar', '-cp', (m.classpath ?? []).map((f) => join('libraries', 'fabric', f)).join(delimiter), catalogue.FABRIC_MAIN]
+      ? ['-Dfabric.gameJarPath=server.jar', '-cp', (m.classpath ?? []).map((f) => (boxed ? `libraries/fabric/${f.replaceAll('\\', '/')}` : join('libraries', 'fabric', f))).join(boxed ? ':' : delimiter), catalogue.FABRIC_MAIN]
       : ['-jar', 'server.jar'];
-    const child = spawn(java.command, [...java.prefix, `-Xmx${m.memoryMb}M`, ...what, 'nogui'], { cwd: at(id, 'files'), stdio: 'pipe', windowsHide: true });
+    const child = boxed ? await boxes.start({ id, files: at(id, 'files'), java: m.java || 8, memoryMb: m.memoryMb, port: Number(parse((await properties(id)).text)['server-port']) || m.port, args: what }) : spawn(java.command, [...java.prefix, `-Xmx${m.memoryMb}M`, ...what, 'nogui'], { cwd: at(id, 'files'), stdio: 'pipe', windowsHide: true });
     const r = { child, state: 'starting', log: [], since: new Date().toISOString(), players: new Set(), waiting: [] };
     running.set(id, r);
     const reader = () => { let rest = ''; return (chunk) => {
@@ -173,6 +177,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     const r = live(id);
     if (force) {
       if (!r.stopAsked || Date.now() - r.stopAsked < forceAfter) refuse(`Ask it to stop first, and give it ${forceAfter / 1000} seconds to save.`, `先叫佢停，畀 ${forceAfter / 1000} 秒佢儲存。`);
+      if ((await meta(id)).where === 'docker') await boxes.kill(id);
       r.child.kill('SIGKILL');
       await r.gone;
       return;
@@ -196,8 +201,17 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     const m = await meta(id);
     const r = running.get(id);
     const ended = r ? undefined : last.get(id);
-    return { ...(await summary(m)), since: r?.since, stopAsked: r?.stopAsked, forceAfter, fetchingJava, crashed: Boolean(ended && !ended.asked && ended.code !== 0), log: (r?.log ?? ended?.log ?? []).slice(-200) };
+    return { ...(await summary(m)), since: r?.since, stopAsked: r?.stopAsked, forceAfter, fetchingJava, image: fetchingImage?.name, crashed: Boolean(ended && !ended.asked && ended.code !== 0), log: (r?.log ?? ended?.log ?? []).slice(-200) };
   }
+
+  /** Moves a stopped server in or out of Docker. Its files stay where they are. */
+  const setWhere = (id, where) => only(id, 'where', async () => {
+    const m = await meta(id);
+    await still(id);
+    if (!['here', 'docker'].includes(where)) refuse('Choose where it runs.', '揀喺邊度行。');
+    if (m.where === 'docker' && await boxes.runs(id)) refuse('A container of this server still runs. Stop it first.', '呢個伺服器嘅容器仲行緊，先停咗佢。');
+    await save({ ...m, where });
+  });
 
   async function properties(id) {
     await meta(id);
@@ -546,13 +560,14 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
 
   async function run(op) {
     switch (op.op) {
-      case 'mc-status': { const j = await javas.have(); return { java: j.version, own: j.command !== 'java' && !fixed, fetching: fetchingJava, folder: root() }; }
+      case 'mc-status': { const j = await javas.have(); return { java: j.version, own: j.command !== 'java' && !fixed, fetching: fetchingJava, image: fetchingImage?.name, docker: op.docker ? await boxes.state() : undefined, folder: root() }; }
       case 'mc-versions': return catalogue.listed(catalogue.KINDS.includes(op.kind) ? op.kind : 'vanilla', fetcher);
       case 'mc-list': return all();
       case 'mc-create': return create(op);
       case 'mc-download': return fetchFile(op.id);
       case 'mc-accept': return accept(op.id, op.accept);
       case 'mc-start': return start(op.id);
+      case 'mc-where': return setWhere(op.id, op.where);
       case 'mc-stop': return stop(op.id, op.force === true);
       case 'mc-restart': return restart(op.id);
       case 'mc-view': return view(op.id);

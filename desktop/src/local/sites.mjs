@@ -21,6 +21,7 @@ const there = () => (place.getStore() ? ['-H', `ssh://${place.getStore()}`] : []
 // A question for a password or an unknown computer would wait for ever, so SSH is told not to ask.
 const sshEnv = () => (place.getStore() ? { SSH_ASKPASS: '', SSH_ASKPASS_REQUIRE: 'never' } : {});
 const docker = (...args) => exec('docker', [...there(), ...args], { env: { ...process.env, ...sshEnv() }, timeout: place.getStore() ? 90_000 : 60_000 });
+const say = (args, words) => new Promise((done) => { const p = spawn('docker', [...there(), ...args], { windowsHide: true, env: { ...process.env, ...sshEnv() } }); let out = '', err = ''; const t = setTimeout(() => p.kill(), 60_000); p.stdout.on('data', (c) => { out += c; }); p.stderr.on('data', (c) => { err += c; }); p.stdin.on('error', () => {}); p.on('error', (e) => { clearTimeout(t); done({ ok: false, out, err: e.message }); }); p.on('close', (code) => { clearTimeout(t); done({ ok: code === 0, out, err }); }); p.stdin.end(words); });
 const hostsFile = () => join(home(), 'hosts.json');
 const readHosts = async () => { try { return JSON.parse(await readFile(hostsFile(), 'utf8')).filter((h) => HOST.test(h)); } catch { return []; } };
 /** What SSH said, in words that help. */
@@ -170,6 +171,15 @@ async function act(o, token) {
     }
     case 'site-host-stop': { folder(o.id); const j = jobs.get(spot); if (j && !j.done && j.stop) { j.stopped = true; j.stop(); return { stopped: true }; } for (const c of (await state(o.id)).here) await drop(c.name); jobs.delete(spot); return { stopped: true }; }
     case 'site-answers': { const c = (await state(o.id)).here.find((x) => x.state === 'running' && !x.trial); if (!c) throw new Error('The site is not running, so its answers cannot be read now.'); const r = await docker('exec', c.name, 'sh', '-c', 'tail -n 1000 /data/answers.jsonl 2>/dev/null || true'); if (!r.ok) throw new Error(r.err); return r.out.split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }).reverse(); }
+    case 'site-people': case 'site-people-add': case 'site-people-remove': {
+      const c = (await state(o.id)).here.find((x) => x.state === 'running' && !x.trial); if (!c) throw new Error('The site is not running, so its people cannot be changed now.');
+      const what = o.op === 'site-people' ? 'list' : o.op.slice(12), name = String(o.name ?? '');
+      if (what !== 'list' && !/^[\p{L}\p{N}][\p{L}\p{N} ._@-]{0,59}$/u.test(name)) throw new Error('Give a name of letters, numbers, spaces and . _ @ -');
+      // The password goes in through the pipe, so it stands in no list of running programs.
+      const r = await say(['exec', '-i', c.name, 'node', 'people.mjs', what, ...(what === 'list' ? [] : [name])], what === 'add' ? String(o.word ?? '') : '');
+      if (!r.ok) throw new Error(/Cannot find module/.test(r.err) ? 'The version that runs has no closed pages yet. Put up this version first.' : r.err.trim().slice(0, 300) || 'The site did not answer.');
+      return what === 'list' ? JSON.parse(r.out) : null;
+    }
     default: throw new Error('That action is not allowed.');
   }
 }

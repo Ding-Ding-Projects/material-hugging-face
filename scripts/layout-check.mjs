@@ -69,6 +69,8 @@ async function walk([look, o], at) {
         // What moves into place is not a fault: only what is still there when all has settled counts.
         let bad = [];
         for (let i = 0; i < 25; i++) { await wait(i ? 200 : 120); const now = await js(LOOK); bad = i ? bad.filter((x) => now.includes(x)) : now; if (!bad.length) break; }
+        // Which way the bar of tabs stands says why its open tab is out of sight.
+        if (bad.some((x) => x.includes('mr-tab-title'))) console.log(`tabs at ${address} ${width} ${look}: ${await js(`[...document.querySelectorAll('.dv-tabs-container')].map((b) => { const a = b.querySelector('.dv-active-tab'), r = a?.getBoundingClientRect(), q = b.getBoundingClientRect(); return JSON.stringify({ tab: r && [r.left | 0, r.right | 0], bar: [q.left | 0, q.right | 0], scroll: b.scrollLeft | 0, most: b.scrollWidth - b.clientWidth, tabs: b.children.length, shown: b.checkVisibility() }); }).join(' ')`)}`);
         for (const x of bad) (found[x] ??= []).push(`${address} ${width} ${look}`);
       }
       for (const x of await js('window.__stopped.splice(0)')) (found[`stopped by the page policy: ${x}`] ??= []).push(`${address} ${look}`);

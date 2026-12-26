@@ -11,6 +11,57 @@ let bad = 0;
 const step = async (what, f) => { const at = Date.now(); try { const r = await f(); console.log(`ok   ${what}${r === undefined ? '' : ` (${typeof r === 'string' ? r : JSON.stringify(r)})`} ${((Date.now() - at) / 1000).toFixed(1)}s`); return r; } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); return undefined; } };
 const must = (x, why) => { if (!x) throw new Error(why); };
 
+// A server program of our own, not Minecraft: it only prints what a server prints and obeys "stop".
+async function boxes() {
+  const { execFileSync } = await import('node:child_process'), { createHash } = await import('node:crypto'), { mkdirSync, readFileSync, writeFileSync, existsSync: there } = await import('node:fs');
+  const src = join(root, 'src'); mkdirSync(src);
+  writeFileSync(join(src, 'Main.java'), `public class Main { public static void main(String[] a) throws Exception { System.out.println("[12:00:00] [Server thread/INFO]: Done (1.0s)! For help, type \\"help\\""); java.nio.file.Files.writeString(java.nio.file.Path.of("made-inside.txt"), String.valueOf(Runtime.getRuntime().maxMemory() >> 20)); var s = new java.net.ServerSocket(25577); var in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in)); for (String l; (l = in.readLine()) != null; ) if (l.equals("stop")) { System.out.println("[12:00:01] [Server thread/INFO]: Stopping"); s.close(); return; } } }`);
+  await step('a small server is made', () => { execFileSync('docker', ['run', '--rm', '--user', `${process.getuid()}:${process.getgid()}`, '-v', `${src}:/w`, '-w', '/w', 'eclipse-temurin:21-jdk', 'sh', '-c', 'javac Main.java && jar cfe server.jar Main Main.class'], { stdio: 'inherit' }); });
+  const jar = readFileSync(join(src, 'server.jar')), sum = (b) => createHash('sha1').update(b).digest('hex');
+  const version = Buffer.from(JSON.stringify({ javaVersion: { majorVersion: 21 }, downloads: { server: { url: 'https://piston-data.mojang.com/server.jar', sha1: sum(jar), size: jar.length } } })), manifest = JSON.stringify({ versions: [{ id: '1.0-own', type: 'release', url: 'https://piston-meta.mojang.com/v.json', sha1: sum(version) }] });
+  const { createManager } = await import('../desktop/src/local/minecraft/manager.mjs'), m = createManager({ dir: join(root, 'servers'), fetcher: async (u) => new Response(u.endsWith('manifest_v2.json') ? manifest : u.endsWith('v.json') ? version : jar) });
+  const ask = async (op, more) => { const r = await m.action({ op, ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output || 'null'); }, until = async (f, why) => { for (let i = 0; i < 240; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 250)); } throw new Error(why); };
+  const { id } = await ask('mc-create', { name: 'Own', version: '1.0-own', where: 'docker', port: 25577, memoryMb: 512 });
+  await ask('mc-download', { id }); await ask('mc-accept', { id, accept: true });
+  await step('it starts in a container and answers on its port', async () => { await ask('mc-start', { id }); await until(async () => (await ask('mc-view', { id })).state === 'running', 'it did not start'); const { connect } = await import('node:net'); await until(() => new Promise((ok) => { const s = connect(25577, '127.0.0.1', () => { s.destroy(); ok(true); }).on('error', () => ok(false)); }), 'the port is closed'); });
+  await step('its files belong to the person, and its memory is the one asked for', () => { const f = join(root, 'servers', id, 'files', 'made-inside.txt'), n = Number(readFileSync(f, 'utf8')); must(n > 400 && n <= 512, `${n} MB`); writeFileSync(f, 'mine'); });
+  await step('it stops when asked and leaves no container', async () => { await ask('mc-stop', { id }); await until(async () => (await ask('mc-view', { id })).state === 'stopped', 'it did not stop'); must((await ask('mc-view', { id })).crashed === false, 'it counts as broken'); must(!String(execFileSync('docker', ['ps', '-aq', '--filter', `name=material-minecraft-${id}`])).trim(), 'the container is left'); must(there(join(root, 'servers', id, 'files', 'server.jar')), 'the files are gone'); });
+}
+
+async function installers() {
+  const { copyFileSync, existsSync: there, mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
+  const { execFileSync, spawnSync } = await import('node:child_process'), ps = (x) => String(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', x])).trim();
+  const { createMachines } = await import('../desktop/src/machines/index.mjs'), machines = createMachines({ appData: root, documents: root, tools: join(root, 'tools') });
+  const from = join(root, 'demo'); mkdirSync(join(from, 'data', '點心 $x'), { recursive: true });
+  // A real small program of Windows, so the shortcut and the icon have something to show.
+  copyFileSync(join(process.env.SystemRoot, 'System32', 'whoami.exe'), join(from, 'demo.exe'));
+  writeFileSync(join(from, 'data', '點心 $x', 'a {b} & c.txt'), 'words'); writeFileSync(join(root, 'licence.txt'), 'You may use it. 你可以用。');
+  const kept = `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall`;
+  const listed = (name) => ps(`Get-ChildItem 'HKCU:\\${kept}','HKLM:\\${kept}' | Get-ItemProperty | Where-Object { $_.DisplayName -like '${name}*' } | ForEach-Object { $_.DisplayVersion }`);
+  const quiet = { exe: ['/quiet'], inno: ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], nsis: ['/S'] };
+  const go = (file, args) => { const r = spawnSync(file, args, { encoding: 'utf8', timeout: 180_000 }); must(r.status === 0, `${file} ended with ${r.status} ${r.stderr ?? ''}`); };
+  const until = async (f, why) => { for (let i = 0; i < 60; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 500)); } throw new Error(why); };
+  for (const kind of ['exe', 'inno', 'nsis', 'msi']) for (const everyone of kind === 'exe' ? [false] : [false, true]) {
+    const name = `Demo ${kind} ${everyone ? 'all' : 'me'}`, about = { folder: from, name, publisher: 'Us & "them"', main: 'demo.exe', kind, everyone, desktop: true, open: true, licence: join(root, 'licence.txt') };
+    const base = kind === 'nsis' || kind === 'inno' || kind === 'msi' || kind === 'exe' ? (everyone ? process.env.ProgramFiles : join(process.env.LOCALAPPDATA, 'Programs')) : '', into = join(base, name), file = join(into, 'data', '點心 $x', 'a {b} & c.txt');
+    const links = [join(everyone ? process.env.ProgramData : process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${name}.lnk`), ...(kind === 'exe' ? [] : [join(everyone ? process.env.PUBLIC : process.env.USERPROFILE, 'Desktop', `${name}.lnk`)])];
+    const make = async (version) => { const r = await machines({ op: 'setup-build', ...about, version }); must(r.ok, r.error); return r.value.target; };
+    let setup = '', newer = '';
+    await step(`${name}: made in two versions`, async () => { setup = await make('1.0.0'); newer = await make('1.1.0'); });
+    if (!setup || !newer) continue;
+    const install = (f) => (kind === 'msi' ? go('msiexec.exe', ['/i', f, '/qn', '/norestart']) : go(f, quiet[kind]));
+    await step(`${name}: installs its files, shortcuts and entry`, () => { install(setup); must(readFileSync(file, 'utf8') === 'words', 'the file is not there'); for (const l of links) must(there(l), `no ${l}`); must(listed(name) === '1.0.0', `listed: ${listed(name)}`); must(String(execFileSync(join(into, 'demo.exe'))).includes('\\'), 'it does not run'); });
+    await step(`${name}: the newer one takes its place`, () => { install(newer); must(listed(name) === '1.1.0', `listed: ${listed(name)}`); });
+    writeFileSync(join(into, 'mine.txt'), 'keep');
+    await step(`${name}: is removed, and what a person added stays`, async () => {
+      if (kind === 'msi') go('msiexec.exe', ['/x', newer, '/qn', '/norestart']);
+      else go(join(into, kind === 'inno' ? 'unins000.exe' : 'uninstall.exe'), quiet[kind]);
+      await until(() => !there(join(into, 'demo.exe')) && !links.some(there), 'something is left'); await until(() => !listed(name), 'it is still listed');
+      must(readFileSync(join(into, 'mine.txt'), 'utf8') === 'keep' && !there(join(into, 'data')), 'the wrong things are left');
+    });
+  }
+}
+
 async function disks() {
   const { createMachines } = await import('../desktop/src/machines/index.mjs');
   const machines = createMachines({ appData: root, documents: root });
@@ -93,6 +144,6 @@ async function llama() {
 }
 
 const what = process.argv[2];
-await ({ disks, ollama, llama })[what]();
+await ({ boxes, disks, installers, ollama, llama })[what]();
 await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => {});
 process.exit(bad ? 1 : 0);

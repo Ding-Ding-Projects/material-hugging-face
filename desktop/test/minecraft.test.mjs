@@ -342,3 +342,28 @@ test('a restore checks every file, so a change that keeps the count and size is 
   assert.equal(await readFile(join(files, 'world', 'level.dat'), 'utf8'), 'good');
   await rm(dir, { recursive: true, force: true });
 });
+
+test('a server in Docker gets its folder, its port and nothing more, and stops the same way', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mc-box-')), note = join(dir, 'docker.log');
+  process.env.FAKE_DOCKER_LOG = note; process.env.FAKE_DOCKER_IMAGE = 'no';
+  const m = createManager({ dir: join(dir, 'servers'), fetcher: publisher(), java: { command: 'no-java-here', prefix: [] }, docker: { command: process.execPath, prefix: [fileURLToPath(new URL('./fake-docker.mjs', import.meta.url))] }, forceAfter: 2000 });
+  const ask = async (op, more = {}) => { const r = await m.action({ op, ...more }); return r.ok ? JSON.parse(r.output || 'null') : r; };
+  try {
+    assert.equal((await ask('mc-create', { name: 'x', version: '1.21.4', where: 'moon' })).ok, false);
+    const { id } = await ask('mc-create', { name: 'Boxed', version: '1.21.4', where: 'docker', port: 25599 });
+    await ask('mc-download', { id }); await ask('mc-accept', { id, accept: true });
+    process.env.FAKE_DOCKER_LEFT = '1';
+    assert.match((await ask('mc-start', { id })).error, /docker stop material-minecraft-/);
+    delete process.env.FAKE_DOCKER_LEFT;
+    const started = await ask('mc-start', { id }); assert.notEqual(started?.ok, false, started?.error);
+    await until(async () => (await ask('mc-view', { id })).state === 'running');
+    assert.equal((await ask('mc-where', { id, where: 'here' })).ok, false);
+    const calls = (await readFile(note, 'utf8')).trim().split('\n').map((l) => JSON.parse(l)), run = calls.find((c) => c[0] === 'run');
+    assert.ok(calls.some((c) => c[0] === 'pull' && c.includes('eclipse-temurin:21-jre')));
+    assert.equal(run[run.indexOf('-p') + 1], '25599:25599'); assert.equal(run.filter((x) => x === '-v').length, 1); assert.equal(run[run.indexOf('--cap-drop') + 1], 'ALL');
+    assert.ok(!run.includes('--privileged') && !run.some((x) => /docker\.sock/.test(x)));
+    await ask('mc-stop', { id }); await until(async () => (await ask('mc-view', { id })).state === 'stopped');
+    assert.equal((await ask('mc-view', { id })).crashed, false);
+    await ask('mc-where', { id, where: 'here' }); assert.equal((await ask('mc-list'))[0].where, 'here');
+  } finally { delete process.env.FAKE_DOCKER_LOG; delete process.env.FAKE_DOCKER_IMAGE; delete process.env.FAKE_DOCKER_LEFT; await rm(dir, { recursive: true, force: true }); }
+});

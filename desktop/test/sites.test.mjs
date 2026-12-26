@@ -66,6 +66,13 @@ test('Docker runs a site, and one that does not answer never replaces it', { ski
     await ask('site-save', { id, files: site('', "throw new Error('broken on purpose')") }); await ask('site-host', { id }); s = await end();
     assert.match(s.job.error, /one before still runs/);
     assert.equal(s.here.length, 1); assert.equal(await read(s), 'second');
+    // People of a site with closed pages: the password goes in through the pipe and not into the command.
+    await assert.rejects(ask('site-people', { id }), /no closed pages yet/);
+    const own = "let w = ''; for await (const c of process.stdin) w += c; const { appendFileSync, readFileSync } = await import('node:fs'); const [what, name] = process.argv.slice(2); if (what === 'list') console.log('[' + readFileSync('/data/p', 'utf8').slice(0, -1) + ']'); else appendFileSync('/data/p', JSON.stringify(what + ' ' + name + ' ' + w + ' ' + process.argv.length) + ',');";
+    await ask('site-save', { id, files: files('Check', { 'server.mjs': server('third'), 'people.mjs': own, Dockerfile: 'FROM node:22-alpine\nWORKDIR /app\nCOPY server.mjs people.mjs ./\nRUN mkdir /data && chown node:node /data\nUSER node\nCMD ["node","server.mjs"]\n' }) }); await ask('site-host', { id }); s = await end(); assert.equal(s.job.error, undefined);
+    await ask('site-people-add', { id, name: 'Mei Ling', word: 'har gow & $(x)' }); await ask('site-people-remove', { id, name: 'Mei Ling' });
+    assert.deepEqual(await ask('site-people', { id }), ['add Mei Ling har gow & $(x) 4', 'remove Mei Ling  4']);
+    await assert.rejects(ask('site-people-add', { id, name: '--x', word: 'long enough' }), /Give a name/);
   } finally { await ask('site-delete', { id }); }
   assert.equal((await ask('site-state', { id })).here.length, 0);
 });

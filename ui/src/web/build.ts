@@ -2,7 +2,8 @@
 // a server without dependencies, and what Docker needs to run it.
 import type { Css, El, Page, Site, State } from './model';
 import { roots } from './model';
-import { Ctx, draw, esc, isBox, linkTo } from './library';
+import { PEOPLE } from './people';
+import { Ctx, draw, esc, isBox, linkTo, make } from './library';
 
 /** Said about the element's place among the others, so they go on its wrapper. */
 const PLACE = new Set(['align-self', 'justify-self', 'flex', 'order', 'grid-column', 'grid-row', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'margin', 'margin-block', 'margin-inline', 'margin-top', 'margin-bottom', 'width', 'max-width', 'min-width']);
@@ -106,10 +107,11 @@ for (const i of document.querySelectorAll('[data-find]')) {
   const list = [...document.querySelectorAll({ card: '.k-card', li: '.page li', tr: 'tbody tr', details: '.acc details' }[i.dataset.find] || '.k-card')];
   i.oninput = () => { const w = i.value.trim().toLowerCase(); for (const x of list) x.hidden = !!w && !x.textContent.toLowerCase().includes(w); };
 }
-for (const f of document.querySelectorAll('.form')) f.onsubmit = async (e) => {
+for (const f of document.querySelectorAll('.form:not(.signin)')) f.onsubmit = async (e) => {
   e.preventDefault(); const say = f.querySelector('[role=status]'), b = f.querySelector('.btn'); b.disabled = true;
   try { const r = await fetch(f.action, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(new FormData(f)) }); if (!r.ok) throw new Error(r.status === 429 ? 'Too many at once. Try again in a minute.' : 'It could not be sent.'); f.reset(); say.textContent = f.dataset.thanks; } catch (x) { say.textContent = x.message === 'Failed to fetch' ? 'It could not be sent.' : x.message; } finally { b.disabled = false; }
 };
+for (const f of document.querySelectorAll('.signin')) { const q = new URLSearchParams(location.search); f.elements.to.value = q.get('to') || f.elements.to.value; if (q.has('wrong')) f.querySelector('[role=status]').textContent = q.get('wrong') === 'often' ? 'Too many at once. Try again in a minute.' : f.dataset.wrong; }
 for (const f of document.querySelectorAll('.ask')) f.onsubmit = async (e) => {
   e.preventDefault(); const box = f.querySelector('textarea'), said = f.querySelector('.said'), b = f.querySelector('.btn');
   const add = (t, who) => { const p = document.createElement('p'); p.className = who; p.textContent = t; said.append(p); said.scrollTop = said.scrollHeight; return p; };
@@ -125,8 +127,9 @@ import { createReadStream } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 
 const root = resolve('site'), data = resolve(process.env.DATA_DIR || 'data');
-const { forms, asks } = JSON.parse(await readFile('server.json', 'utf8'));
+const { forms, asks, closed = [], login = '', inside = [] } = JSON.parse(await readFile('server.json', 'utf8'));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
+const gate = closed.length || login ? await import('./people.mjs') : null;
 const seen = new Map();
 /** Ten posts a minute from one address. */
 const often = (ip) => { const now = Date.now(); if (seen.size > 10000) seen.clear(); const l = (seen.get(ip) || []).filter((t) => now - t < 60000); l.push(now); seen.set(ip, l); return l.length > 10; };
@@ -140,8 +143,18 @@ createServer(async (req, res) => {
     if (path === '/healthz') { res.end('ok'); return; }
     if (req.method === 'POST') {
       if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) { answer(res, 403, { error: 'Not from this site.' }); return; }
+      const here = /(?:^|\\/)sign-(in|out)$/.exec(path)?.[1];
+      if (gate && here) {
+        const got = new URLSearchParams(await body(req)), asked = got.get('to') || '/', to = /^\\/(?![\\/\\\\])[^\\r\\n]*$/.test(asked) ? asked : '/';
+        if (here === 'out') { gate.leave(req); res.writeHead(303, { location: '/', 'set-cookie': gate.cookie(req, '') }).end(); return; }
+        const much = often('in ' + req.socket.remoteAddress), id = much ? '' : await gate.enter(got.get('name') || '', got.get('password') || '');
+        if (id) res.writeHead(303, { location: to, 'set-cookie': gate.cookie(req, id) }).end();
+        else res.writeHead(303, { location: '/' + login + (login ? '/' : '') + '?wrong=' + (much ? 'often' : '1') + '&to=' + encodeURIComponent(to) }).end();
+        return;
+      }
       if (often(req.socket.remoteAddress)) { answer(res, 429, { error: 'Too many at once. Try again in a minute.' }); return; }
       const form = /(?:^|\\/)send\\/([^/]+)$/.exec(path)?.[1], ask = /(?:^|\\/)ask\\/([\\w-]+)$/.exec(path)?.[1];
+      if (gate && inside.includes(form || ask) && !(await gate.visitor(req))) { answer(res, 401, { error: 'Sign in first.' }); return; }
       if (form && Object.hasOwn(forms, form)) {
         const got = new URLSearchParams(await body(req)), values = {};
         for (const k of forms[form]) { const v = got.getAll(k); if (v.length) values[k] = v.join(', ').slice(0, 20000); }
@@ -167,9 +180,12 @@ createServer(async (req, res) => {
     if (file !== root && !file.startsWith(root + sep)) { res.writeHead(404).end(); return; }
     found = await stat(file).catch(() => null);
     if (found?.isDirectory()) { if (!path.endsWith('/')) { res.writeHead(301, { location: path.split('/').pop() + '/' }).end(); return; } file = join(file, 'index.html'); found = await stat(file).catch(() => null); }
+    // Asked of the file that would be sent, so no way of writing the address gets around it.
+    const part = file.slice(root.length + 1).replaceAll(sep, '/').toLowerCase(), shut = gate && closed.some((c) => part === (c ? c + '/' : '') + 'index.html' || (c && part.startsWith(c + '/')));
+    if (shut && !(await gate.visitor(req))) { res.writeHead(303, { location: '/' + login + (login ? '/' : '') + '?to=' + encodeURIComponent(url.pathname), 'cache-control': 'no-store' }).end(); return; }
     let status = 200;
     if (!found) { status = 404; file = join(root, '404.html'); }
-    res.writeHead(status, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(status, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : shut ? 'no-store' : 'no-cache' });
     if (req.method === 'HEAD') { res.end(); return; }
     createReadStream(file).on('error', () => res.destroy()).pipe(res);
   } catch { if (!res.headersSent) answer(res, 400, { error: 'That could not be read.' }); else res.destroy(); }
@@ -219,13 +235,20 @@ export function buildSite(input: Site): Record<string, Uint8Array | string> {
     const up = p.path ? '../'.repeat(p.path.split('/').length) : '';
     files[`site/${p.path ? `${p.path}/` : ''}index.html`] = `${head(p, up)}<body class="site">\n${pageBody(s, p, false).replace(/(<\/?(?:header|footer|section|main|article|aside)[^>]*>)/g, '$1\n').replaceAll('asset-file:', `${up}assets/`)}\n</body>\n</html>\n`;
   }
+  // Closed pages need a page to sign in on. One is made when no open page has the element for it.
+  const shut = s.pages.filter((p) => p.closed), signs = s.pages.find((p) => !p.closed && elements({ ...s, header: [], footer: [], pages: [p] }).some((e) => e.kind === 'signin'));
+  const login = signs?.path ?? 'sign-in', gate = shut.length > 0 || !!signs || all.some((e) => e.kind === 'signin');
+  if (shut.length && !signs) { const p: Page = { id: 'sign-in', name: 'Sign in', path: 'sign-in', title: '', about: '', body: [make('section', {}, [make('heading', { text: 'Sign in', level: '1' }), make('signin')])] }; const plain = { ...s, header: [], footer: [], pages: [p] }; files['site/sign-in/index.html'] = `${head(p, '../')}<body class="site">\n${pageBody(plain, p, false)}\n</body>\n</html>\n`; }
+  const open = new Set(elements({ ...s, pages: s.pages.filter((p) => !p.closed) }).map((e) => (e.kind === 'form' ? e.set.name || 'form' : e.id)));
+  const inside = elements({ ...s, header: [], footer: [], pages: shut }).filter((e) => e.kind === 'form' || e.kind === 'chat').map((e) => (e.kind === 'form' ? e.set.name || 'form' : e.id)).filter((n) => !open.has(n));
   files['site/404.html'] ??= `${head({ id: '', name: 'Not found', path: '', title: 'Not found', about: '', body: [] }, '/')}<body class="site"><section class="k-section" style="padding-block:96px"><div class="in"><h1>That page is not here</h1><p><a href="/">Go to the first page</a></p></div></section></body>\n</html>\n`;
   files['site/site.css'] = styleOf(s);
   files['site/site.js'] = SCRIPT;
   files['server.mjs'] = SERVER;
-  files['server.json'] = `${JSON.stringify({ forms: Object.fromEntries(all.filter((e) => e.kind === 'form').map((e) => [e.set.name || 'form', asked(e)])), asks: Object.fromEntries(all.filter((e) => e.kind === 'chat').map((e) => [e.id, { model: e.set.model, rule: e.set.rule }])) }, null, 2)}\n`;
+  files['server.json'] = `${JSON.stringify({ forms: Object.fromEntries(all.filter((e) => e.kind === 'form').map((e) => [e.set.name || 'form', asked(e)])), asks: Object.fromEntries(all.filter((e) => e.kind === 'chat').map((e) => [e.id, { model: e.set.model, rule: e.set.rule }])), ...(gate ? { closed: shut.map((p) => p.path), login, inside } : {}) }, null, 2)}\n`;
+  if (gate) files['people.mjs'] = PEOPLE;
   files['package.json'] = `${JSON.stringify({ name, version: '1.0.0', private: true, type: 'module', scripts: { start: 'node server.mjs' }, engines: { node: '>=22' } }, null, 2)}\n`;
-  files.Dockerfile = `FROM node:22-alpine\nWORKDIR /app\nCOPY package.json server.mjs server.json ./\nCOPY site ./site\nRUN mkdir /data && chown node:node /data\nENV DATA_DIR=/data PORT=8080\nVOLUME /data\nUSER node\nEXPOSE 8080\nHEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1\nCMD ["node", "server.mjs"]\n`;
+  files.Dockerfile = `FROM node:22-alpine\nWORKDIR /app\nCOPY package.json server.mjs server.json${gate ? ' people.mjs' : ''} ./\nCOPY site ./site\nRUN mkdir /data && chown node:node /data\nENV DATA_DIR=/data PORT=8080\nVOLUME /data\nUSER node\nEXPOSE 8080\nHEALTHCHECK --interval=30s --timeout=3s --start-period=5s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1\nCMD ["node", "server.mjs"]\n`;
   files['compose.yaml'] = `services:\n  site:\n    build: .\n    image: ${name}\n    restart: unless-stopped\n    read_only: true\n    cap_drop: [ALL]\n    security_opt: ["no-new-privileges:true"]\n    ports:\n      - "\${SITE_PORT:-8080}:8080"\n    environment:\n      HF_TOKEN: \${HF_TOKEN:-}\n    volumes:\n      - answers:/data\nvolumes:\n  answers:\n`;
   files['.dockerignore'] = 'project.site.json\nREADME.md\ncompose.yaml\ndata\n.git\n.env\n';
   files['.gitignore'] = 'data/\n.env\nnode_modules/\n';

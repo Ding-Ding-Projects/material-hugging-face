@@ -86,7 +86,7 @@ async function start() {
   const workspace = join(app.getPath('documents'), 'Hugging Face');
   registerHandlers({
     hub, workspace, first,
-    machines: createMachines({ appData: app.getPath('appData'), documents: app.getPath('documents') }),
+    machines: createMachines({ appData: app.getPath('appData'), documents: app.getPath('documents'), tools: join(profile, 'installer-tools') }),
     editors: createEditors({ file: join(profile, 'editors.json'), exportDir: join(profile, 'exports'), workspace, isInside }),
     pathInfo: (path) => pathInfo(path, { workspace, isInside }),
     localRun: local.runAction,

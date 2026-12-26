@@ -7,7 +7,7 @@ on:
     - cron: '20 7 * * 1'
   push:
     branches: [main]
-    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/published.mjs', 'desktop/src/machines/disk*.mjs', 'desktop/src/local/sites.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
+    paths: ['desktop/src/local/minecraft/**', 'desktop/src/local/ollama*.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/published.mjs', 'desktop/src/machines/disk*.mjs', 'desktop/src/machines/installer*.mjs', 'desktop/src/local/sites.mjs', 'scripts/minecraft-check.mjs', 'scripts/computer-check.mjs', 'scripts/extension-check.mjs', 'browser-extension/**', '.github/workflows/outside-check.yml']
 
 permissions:
   contents: read
@@ -41,6 +41,8 @@ jobs:
       matrix:
         include:
           - { os: windows-2022, what: disks }
+          - { os: windows-2022, what: installers }
+          - { os: ubuntu-24.04, what: boxes }
           - { os: windows-2022, what: ollama }
           - { os: ubuntu-24.04, what: ollama }
           - { os: windows-2022, what: llama }

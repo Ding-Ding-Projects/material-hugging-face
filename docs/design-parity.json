@@ -718,7 +718,7 @@
    "width": 1440,
    "height": 1160,
    "look": "modern",
-   "differs": "One kind of installer is made. Services, registry keys and conditions are not offered."
+   "differs": "Services, registry keys, conditions, own pages and signing are not offered."
   },
   "WebAppMaker": {
    "title": "Web app maker",
@@ -726,7 +726,7 @@
    "width": 1440,
    "height": 1220,
    "look": "modern",
-   "differs": "Hosting is a page of its own and not a panel. There is no sign-in block."
+   "differs": "Hosting is a page of its own and not a panel."
   },
   "Minecraft": {
    "title": "Minecraft servers",
@@ -734,7 +734,7 @@
    "width": 1440,
    "height": 1210,
    "look": "modern",
-   "differs": "The map is made from choices and not drawn by hand. Servers run on this computer; Docker and SSH are missing."
+   "differs": "The map is made from choices and not drawn by hand. Servers run on this computer or in its Docker; other computers over SSH are missing."
   },
   "QuickPack": {
    "title": "Quick pack",
