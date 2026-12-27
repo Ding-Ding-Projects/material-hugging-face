@@ -108,5 +108,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Ding-Ding-Projects/material-hugging-face"
+  },
+  "dependencies": {
+    "smol-toml": "1.9.1"
   }
 }

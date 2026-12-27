@@ -7,11 +7,17 @@ import { runConvert } from './convert.mjs';
 import { runSessions } from './agent-sessions.mjs';
 import { runSites } from './sites.mjs';
 import { amazon } from './amazon.mjs';
+import { links } from './links.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
 let token;
 /** Where the account's token is read when a person lets a site of theirs use it. */
 export const setToken = (f) => { token = f; };
+
+/** Connections of other desktop apps. hub() says where Hugging Face answers and with which token. */
+export const startLinks = (hub) => { void links({ hub }).resume(); };
+export const linksConnected = () => links().connected();
+export const stopLinks = () => links().stop();
 
 export async function runAction(op) {
   const kind = typeof op?.op === 'string' ? op.op.split('-')[0] : '';
@@ -23,6 +29,7 @@ export async function runAction(op) {
   if (kind === 'conv') return runConvert(op);
   if (kind === 'site') return runSites(op, { token });
   if (kind === 'aws') return amazon({ token: () => token?.() }).run(op);
+  if (kind === 'link') return links().run(op);
   if (kind === 'mc') return hostMinecraft().action(op);
   return { ok: false, output: '', error: 'That action is not allowed.' };
 }

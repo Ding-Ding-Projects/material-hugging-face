@@ -1,6 +1,6 @@
 // Material Hugging Face desktop: a frameless Material 3 window. Everything that needs the network
 // with an account, the disk or another program happens here; the page only asks for it.
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell, Tray } from 'electron';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -47,6 +47,16 @@ function createWindow() {
 
 const main = () => BrowserWindow.getAllWindows().find((w) => !w.getParentWindow() && w.webContents.getURL().startsWith('app://ui/'));
 let handoff; // downloads handed over by the browser extension
+let tray, serving = () => false; // whether another app asks this one for its models
+/** Closing the window would cut those apps off, so the app then waits beside the clock. */
+function waitInTray() {
+  const icon = join(here, 'tray.png');
+  const back = () => { tray?.destroy(); tray = undefined; if (!BrowserWindow.getAllWindows().length) createWindow(); };
+  try { tray ??= new Tray(icon); } catch { return false; } // a desktop without such a place
+  tray.setToolTip('Material Hugging Face: your models stay connected'); tray.on('click', back);
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Material Hugging Face', click: back }, { label: 'Quit and disconnect the models', click: () => app.quit() }]));
+  return true;
+}
 let early = linkIn(process.argv); // a link that started the app waits until it can be answered
 const openLink = (link) => { if (handoff) handoff.open(link); else early = link; };
 
@@ -79,13 +89,15 @@ async function start() {
   let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) return;
-    hub.close(); local.ownServers.stopAll();
+    hub.close(); local.ownServers.stopAll(); void local.stopLinks();
     if (!local.gameServersRunning()) return;
     event.preventDefault();
     local.stopGameServers().finally(() => { stopped = true; app.quit(); });
   });
 
   local.setToken(() => hub.accounts.token());
+  local.startLinks(() => ({ base: hub.config.hosts().router, token: hub.accounts.token(), headers: hub.config.billTo() ? { 'x-hf-bill-to': hub.config.billTo() } : {} }));
+  serving = local.linksConnected;
   const workspace = join(app.getPath('documents'), 'Hugging Face');
   // The seed of the passwords of runner jobs has a file of its own, which the page has no way to ask for.
   const seeds = createVault({ file: join(profile, 'runner-pack.json'), safeStorage });
@@ -119,7 +131,7 @@ if (step) runSetupStep(step, { app, shell });
 else if (!process.env.MHF_PROFILE && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('open-url', (e, link) => { e.preventDefault(); openLink(link); });
-  app.on('second-instance', (_e, argv) => { const link = linkIn(argv); if (link) { openLink(link); return; } const w = main(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  app.on('second-instance', (_e, argv) => { const link = linkIn(argv); if (link) { openLink(link); return; } const w = main(); if (w) { if (w.isMinimized()) w.restore(); w.focus(); } else if (tray) tray.emit('click'); });
   app.whenReady().then(start).catch((e) => { dialog.showErrorBox('Material Hugging Face could not start', String(e?.stack ?? e)); app.exit(1); });
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !(serving() && waitInTray())) app.quit(); });
 }

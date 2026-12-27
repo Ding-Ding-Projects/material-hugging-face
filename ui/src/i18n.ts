@@ -27,6 +27,7 @@ const S: Record<string, Entry> = {
   'nav.history': { en: 'History', yue: '歷史' },
   'nav.extensions': { en: 'Extensions', yue: '擴充' },
   'nav.tools': { en: 'Tools', yue: '工具' },
+  'tools.connect': { en: 'Connect Claude and Codex', yue: '接駁 Claude 同 Codex' },
   'tools.writer': { en: 'Writer', yue: '寫字' },
   'tools.regex': { en: 'Regex builder', yue: 'Regex 砌機' },
   'tools.colour': { en: 'Colour picker', yue: '揀色' },

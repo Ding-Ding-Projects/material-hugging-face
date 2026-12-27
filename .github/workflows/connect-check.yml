@@ -1,0 +1,39 @@
+# The connection to Claude and Codex, tried with the real desktop apps on Windows.
+name: Connect check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/src/local/links.mjs', 'desktop/src/local/app-setup.mjs', 'desktop/src/local/other-apps.mjs', 'desktop/src/local/bridge-server.mjs', 'scripts/connect-check.mjs', '.github/workflows/connect-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [claude, codex]
+        os: [windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/src
+            desktop/package.json
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts --prefix desktop smol-toml@1.9.1
+      - run: node scripts/connect-check.mjs ${{ matrix.app }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.app }}
+          path: connect-pictures
+          retention-days: 3
