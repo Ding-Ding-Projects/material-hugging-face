@@ -46,6 +46,8 @@ Nothing is signed, so Windows may show an unknown publisher.
 
 ## What it looks like
 
+Clear glass over slow moving lights, in the colour you choose. Sending a message, finishing a download and deleting something each have their own moment, and all of it stops when your system asks for less motion. A plain look with the controls of your system is one setting away.
+
 <img src="docs/pictures/tour.webp" alt="A recording: the models list, a model, the rows of a dataset, a chat answered word by word, and jobs" width="100%">
 
 Pictures of the real app against the made-up Hub of its tests, so the models, answers and names in them are not real. `scripts/take-pictures.mjs` takes them again.

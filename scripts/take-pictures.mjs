@@ -82,7 +82,7 @@ try {
   mkdirSync(out, { recursive: true });
   ({ send, js } = await connect('app://ui')); await wait(1500);
   await shape(1280, 820);
-  await set({ onboarded: true, tourDone: true, theme: 'light', look: 'modern', language: 'en' });
+  await set({ onboarded: true, tourDone: true, theme: 'light', look: 'modern', glass: 'full', language: 'en' });
   // The made-up account of the tests, given the way a person gives theirs: in the app's own window for it.
   await js('void materialHuggingFace.hub.addAccount(); 1');
   await (await connect('app://prompt')).js(`setTimeout(()=>{const i=document.querySelector('input');i.value='${hub.TOKEN}';document.querySelector('form').requestSubmit()},300); 1`);

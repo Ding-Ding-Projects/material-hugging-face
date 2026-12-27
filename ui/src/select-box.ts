@@ -13,14 +13,14 @@ const CSS = `
 :host([block]) { display: block; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 :host([hide-label]) .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.lab { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--md-sys-color-on-surface-variant, #46464f); }
-button.trigger { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px 8px 16px; cursor: pointer;
+.lab { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--sel-ink, var(--md-sys-color-on-surface-variant, #46464f)); }
+button.trigger { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; color: var(--sel-ink, inherit); min-height: 48px; padding: 8px 12px 8px 16px; cursor: pointer;
   border-radius: var(--mr-select-radius, 12px); border: 1px solid var(--sel-ln, var(--ln2, var(--md-sys-color-outline, #777680))); background: var(--sel-bg, var(--s2, var(--md-sys-color-surface-container-lowest, #fff)));
   transition: border-radius .35s cubic-bezier(.38,1.21,.22,1), border-color .2s, box-shadow .2s, background .2s; }
-button.trigger:hover { background: var(--s3, var(--md-sys-color-surface-container-low, #f5f2fa)); }
+button.trigger:hover { background: var(--sel-bg, var(--s3, var(--md-sys-color-surface-container-low, #f5f2fa))); }
 button.trigger:focus-visible, :host([open]) button.trigger { border-color: var(--md-sys-color-primary, #5b5bd6); box-shadow: 0 0 0 1px var(--md-sys-color-primary, #5b5bd6); border-radius: 24px; outline: none; }
 .val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.placeholder { color: var(--md-sys-color-on-surface-variant, #46464f); }
+.placeholder { color: var(--sel-ink, var(--md-sys-color-on-surface-variant, #46464f)); }
 .chev { flex: none; width: 24px; height: 24px; transition: transform .35s cubic-bezier(.38,1.21,.22,1); fill: currentColor; }
 :host([open]) .chev { transform: rotate(180deg); }
 .pop { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 240px; max-width: min(520px, 94vw); overflow: hidden;
