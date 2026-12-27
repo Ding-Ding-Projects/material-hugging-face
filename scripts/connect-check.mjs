@@ -8,6 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createAppSetup, powershell } from '../desktop/src/local/app-setup.mjs';
 import { createLinks } from '../desktop/src/local/links.mjs';
+import { runOllama } from '../desktop/src/local/ollama.mjs';
 import { places } from '../desktop/src/local/other-apps.mjs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), asked = [], bad = [];
@@ -57,8 +58,10 @@ const tree = async (d, n = 3) => { for (const e of await readdir(d, { withFileTy
 for (const id of (process.argv[2] ?? 'claude,codex').split(',')) {
   console.log(`\n== ${id}`);
   try {
-    await ask('link-go', { app: id, models: [{ source: 'hub', model: 'tiny/chat-7b', label: 'Tiny chat from the check' }] });
+    const here = process.argv[3]; // a real model of Ollama, fetched and run here, in place of the stand-in
+    await ask('link-go', { app: id, context: here ? 16_384 : undefined, models: [here ? { source: 'ollama', model: here } : { source: 'hub', model: 'tiny/chat-7b', label: 'Tiny chat from the check' }] });
     let last = ''; for (;;) { const j = (await ask('link-state')).apps.find((a) => a.id === id).job, s = j.steps.find((x) => x.state === 'running'), now = s ? `${s.id}: ${s.detail}` : j.state; if (now !== last) console.log((last = now), s?.total ? `${Math.round(s.total / 1e6)} MB` : ''); if (j.state !== 'running') { if (j.state !== 'done') throw new Error(j.error); break; } await wait(300); }
+    if (here) { const j = (await ask('link-state')).apps.find((a) => a.id === id).job; console.log('the real model said:', JSON.stringify(j.said), 'and again:', JSON.stringify(await ask('link-try', { app: id }))); console.log('undo', JSON.stringify(await ask('link-undo', { app: id }))); await runOllama({ op: 'ollama-stop' }); continue; }
     console.log(JSON.stringify(await setup.look(id, true)));
     console.log(await powershell(`$p = Get-AppxPackage | Where-Object { $_.Name -match 'Claude|OpenAI' }; $p | ForEach-Object { "$($_.Name) $($_.Version) $($_.SignatureKind) $($_.Publisher)"; $m = Get-Content -Raw -LiteralPath (Join-Path $_.InstallLocation 'AppxManifest.xml'); [regex]::Matches($m, '<[^>]*(Virtualization|unvirtualized|Protocol |ExecutionAlias)[^>]*>') | ForEach-Object { '  ' + $_.Value } }`));
     const asks = asked.length; await wait(45_000); await read(id, 'opened');

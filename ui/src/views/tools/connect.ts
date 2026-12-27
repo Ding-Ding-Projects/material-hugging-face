@@ -89,7 +89,7 @@ const facts = (a: App) => (a.id === 'claude' ? [
   tp('Claude lists only names of its own models. Yours take their places, and the list shows the real names.', 'Claude 個名單淨係收自己模型嘅名。你啲模型會頂咗嗰啲位，名單會顯示真名。'),
   tp('If Claude shows its sign-in page, choose to go on with this connection. Your usual talks come back after you disconnect.', '如果 Claude 彈登入頁，揀用呢個接駁繼續。斷開之後，平時啲對話會返嚟。'),
 ] : [
-  tp('Codex is part of OpenAI\'s ChatGPT app. Its list of models may hide yours, even while it uses the first one you chose here.', 'Codex 喺 OpenAI 嘅 ChatGPT 程式入面。佢個模型名單可能唔顯示你啲模型，但係都會用你喺度揀嘅第一個。'),
+  tp('Codex is part of OpenAI\'s ChatGPT app. It showed the connected model when this was tried. Should its list ever hide yours, it still uses the first one you chose here.', 'Codex 喺 OpenAI 嘅 ChatGPT 程式入面。試嗰陣佢有顯示接駁咗嘅模型。萬一佢個名單唔顯示，佢都會用你喺度揀嘅第一個。'),
   tp('The Codex command in a terminal uses the same settings, so it changes too. Looking things up on the web is turned off, because only OpenAI\'s own models have it.', '終端機嘅 Codex 指令用同一份設定，所以都會變。上網搵嘢會熄咗，因為得 OpenAI 自己嘅模型先有。'),
 ]);
 
