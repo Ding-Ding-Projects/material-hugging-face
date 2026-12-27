@@ -35,12 +35,12 @@ export function rolesFor(seed: string, dark: boolean): Roles {
     c1: dark ? c(p, 66) : c(p, 50), c2: dark ? c(g, 66) : c(g, 46), c3: dark ? c(t, 74) : c(t, 56), c4: dark ? c(r, 68) : c(r, 52), c5: dark ? c(e, 68) : c(e, 52),
   };
   if (dark) return {
-    bg: c(n, 6), on: c(n, 92), on2: c(v, 76), ln: alpha(c(v, 80), 0.16), ln2: c(v, 56),
+    bg: c(n, 6), on: c(n, 92), on2: c(v, 82), ln: alpha(c(v, 80), 0.16), ln2: c(v, 56),
     p: c(p, 80), onp: c(p, 18), pc: c(p, 32), onpc: c(p, 92), s: c(s, 80), sc: c(s, 30), onsc: c(s, 92), t: c(t, 80), tc: c(t, 30), ontc: c(t, 92), e: c(e, 80), ec: c(e, 28), onec: c(e, 92), g: c(g, 78),
     s0: alpha(c(n, 14), 0.52), s1: alpha(c(v, 90), 0.075), s2: alpha(c(v, 90), 0.075), s3: alpha(c(v, 88), 0.13), s4: alpha(c(v, 86), 0.22),
     pop: alpha(c(n, 15), 0.78), o0: c(n, 8), o1: c(n, 11), o2: c(n, 14), o3: c(n, 19), o4: c(n, 25),
     rim: alpha(c(v, 98), 0.34), rim2: alpha(c(v, 98), 0.07), gl: alpha(c(t, 70), 0.34), sh: `0 28px 64px -20px ${alpha(c(n, 1), 0.75)}`, sh2: `0 14px 36px -18px ${alpha(c(n, 1), 0.7)}`,
-    l1: alpha(c(p, 40), 0.62), l2: alpha(c(TonalPalette.fromHueAndChroma((hue + 42) % 360, grey ? 6 : 64), 42), 0.5), l3: alpha(c(r, 46), 0.4), l4: alpha(c(p, 32), 0.6), ...shared,
+    l1: alpha(c(p, 36), 0.62), l2: alpha(c(TonalPalette.fromHueAndChroma((hue + 42) % 360, grey ? 6 : 64), 38), 0.5), l3: alpha(c(r, 42), 0.4), l4: alpha(c(p, 32), 0.6), ...shared,
   };
   return {
     bg: c(n, 95), on: c(n, 12), on2: c(v, 33), ln: alpha(c(v, 30), 0.13), ln2: c(v, 52),

@@ -9,7 +9,7 @@ export const POLICIES = {
   // The formatted text editor: TinyMCE in a frame of its own. No bridge, no server, no eval; pictures only for showing.
   editor: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: https:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors app://ui",
   // The sign-in window talks only to the desktop main process.
-  prompt: "default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  prompt: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   // The window of a download handed over by the browser extension.
   handoff: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };

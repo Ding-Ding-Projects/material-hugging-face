@@ -22,7 +22,7 @@ const FORM: Record<Moment, Shape> = { merged: 'clover', published: 'sunny', onli
 /** Work that ends by itself says so at the foot of the window; what was just asked for takes the middle. */
 const BESIDE: Moment[] = ['downloaded', 'finished'];
 
-export function moment(kind: Moment, words: string): void {
+export function moment(kind: Moment, words: string, what = ''): void {
   if (typeof document === 'undefined') return;
   document.querySelector('.mr-moment')?.remove();
   const el = document.createElement('div');
@@ -40,7 +40,9 @@ export function moment(kind: Moment, words: string): void {
     path.setAttribute('d', d);
     path.setAttribute('pathLength', '1');
   }
-  card.appendChild(document.createElement('strong')).textContent = words;
+  const text = card.appendChild(document.createElement('span'));
+  text.appendChild(document.createElement('strong')).textContent = words;
+  if (what) text.appendChild(document.createElement('small')).textContent = what;
   document.body.append(el);
   const t = timing('result');
   if (t) {

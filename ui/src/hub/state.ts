@@ -8,6 +8,7 @@ import { notifications } from '../notifications';
 import { moment } from '../motion/moment';
 import { burst, pressed } from '../motion/drama';
 import { offerNext } from '../momentum';
+import { tp } from '../i18n';
 
 export const state = {
   ready: false,
@@ -55,14 +56,14 @@ export function startState(): void {
     state.downloads = e.list;
     came(e.list.reduce((n, d) => n + (d.state === 'running' ? d.speed : 0), 0), e.list.some((d) => d.state === 'running'));
     for (const d of e.list) {
-      if (d.state === 'failed' && before.get(d.id) !== 'failed') { notifications.add({ source: 'action', tone: 'error', title: `${d.repo} could not be downloaded`, detail: d.error, href: '#/local/downloads' }); moment('failed', d.repo); }
+      if (d.state === 'failed' && before.get(d.id) !== 'failed') { notifications.add({ source: 'action', tone: 'error', title: `${d.repo} could not be downloaded`, detail: d.error, href: '#/local/downloads' }); moment('failed', d.repo, tp('Could not be downloaded', '下載唔到')); }
     }
     workChanged();
     const l = location.hash;
     if (l.startsWith('#/local') || l.startsWith('#/home') || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
   });
   h.on('helper', (l: Helper[]) => { helpers = l; workChanged(); redraw(); });
-  h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); moment('downloaded', d.repo); offerNext({ op: 'download', type: d.type, repo: d.repo }); });
+  h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); moment('downloaded', d.repo, tp('On this computer now', '喺呢部電腦喇')); offerNext({ op: 'download', type: d.type, repo: d.repo }); });
   h.on('account', () => { void readAccounts().then(() => refresh()); });
   h.on('stream', (e) => { for (const l of listeners) l(e); });
   h.on('upload', (e) => { for (const l of uploadListeners) l(e); });
