@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { HOST, sshEnv as sshEnvOf, sshWhy as whyOf, thereArgs } from './far.mjs';
 import { amazon } from './amazon.mjs';
+import { bring } from './bring.mjs';
 import { dataDir } from './where.mjs';
 
 const home = () => join(dataDir(), 'sites');
@@ -81,7 +82,7 @@ async function host(id, o, job) {
   const step = (text) => { job.step = text; job.log.push(text); };
   const far = place.getStore(), at = o.everyone === true ? '0.0.0.0' : '127.0.0.1', stamp = Date.now().toString(36), image = `mhf-site-${id}`;
   const before = await state(id);
-  if (before.docker !== 'running') throw new Error(before.why ? before.why : before.docker === 'missing' ? 'Docker is not installed on this computer.' : 'Docker is not running. Start it, then try again.');
+  if (before.docker !== 'running') { if (place.getStore()) throw new Error(before.why || 'Docker is not running. Start it, then try again.'); step('Getting Docker ready'); await bring().need('docker', (t) => { job.step = t.step; }); }
   step('Building the image');
   await new Promise((ok, no) => {
     const p = spawn('docker', [...there(), 'build', '--progress', 'plain', '-t', `${image}:${stamp}`, '--label', label(id), folder(id)], { windowsHide: true, env: { ...process.env, ...sshEnv() } });
@@ -143,7 +144,7 @@ async function act(o, token) {
     case 'site-save': return inTurn(o.id, () => writeFiles(o.id, o.files));
     case 'site-delete': return inTurn(o.id, async () => { if ((await amazon().standing(o.id)).length) throw new Error('This site still stands at Amazon and costs money there. Remove it there first, under Host it.'); const s = await state(o.id); for (const c of s.here) await drop(c.name); if (s.docker === 'running') await dropImages(o.id); await rm(folder(o.id), { recursive: true, force: true }); });
     case 'site-version': return inTurn(o.id, async () => {
-      if (!(await exists(join(folder(o.id), '.git')))) { const r = await exec('git', ['init', '-q', '-b', 'main', folder(o.id)]); if (!r.ok) throw new Error(r.missing ? 'Keeping versions needs Git, which is not on this computer. The site itself is saved.' : r.err); }
+      if (!(await exists(join(folder(o.id), '.git')))) { await bring().need('git').catch(() => {}); const r = await exec('git', ['init', '-q', '-b', 'main', folder(o.id)]); if (!r.ok) throw new Error(r.missing ? 'Keeping versions needs Git, which is not on this computer. The site itself is saved.' : r.err); }
       await git(o.id, 'add', '-A');
       const r = await git(o.id, 'commit', '-q', '-m', String(o.note || 'Saved').slice(0, 200));
       if (!r.ok && !/nothing to commit/.test(r.err + r.out)) throw new Error(r.err || r.out);

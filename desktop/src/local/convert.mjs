@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as zip from './minecraft/zip.mjs';
+import { bring } from './bring.mjs';
 
 const LIMIT = 200_000_000, UNPACKED = 500_000_000;
 const windows = process.platform === 'win32';
@@ -17,9 +18,9 @@ const first = async (list) => { for (const [file, args] of list) if (await works
 let found;
 /** Which helpers are here. Asked once; a program installed later is seen after a restart. */
 export const helpers = () => (found ??= (async () => ({
-  archive: windows && existsSync(systemTar) ? systemTar : await first([['bsdtar', ['--version']], ['7z', ['i']], ['7zz', ['i']], ['7za', ['i']]]),
+  archive: windows && existsSync(systemTar) ? systemTar : await first([['bsdtar', ['--version']], ['7z', ['i']], ['7zz', ['i']], ['7za', ['i']]]) ?? (!windows && bring().can('7zz') ? 'bring:7zz' : undefined),
   picture: windows ? 'windows' : process.platform === 'darwin' ? 'sips' : await first([['magick', ['-version']], ['convert', ['-version']]]),
-  ffmpeg: await first([['ffmpeg', ['-version']]]),
+  ffmpeg: await first([['ffmpeg', ['-version']]]) ?? (bring().can('ffmpeg') ? 'bring:ffmpeg' : undefined),
 }))());
 
 const PICTURE = `
@@ -58,7 +59,8 @@ export async function convertFile({ data, from, to }) {
   // Looked at first, because tar takes a file of zeros for an empty archive.
   const mark = { '7z': [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c], rar: [0x52, 0x61, 0x72, 0x21] }[from];
   if (mark?.some((b, i) => data[i] !== b)) throw new Error('The file could not be read. It is another kind of file, or it is damaged.');
-  const tool = (await helpers())[need];
+  let tool = (await helpers())[need];
+  if (tool?.startsWith('bring:')) { tool = tool.slice(6); await bring().need(tool); found = undefined; }
   if (!tool) throw new Error('The program for that is not on this computer.');
   const work = await mkdtemp(join(tmpdir(), 'mhf-convert-'));
   try {

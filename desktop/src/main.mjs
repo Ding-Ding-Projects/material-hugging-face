@@ -81,8 +81,9 @@ async function start() {
   process.env.MHF_DATA = profile;
   const local = await import('./local/actions.mjs'); // after MHF_DATA is known
   local.startGameSchedules();
+  const need = local.startBringing((list) => { const w = main(); if (w && !w.isDestroyed()) w.webContents.send('hub:helper', list); });
   const hub = await createHub({
-    own: local.ownServers, dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
+    need, own: local.ownServers, dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
     emit: (channel, value) => { if (channel === 'downloads') handoff?.changed(value.list); const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
   });
   const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
@@ -101,7 +102,7 @@ async function start() {
   const workspace = join(app.getPath('documents'), 'Hugging Face');
   // The seed of the passwords of runner jobs has a file of its own, which the page has no way to ask for.
   const seeds = createVault({ file: join(profile, 'runner-pack.json'), safeStorage });
-  const runnerPack = createRunnerPack({ dir: join(profile, 'runner-pack'), gh: (args, input, ms) => run('gh', args, input, ms), spawnGh: (args) => spawn('gh', args, { windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }), secret: { get: () => seeds.get('seed'), put: (v) => seeds.put('seed', v) } });
+  const runnerPack = createRunnerPack({ need: () => need('gh'), dir: join(profile, 'runner-pack'), gh: (args, input, ms) => run('gh', args, input, ms), spawnGh: (args) => spawn('gh', args, { windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }), secret: { get: () => seeds.get('seed'), put: (v) => seeds.put('seed', v) } });
   registerHandlers({
     hub, workspace, first,
     machines: createMachines({ runnerPack, appData: app.getPath('appData'), documents: app.getPath('documents'), tools: join(profile, 'installer-tools') }),
@@ -111,7 +112,7 @@ async function start() {
     vault: { vault: createVault({ file: join(profile, 'vault.json'), safeStorage }), dataDir: profile, shell },
     promptPreload: join(here, 'preload-prompt.cjs'),
   });
-  registerRecords(folders);
+  registerRecords(folders, () => need('gh'));
   ipcMain.on('window', (e, what) => {
     const w = BrowserWindow.fromWebContents(e.sender);
     if (!w) return;

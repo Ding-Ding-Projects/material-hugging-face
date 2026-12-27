@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const group = (prefix, names) => Object.fromEntries(Object.entries(names).map(([name, channel]) => [name, invoke(`${prefix}:${channel}`)]));
-const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program'];
+const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program', 'helper'];
 
 contextBridge.exposeInMainWorld('materialHuggingFace', {
   window: {

@@ -75,7 +75,7 @@ export interface HubBridge {
   programs(): Promise<{ uv: string; own: boolean; hf: string; can: boolean; uvVersion: string; hfVersion: string; running: string[] }>;
   runProgram(r: { key: string; kind: 'hf' | 'uv'; args: string[]; command?: string; cwd?: string }): Promise<Result>;
   stopProgram(key: string): Promise<Result>;
-  on(name: 'go' | 'program' | 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload', fn: (value: any) => void): () => void;
+  on(name: 'go' | 'program' | 'helper' | 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload', fn: (value: any) => void): () => void;
 }
 
 export const WHY_NO_HUB = 'This works in the desktop app. A browser page cannot reach Hugging Face with your account.';

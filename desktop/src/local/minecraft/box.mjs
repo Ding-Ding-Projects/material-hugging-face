@@ -15,7 +15,7 @@ export const image = (java) => `eclipse-temurin:${JAVAS.find((v) => v >= java) ?
 export const boxName = (id) => `material-minecraft-${id}`;
 const NODE = 'node:24-alpine';
 
-export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell = () => {}, far } = {}) {
+export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell = () => {}, far, need: get } = {}) {
   docker = { ...docker, prefix: [...docker.prefix, ...thereArgs(far)] };
   const env = () => ({ ...process.env, ...sshEnv(far) }), WAIT = far ? 60_000 : 30_000;
   const ask = (args, timeout = WAIT) => new Promise((done) => execFile(docker.command, [...docker.prefix, ...args], { timeout, env: env(), windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out, err) => done({ ok: !e, out: String(out).trim(), err: e ? String(err || e.message).trim() : '', missing: e?.code === 'ENOENT' })));
@@ -47,6 +47,7 @@ export function createBoxes({ docker = { command: 'docker', prefix: [] }, tell =
     async forget(id) { await ask(['volume', 'rm', '-f', volume(id)]); },
     async start({ id, files, java, memoryMb, port, args }) {
       if (far) await must(['version', '--format', '{{.Server.Version}}']);
+      if (get && !far && await state() !== 'running') await get();
       const now = await state();
       if (now !== 'running') refuse(now === 'missing' ? 'Docker is not installed. Install Docker, or run this server without it.' : 'Docker is not running. Start it, then start the server.', now === 'missing' ? '未裝 Docker。裝咗先，或者唔用 Docker 行呢個伺服器。' : 'Docker 未開。開咗先再開伺服器。');
       if (await runs(id)) refuse(far ? `This server still runs on ${nameOf(far)}. Bring its files back first, which stops it.` : `A container of this server still runs. Stop it first with: docker stop ${boxName(id)}`, far ? `呢個伺服器仲喺 ${nameOf(far)} 行緊。先攞返啲檔案，咁會停埋佢。` : `呢個伺服器嘅容器仲行緊。先停咗佢：docker stop ${boxName(id)}`);

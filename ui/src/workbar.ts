@@ -7,7 +7,7 @@ import { tp } from './i18n';
 import { redraw } from './load';
 import { workChanged } from './work-news';
 import { jobs } from './jobs';
-import { state, me } from './hub/state';
+import { bringing, state, me } from './hub/state';
 import { hub } from './hub/api';
 import { bytes } from './hub/format';
 import { theBuild } from './build';
@@ -25,6 +25,9 @@ provide('downloads', () => state.downloads.filter((d) => d.state === 'running' |
   id: `d:${d.id}`, icon: 'download', title: d.repo, waiting: d.state === 'waiting', share: d.total ? d.done / d.total : undefined, href: '#/local/downloads',
   detail: d.state === 'waiting' ? undefined : `${bytes(d.done)} / ${bytes(d.total)}${d.speed ? `, ${bytes(d.speed)}/s` : ''}`, pause: () => act(hub()?.pauseDownload(d.id)),
 })));
+
+const STEPS: Record<string, string> = { Starting: '開始緊', Downloading: '下載緊', Unpacking: '解壓緊', Installing: '安裝緊', 'Waiting for Docker. Accept its terms in its own window if it asks.': '等緊 Docker。如果佢問，喺佢個視窗接受條款。' };
+provide('helpers', () => bringing().map((h): Work => ({ id: `b:${h.id}`, icon: 'download', title: h.name, share: h.total ? h.done / h.total : undefined, detail: [tp(h.step, STEPS[h.step] ?? h.step), h.total ? `${bytes(h.done)} / ${bytes(h.total)}` : ''].filter(Boolean).join(', ') })));
 
 // Everything else that takes longer than a moment. Short ones would only flicker.
 const MOMENT = 700;

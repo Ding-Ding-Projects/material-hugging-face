@@ -47,7 +47,7 @@ export async function findIn(folder, name, depth = 4) {
   return undefined;
 }
 /** Fetches files, checks each sum, unpacks them into one folder and puts it in place of the old one. */
-export async function fetchProgram(root, files, { who, licence, source, find, checkArgs, fetcher = fetch, tell = () => {}, signal, platform = process.platform }) {
+export async function fetchProgram(root, files, { who, licence, source, find, checkArgs, fetcher = fetch, tell = () => {}, signal, platform = process.platform, bare, open = (u) => get(who, fetcher, u, signal) }) {
   const total = files.reduce((n, p) => n + p.size, 0), version = files[0].version;
   await mkdir(root, { recursive: true });
   const disk = await statfs(root).catch(() => undefined);
@@ -58,9 +58,10 @@ export async function fetchProgram(root, files, { who, licence, source, find, ch
     let before = 0;
     for (const p of files) {
       const packed = join(work, p.name), hash = createHash('sha256'); let got = 0;
-      await pipeline((await get(who, fetcher, p.url, signal)).body, new Transform({ transform(c, _e, done) { got += c.length; hash.update(c); tell({ step: 'Downloading', done: before + got, total, version }); done(got > p.size ? new Error('The file is longer than published.') : null, c); } }), createWriteStream(packed), { signal });
+      await pipeline((await open(p.url)).body, new Transform({ transform(c, _e, done) { got += c.length; hash.update(c); tell({ step: 'Downloading', done: before + got, total, version }); done(got > p.size ? new Error('The file is longer than published.') : null, c); } }), createWriteStream(packed), { signal });
       if (got !== p.size || hash.digest('hex') !== p.sum) throw new Error('The file is not the one that was published, so it was thrown away.');
       before += got; tell({ step: 'Unpacking', done: 0, total: 0, version });
+      if (bare) { await rename(packed, join(out, bare)); continue; } // the file is the program itself
       if (p.name.endsWith('.zst')) {
         if (!zlib.createZstdDecompress) throw new Error('This version of the app cannot unpack the archive.');
         const plain = join(work, 'program.tar');

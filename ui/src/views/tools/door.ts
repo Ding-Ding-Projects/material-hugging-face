@@ -40,7 +40,7 @@ export function doorPanel(s: { id: string; state: string }, busy: boolean, ask: 
           ${s.state === 'running' ? nothing : note('plain', tp('The server is off, so nobody can be added until it runs.', '伺服器熄咗，要行起嚟先加到人。'))}
           <div class="row">${d.tunnel ? btn(tp('Stop the Cloudflare tunnel', '停 Cloudflare 隧道'), () => void act(tp('Stopping', '停緊'), 'mc-door-tunnel', { id: s.id, on: false }), { kind: 'text', disabled: busy })
             : btn(tp('Give the page an address on the internet with Cloudflare', '用 Cloudflare 畀個網頁一個互聯網地址'), () => void act(tp('Asking Cloudflare for an address', '問緊 Cloudflare 攞地址'), 'mc-door-tunnel', { id: s.id, on: true }), { kind: 'outlined', icon: 'public', disabled: busy })}</div>
-          <p class="muted">${tp('That uses the program cloudflared when it is installed, under Cloudflare’s own terms. Only the page is reachable that way, not the server or this app.', '會用已經裝咗嘅 cloudflared 程式，跟 Cloudflare 自己嘅條款。咁樣淨係去到個網頁，去唔到伺服器或者呢個程式。')}</p>` : nothing}
+          <p class="muted">${tp('That uses Cloudflare’s program cloudflared, under its own terms. It is fetched the first time. Only the page is reachable that way, not the server or this app.', '會用 Cloudflare 嘅 cloudflared 程式，跟佢自己嘅條款，第一次會自己攞。咁樣淨係去到個網頁，去唔到伺服器或者呢個程式。')}</p>` : nothing}
         ${d.history.length ? html`<h3>${tp('What happened', '發生過咩')}</h3><ul class="t-list">${d.history.slice(0, 20).map((h) => { const [i, en, yue] = WHAT[h.what] ?? ['info', h.what, h.what]; return html`<li><div>${icon(i)}<span class="t-grow"><strong data-user-text>${h.name}</strong> <span class="muted">${tp(en, yue)}, ${formatTime(Date.parse(h.at))}</span></span></div></li>`; })}</ul>` : nothing}</div>`)}`;
   });
 }

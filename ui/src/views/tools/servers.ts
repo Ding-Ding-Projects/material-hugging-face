@@ -82,7 +82,7 @@ function list(): TemplateResult {
       })}
       ${load<{ docker?: 'running' | 'stopped' | 'missing'; java: number | null; folder: string; fetching?: Fetching | null }>('mc:status', () => ask('mc-status', { docker: true }), (h) => panel(tp('The host', '電腦'), html`<div class="t-pad t-stack">
         ${fetchingNote(h.fetching)}${h.java ? note('ok', tp(`Java ${h.java} is installed.`, `裝咗 Java ${h.java}。`)) : note('warn', tp('No Java here yet. The right one is fetched and checked by itself when a server first needs it.', '呢度未有 Java。伺服器第一次要用嗰陣，程式會自己下載同核對啱嘅嗰個。'))}
-        <p class="muted">${h.docker === 'running' ? tp('Docker is running, so a server can run in it.', 'Docker 開咗，伺服器可以喺入面行。') : h.docker === 'stopped' ? tp('Docker is there but not running.', '有 Docker，不過未開。') : tp('Docker is not installed. It is not needed.', '未裝 Docker，唔係必要。')}</p>
+        <p class="muted">${h.docker === 'running' ? tp('Docker is running, so a server can run in it.', 'Docker 開咗，伺服器可以喺入面行。') : h.docker === 'stopped' ? tp('Docker is there but not running. A server that needs it opens it.', '有 Docker，不過未開。要用佢嘅伺服器會自己開。') : tp('Docker is not here, and is not needed. A server that is set to run in it brings it along.', '未有 Docker，唔係必要。揀咗用佢行嘅伺服器會自己攞埋。')}</p>
         <p class="muted">${tp('Files are kept in', '檔案放喺')} <span class="mc-path">${h.folder}</span></p>
         <p class="muted">${tp('Java edition: Vanilla, Paper or Fabric, on this computer, in its Docker, or in the Docker of another computer over SSH.', 'Java 版：Vanilla、Paper 或者 Fabric，可以直接喺呢部電腦、佢嘅 Docker，或者用 SSH 喺另一部電腦嘅 Docker 行。')}</p></div>`))}
     </div>`;

@@ -6,6 +6,7 @@ import { mkdir, readFile, rename, statfs, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { dataDir } from './where.mjs';
 import { cards } from './graphics.mjs';
+import { bring } from './bring.mjs';
 import { createOwn } from './ollama-get.mjs';
 import { createCoders, handOver, pastSettings, readLibrary, readSettings, readTags, recipe, saveSettings, serverEnv } from './ollama-more.mjs';
 
@@ -29,7 +30,7 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
   const downloads = new Map();
   const chats = new Map();
   let nextChat = 0, making;
-  const coders = createCoders({ url: url.replace(/\/$/, ''), root });
+  const coders = createCoders({ url: url.replace(/\/$/, ''), root, get: (id) => bring().need(id) });
   const begun = async () => own.start(undefined, serverEnv(await readSettings(root())));
 
   /** Starts with the settings as they are. When Ollama cannot live with them, those of before come back. */

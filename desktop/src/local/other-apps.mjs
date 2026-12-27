@@ -93,9 +93,10 @@ export function takeOut(now, before) {
   const nl = now.includes('\r\n') ? '\r\n' : '\n', out = []; let inside = false;
   for (const l of now.split(/\r?\n/)) { if (l === FROM) { inside = true; continue; } if (inside) { if (l === TO) inside = false; continue; } out.push(l); }
   while (out.length && !out[0].trim()) out.shift();
+  while (out.length && !out.at(-1).trim()) out.pop();
   const old = before.split(/\r?\n/), end = old.findIndex((l) => /^\s*\[/.test(l)), has = new Set(Object.keys(parse(out.join('\n'))));
   const back = old.slice(0, end < 0 ? old.length : end).filter((l) => KEYS.some((k) => !has.has(k) && new RegExp(`^\\s*["']?${k}["']?\\s*=`).test(l)));
-  const text = [...back, ...out].join(nl); parse(text); return text;
+  const text = [...back, ...(back.length && /^\s*\[/.test(out[0] ?? '') ? [''] : []), ...out, ''].join(nl); parse(text); return text;
 }
 /** The list of models Codex shows, in the form its maker gives for a list of one's own. */
 export const catalog = (models) => ({

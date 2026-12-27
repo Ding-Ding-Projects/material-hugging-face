@@ -32,6 +32,11 @@ export async function readAccounts(): Promise<void> {
 }
 export async function readConfig(): Promise<void> { state.config = await hub()?.config(); redraw(); }
 
+/** Programs this app is fetching for itself right now. */
+export interface Helper { id: string; name: string; step: string; done: number; total: number }
+let helpers: Helper[] = [];
+export const bringing = (): Helper[] => helpers;
+
 const listeners = new Set<(e: any) => void>();
 export const onStream = (fn: (e: any) => void): (() => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 const uploadListeners = new Set<(e: any) => void>();
@@ -55,6 +60,7 @@ export function startState(): void {
     const l = location.hash;
     if (l.startsWith('#/local') || l.startsWith('#/home') || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
   });
+  h.on('helper', (l: Helper[]) => { helpers = l; workChanged(); redraw(); });
   h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); reported('download', true, true); offerNext({ op: 'download', type: d.type, repo: d.repo }); });
   h.on('account', () => { void readAccounts().then(() => refresh()); });
   h.on('stream', (e) => { for (const l of listeners) l(e); });

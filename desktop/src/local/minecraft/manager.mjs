@@ -13,6 +13,7 @@ import * as addons from './addons.mjs';
 import * as schedule from './schedule.mjs';
 import { facts, shown } from './facts.mjs';
 import { createJava } from './java.mjs';
+import { bring } from '../bring.mjs';
 import { createBoxes } from './box.mjs';
 import { createDoor } from './door.mjs';
 import * as generate from './generate.mjs';
@@ -42,7 +43,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
   let fetchingJava = null; // how far a Java download is
   const javas = createJava({ root: () => join(root(), 'java'), fixed, fetcher, tell: (p) => { fetchingJava = p; } });
   let fetchingImage = null; // the image Docker is fetching
-  const boxes = createBoxes({ docker, tell: (p) => { fetchingImage = p; } });
+  const boxes = createBoxes({ docker, ...(docker ? {} : { need: () => bring().need('docker', (t) => { fetchingImage = { name: t.step }; }).finally(() => { fetchingImage = undefined; }) }), tell: (p) => { fetchingImage = p; } });
   /** The Docker a server runs in: the one here, or the one of the computer it was sent to. */
   const boxesOf = (m) => (m.where === 'far' ? createBoxes({ docker, far: m.host, tell: (p) => { fetchingImage = p; } }) : boxes);
   /** Where a server runs, as it is written in a request: here, docker, or far: and the computer. */
@@ -381,6 +382,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
     const o = doors.get(id) ?? refuse('Open the door first.', '開咗個門先。');
     await closeTunnel(id);
     if (!on) return;
+    await bring().need('cloudflared').catch((e) => refuse(e.message, e.message));
     const child = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${o.at.page}`], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     o.tunnel = child;
     const address = await new Promise((done) => {
@@ -389,7 +391,7 @@ export function createManager({ dir, fetcher = fetch, java: fixed = process.env.
       child.on('error', () => done(null)); child.on('close', () => { if (o.tunnel === child) { o.tunnel = undefined; o.address = undefined; } done(null); });
       setTimeout(done, 40_000, null).unref();
     });
-    if (!address) { await closeTunnel(id); refuse('cloudflared is not installed here, or it gave no address. Install it from Cloudflare, or share the page another way.', '呢部電腦冇裝 cloudflared，或者佢冇畀到地址。去 Cloudflare 裝，或者用第二個方法分享個網頁。'); }
+    if (!address) { await closeTunnel(id); refuse('cloudflared gave no address. Try again, or share the page another way.', 'cloudflared 冇畀到地址。再試下，或者用第二個方法分享個網頁。'); }
     o.address = address;
   }
 
