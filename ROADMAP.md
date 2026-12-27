@@ -29,6 +29,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Training curves read from Trackio, tried with the real Trackio 0.47 on a computer
 - [x] Mixing models and making GGUF files; each way and size was tried on tiny models with the real programs, not yet as a job
 - [x] Agents and tool servers (MCP), tested with a small server on the computer and a made-up Hub
+- [x] Claude and Codex desktop apps connected to models at Hugging Face or on the computer with one press, and put back exactly; both real apps installed, set up and opened on a real Windows machine by GitHub Actions, with a stand-in model
+- [ ] That connection used by a person, with a real account
 - [ ] A tool server of a real Space
 - [ ] The rest of the design boards, as they are finished
 

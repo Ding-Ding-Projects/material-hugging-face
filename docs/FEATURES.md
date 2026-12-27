@@ -98,7 +98,7 @@
 | Verified panic dispatch | Not needed here | It belongs to the status hub, which is another app |
 | Tidbyt status frames | Not needed here | It belongs to the status hub, which is another app |
 | One-command setup with an interactive TUI for every value | Done |  |
-| Every application bundles its dependencies and prerequisites | Done | Java and Ollama are fetched by the app when they are first needed |
+| Every application bundles its dependencies and prerequisites | Done | Fetched from their makers by the app when they are first needed: Java, Ollama, llama.cpp, uv, GitHub CLI, Git, Node.js, FFmpeg, 7-Zip, cloudflared, VSCodium, coding agents and Docker Desktop, whose terms a person accepts in its own window. VMware needs a sign-in at its maker, so a person gets that one |
 | Genuine Squirrel.Windows installers | Done |  |
 | Installing puts the application's command on PATH | Done | Installed for real on Windows by GitHub Actions |
 | Chrome-style automatic updates | Done | An installed older version updated itself on Windows, checked by GitHub Actions |

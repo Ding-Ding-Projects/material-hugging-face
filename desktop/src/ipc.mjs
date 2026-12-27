@@ -9,7 +9,9 @@ import { scheduleFetch } from './schedule-fetch.mjs';
 import { askToken } from './token-window.mjs';
 import { folderName } from './hf/cache.mjs';
 
-export function registerHandlers({ hub, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload }) {
+export function registerHandlers({ hub, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload, need }) {
+  // Without any editor here, a free one is brought along.
+  const editor = async () => { if (!editors.list().editors.length && need) await need('codium').catch(() => {}); };
   const shown = new Set(); // kept here, or a message could be cleared away before it is pressed
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
     if (!event.senderFrame?.url.startsWith('app://ui/')) throw new Error('Refused.');
@@ -115,8 +117,9 @@ export function registerHandlers({ hub, first, workspace, localRun, editors, pat
     const r = await dialog.showOpenDialog(windowOf(event), { title: 'Choose your editor program', properties: ['openFile'] });
     return r.canceled ? { ok: false, message: '' } : editors.add(r.filePaths[0], args || undefined);
   });
-  handle('editor:open', (_e, target) => { mkdirSync(workspace, { recursive: true }); return editors.open(target ?? {}); });
-  handle('editor:export', (_e, file) => editors.openExport(file ?? {}));
+  handle('editor:get', async () => { try { await need('codium'); return { ok: true }; } catch (e) { return { ok: false, message: e.message }; } });
+  handle('editor:open', async (_e, target) => { mkdirSync(workspace, { recursive: true }); await editor(); return editors.open(target ?? {}); });
+  handle('editor:export', async (_e, file) => { await editor(); return editors.openExport(file ?? {}); });
   handle('paths:info', (_e, path) => pathInfo(path));
   handle('paths:browse', async (event, kind) => {
     const r = await dialog.showOpenDialog(windowOf(event), { properties: [kind === 'folder' ? 'openDirectory' : 'openFile'] });

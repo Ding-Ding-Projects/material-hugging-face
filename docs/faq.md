@@ -12,6 +12,10 @@ Press Add your account. A small separate window asks for the token. The operatin
 Models at Hugging Face run at inference providers. Your account has some free use each month, and use after that can cost money. A model on this computer costs nothing. The app asks before an action that starts paid hardware.
 [Look at jobs, endpoints and prices](#/compute)
 
+## Can Claude or Codex on my computer use these models? {#connect}
+Yes. Choose a model on the connect page and press the button. It gets the app and the model if they are missing, asks the model something, writes the other app's settings and opens it. Disconnect puts those settings back exactly. The other app only gets a key to this app, never your token, and it works while this app runs.
+[Open the connect page](#/tools/connect)
+
 ## Can I chat with no internet? {#offline}
 Yes, with a model server on this computer such as Ollama, LM Studio or llama.cpp. Choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
 [Open the chat](#/chat)

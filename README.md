@@ -145,6 +145,12 @@ Models at Hugging Face run at inference providers. Your account has some free us
 
 </details>
 
+<details><summary>Can Claude or Codex on my computer use these models?</summary>
+
+Yes. Open Tools, then Connect Claude and Codex, choose a model and press the button. It gets the app and the model if they are missing, asks the model something, writes the other app's settings and opens it. Disconnect puts those settings back exactly. The other app only gets a key to this app, never your Hugging Face token, and it works while this app runs. Anthropic gives no help for models of others in Claude, and Codex's own list may hide yours while it uses it.
+
+</details>
+
 <details><summary>Can I chat with no internet?</summary>
 
 Yes, with a model server on this computer such as Ollama, LM Studio or llama.cpp. Choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.

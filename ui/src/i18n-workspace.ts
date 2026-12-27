@@ -137,7 +137,7 @@ Object.assign(WORKSPACE_COPY, {
   'set.editor.help': ['Working copies and exports open in this editor. Editors are looked for on this computer.', '工作副本同匯出檔會用呢個編輯器開。喺呢部機度搵編輯器。'],
   'editor.desktopOnly': ['Opening an editor needs the desktop app: a web page cannot start programs on your computer.', '開編輯器要用桌面版：網頁開唔到你部機嘅程式。'],
   'editor.none': ['No code editor was found on this computer.', '呢部機搵唔到程式編輯器。'],
-  'editor.get': ['Get Visual Studio Code', '下載 Visual Studio Code'],
+  'editor.get': ['The free VSCodium is fetched from its makers when you first open something.', '第一次開嘢嗰陣，會自動由開發者攞免費嘅 VSCodium。'],
   'editor.lookAgain': ['Look again', '再搵'],
   'editor.add': ['Add one that was not found', '加一個搵唔到嘅'],
   'editor.openWorkspace': ['Open the workspace', '開工作資料夾'],

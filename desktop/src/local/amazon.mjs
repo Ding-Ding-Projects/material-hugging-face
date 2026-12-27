@@ -216,7 +216,7 @@ export function createAmazon({ exec = plainExec, get = (...a) => fetch(...a), wa
     }
     if (platform === 'darwin') { const s = await exec('pkgutil', ['--check-signature', to], {}); if (!s.ok || !/AMZN Mobile LLC/.test(s.out)) throw new Error('The program from Amazon is not signed by Amazon, so it was not opened.'); start('open', [to]); return; }
     try {
-      const u = await exec('unzip', ['-q', to, '-d', room], { timeout: 180_000 }); if (!u.ok) throw new Error(u.missing ? 'Unpacking it needs the program unzip, which is not on this computer.' : 'The program from Amazon could not be unpacked.');
+      let u = await exec('unzip', ['-q', to, '-d', room], { timeout: 180_000 }); if (u.missing) { const z = await bring().need('7zz').catch(() => undefined); if (z) u = await exec(z, ['x', '-y', `-o${room}`, to], { timeout: 180_000 }); } if (!u.ok) throw new Error(u.missing ? 'Unpacking it needs the program unzip, which is not on this computer.' : 'The program from Amazon could not be unpacked.');
       const i = await exec(join(room, 'aws', 'install'), ['--install-dir', join(own(), 'program'), '--bin-dir', join(own(), 'bin'), '--update'], { timeout: 180_000 }); if (!i.ok) throw new Error(`The program from Amazon could not be put in place: ${i.err.slice(0, 200)}`);
     } finally { await rm(room, { recursive: true, force: true }); }
   }

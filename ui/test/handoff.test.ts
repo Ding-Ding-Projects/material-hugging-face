@@ -61,7 +61,7 @@ describe('opening in a code editor', () => {
     const update = () => render(editorSetting(update), host);
     update();
     await new Promise((r) => setTimeout(r, 0));
-    expect(host.querySelector('a')?.getAttribute('href')).toContain('code.visualstudio.com');
+    expect(host.textContent).toContain('Get VSCodium');
     expect(ITEMS.map((i) => i.id)).toContain('editor');
     expect(buildCommands().map((c) => c.id)).toContain('action:open-editor');
     for (const key of ['set.editor', 'path.drop.file', 'editor.open']) expect(hasKey(key)).toBe(true);

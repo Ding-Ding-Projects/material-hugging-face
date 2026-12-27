@@ -21,6 +21,7 @@ export const PROGRAMS = {
   ffmpeg: { name: 'FFmpeg', licence: 'GPL-3.0', repo: 'BtbN/FFmpeg-Builds', files: { 'win32-x64': /^ffmpeg-master-latest-win64-gpl\.zip$/, 'win32-arm64': /^ffmpeg-master-latest-winarm64-gpl\.zip$/, 'linux-x64': /^ffmpeg-master-latest-linux64-gpl\.tar\.xz$/, 'linux-arm64': /^ffmpeg-master-latest-linuxarm64-gpl\.tar\.xz$/ }, args: ['-version'] },
   '7zz': { name: '7-Zip', licence: 'LGPL-2.1', repo: 'ip7z/7zip', files: { 'linux-x64': /^7z\d+-linux-x64\.tar\.xz$/, 'linux-arm64': /^7z\d+-linux-arm64\.tar\.xz$/ }, args: ['i'] },
   uv: { name: 'uv', licence: 'MIT', repo: 'astral-sh/uv', files: { 'win32-x64': /^uv-x86_64-pc-windows-msvc\.zip$/, 'win32-arm64': /^uv-aarch64-pc-windows-msvc\.zip$/, 'linux-x64': /^uv-x86_64-unknown-linux-gnu\.tar\.gz$/, 'linux-arm64': /^uv-aarch64-unknown-linux-gnu\.tar\.gz$/ }, args: ['--version'] },
+  codium: { name: 'VSCodium', licence: 'MIT', repo: 'VSCodium/vscodium', files: { 'win32-x64': /^VSCodium-win32-x64-[\d.]+\.zip$/, 'win32-arm64': /^VSCodium-win32-arm64-[\d.]+\.zip$/, 'linux-x64': /^VSCodium-linux-x64-[\d.]+\.tar\.gz$/, 'linux-arm64': /^VSCodium-linux-arm64-[\d.]+\.tar\.gz$/ }, inside: (p) => (p === 'win32' ? 'VSCodium.exe' : 'codium') },
   codex: { name: 'Codex', licence: 'Apache-2.0', repo: 'openai/codex', bare: true, files: { 'win32-x64': /^codex-x86_64-pc-windows-msvc\.exe$/, 'win32-arm64': /^codex-aarch64-pc-windows-msvc\.exe$/ }, args: ['--version'] },
   opencode: { name: 'OpenCode', licence: 'MIT', repo: 'anomalyco/opencode', files: { 'win32-x64': /^opencode-windows-x64\.zip$/, 'win32-arm64': /^opencode-windows-arm64\.zip$/, 'linux-x64': /^opencode-linux-x64\.tar\.gz$/, 'linux-arm64': /^opencode-linux-arm64\.tar\.gz$/ }, args: ['--version'] },
 };
@@ -39,9 +40,9 @@ export function createBring({ root = () => join(dataDir(), 'programs'), fetcher 
   const kind = `${platform}-${arch}`, going = new Map(), watchers = new Set(), notes = new Map();
   const change = () => { const l = [...notes].map(([id, n]) => ({ id, ...n })); for (const w of watchers) w(l); };
   const addPath = (dir) => { const k = Object.keys(env).find((x) => x.toUpperCase() === 'PATH') ?? 'PATH', l = (env[k] ?? '').split(delimiter); if (dir && !l.includes(dir)) env[k] = [...l.filter(Boolean), dir].join(delimiter); };
-  const inside = (id) => (id === 'node' ? exe('node', platform) : PROGRAMS[id].inside?.() ?? exe(id, platform));
+  const inside = (id) => (id === 'node' ? exe('node', platform) : PROGRAMS[id].inside?.(platform) ?? exe(id, platform));
   // Git for Windows keeps the one to call in cmd, beside others that need more around them.
-  const mine = (id) => { const now = join(root(), id, 'now'); if (id === 'git') { const p = join(now, 'cmd', 'git.exe'); return existsSync(p) ? p : undefined; } return seek(now, inside(id)); };
+  const mine = (id) => { const now = join(root(), id, 'now'); if (id === 'codium' && platform !== 'win32') { const p = join(now, 'bin', 'codium'); return existsSync(p) ? p : undefined; } if (id === 'git') { const p = join(now, 'cmd', 'git.exe'); return existsSync(p) ? p : undefined; } return seek(now, inside(id)); };
   /** What was fetched before is found again, also by the parts of the app that only know a name. */
   function ready() { for (const id of [...Object.keys(PROGRAMS), 'node']) { const p = mine(id); if (p) addPath(dirname(p)); } addPath(join(home, '.local', 'bin')); }
 
@@ -92,7 +93,7 @@ export function createBring({ root = () => join(dataDir(), 'programs'), fetcher 
   /** Makes sure a program is here, fetching it when it is not. Two that need the same one share the wait. */
   function need(id, tell = () => {}) {
     const name = id === 'docker' ? 'Docker' : id === 'claude' ? 'Claude Code' : id === 'node' ? NODE.name : PROGRAMS[id]?.name; if (!name) return Promise.reject(new Error('That program is not known here.'));
-    const here = () => (id === 'docker' ? undefined : onPath(id === '7zz' ? '7zz' : id, { env, platform }));
+    const here = () => (id === 'docker' ? undefined : onPath(id, { env, platform }) ?? (id === 'claude' ? undefined : mine(id)));
     if (here()) return Promise.resolve(here());
     const tells = (going.get(id) ?? { tells: new Set() }).tells; tells.add(tell);
     if (!going.has(id)) {
