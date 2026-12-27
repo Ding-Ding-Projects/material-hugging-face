@@ -15,39 +15,42 @@ const CSS = `
 :host([hide-label]) .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lab { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--md-sys-color-on-surface-variant, #46464f); }
 button.trigger { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px 8px 16px; cursor: pointer;
-  border-radius: var(--mr-select-radius, 12px); border: 1px solid var(--md-sys-color-outline, #777680); background: var(--md-sys-color-surface-container-lowest, #fff);
-  transition: border-color .2s, box-shadow .2s, background .2s; }
-button.trigger:hover { background: var(--md-sys-color-surface-container-low, #f5f2fa); }
-button.trigger:focus-visible, :host([open]) button.trigger { border-color: var(--md-sys-color-primary, #5b5bd6); box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary, #5b5bd6) 30%, transparent); outline: none; }
+  border-radius: var(--mr-select-radius, 12px); border: 1px solid var(--sel-ln, var(--ln2, var(--md-sys-color-outline, #777680))); background: var(--sel-bg, var(--s2, var(--md-sys-color-surface-container-lowest, #fff)));
+  transition: border-radius .35s cubic-bezier(.38,1.21,.22,1), border-color .2s, box-shadow .2s, background .2s; }
+button.trigger:hover { background: var(--s3, var(--md-sys-color-surface-container-low, #f5f2fa)); }
+button.trigger:focus-visible, :host([open]) button.trigger { border-color: var(--md-sys-color-primary, #5b5bd6); box-shadow: 0 0 0 1px var(--md-sys-color-primary, #5b5bd6); border-radius: 24px; outline: none; }
 .val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .placeholder { color: var(--md-sys-color-on-surface-variant, #46464f); }
-.chev { flex: none; width: 24px; height: 24px; transition: transform .25s cubic-bezier(.2,0,0,1); fill: currentColor; }
+.chev { flex: none; width: 24px; height: 24px; transition: transform .35s cubic-bezier(.38,1.21,.22,1); fill: currentColor; }
 :host([open]) .chev { transform: rotate(180deg); }
 .pop { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 240px; max-width: min(520px, 94vw); overflow: hidden;
-  border-radius: 16px; background: var(--md-sys-color-surface-container, #efedf4); color: var(--md-sys-color-on-surface, #1b1b1f);
-  box-shadow: 0 8px 28px rgb(0 0 0 / .22); transform-origin: top center; animation: drop .22s cubic-bezier(.2,0,0,1) both; }
+  border-radius: 26px; background: var(--sheen, linear-gradient(transparent, transparent)), var(--pop, var(--md-sys-color-surface-container, #efedf4)); color: var(--md-sys-color-on-surface, #1b1b1f);
+  -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none);
+  box-shadow: var(--rimsh, 0 0 #0000), var(--sh, 0 8px 28px rgb(0 0 0 / .22)); transform-origin: top center; animation: drop .35s cubic-bezier(.38,1.21,.22,1) both; }
 .pop.up { transform-origin: bottom center; }
-.bar { display: flex; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid var(--md-sys-color-outline-variant, #c7c5d0); }
-.bar input { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--md-sys-color-outline-variant, #c7c5d0);
-  background: var(--md-sys-color-surface-container-lowest, #fff); color: inherit; font: inherit; font-size: 14px; }
-.bar input:focus { outline: 2px solid var(--md-sys-color-primary, #5b5bd6); outline-offset: 0; }
-.rx { all: unset; cursor: pointer; min-width: 40px; height: 36px; display: grid; place-items: center; border-radius: 999px; font-family: ui-monospace, monospace; font-weight: 700; font-size: 13px;
-  border: 1px solid var(--md-sys-color-outline-variant, #c7c5d0); }
-.rx[aria-pressed="true"] { background: var(--md-sys-color-primary, #5b5bd6); color: var(--md-sys-color-on-primary, #fff); border-color: transparent; }
-.rx:focus-visible { outline: 2px solid var(--md-sys-color-primary, #5b5bd6); }
-.msg { padding: 6px 12px; font-size: 12px; color: var(--md-sys-color-on-surface-variant, #46464f); }
+.bar { display: flex; gap: 6px; align-items: center; padding: 10px 10px 6px; }
+.bar input { flex: 1; min-width: 0; min-height: 42px; padding: 0 16px; border-radius: 21px; border: 0; box-shadow: inset 0 0 0 1px var(--ln2, var(--md-sys-color-outline-variant, #c7c5d0));
+  background: var(--s2, var(--md-sys-color-surface-container-lowest, #fff)); color: inherit; font: inherit; font-size: 14px; }
+.bar input:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--md-sys-color-primary, #5b5bd6); }
+.rx { all: unset; cursor: pointer; min-width: 46px; height: 42px; display: grid; place-items: center; border-radius: 21px; font-family: var(--mono, ui-monospace, monospace); font-weight: 700; font-size: 13px;
+  background: var(--s3, transparent); transition: border-radius .35s cubic-bezier(.38,1.21,.22,1), background .2s; }
+.rx:hover { border-radius: 13px; }
+.rx[aria-pressed="true"] { background: var(--md-sys-color-primary, #5b5bd6); color: var(--md-sys-color-on-primary, #fff); border-radius: 13px; }
+.rx:focus-visible { outline: 2px solid var(--md-sys-color-primary, #5b5bd6); outline-offset: 2px; }
+.msg { padding: 4px 18px 8px; font-size: 12px; color: var(--md-sys-color-on-surface-variant, #46464f); }
 .msg.bad { color: var(--md-sys-color-error, #b3261e); }
-[role="listbox"] { list-style: none; margin: 0; padding: 6px; overflow: auto; max-height: var(--mr-list-max, 320px); }
-[role="option"] { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; cursor: pointer; scroll-margin: 6px; }
+[role="listbox"] { list-style: none; margin: 0; padding: 2px 8px 8px; overflow: auto; max-height: var(--mr-list-max, 320px); display: grid; gap: 2px; align-content: start; }
+[role="option"] { display: flex; flex-direction: column; gap: 2px; padding: 11px 14px; border-radius: 9px; cursor: pointer; scroll-margin: 6px; background: var(--s2, transparent); transition: border-radius .35s cubic-bezier(.38,1.21,.22,1), background .15s; }
+[role="option"]:first-child { border-top-left-radius: 18px; border-top-right-radius: 18px; } [role="option"]:last-child { border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
 [role="option"] .hint { font-size: 12px; color: var(--md-sys-color-on-surface-variant, #46464f); }
-[role="option"][aria-selected="true"] { background: var(--md-sys-color-secondary-container, #e2e0f9); color: var(--md-sys-color-on-secondary-container, #191a2c); font-weight: 600; }
-[role="option"].active { outline: 2px solid var(--md-sys-color-primary, #5b5bd6); outline-offset: -2px; }
-[role="option"]:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface, #1b1b1f) 8%, transparent); }
+[role="option"]:hover { background: var(--s3, color-mix(in srgb, var(--md-sys-color-on-surface, #1b1b1f) 8%, transparent)); border-radius: 18px; }
+[role="option"][aria-selected="true"] { background: var(--md-sys-color-primary, #5b5bd6); color: var(--md-sys-color-on-primary, #fff); font-weight: 640; border-radius: 20px; } [role="option"][aria-selected="true"] .hint { color: inherit; }
+[role="option"].active { outline: 2px solid var(--md-sys-color-primary, #5b5bd6); outline-offset: -2px; } [role="option"].active[aria-selected="true"] { outline-color: var(--x, currentColor); }
 [role="option"][aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
-mark { background: color-mix(in srgb, var(--md-sys-color-tertiary, #7b5367) 28%, transparent); color: inherit; border-radius: 3px; }
-.empty { padding: 14px 12px; color: var(--md-sys-color-on-surface-variant, #46464f); font-size: 14px; }
+mark { background: color-mix(in srgb, var(--x, var(--md-sys-color-tertiary, #7b5367)) 45%, transparent); color: inherit; border-radius: 4px; }
+.empty { padding: 18px 16px; color: var(--md-sys-color-on-surface-variant, #46464f); font-size: 14px; }
 .count { margin-left: auto; font-size: 12px; color: var(--md-sys-color-on-surface-variant, #46464f); font-variant-numeric: tabular-nums; }
-@keyframes drop { from { opacity: 0; transform: scaleY(.85) translateY(-6px); } }
+@keyframes drop { from { opacity: 0; transform: scale(.94, .8) translateY(-8px); } }
 :host([plain]) button.trigger, :host([plain]) .pop, :host([plain]) .bar input, :host([plain]) .rx, :host([plain]) [role="option"] { border-radius: 0; box-shadow: none; animation: none; transition: none; }
 :host([plain]) button.trigger { min-height: 28px; height: auto; padding: 3px 8px; font: inherit; } :host([plain]) [role="option"] { padding: 4px 8px; } :host([plain]) [role="listbox"] { padding: 2px; } :host([plain]) [role="option"][aria-selected="true"] { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
 @media (prefers-reduced-motion: reduce) { .pop, .chev, button.trigger { animation: none; transition: none; } }
@@ -140,7 +143,7 @@ export class MrSelect extends HTMLElement {
     this.root.innerHTML = `<style>${CSS}</style><div class="field">${this.label ? `<span class="lab" id="${this.uidKey}-l">${esc(this.label)}</span>` : ''}
       <button class="trigger" type="button" part="trigger" aria-haspopup="listbox" aria-expanded="${this.hasAttribute('open')}" ${this.label ? `aria-labelledby="${this.uidKey}-l ${this.uidKey}-v"` : `aria-label="${esc(this.naming ? `${this.naming}: ${sel?.label ?? ph}` : sel?.label ?? ph)}"`} ${this.hasAttribute('disabled') ? 'disabled' : ''}>
         <span class="val ${sel ? '' : 'placeholder'}" id="${this.uidKey}-v">${esc(sel?.label ?? ph)}</span>
-        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button></div>`;
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button></div>`;
     const b = this.root.querySelector('button')!;
     if (held) b.focus();
     b.addEventListener('click', () => (this.hasAttribute('open') ? this.close(true) : this.open()));

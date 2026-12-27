@@ -105,7 +105,7 @@ const moreButton = (shown: string[]) => html`<button class="more-btn ${shown.som
 function rail(): TemplateResult {
   // The plain list scrolls, so it holds every everyday page at any height.
   const top = plain() ? RAIL : railFor(innerHeight), shown = [...top, ...RAIL_FOOT];
-  return html`<nav class="rail" aria-label=${t('shell.nav')}>${top.map((id) => navLink(byId(id)))}${moreButton(shown)}<span class="rail-gap"></span>${RAIL_FOOT.map((id) => navLink(byId(id)))}</nav>`;
+  return html`<nav class="rail" aria-label=${t('shell.nav')}>${plain() ? nothing : newButton()}${top.map((id) => navLink(byId(id)))}${moreButton(shown)}<span class="rail-gap"></span>${RAIL_FOOT.map((id) => navLink(byId(id)))}</nav>`;
 }
 
 function bottomBar(): TemplateResult {
@@ -154,6 +154,20 @@ function dockTools(): TemplateResult {
   return html`<div class="dock-bar">${narrow ? nothing : html`${tool(t('dock.find'), 'manage_search', openTabSearch)}${tool(t('dock.layouts'), 'dashboard', openLayouts)}${tool(t('dock.reset'), 'restart_alt', resetLayout, 'false')}`}${tool(t('tabs.actions'), 'more_vert', menu, 'menu')}${tool(t('tabs.new'), 'add', openCatalog)}</div>`;
 }
 
+/** Each page has its own arrangement of the lights behind the glass, always the same one. */
+const placeOf = (name: string) => [...name].reduce((n, c) => (n * 7 + c.charCodeAt(0)) % 101, 3) % 4;
+
+/** The one button for anything new: it opens where the finger already is. */
+function newButton(): TemplateResult {
+  const go = (hash: string) => () => { location.hash = hash; };
+  const items = (): MenuItem[] => [
+    { label: tp('New chat', '新對話'), run: go('#/chat/new') }, { label: tp('Download a model', '下載模型'), run: go('#/local/downloads') }, { label: tp('Make a picture', '整張相'), run: go('#/inference/text-to-image') },
+    { label: tp('Make a repository', '整個倉庫'), run: go('#/publish') }, { label: tp('Fine-tune a model', '微調模型'), run: go('#/train') }, { label: tp('Run something on rented hardware', '租機行嘢'), run: go('#/compute') }, { label: tp('Open a tool', '開個工具'), run: go('#/tools') },
+  ];
+  const label = tp('Start something new', '開始新嘢');
+  return html`<button class="fab" aria-label=${label} title=${label} aria-haspopup="menu" @click=${(e: Event) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); contextMenu(r.right + 8, r.top, items()); }}>${icon('add')}</button>`;
+}
+
 let drawnAt = '';
 
 export function draw(): void {
@@ -168,6 +182,7 @@ function drawNow(): void {
   document.documentElement.dataset.page = current.name;
   document.documentElement.lang = s.language === 'yue' && !s.schoolMode ? 'zh-HK' : 'en';
   render(html`<div class="app ${s.adhd.focus ? 'focus-mode' : ''}">
+    ${plain() ? nothing : html`<div class="sky at-${placeOf(current.name)}" aria-hidden="true"><i></i><i></i><i></i><i></i></div>`}
     <a class="skip-link" href="#content" @click=${(e: Event) => { e.preventDefault(); document.getElementById('content')?.focus(); }}>${t('shell.skip')}</a>
     ${titleBar()}${plain() ? menuBar() : nothing}
     <div class="body">

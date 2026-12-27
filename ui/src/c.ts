@@ -7,21 +7,14 @@ import { t } from './i18n';
 import { say, html } from './words';
 import './select-box';
 import { zh } from './cantonese';
-import { svg } from 'lit';
-import drawn from '../../design/icons.json';
 
 export const plain = () => settings.effective().look === 'plain';
 
 type Kind = 'filled' | 'tonal' | 'outlined' | 'text';
 interface BtnOpts { kind?: Kind; icon?: string; disabled?: boolean; why?: string; important?: boolean; id?: string; title?: string; shortcut?: string }
 
-/** Which drawing of the design belongs to a symbol's name. A name without one uses the symbol font. */
-const DRAWN: Record<string, string> = {'home': 'home', 'forum': 'chat', 'chat': 'chat', 'deployed_code': 'hub', 'widgets': 'space', 'bolt': 'infer', 'memory': 'compute', 'computer': 'local', 'model_training': 'train', 'speed': 'evalu', 'smart_toy': 'agent', 'account_circle': 'account', 'person': 'account', 'handyman': 'tools', 'settings': 'settings', 'search': 'search', 'close': 'close', 'add': 'plus', 'check': 'check', 'check_circle': 'check', 'expand_more': 'chev', 'chevron_right': 'next', 'chevron_left': 'back', 'arrow_back': 'back', 'arrow_forward': 'next', 'more_vert': 'more', 'more_horiz': 'more', 'info': 'info', 'download': 'down', 'upload': 'up', 'send': 'send', 'mic': 'mic', 'attach_file': 'clip', 'image': 'image', 'movie': 'video', 'graphic_eq': 'audio', 'volume_up': 'audio', 'code': 'code', 'draft': 'file', 'description': 'file', 'folder': 'folder', 'folder_open': 'folder', 'database': 'data', 'table_rows': 'data', 'favorite': 'heart', 'star': 'star', 'key': 'key', 'lock': 'lock', 'shield': 'shield', 'notifications': 'bell', 'schedule': 'clock', 'history': 'clock', 'play_arrow': 'play', 'pause': 'pause', 'stop': 'stop', 'refresh': 'retry', 'replay': 'retry', 'restart_alt': 'retry', 'delete': 'trash', 'edit': 'edit', 'edit_square': 'edit', 'content_copy': 'copy', 'link': 'link', 'alt_route': 'branch', 'filter_alt': 'filter', 'filter_list': 'filter', 'dashboard': 'grid', 'list_alt': 'list', 'cloud_off': 'cloud', 'public': 'globe', 'group': 'user2', 'groups': 'user2', 'payments': 'card', 'article': 'book', 'menu_book': 'book', 'palette': 'palette', 'extension': 'puzzle', 'lightbulb': 'lamp', 'visibility': 'eye', 'warning': 'warn', 'error': 'warn', 'inventory_2': 'box', 'terminal': 'term', 'sync_alt': 'swap', 'compare_arrows': 'swap', 'swap_vert': 'swap', 'tune': 'sliders', 'keep': 'pin', 'science': 'flask', 'sell': 'tag', 'keyboard': 'kbd', 'qr_code': 'qr', 'webhook': 'hook', 'undo': 'undo', 'psychology': 'clock', 'dns': 'compute', 'manage_search': 'search', 'lan': 'link', 'update': 'retry', 'draw': 'edit', 'quiz': 'info', 'help': 'info', 'sync': 'retry', 'verified': 'check'};
-const shapes = (drawn as unknown as { icons: Record<string, [string, string]> }).icons;
-const glyph = (name: string) => { const d = Object.hasOwn(DRAWN, name) ? shapes[DRAWN[name]] : undefined; return d ? html`<svg viewBox="0 0 24 24" class="drawn">${svg`<path class="soft" d=${d[1]}></path><path class="line" d=${d[0]}></path>`}</svg>` : name; };
-
 export function icon(name: string): TemplateResult {
-  return plain() ? html`<span class="plain-icon" aria-hidden="true"></span>` : html`<md-icon aria-hidden="true">${glyph(name)}</md-icon>`;
+  return plain() ? html`<span class="plain-icon" aria-hidden="true"></span>` : html`<md-icon aria-hidden="true">${name}</md-icon>`;
 }
 
 export function btn(label: string, onClick: (e: Event) => void, o: BtnOpts = {}): TemplateResult {
@@ -32,7 +25,7 @@ export function btn(label: string, onClick: (e: Event) => void, o: BtnOpts = {})
   if (plain()) {
     return html`<button id=${o.id ?? nothing} class="plain-btn ${kind === 'filled' ? 'primary' : ''}" ?disabled=${o.disabled} title=${title} @click=${onClick}>${label}</button>${o.disabled && o.why ? disabledWhy(o.why) : nothing}`;
   }
-  const content = html`${o.icon ? html`<md-icon slot="icon">${glyph(o.icon)}</md-icon>` : nothing}${label}`;
+  const content = html`${o.icon ? html`<md-icon slot="icon">${o.icon}</md-icon>` : nothing}${label}`;
   const wrap = (t: TemplateResult) => html`${t}${o.disabled && o.why ? disabledWhy(o.why) : nothing}`;
   switch (kind) {
     case 'tonal': return wrap(html`<md-filled-tonal-button id=${o.id ?? nothing} class=${cls} ?disabled=${o.disabled} title=${title} @click=${onClick}>${content}</md-filled-tonal-button>`);
@@ -54,7 +47,7 @@ export function setWayOut(fn: typeof wayOut): void { wayOut = fn; }
 export function iconBtn(iconName: string, label: string, onClick: (e: Event) => void, disabled = false): TemplateResult {
   label = zh(label);
   if (plain()) return html`<button class="plain-btn" aria-label=${label} title=${label} ?disabled=${disabled} @click=${onClick}>${label.split(/: |：/)[0]}</button>`;
-  return html`<md-icon-button aria-label=${label} title=${label} ?disabled=${disabled} @click=${onClick}><md-icon>${glyph(iconName)}</md-icon></md-icon-button>`;
+  return html`<md-icon-button aria-label=${label} title=${label} ?disabled=${disabled} @click=${onClick}><md-icon>${iconName}</md-icon></md-icon-button>`;
 }
 
 export function toggle(label: string, checked: boolean, onChange: (v: boolean) => void, help?: string, id?: string): TemplateResult {

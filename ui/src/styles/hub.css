@@ -1,11 +1,7 @@
-/* The look of the app, taken from the boards in design/: warm accents on deep green surfaces, soft
-   shapes that change under the pointer, and one glow. Colours are the design's own names (--p, --s1),
-   set by theme.ts for the chosen accent and for light or dark. */
+/* Layout of the pages about Hugging Face. Colours are the names from roles.ts (--p, --s1), set by theme.ts;
+   the glass, type and shapes over them are in glass.css. */
 :root {
   --r-xs: 8px; --r-s: 12px; --r-m: 16px; --r-l: 24px; --r-xl: 30px;
-  --md-ref-typeface-brand: 'Bricolage Grotesque Variable', 'Noto Sans HK', 'Microsoft JhengHei', 'PingFang HK', sans-serif;
-  --md-ref-typeface-plain: 'Instrument Sans Variable', 'Noto Sans HK', 'Microsoft JhengHei', 'PingFang HK', 'Segoe UI', system-ui, sans-serif;
-  --mono: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
   --spring: cubic-bezier(.3, 1.6, .5, 1); --out: cubic-bezier(.2, .9, .3, 1); --mr-select-radius: 14px;
   --md-filled-button-container-height: 44px; --md-filled-tonal-button-container-height: 44px; --md-outlined-button-container-height: 44px; --md-text-button-container-height: 44px;
   --md-filled-button-label-text-weight: 600; --md-filled-tonal-button-label-text-weight: 600; --md-text-button-label-text-weight: 600; --md-outlined-button-label-text-weight: 600;

@@ -12,7 +12,7 @@ import { openModal } from './modal';
 import { newSearch, searchBox, filterBy } from './regex/search-box';
 import { parse, inRoute, Location } from './router';
 import { PAGES } from './pages';
-import { tabKey, tabHref, tabTitle, tabMenu, closeTab, pinTab, reopenTab, ensureTab, moveTo } from './tabs';
+import { tabKey, tabHref, tabTitle, tabIcon, tabMenu, closeTab, pinTab, reopenTab, ensureTab, moveTo } from './tabs';
 import { lockedRoute, promptUnlock, Lock } from './personal/locks';
 import { WorkspacePrefs, SavedLayout } from './workspace-prefs';
 
@@ -34,7 +34,7 @@ const hashFor = (key: string) => last.get(key) ?? tabHref(key);
 
 /** Whether a tab id from a stored layout still names a page this version has. */
 export function knownKey(key: string): boolean {
-  return /^(repo|git|user)\/./.test(key) || PAGES.some((p) => p.id === key);
+  return /^(repo|git|user|org|paper|collection)\/./.test(key) || PAGES.some((p) => p.id === key);
 }
 
 /** The tab ids a stored layout holds, or null when it is not a layout this version can restore. */
@@ -55,7 +55,7 @@ function header(key: string): TemplateResult {
   const s = settings.get();
   const pinned = s.pinnedTabs.includes(key);
   const locked = isLocked(key);
-  return html`${pinned ? html`<span class="pin-mark" title=${t('tabs.pinnedMark')} aria-label=${t('tabs.pinnedMark')}>📌</span>` : nothing}${locked ? html`<span class="pin-mark" title=${t('dock.lockedMark')} aria-label=${t('dock.lockedMark')}>🔒</span>` : nothing}<span class="mr-tab-title">${tabTitle(key)}</span>
+  return html`${pinned ? html`<span class="pin-mark" title=${t('tabs.pinnedMark')} aria-label=${t('tabs.pinnedMark')}>📌</span>` : nothing}${locked ? html`<span class="pin-mark" title=${t('dock.lockedMark')} aria-label=${t('dock.lockedMark')}>🔒</span>` : nothing}${plain() ? nothing : icon(tabIcon(key))}<span class="mr-tab-title">${tabTitle(key)}</span>
     ${pinned || locked ? nothing : html`<button class="tab-close" aria-label="${t('tabs.close')}: ${tabTitle(key)}" @pointerdown=${(e: Event) => e.stopPropagation()} @click=${(e: Event) => { e.stopPropagation(); closeTab(key); }}>${plain() ? '×' : icon('close')}<span>${t('dock.close')}</span></button>`}`;
 }
 
@@ -330,7 +330,7 @@ function create(element: HTMLElement): void {
       const el = document.createElement('div');
       el.className = 'mr-tab';
       el.dataset.key = id;
-      const draw = () => { el.classList.toggle('pinned', settings.get().pinnedTabs.includes(id)); render(header(id), el); };
+      const draw = () => { el.classList.toggle('pinned', settings.get().pinnedTabs.includes(id)); el.title = tabTitle(id); render(header(id), el); };
       tabs.set(id, draw);
       return { element: el, init: draw, dispose: () => { if (tabs.get(id) === draw) tabs.delete(id); } };
     },

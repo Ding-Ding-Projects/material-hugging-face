@@ -68,6 +68,7 @@ export const RECORDS_COPY: Record<string, [string, string]> = {
   'history.key.funnyYue': ['Cantonese humour level', '廣東話搞笑程度'],
   'history.key.dialogEmoji': ['emoji in dialogs', '對話框 emoji'],
   'history.key.theme': ['theme', '主題'],
+  'history.key.glass': ['glass', '玻璃'],
   'history.key.density': ['density', '疏密度'],
   'history.key.fontScale': ['text size', '字體大細'],
   'history.key.reducedMotion': ['reduced motion', '減少動畫'],

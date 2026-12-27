@@ -182,7 +182,7 @@ export function browseView(params: string[]): TemplateResult {
       ${f?.busy ? progress() : nothing}
       <p class="muted" role="status">${f && !f.busy && !f.error ? (f.total ? say`${count(f.total)} found` : say`${f.items.length}${f.next ? '+' : ''} shown`) : ''}</p>
       ${f?.items.length && kind !== 'papers' && kind !== 'collections' && !asCards(kind) ? html`<ul class="h-repos">${f.items.map((x) => repoRow(type as RepoType, x))}</ul>` : f?.items.length && (kind === 'papers' || kind === 'collections') ? reading(f.items, params[1], kind) : f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'datasets' ? datasetCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
-      ${f?.next && !f.busy ? html`<div class="row center">${btn(say('Load more'), () => void next(kind), { kind: 'tonal', icon: 'expand_more' })}</div>` : nothing}
+      ${f?.next && !f.busy ? html`<div class="row center">${btn(say('Load more'), () => void next(kind), { kind: 'tonal', icon: 'keyboard_arrow_down' })}</div>` : nothing}
     </div></div>`;
 }
 export { avatar, bytes };

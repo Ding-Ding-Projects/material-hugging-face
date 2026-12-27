@@ -10,7 +10,7 @@ import { head } from './parts';
 const KEY = 'material-hugging-face.colours.v1';
 const kept = (): string[] => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => /^#[0-9a-f]{6,8}$/i.test(x)).slice(0, 40) : []; } catch { return []; } };
 const keep = (l: string[]) => { localStorage.setItem(KEY, JSON.stringify([...new Set(l)].slice(0, 40))); redraw(); };
-let now = '#ffc53d', body: (() => TemplateResult) | undefined;
+let now = '#2b6bff', body: (() => TemplateResult) | undefined;
 const make = (value: string) => { now = value; body = pickerBody({ title: '', value, alpha: true, onPick: (x) => { now = x; } }, redraw); };
 
 export function view(): TemplateResult {

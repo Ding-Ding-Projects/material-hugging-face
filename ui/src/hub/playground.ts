@@ -21,7 +21,7 @@ interface Task { id: string; gives: string; needs: string[] }
 interface Result { key: string; task: string; model: string; provider: string; about: string; busy: boolean; value?: any; urls?: string[]; error?: string; ms?: number; at: number; picture?: string; batch: number; file?: Given }
 interface Given { data: Uint8Array; type: string; url: string; name: string }
 const NAMES: Record<string, [string, string, string, string]> = {
-  'text-to-image': ['Text to picture', '文字變圖', 'image', 'Pictures'], 'image-to-image': ['Change a picture', '改圖', 'auto_fix_high', 'Pictures'], 'text-to-video': ['Text to film', '文字變片', 'movie', 'Pictures'], 'image-to-video': ['Picture to film', '圖變片', 'animated_images', 'Pictures'],
+  'text-to-image': ['Text to picture', '文字變圖', 'image', 'Pictures'], 'image-to-image': ['Change a picture', '改圖', 'wand_stars', 'Pictures'], 'text-to-video': ['Text to film', '文字變片', 'movie', 'Pictures'], 'image-to-video': ['Picture to film', '圖變片', 'animated_images', 'Pictures'],
   'image-classification': ['What is in it', '圖入面係乜', 'image_search', 'Pictures'], 'zero-shot-image-classification': ['Sort a picture', '將圖分類', 'category', 'Pictures'], 'object-detection': ['Find things', '搵物件', 'frame_inspect', 'Pictures'], 'image-segmentation': ['Cut out things', '分割圖片', 'layers', 'Pictures'], 'image-to-text': ['Describe a picture', '描述圖片', 'subtitles', 'Pictures'], 'visual-question-answering': ['Ask about a picture', '問圖片', 'contact_support', 'Pictures'], 'document-question-answering': ['Ask about a document', '問文件', 'quick_reference_all', 'Pictures'],
   'text-to-speech': ['Read aloud', '讀出嚟', 'record_voice_over', 'Sound'], 'automatic-speech-recognition': ['Write down speech', '聽寫', 'hearing', 'Sound'], 'audio-classification': ['What sound is it', '係咩聲', 'graphic_eq', 'Sound'], 'audio-to-audio': ['Change a sound', '改聲', 'equalizer', 'Sound'],
   'text-generation': ['Go on writing', '續寫', 'edit_note', 'Text'], summarization: ['Make it shorter', '摘要', 'summarize', 'Text'], translation: ['Translate', '翻譯', 'translate', 'Text'], 'text-classification': ['Judge a text', '文字分類', 'thumbs_up_down', 'Text'], 'zero-shot-classification': ['Sort a text', '將文字分類', 'label', 'Text'], 'token-classification': ['Find names', '搵名稱', 'person_search', 'Text'], 'question-answering': ['Answer from a text', '喺文章搵答案', 'quiz', 'Text'], 'table-question-answering': ['Answer from a table', '喺表格搵答案', 'table_chart', 'Text'], 'fill-mask': ['Fill the gap', '填空', 'more_horiz', 'Text'], 'feature-extraction': ['Turn into numbers', '變做向量', 'grid_4x4', 'Text'], 'sentence-similarity': ['Compare sentences', '比較句子', 'compare_arrows', 'Text'],
@@ -33,6 +33,9 @@ const HINT: Record<string, string> = { labels: 'One on each line', sentences: 'O
 const values = new Map<string, Record<string, any>>(), models = new Map<string, string>(), provider = new Map<string, string>();
 const results: Result[] = [];
 const given = new Map<string, Given>();
+
+/** Opens the picture page with its description already written. */
+export function drawWith(words: string): void { values.set('text-to-image', { ...(values.get('text-to-image') ?? {}), prompt: words }); location.hash = at('inference', 'text-to-image'); redraw(); }
 
 const url = (f: any): string => URL.createObjectURL(new Blob([f.file as BlobPart], { type: f.type }));
 async function run(t: Task, model: string, batch = Date.now(), nth = 0): Promise<void> {
@@ -110,7 +113,7 @@ function codeCard(t: Task): TemplateResult {
 /** One result with what can be done with it. */
 function resultCard(r: Result, gives: string): TemplateResult {
   return html`<li class="h-result" data-key=${r.key} aria-busy=${String(r.busy)}>${r.busy ? html`<div class="h-wait">${icon(NAMES[r.task]?.[2] ?? 'bolt')}${progress()}</div>` : r.error ? html`<p class="h-error" role="alert">${zh(r.error)}</p>` : show(r, gives)}
-    <div class="row wrap"><small class="muted f1">${r.model}${r.ms ? html`, ${duration(r.ms)}` : nothing}</small>${r.busy ? btn(say('Stop'), () => void hub()!.stopInfer(r.key), { kind: 'text' }) : html`${r.value?.file ? iconBtn('download', say('Save'), () => void hub()!.save(`${r.task}-${r.at}.${EXT[r.value.type] ?? 'bin'}`, r.value.file)) : nothing}${gives === 'image' && r.urls ? html`${iconBtn('auto_fix_high', tp('Change it', '改佢'), () => pass(r, 'image-to-image'))}${iconBtn('movie', tp('Make a film of it', '變片'), () => pass(r, 'image-to-video'))}` : nothing}${iconBtn('delete', say('Clear'), () => clear([r]))}`}</div></li>`;
+    <div class="row wrap"><small class="muted f1">${r.model}${r.ms ? html`, ${duration(r.ms)}` : nothing}</small>${r.busy ? btn(say('Stop'), () => void hub()!.stopInfer(r.key), { kind: 'text' }) : html`${r.value?.file ? iconBtn('download', say('Save'), () => void hub()!.save(`${r.task}-${r.at}.${EXT[r.value.type] ?? 'bin'}`, r.value.file)) : nothing}${gives === 'image' && r.urls ? html`${iconBtn('wand_stars', tp('Change it', '改佢'), () => pass(r, 'image-to-image'))}${iconBtn('movie', tp('Make a film of it', '變片'), () => pass(r, 'image-to-video'))}` : nothing}${iconBtn('delete', say('Clear'), () => clear([r]))}`}</div></li>`;
 }
 
 export function playgroundView(params: string[]): TemplateResult {

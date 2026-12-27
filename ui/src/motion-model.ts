@@ -1,6 +1,6 @@
 // The kinds of movement in the app and what a person may tune about each. Pure data and checks,
 // so the settings store, the editor and the tests share one definition.
-export const KINDS = ['page', 'list', 'cards', 'dialogs', 'menus', 'sheets', 'tooltips', 'toasts', 'switches', 'tabs', 'charts', 'progress', 'pulses', 'hover', 'shine', 'result', 'open', 'glide', 'counts', 'graph', 'travel', 'reveal'] as const;
+export const KINDS = ['page', 'list', 'cards', 'dialogs', 'menus', 'sheets', 'tooltips', 'toasts', 'switches', 'tabs', 'charts', 'progress', 'pulses', 'hover', 'shine', 'result', 'open', 'glide', 'counts', 'graph', 'travel', 'reveal', 'launch', 'burst', 'shatter', 'spread', 'lights'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Curve = [number, number, number, number];
 
@@ -16,13 +16,15 @@ export interface MotionPrefs {
 export const CURVES: Record<'standard' | 'emphasized' | 'spring' | 'linear', Curve> = {
   standard: [0.2, 0, 0, 1],
   emphasized: [0.3, 0, 0.1, 1],
-  spring: [0.34, 1.56, 0.64, 1],
+  spring: [0.38, 1.21, 0.22, 1],
   linear: [0, 0, 1, 1],
 };
 
-const DURATION: Record<Kind, number> = { page: 300, list: 240, cards: 260, dialogs: 220, menus: 160, sheets: 280, tooltips: 120, toasts: 220, switches: 200, tabs: 200, charts: 700, progress: 1200, pulses: 1800, hover: 140, shine: 3600, result: 900, open: 320, glide: 260, counts: 200, graph: 520, travel: 520, reveal: 200 };
+const DURATION: Record<Kind, number> = { page: 420, list: 380, cards: 480, dialogs: 460, menus: 320, sheets: 480, tooltips: 160, toasts: 460, switches: 360, tabs: 440, charts: 800, progress: 1200, pulses: 1800, hover: 380, shine: 3600, result: 1000, open: 440, glide: 420, counts: 320, graph: 560, travel: 620, reveal: 260, launch: 620, burst: 1150, shatter: 820, spread: 640, lights: 1900 };
+// What settles with a little spring in it. The rest slows down without going past its place.
+const SPRINGY: Kind[] = ['page', 'list', 'cards', 'dialogs', 'menus', 'sheets', 'toasts', 'switches', 'tabs', 'hover', 'result', 'glide', 'launch'];
 
-export const shipped = (k: Kind): KindPrefs => ({ on: true, duration: DURATION[k], delay: 0, stagger: k === 'list' || k === 'cards' ? 40 : 0, curve: [...(k === 'dialogs' || k === 'result' ? CURVES.spring : k === 'open' || k === 'travel' ? CURVES.emphasized : CURVES.standard)] as Curve, amount: 1 });
+export const shipped = (k: Kind): KindPrefs => ({ on: true, duration: DURATION[k], delay: 0, stagger: k === 'list' || k === 'cards' ? 40 : k === 'shatter' ? 16 : 0, curve: [...(SPRINGY.includes(k) ? CURVES.spring : k === 'open' || k === 'travel' ? CURVES.emphasized : CURVES.standard)] as Curve, amount: 1 });
 export const DEFAULT_MOTION: MotionPrefs = { on: true, profile: 'standard', kinds: {}, saved: [] };
 
 export const kindPrefs = (m: MotionPrefs, k: Kind): KindPrefs => m.kinds[k] ?? shipped(k);

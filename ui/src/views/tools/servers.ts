@@ -243,7 +243,7 @@ function backupsPage(s: Live): TemplateResult {
     ${all.length ? html`<ul class="t-list mc-rows">${all.map((b) => html`<li><div>${icon('inventory_2')}<span class="t-grow"><strong>${when(b.at)}</strong><span class="muted">${b.files} ${tp('files', '個檔')}, ${megabytes(b.bytes)}</span></span>
       ${btn(tp('Restore', '還原'), async () => { if (await confirm(tp('Restore this backup?', '還原呢份備份？'), tp('The server files go back to how they were then. What is there now is backed up first.', '伺服器檔案會返去當時咁。而家嘅嘢會先備份。'), tp('Restore', '還原'))) await act(tp('Restoring', '還原緊'), 'mc-restore', { id: s.id, backup: b.name }, () => tp('Restored.', '還原咗。')); }, { kind: 'text', disabled: !!busy || s.state !== 'stopped' })}</div></li>`)}</ul>`
       : html`<p class="t-pad muted">${tp('No backup yet.', '仲未有備份。')}</p>`}`,
-    btn(tp('Back up now', '即刻備份'), () => void act(tp('Copying and comparing', '抄緊同對緊'), 'mc-backup', { id: s.id }, () => tp('Backup made and checked.', '備份整好，對過冇錯。')), { icon: 'backup', disabled: !!busy || !(s.state === 'stopped' || s.state === 'running') })));
+    btn(tp('Back up now', '即刻備份'), () => void act(tp('Copying and comparing', '抄緊同對緊'), 'mc-backup', { id: s.id }, () => tp('Backup made and checked.', '備份整好，對過冇錯。')), { icon: 'cloud_upload', disabled: !!busy || !(s.state === 'stopped' || s.state === 'running') })));
 }
 
 /* Worlds */

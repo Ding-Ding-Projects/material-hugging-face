@@ -1,5 +1,6 @@
 // Persisted, versioned settings. Every value here is a user choice; nothing is sent anywhere.
 import { WorkspacePrefs, workspaceDefaults, sanitizeWorkspace } from './workspace-prefs';
+import { DEFAULT_SEED } from './roles';
 import { DEFAULT_MOTION, MotionPrefs, sanitizeMotion } from './motion-model';
 
 export type LanguageMode = 'en' | 'yue' | 'both';
@@ -16,6 +17,8 @@ export interface Settings {
   documentLabel: boolean;
   theme: ThemeMode;
   seedColor: string;
+  /** How much glass there is: by itself it steps down where drawing is slow or see-through panes are not wanted. */
+  glass: 'auto' | 'full' | 'light' | 'solid';
   density: Density;
   fontScale: number;
   reducedMotion: 'system' | 'on' | 'off';
@@ -76,6 +79,8 @@ export interface ScheduleRule {
   enabled: boolean;
 }
 
+/** The accent of every copy made before the glass look. */
+const OLD_SEED = '#ffc53d';
 export const SHIPPED_NAME = 'Material Hugging Face';
 export const STORAGE_KEY = 'material-hugging-face.settings.v1';
 
@@ -88,7 +93,8 @@ export const defaults: Settings = {
   dialogEmoji: true,
   documentLabel: true,
   theme: 'system',
-  seedColor: '#ffc53d',
+  seedColor: DEFAULT_SEED,
+  glass: 'auto',
   density: 'comfortable',
   fontScale: 1,
   reducedMotion: 'system',
@@ -149,7 +155,9 @@ export function sanitize(raw: unknown): Settings {
     dialogEmoji: bool(r.dialogEmoji, defaults.dialogEmoji),
     documentLabel: bool(r.documentLabel, true),
     theme: pick(r.theme, ['system', 'light', 'dark'] as const, defaults.theme),
-    seedColor: /^#[0-9a-f]{6}$/i.test(String(r.seedColor)) ? String(r.seedColor) : defaults.seedColor,
+    // A record from before the glass look holds the colour every new copy had then. It moves on with the look, once.
+    seedColor: /^#[0-9a-f]{6}$/i.test(String(r.seedColor)) && (r.glass !== undefined || String(r.seedColor).toLowerCase() !== OLD_SEED) ? String(r.seedColor) : defaults.seedColor,
+    glass: pick(r.glass, ['auto', 'full', 'light', 'solid'] as const, defaults.glass),
     density: pick(r.density, ['comfortable', 'compact'] as const, defaults.density),
     fontScale: clamp(r.fontScale, 0.8, 1.6, 1),
     reducedMotion: pick(r.reducedMotion, ['system', 'on', 'off'] as const, 'system'),

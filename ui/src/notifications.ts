@@ -1,6 +1,7 @@
 // The notification centre: what finished, what failed and what changed in watched repositories.
 // Kept on this device only.
 import { jobs, Job } from './jobs';
+import { moment } from './motion/moment';
 import { listed, tellOutside } from './notice-rules';
 
 export type NoticeSource = 'action' | 'fetch' | 'watch' | 'reminder';
@@ -75,6 +76,8 @@ export function feedFromJobs(): void {
       done.add(j.id);
       const n = noticeFromJob(j);
       if (n) notifications.add(n);
+      // Only what took a while is worth a moment; quick work already shows its answer.
+      if (n && j.state === 'done' && j.ended! - j.started > 6000) moment('finished', j.more?.name ?? j.title);
     }
   });
 }

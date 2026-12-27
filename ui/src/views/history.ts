@@ -82,7 +82,7 @@ export function historyView(update: () => void) {
           lastDay = d;
           return html`${head}<li data-m="history:${e.id}" class=${open === e.id ? 'sel' : ''}>${rowCheck(sel, e.id, order, lineText(e), update)}
             <time datetime=${new Date(e.at).toISOString()}>${formatTime(e.at, { date: false, zone: false })}</time>
-            <button class="history-line" aria-expanded=${String(open === e.id)} @click=${() => { open = open === e.id ? '' : e.id; update(); }}>${lineText(e)}${e.label ? html` <span class="badge">${e.label}</span>` : nothing}</button>${canRestore(e) ? iconBtn('restore', `${t('history.restore')}: ${lineText(e)}`, () => { if (restore(e)) toast(t('history.restored')); update(); }) : nothing}</li>`;
+            <button class="history-line" aria-expanded=${String(open === e.id)} @click=${() => { open = open === e.id ? '' : e.id; update(); }}>${lineText(e)}${e.label ? html` <span class="badge">${e.label}</span>` : nothing}</button>${canRestore(e) ? iconBtn('settings_backup_restore', `${t('history.restore')}: ${lineText(e)}`, () => { if (restore(e)) toast(t('history.restored')); update(); }) : nothing}</li>`;
         })}</ol>
         ${found.items.length > shown ? btn(t('history.more'), () => { shown += 100; update(); }, { kind: 'text' }) : nothing}`
         : empty(all.length ? t('history.noMatch') : t('history.nothing'), 'history')}`)}
@@ -90,7 +90,7 @@ export function historyView(update: () => void) {
       ${current ? card(html`<h2 class="md-typescale-title-medium">${lineText(current)}</h2>
         <dl class="facts"><dt>${t('history.when')}</dt><dd>${formatTime(current.at, { seconds: true })}</dd><dt>${t('history.what')}</dt><dd>${current.key ? lineText(current) : current.detail}</dd>
           ${current.key ? html`<dt>${t('history.before')}</dt><dd><code class="history-value">${shownValue(current.before, current.after)}</code></dd><dt>${t('history.after')}</dt><dd><code class="history-value">${shownValue(current.after, current.before)}</code></dd>` : nothing}</dl>
-        <div class="row">${canRestore(current) ? btn(t('history.restore'), () => { if (restore(current)) toast(t('history.restored')); update(); }, { icon: 'restore' }) : html`<p class="help">${t('history.cannotRestore')}</p>`}
+        <div class="row">${canRestore(current) ? btn(t('history.restore'), () => { if (restore(current)) toast(t('history.restored')); update(); }, { icon: 'settings_backup_restore' }) : html`<p class="help">${t('history.cannotRestore')}</p>`}
         ${btn(t('history.label'), async () => { const v = await promptText(t('history.label'), current.label ?? ''); if (v !== null) { history.setLabel(current.id, v); update(); } }, { kind: 'text', icon: 'label' })}</div>`) : nothing}
       ${card(html`<h2 class="md-typescale-title-medium">${t('history.kept')}</h2>
         <dl class="facts"><dt>${t('history.lines')}</dt><dd>${tf('history.of', { shown: all.length, all: MAX_HISTORY })}</dd>${all.length ? html`<dt>${t('history.oldest')}</dt><dd>${day(all[all.length - 1].at)}</dd>` : nothing}</dl>

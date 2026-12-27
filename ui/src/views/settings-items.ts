@@ -7,6 +7,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { settings, Settings, SHIPPED_NAME, defaults } from '../settings';
 import { t, tf, tp } from '../i18n';
+import { SEEDS } from '../roles';
 import { drumStore } from '../personal/drumroll';
 import { say, voiceStatus } from '../personal/narrator';
 import { HUB_ITEMS } from '../hub/settings-items';
@@ -144,7 +145,6 @@ let schoolSwitch = 0;
 
 const voiceOptions = (match: RegExp): [string, string][] => [['', t('set.voice.auto')], ...voices().filter((v) => match.test(v.lang)).map((v) => [v.voiceURI, `${v.name} (${v.lang})`] as [string, string])];
 const ZONES = ['America/Toronto', 'device', 'UTC', 'America/Vancouver', 'America/New_York', 'Europe/London', 'Europe/Berlin', 'Asia/Hong_Kong', 'Asia/Tokyo', 'Asia/Kolkata', 'Australia/Sydney'];
-const SEEDS = ['#ffc53d', '#5fe3be', '#ff9e84', '#96cbff', '#b3261e', '#7d5260', '#386a20', '#6750a4'];
 
 export const validAddress = (v: string) => v === '' || /^https?:\/\/[^\s/]+(\/\S*)?$/i.test(v);
 
@@ -176,10 +176,11 @@ export const ITEMS: SettingItem[] = [
   ...HUB_ITEMS,
   choice('look', 'appearance', 'look', () => [['modern', t('set.look.modern')], ['plain', t('set.look.plain')]], 'set.look.help', 'select'),
   choice('theme', 'appearance', 'theme', () => [['system', t('set.system')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]]),
+  choice('glass', 'appearance', 'glass', () => [['auto', t('set.glass.auto')], ['full', t('set.glass.full')], ['light', t('set.glass.light')], ['solid', t('set.glass.solid')]], 'set.glass.help', 'select'),
   {
     id: 'colour', section: 'appearance', label: 'set.colour', help: 'set.colour.help', keys: ['seedColor'],
     control: (s) => html`<input type="color" aria-label=${t('set.colour')} .value=${s.seedColor} @change=${(e: Event) => set({ seedColor: (e.target as HTMLInputElement).value }, 'theme colour')}>`,
-    wide: (s) => html`<div class="swatches" role="group" aria-label=${t('set.colour')}>${SEEDS.map((c) => html`<button class="swatch" style="--swatch:${c}" aria-label="${t('set.colour')} ${c}" aria-pressed=${String(c === s.seedColor)} @click=${() => set({ seedColor: c }, 'theme colour')}></button>`)}</div>${plainNote()}`,
+    wide: (s) => html`<div class="swatches" role="group" aria-label=${t('set.colour')}>${SEEDS.map(({ hex: c }) => html`<button class="swatch" style="--swatch:${c}" aria-label="${t('set.colour')} ${c}" aria-pressed=${String(c === s.seedColor)} @click=${() => set({ seedColor: c }, 'theme colour')}></button>`)}</div>${plainNote()}`,
   },
   {
     id: 'layoutStart', section: 'appearance', label: 'set.layoutStart', help: 'set.layoutStart.help', keys: ['workspace.start'],

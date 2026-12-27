@@ -100,7 +100,7 @@ export function motionView(update: () => void) {
         ${toggle(t('motion.enabled'), p.on, (on) => change({ on }))}
         <div class="motion-stage">${keyed(`${kind}-${playing}`, html`<div class="motion-demo demo-${kind}"><span></span><span></span><span></span></div>`)}</div>
         <div class="row">${btn(t('motion.play'), () => { playing++; update(); }, { kind: 'tonal', icon: 'replay' })}</div>
-        ${number(t('motion.duration'), p.duration, 50, kind === 'shine' || kind === 'pulses' || kind === 'progress' ? 6000 : 1500, 10, ' ms', (duration) => change({ duration }))}
+        ${number(t('motion.duration'), p.duration, 50, ['shine', 'pulses', 'progress', 'lights', 'burst'].includes(kind) ? 6000 : 1500, 10, ' ms', (duration) => change({ duration }))}
         ${number(t('motion.delay'), p.delay, 0, 1000, 10, ' ms', (delay) => change({ delay }))}
         ${number(t('motion.stagger'), p.stagger, 0, 200, 5, ' ms', (stagger) => change({ stagger }))}
         ${number(t('motion.amount'), p.amount, 0, 2, 0.1, 'x', (amount) => change({ amount }))}

@@ -53,6 +53,14 @@ export function moveBy(s: TabState, key: string, delta: -1 | 1): TabState {
   return target ? moveTo(s, key, target) : s;
 }
 
+/** The sign a tab folds into while it is not in front. */
+export function tabIcon(key: string): string {
+  const [name, type] = key.split('/');
+  if (name === 'repo') return ({ dataset: 'database', space: 'widgets' } as Record<string, string>)[type] ?? 'deployed_code';
+  const own: Record<string, string> = { paper: 'article', collection: 'collections_bookmark', user: 'person', org: 'groups' };
+  return own[name] ?? PAGES.find((p) => p.id === key)?.icon ?? 'tab';
+}
+
 /** Repositories, papers, collections and people get a tab each; every other page has one. */
 export function tabKey(l: { name: string; params: string[] }): string {
   if (l.name === 'repo' && l.params[1]) return `repo/${l.params[0]}/${l.params[1]}`;

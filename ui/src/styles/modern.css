@@ -138,6 +138,11 @@ md-outlined-text-field, md-outlined-select, md-filled-text-field { max-width: 48
 .demo-counts { --d: var(--m-counts-dur); --e: var(--m-counts-ease); --g: var(--m-counts-stagger); }
 .demo-graph { --d: var(--m-graph-dur); --e: var(--m-graph-ease); --g: var(--m-graph-stagger); }
 .demo-travel { --d: var(--m-travel-dur); --e: var(--m-travel-ease); --g: var(--m-travel-stagger); }
+.demo-launch { --d: var(--m-launch-dur); --e: var(--m-launch-ease); --g: var(--m-launch-stagger); }
+.demo-burst { --d: var(--m-burst-dur); --e: var(--m-burst-ease); --g: var(--m-burst-stagger); }
+.demo-shatter { --d: var(--m-shatter-dur); --e: var(--m-shatter-ease); --g: var(--m-shatter-stagger); }
+.demo-spread { --d: var(--m-spread-dur); --e: var(--m-spread-ease); --g: var(--m-spread-stagger); }
+.demo-lights { --d: var(--m-lights-dur); --e: var(--m-lights-ease); --g: var(--m-lights-stagger); }
 .demo-reveal { --d: var(--m-reveal-dur); --e: var(--m-reveal-ease); --g: var(--m-reveal-stagger); }
 .demo-charts { --d: var(--m-charts-dur); --e: var(--m-charts-ease); }
 .demo-progress { --d: var(--m-progress-dur); --e: var(--m-progress-ease); }
@@ -280,6 +285,11 @@ mr-select.setting-pick::part(trigger) { min-height: 40px; }
 .demo-travel span { width: 22px; border-radius: 999px; animation-name: demo-travel; }
 .demo-travel span:nth-child(n+2) { visibility: hidden; }
 .demo-reveal span { animation-name: demo-reveal; }
+.demo-launch span:first-child { width: 60%; justify-self: end; border-radius: 18px 18px 6px; animation-name: demo-launch; transform-origin: 0 100%; }
+.demo-burst, .demo-shatter, .demo-lights { grid-template-columns: repeat(3, 44px); justify-content: center; } .demo-burst span, .demo-lights span { height: 44px; border-radius: 0; clip-path: var(--shape-sunny); background: var(--x); animation-name: demo-burst; } .demo-burst span:nth-child(2) { clip-path: var(--shape-clover); background: var(--p); } .demo-burst span:nth-child(3) { clip-path: var(--shape-gem); background: var(--c3); --turn: 1; }
+.demo-shatter { gap: 0; } .demo-shatter span { height: 64px; border-radius: 0; animation-name: demo-shatter; animation-direction: reverse; } .demo-shatter span:nth-child(1) { clip-path: polygon(0 0, 100% 0, 60% 100%, 0 100%); } .demo-shatter span:nth-child(2) { clip-path: polygon(0 0, 100% 0, 70% 100%, 0 80%); --turn: 1; } .demo-shatter span:nth-child(3) { clip-path: polygon(30% 0, 100% 0, 100% 100%, 0 100%); }
+.demo-spread span:first-child { height: 82px; border-radius: 18px; background: var(--p); animation-name: demo-spread; } .demo-spread span:nth-child(n+2) { display: none; } .demo-lights span { clip-path: none; border-radius: 50%; background: radial-gradient(closest-side, var(--p), transparent); height: 90px; width: 90px; animation-name: demo-lights; } .demo-lights span:nth-child(2) { background: radial-gradient(closest-side, var(--x), transparent); --turn: 1; }
+@keyframes demo-launch { from { opacity: .4; transform: translate(-60%, 60px) scale(1.1); } } @keyframes demo-burst { from { opacity: 0; transform: translateY(40px) scale(.2) rotate(-200deg); } 60% { opacity: 1; transform: translateY(-14px) scale(1.1); } } @keyframes demo-shatter { to { opacity: 0; transform: translateY(70px) rotate(24deg); } } @keyframes demo-spread { from { clip-path: circle(0 at 20% 50%); } to { clip-path: circle(120% at 20% 50%); } } @keyframes demo-lights { from { transform: translateX(-90px); } }
 @keyframes demo-open { from { opacity: .4; transform: translateY(72px) scale(2, .8); } }
 @keyframes demo-glide { from { transform: translateY(30px); } }
 @keyframes demo-counts { from { opacity: 0; transform: translateY(12px); } }
@@ -291,6 +301,11 @@ mr-select.setting-pick::part(trigger) { min-height: 40px; }
 :root[data-m-off~="counts"] .demo-counts span { animation: none; }
 :root[data-m-off~="graph"] .demo-graph span { animation: none; }
 :root[data-m-off~="travel"] .demo-travel span { animation: none; }
+:root[data-m-off~="launch"] .demo-launch span { animation: none; }
+:root[data-m-off~="burst"] .demo-burst span { animation: none; }
+:root[data-m-off~="shatter"] .demo-shatter span { animation: none; }
+:root[data-m-off~="spread"] .demo-spread span { animation: none; }
+:root[data-m-off~="lights"] .demo-lights span { animation: none; }
 :root[data-m-off~="reveal"] .demo-reveal span { animation: none; }
 
 /* Movement played from script: the layer copies are drawn on, the marks and the big moments. */

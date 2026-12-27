@@ -18,7 +18,7 @@ import { buildCommands } from '../src/commands';
 
 const EXTRA_ROWS = ['studio', 'locksLink', 'drumroll', 'narratorTest'];
 const ROWS = [
-  'hub-account', 'hub-config', 'hub-offline', 'hub-reload', 'look', 'theme', 'colour', 'layoutStart', 'editor', 'extensions', 'density', 'textSize', 'motion', 'motionSpeed', 'motionEach', 'shine',
+  'hub-account', 'hub-config', 'hub-offline', 'hub-reload', 'look', 'theme', 'glass', 'colour', 'layoutStart', 'editor', 'extensions', 'density', 'textSize', 'motion', 'motionSpeed', 'motionEach', 'shine',
   'language', 'funnyEn', 'funnyYue', 'dialogEmoji', 'documentLabel', 'wording',
   'aid-focus', 'aid-lowStimulation', 'aid-timeAwareness', 'aid-oneThing', 'aid-momentum', 'contrast', 'ring', 'targets', 'accessBtn',
   'sounds', 'narration', 'voiceEn', 'voiceYue', 'rate', 'pitch', 'zone', 'clock', 'schedules', 'school', 'appName', 'autoUpdate', 'tidy', 'tidyHours', 'tidyQuiet', 'tour', 'dimSum', 'backup', 'resetAll',
@@ -89,7 +89,7 @@ describe('settings rows', () => {
 
 describe('motion', () => {
   it('lists every kind, each tied to a rule in the stylesheet that switches it off', () => {
-    expect([...KINDS]).toEqual(['page', 'list', 'cards', 'dialogs', 'menus', 'sheets', 'tooltips', 'toasts', 'switches', 'tabs', 'charts', 'progress', 'pulses', 'hover', 'shine', 'result', 'open', 'glide', 'counts', 'graph', 'travel', 'reveal']);
+    expect([...KINDS]).toEqual(['page', 'list', 'cards', 'dialogs', 'menus', 'sheets', 'tooltips', 'toasts', 'switches', 'tabs', 'charts', 'progress', 'pulses', 'hover', 'shine', 'result', 'open', 'glide', 'counts', 'graph', 'travel', 'reveal', 'launch', 'burst', 'shatter', 'spread', 'lights']);
     const css = source('styles/modern.css');
     for (const k of KINDS) {
       expect(css, k).toContain(`[data-m-off~="${k}"]`);
@@ -113,7 +113,7 @@ describe('motion', () => {
     expect(saveOwnProfile('Slow')).toBe(true);
     expect(saveOwnProfile('calm')).toBe(false);
     useProfile('standard');
-    expect(kindPrefs(settings.get().motion, 'cards').duration).toBe(260);
+    expect(kindPrefs(settings.get().motion, 'cards').duration).toBe(480);
     useProfile('Slow');
     expect(kindPrefs(settings.get().motion, 'cards').duration).toBe(900);
     expect(parseMotion(exportMotion(settings.get().motion))?.saved[0].name).toBe('Slow');

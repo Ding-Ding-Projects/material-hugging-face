@@ -34,7 +34,7 @@ provide('jobs', () => jobs.all().filter((j) => !j.more?.listed && (j.state === '
 jobs.subscribe(() => { workChanged(); if (jobs.running().some((j) => !j.more?.listed && Date.now() - j.started < MOMENT)) setTimeout(workChanged, MOMENT + 20); });
 
 let open = false;
-export const meter = (w: Work): TemplateResult => html`<span class="work-meter ${w.share === undefined ? 'unsure' : ''}" role="progressbar" aria-label=${w.title} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${w.share === undefined ? nothing : Math.round(w.share * 100)}><i style=${w.share === undefined ? '' : `width:${Math.max(2, Math.min(100, w.share * 100))}%`}></i></span>`;
+export const meter = (w: Work): TemplateResult => html`<span class="work-meter ${w.share === undefined ? 'unsure' : ''}" role="progressbar" aria-label=${w.title} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${w.share === undefined ? nothing : Math.round(w.share * 100)} style=${w.share === undefined ? nothing : `--share:${Math.round(Math.min(1, w.share) * 100)}%`}><i style=${w.share === undefined ? '' : `width:${Math.max(2, Math.min(100, w.share * 100))}%`}></i></span>`;
 export const percent = (w: Work) => (w.share === undefined ? '' : `${Math.round(w.share * 100)}%`);
 const buttons = (w: Work): TemplateResult => html`${w.pause ? iconBtn('pause', `${tp('Pause', '暫停')}: ${w.title}`, w.pause) : nothing}${w.stop ? iconBtn('stop', `${tp('Stop', '停')}: ${w.title}`, w.stop) : nothing}`;
 const name = (w: Work): TemplateResult => (w.href ? html`<a href=${w.href} data-user-text>${w.title}</a>` : html`<span data-user-text>${w.title}</span>`);

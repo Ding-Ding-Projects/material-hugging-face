@@ -2,6 +2,7 @@
 import { zh } from './cantonese';
 import { growFrom, opener, shrinkTo } from './motion/grow';
 import { timing } from './motion/play';
+import { breakWhenGone, pressedRow } from './motion/drama';
 import { render, nothing, TemplateResult } from 'lit';
 import { newSearch, searchBox, filterBy } from './regex/search-box';
 import { settings } from './settings';
@@ -76,7 +77,10 @@ function growDialog(el: any, from: DOMRect | null): void {
 }
 
 export async function confirm(title: string, body: string, yes = t('action.continue')): Promise<boolean> {
-  return (await dialog(title, body, [{ label: t('action.cancel'), value: 'cancel' }, { label: yes, value: 'ok', primary: true }], 'confirm')) === 'ok';
+  const row = pressedRow();
+  const ok = (await dialog(title, body, [{ label: t('action.cancel'), value: 'cancel' }, { label: yes, value: 'ok', primary: true }], 'confirm')) === 'ok';
+  if (ok) breakWhenGone(row);
+  return ok;
 }
 
 /** Asks for a piece of text in a dialog; resolves to the text, or null if the person cancels. */
@@ -96,6 +100,7 @@ export function superConfirm(what: string, name: string, action: string): Promis
     let result = false;
     let timer: number | undefined;
     const title = `${action} ${what}?`;
+    const row = pressedRow();
     const arm = (e: Event) => { (e.currentTarget as HTMLElement).classList.add('holding'); timer = window.setTimeout(() => { result = true; modal.close(); }, 2000); };
     const release = (e: Event) => { (e.currentTarget as HTMLElement).classList.remove('holding'); clearTimeout(timer); };
     const modal = openModal(() => html`
@@ -109,7 +114,7 @@ export function superConfirm(what: string, name: string, action: string): Promis
             @keydown=${(e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && typed === name) arm(e); }}
             @keyup=${release}>${tf('confirm.hold', { action: action.toLowerCase() })}</button>
           ${typed !== name ? html`<span class="why">${t('confirm.why')}</span>` : nothing}
-        </div>`, { label: title, className: 'super-confirm', alert: true, onClose: () => { clearTimeout(timer); resolve(result); } });
+        </div>`, { label: title, className: 'super-confirm', alert: true, onClose: () => { clearTimeout(timer); if (result) breakWhenGone(row); resolve(result); } });
   });
 }
 

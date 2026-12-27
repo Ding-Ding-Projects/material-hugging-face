@@ -6,7 +6,7 @@ import { hub, Account, Config, Download } from './api';
 import { redraw, refresh } from '../load';
 import { notifications } from '../notifications';
 import { moment } from '../motion/moment';
-import { reported } from '../motion/events';
+import { burst, pressed } from '../motion/drama';
 import { offerNext } from '../momentum';
 
 export const state = {
@@ -46,6 +46,7 @@ export function startState(): void {
   void h.downloads().then((d) => { state.downloads = d.list; state.free = d.free; state.memory = d.memory; redraw(); });
   h.on('downloads', (e: { list: Download[] }) => {
     const before = new Map(state.downloads.map((d) => [d.id, d.state]));
+    if (state.ready && e.list.some((d) => !before.has(d.id) && !d.ended)) { const at = pressed(); burst(at.x, at.y, 8, 0.5); }
     state.downloads = e.list;
     came(e.list.reduce((n, d) => n + (d.state === 'running' ? d.speed : 0), 0), e.list.some((d) => d.state === 'running'));
     for (const d of e.list) {
@@ -55,7 +56,7 @@ export function startState(): void {
     const l = location.hash;
     if (l.startsWith('#/local') || l.startsWith('#/home') || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
   });
-  h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); reported('download', true, true); offerNext({ op: 'download', type: d.type, repo: d.repo }); });
+  h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); moment('downloaded', d.repo); offerNext({ op: 'download', type: d.type, repo: d.repo }); });
   h.on('account', () => { void readAccounts().then(() => refresh()); });
   h.on('stream', (e) => { for (const l of listeners) l(e); });
   h.on('upload', (e) => { for (const l of uploadListeners) l(e); });

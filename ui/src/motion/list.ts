@@ -4,6 +4,7 @@
 // drawings, loading outlines, the gliding tab marks, and keyboard focus staying with its row.
 import { ghost, insideScroller, onScreen, play, stop, timing } from './play';
 import { roll } from './numbers';
+import { isBreaking } from './drama';
 
 export interface Placed { key: string; area: string }
 
@@ -129,7 +130,7 @@ function glide(was: Item[], now: Item[]): void {
   const target = sendTo && Date.now() < sendUntil ? document.querySelector(sendTo)?.getBoundingClientRect() : undefined;
   let g = 0;
   for (const a of left) {
-    if (!a.copy) continue;
+    if (!a.copy || isBreaking(a.key)) continue;
     const c = ghost(a.copy, a.rect, a.parent);
     c.classList.add('mr-gone');
     const to = target ? `translate(${target.left - a.rect.left}px, ${target.top - a.rect.top}px) scale(.8)` : 'translateX(0) scale(.98)';
