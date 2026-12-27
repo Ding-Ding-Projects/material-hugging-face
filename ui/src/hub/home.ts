@@ -2,7 +2,7 @@
 import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
-import { btn, icon, iconBtn } from '../c';
+import { btn, icon, iconBtn, plain } from '../c';
 import { load, redraw, refresh } from '../load';
 import { avatar, card, empty, when } from '../views/parts';
 import { get, hub, RepoType, WHY_NO_HUB } from './api';
@@ -68,7 +68,7 @@ export function homeView(): TemplateResult {
         : !a && hub() ? card(html`<h2>${icon('account_circle')}${say('Your account')}</h2><p>${say('Add your account to chat, upload and see private repositories.')}</p>${btn(say('Add your account'), () => void addAccount(), { kind: 'tonal' })}`, 'h-warm') : computer}</div>
     ${hub() ? html`<section class="h-pop" aria-label=${say('Popular today')}><div class="row wrap"><h2>${say('Popular today')}</h2>
         <div class="h-tabs small" role="tablist" aria-label=${say('Popular today')}>${Object.keys(TRENDING).map((k) => html`<button role="tab" class=${k === tab ? 'on' : ''} aria-selected=${String(k === tab)} @click=${() => { tab = k; redraw(); }}>${TAB_NAMES[k]()}</button>`)}</div><span class="f1"></span><a class="h-pill" href=${at('hub', tab)}>${icon('arrow_forward')}${tp('See all', '睇晒')}</a>${iconBtn('refresh', say('Look again'), () => refresh('home:', true))}</div>
-        ${type ? load(`home:${tab}`, () => get<any[]>(op, v), (l) => html`<ul class="h-car">${l.slice(0, 5).map((x, n) => bigCard(type, x, n))}</ul><ul class="h-repos h-rest">${l.slice(5).map((x) => repoRow(type, x))}</ul>`)
+        ${type ? load(`home:${tab}`, () => get<any[]>(op, v), (l) => html`${plain() ? nothing : html`<ul class="h-car">${l.slice(0, 5).map((x, n) => bigCard(type, x, n))}</ul>`}<ul class="h-repos h-rest">${l.slice(plain() ? 0 : 5).map((x) => repoRow(type, x))}</ul>`)
           : load('home:papers', () => get<any[]>(op, v), (l) => html`<ul class="h-car">${l.slice(0, 5).map((p, n) => bigCard('paper', { id: p.title ?? p.paper?.title, at: p.paper?.id, likes: p.paper?.upvotes, about: String(p.paper?.ai_summary ?? p.paper?.summary ?? '').slice(0, 180) }, n))}</ul><ul class="h-repos h-rest">${l.slice(5).map((p) => html`<li class="h-repo"><span class="h-shape">${icon('article')}</span><a class="f1" href=${at('paper', p.paper?.id)}><strong>${p.title ?? p.paper?.title}</strong><span class="row h-stats">${stat('favorite', count(p.paper?.upvotes), say('Likes'))}</span></a></li>`)}</ul>`)}</section>` : empty(WHY_NO_HUB, 'desktop_windows')}
     <div class="h-three">
       ${card(html`<div class="row sb"><h2>${icon('history')}${say('Where you were')}</h2>${last.length ? iconBtn('delete_sweep', say('Clear this list'), () => { recent.clear(); redraw(); }) : nothing}</div>${last.length ? html`<ul class="h-rows small">${last.map((r) => html`<li data-key=${r.href}>${icon(r.icon)}<a class="f1" href=${r.href}>${r.label}</a><small class="muted">${when(r.at)}</small></li>`)}</ul>` : html`<p class="muted">${say('What you open is listed here.')}</p>`}`)}
