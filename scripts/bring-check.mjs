@@ -13,7 +13,7 @@ const say = (file, args) => new Promise((ok) => execFile(file, args, { timeout: 
 for (const id of [...Object.keys(PROGRAMS), 'node', ...(process.platform === 'win32' ? ['claude'] : [])]) {
   if (!b.can(id)) { console.log(id, 'is not offered here'); continue; }
   const at = Date.now(); let size = 0;
-  try { const p = await b.need(id, (t) => { size = Math.max(size, t.total ?? 0); }), said = await say(p, id === '7zz' ? ['i'] : PROGRAMS[id]?.args ?? ['--version']); console.log(id, `${Math.round(size / 1e6)} MB`, `${Math.round((Date.now() - at) / 1000)} s`, said); if (said.startsWith('FAILED')) bad.push(id); } catch (e) { console.log(id, 'FAILED', e.message); bad.push(id); }
+  try { const p = await b.need(id, (t) => { size = Math.max(size, t.total ?? 0); }), said = await say(id === 'codium' && process.platform === 'win32' ? join(dirname(p), 'bin', 'codium.cmd') : p, id === '7zz' ? ['i'] : PROGRAMS[id]?.args ?? ['--version']); console.log(id, `${Math.round(size / 1e6)} MB`, `${Math.round((Date.now() - at) / 1000)} s`, said); if (said.startsWith('FAILED')) bad.push(id); } catch (e) { console.log(id, 'FAILED', e.message); bad.push(id); }
 }
 const npx = onPath('npx', { env }); console.log('npx', npx && existsSync(npx) ? await say(npx, ['--version']) : 'MISSING'); if (!npx) bad.push('npx');
 console.log(bad.length ? `Not right: ${bad.join(', ')}` : 'All right.'); process.exit(bad.length ? 1 : 0);
