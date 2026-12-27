@@ -73,11 +73,11 @@ export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = 
     const stop = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]), claude = app === 'claude', words = 'Answer with one word: ready';
     const r = await fetch(`${bridge.address()}/v1/${claude ? 'messages' : 'responses'}`, { method: 'POST', signal: stop, headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: JSON.stringify(claude ? { model: m.id, max_tokens: 200, stream: true, messages: [{ role: 'user', content: words }] } : { model: m.id, max_output_tokens: 200, stream: true, store: false, input: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: words }] }] }) });
-    const t = await r.text(); let said = '', bad = '';
+    const t = await r.text(); let said = '', thought = false, bad = '';
     if (!r.ok) { try { bad = JSON.parse(t).error?.message; } catch { /* below */ } throw new Error(`${m.label} did not answer. ${bad || `status ${r.status}`}`); }
-    for (const l of t.split('\n')) if (l.startsWith('data:')) { let d; try { d = JSON.parse(l.slice(5)); } catch { continue; } if (d.type === 'content_block_delta') said += d.delta?.text ?? d.delta?.thinking ?? ''; if (/^response\.(output_text|reasoning\w*)\.delta$/.test(d.type)) said += typeof d.delta === 'string' ? d.delta : ''; if (d.type === 'error' || d.type === 'response.failed') bad = d.error?.message ?? d.response?.error?.message ?? d.message ?? 'It failed.'; }
+    for (const l of t.split('\n')) if (l.startsWith('data:')) { let d; try { d = JSON.parse(l.slice(5)); } catch { continue; } if (d.type === 'content_block_delta') { said += d.delta?.text ?? ''; thought ||= !!d.delta?.thinking; } if (d.type === 'response.output_text.delta') said += typeof d.delta === 'string' ? d.delta : ''; if (/^response\.reasoning/.test(d.type)) thought = true; if (d.type === 'error' || d.type === 'response.failed') bad = d.error?.message ?? d.response?.error?.message ?? d.message ?? 'It failed.'; }
     if (bad) throw new Error(`${m.label} did not answer. ${bad}`);
-    if (!said && !/"type": ?"(message_stop|response\.(completed|incomplete))"/.test(t)) throw new Error(`${m.label} answered in a way ${APPS[app].name} does not understand.`);
+    if (!said && !thought && !/"type": ?"(message_stop|response\.(completed|incomplete))"/.test(t)) throw new Error(`${m.label} answered in a way ${APPS[app].name} does not understand.`);
     return said.trim().slice(0, 200);
   }
 

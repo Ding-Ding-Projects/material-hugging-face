@@ -8,7 +8,9 @@ import { createBring, onPath, PROGRAMS } from '../desktop/src/local/bring.mjs';
 const root = mkdtempSync(join(tmpdir(), 'mhf-bring-')), sys = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32') : '/usr/bin:/bin';
 // A path without what the check's own computer brings, so that everything is really fetched.
 const env = { ...process.env }; for (const k of Object.keys(env)) if (k.toUpperCase() === 'PATH') delete env[k]; env.PATH = process.platform === 'win32' ? sys : '/nowhere';
-const b = createBring({ root: () => root, env }), bad = [];
+// Many checks share one address of GitHub's, so this one says who it is to be let in.
+const fetcher = (u, o = {}) => fetch(u, process.env.GITHUB_TOKEN && String(u).startsWith('https://api.github.com/') ? { ...o, headers: { ...o.headers, authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : o);
+const b = createBring({ root: () => root, env, fetcher }), bad = [];
 const say = (file, args) => new Promise((ok) => execFile(file, args, { timeout: 60_000, windowsHide: true, shell: /\.(cmd|bat)$/i.test(file), env: { ...process.env, PATH: [dirname(file), process.env.PATH].join(delimiter) } }, (e, out, err) => ok(`${e ? `FAILED ${e.message.slice(0, 200)} ` : ''}${String(out || err).trim().split('\n')[0]}`)));
 for (const id of [...Object.keys(PROGRAMS), 'node', ...(process.platform === 'win32' ? ['claude'] : [])]) {
   if (!b.can(id)) { console.log(id, 'is not offered here'); continue; }
