@@ -133,7 +133,7 @@ export function answerText(r) {
   return text.length > LIMIT ? `${text.slice(0, LIMIT)}\n[cut here]` : text;
 }
 
-export async function createMcp({ file, fetch: send, token, hub, safeStorage, version = '0', env = process.env, spawn = start }) {
+export async function createMcp({ file, fetch: send, token, hub, safeStorage, version = '0', env = process.env, spawn = start, need }) {
   let servers = [];
   const open = new Map(), problems = new Map();
   const canSeal = () => { try { return !!safeStorage?.isEncryptionAvailable(); } catch { return false; } };
@@ -154,7 +154,10 @@ export async function createMcp({ file, fetch: send, token, hub, safeStorage, ve
   const find = (name) => { const s = servers.find((x) => x.name === name); if (!s) throw new Error('That server is not in the list.'); return s; };
   const close = (name) => { open.get(name)?.then((c) => c.link.close(), () => {}); open.delete(name); };
 
+  // Most tool servers are started by one of these. The one that is missing is brought along.
+  const NEEDS = { node: 'node', npx: 'node', npm: 'node', uv: 'uv', uvx: 'uv', docker: 'docker' };
   async function connect(s) {
+    const brings = s.kind !== 'http' && NEEDS[String(s.command).replace(/\.(exe|cmd)$/i, '')]; if (brings && need) await need(brings);
     const link = s.kind === 'http' ? overHttp(s, { fetch: send, token, hub, version }) : overProgram(s, { spawn, env, onExit: (why) => { open.delete(s.name); problems.set(s.name, why); } });
     try {
       const hello = await link.ask('initialize', { protocolVersion: VERSION, capabilities: {}, clientInfo: { name: 'material-hugging-face', version } }, 60_000);

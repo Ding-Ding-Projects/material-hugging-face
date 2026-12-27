@@ -20,7 +20,7 @@ describe('packing on a runner', () => {
   });
   it('waits for the sign-in with its rights, and for a folder that fits', async () => {
     answers['runner-status'] = { installed: true, signedIn: true, login: 'ana', missing: ['delete_repo'] }; await open(); expect(button('Send and pack').disabled || button('Send and pack').getAttribute('aria-disabled')).toBeTruthy(); expect(box.textContent).toContain('This sign-in lacks: delete_repo');
-    answers['runner-status'] = { installed: false, signedIn: false }; await open(); expect(box.textContent).toContain('not on this computer');
+    answers['runner-status'] = { installed: false, signedIn: false }; await open(); expect(box.textContent).toContain('comes along with the same press');
     answers['runner-status'] = { installed: true, signedIn: true, login: 'ana', missing: [] }; answers['runner-look'] = { ...LOOK, why: 'The runner would need about 20 GB, and has about 14 GB.' }; await open(); expect(box.textContent).toContain('need about 20 GB'); expect(button('Send and pack').disabled || button('Send and pack').getAttribute('aria-disabled')).toBeTruthy();
   });
   it('shows the code of the sign-in, and where a job broke with the way on and the way out', async () => {

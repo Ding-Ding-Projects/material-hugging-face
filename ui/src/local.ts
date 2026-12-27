@@ -8,6 +8,7 @@ export interface EditorApi {
   choose: (id: string) => Promise<Outcome>;
   add: (args?: string) => Promise<Outcome>;
   open: (target: { path?: string; line?: number }) => Promise<Outcome>;
+  get: () => Promise<Outcome>;
   openExport: (file: { name: string; text: string }) => Promise<Outcome>;
 }
 export interface PathApi { of: (file: File) => string; info: (path: string) => Promise<PathInfo>; browse: (kind: 'folder' | 'file') => Promise<PathInfo> }

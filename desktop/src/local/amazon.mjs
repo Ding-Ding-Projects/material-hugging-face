@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { bring } from './bring.mjs';
 import { dataDir } from './where.mjs';
 
 export const TAG = 'material-hugging-face.site';
@@ -103,6 +104,7 @@ export function createAmazon({ exec = plainExec, get = (...a) => fetch(...a), wa
     if ((await who(o)).account !== o.account) throw new Error('This sign-in belongs to another account now than the one you agreed to. Look again before you go on.');
     const closed = existsSync(join(at, 'people.mjs')); if (closed && !o.certificate) throw new Error('Pages with a sign-in need an https address, so that passwords travel locked. Choose a certificate.');
     const key = o.withToken === true ? await token?.() : ''; if (o.withToken === true && !key) throw new Error('Connect a Hugging Face account in the app first.');
+    if (exec === plainExec) { step('Getting Docker ready'); await bring().need('docker', (t) => { job.step = t.step; }); }
     const d = await exec('docker', ['version', '--format', '{{.Server.Version}}'], { env }); if (!d.ok) throw new Error(d.missing ? 'Docker is not installed on this computer.' : 'Docker is not running. Start it, then try again.');
     let reach = '0.0.0.0/0';
     if (o.reach !== 'all') { const ip = (await get('https://checkip.amazonaws.com/', { signal: AbortSignal.timeout(15_000) }).then((r) => r.text()).catch(() => '')).trim(); if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) throw new Error('The address of your own connection could not be found, so it could not be opened for you alone.'); reach = `${ip}/32`; }
@@ -214,7 +216,7 @@ export function createAmazon({ exec = plainExec, get = (...a) => fetch(...a), wa
     }
     if (platform === 'darwin') { const s = await exec('pkgutil', ['--check-signature', to], {}); if (!s.ok || !/AMZN Mobile LLC/.test(s.out)) throw new Error('The program from Amazon is not signed by Amazon, so it was not opened.'); start('open', [to]); return; }
     try {
-      const u = await exec('unzip', ['-q', to, '-d', room], { timeout: 180_000 }); if (!u.ok) throw new Error(u.missing ? 'Unpacking it needs the program unzip, which is not on this computer.' : 'The program from Amazon could not be unpacked.');
+      let u = await exec('unzip', ['-q', to, '-d', room], { timeout: 180_000 }); if (u.missing) { const z = await bring().need('7zz').catch(() => undefined); if (z) u = await exec(z, ['x', '-y', `-o${room}`, to], { timeout: 180_000 }); } if (!u.ok) throw new Error(u.missing ? 'Unpacking it needs the program unzip, which is not on this computer.' : 'The program from Amazon could not be unpacked.');
       const i = await exec(join(room, 'aws', 'install'), ['--install-dir', join(own(), 'program'), '--bin-dir', join(own(), 'bin'), '--update'], { timeout: 180_000 }); if (!i.ok) throw new Error(`The program from Amazon could not be put in place: ${i.err.slice(0, 200)}`);
     } finally { await rm(room, { recursive: true, force: true }); }
   }

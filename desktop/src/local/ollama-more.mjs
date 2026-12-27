@@ -132,7 +132,7 @@ export function cleanProgram(o, platform = process.platform) {
   for (const [k, v] of Object.entries(o.env ?? {}).slice(0, 40)) { if (!/^[A-Za-z_][A-Za-z0-9_]{0,80}$/.test(k) || /^(path|pathext|comspec|systemroot|ld_.*|dyld_.*|node_options)$/i.test(k)) throw new Error(`"${k}" is not a name for a variable.`); env[k] = String(v).replace(/[\0\r\n]/g, '').slice(0, 2000); }
   return { id: /^own-[a-z0-9]{8}$/.test(o.id) ? o.id : `own-${randomBytes(4).toString('hex')}`, name, program, args, env };
 }
-export function createCoders({ url, find = findProgram, start = spawn, platform = process.platform, root } = {}) {
+export function createCoders({ url, find = findProgram, start = spawn, platform = process.platform, root, get } = {}) {
   const file = () => join(root(), 'programs.json'), mine = async () => (root ? await readFile(file(), 'utf8').then(JSON.parse).then((l) => (Array.isArray(l) ? l : []), () => []) : []);
   const keep = async (l) => { await mkdir(root(), { recursive: true }); await writeFile(`${file()}.new`, JSON.stringify(l)); await rename(`${file()}.new`, file()); };
   const known = async (id) => { const own = (await mine()).find((x) => x.id === id); return own ? { ...own, own: true, args: (m) => own.args.map((a) => putIn(a, url, m)), env: (u, m) => Object.fromEntries(Object.entries(own.env).map(([k, v]) => [k, putIn(v, u, m)])) } : CODERS.find((x) => x.id === id); };
@@ -147,7 +147,7 @@ export function createCoders({ url, find = findProgram, start = spawn, platform 
     async open({ id, model, folder }) {
       const c = await known(id); if (!c) throw new Error('That agent is not known here.');
       if (typeof folder !== 'string' || !isAbsolute(folder) || !(await stat(folder).then((s) => s.isDirectory(), () => false))) throw new Error('Choose the folder it works in.');
-      const program = await where(c); if (!program) throw new Error(`${c.name} is not on this computer.`);
+      let program = await where(c); if (!program && !c.own && get) { await get(c.id); program = await where(c); } if (!program) throw new Error(`${c.name} is not on this computer.`);
       const env = { ...process.env, ...c.env(url, model) }; let command, args;
       // The model's name was checked before: letters, digits and . _ - / : only, so it needs no quotes.
       if (platform === 'win32') { // Whole paths, so that nothing lying in the chosen folder is run in place of the agent.

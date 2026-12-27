@@ -18,7 +18,7 @@ import { flush, pick, w } from './state';
 
 interface Here { why?: string; docker: string; folder: string; here: { name: string; state: string; status: string; url: string; trial?: boolean }[]; job?: { step: string; done: boolean; error?: string; url?: string; log: string[] } }
 const form = { port: '', everyone: false, token: false, owner: '', space: '', visibility: 'private', where: '', fresh: '' };
-const STEPS: Record<string, string> = { Starting: '開始緊', 'Building the image': '整緊映像', 'Trying it before it takes over': '接手之前試行緊', 'Taking over': '接手緊', Running: '行緊' };
+const STEPS: Record<string, string> = { Starting: '開始緊', 'Getting Docker ready': '準備緊 Docker', Downloading: '下載緊', Installing: '安裝緊', 'Waiting for Docker. Accept its terms in its own window if it asks.': '等緊 Docker。如果佢問，喺佢個視窗接受條款。', 'Building the image': '整緊映像', 'Trying it before it takes over': '接手之前試行緊', 'Taking over': '接手緊', Running: '行緊' };
 interface Going { name: string; where?: string; step: string }
 const hosting = new Map<string, Going>();
 provide('sites', () => [...hosting].map(([id, g]) => ({ id: `s:${id}`, icon: 'rocket_launch', title: g.name, detail: tp(g.step, STEPS[g.step] ?? g.step), href: `#/tools/web/${id}/host`, stop: () => { void ask({ op: 'site-host-stop', id, where: g.where }); } })));
@@ -59,13 +59,13 @@ function docker(): TemplateResult {
     const far = form.where.replace(/^.*@|:\d+$/g, ''), link = on?.url ? `http://${where && on.url.startsWith('0.0.0.0') ? on.url.replace('0.0.0.0', far) : on.url.replace('0.0.0.0', 'localhost')}` : '';
     const hidden = !!where && !!on && !on.url.startsWith('0.0.0.0');
     return html`<div class="t-pad t-stack">
-      ${s.docker !== 'running' ? note('warn', s.why ? s.why : s.docker === 'missing' ? tp('Docker is not installed on this computer. The files under it also run with Node alone.', '呢部電腦未裝 Docker。下面嘅檔案淨係用 Node 都行到。') : tp('Docker is not running. Start it, then look again.', 'Docker 未開，開咗再睇過。'), btn(tp('Look again', '再睇過'), () => refresh(key), { kind: 'text' })) : nothing}
+      ${s.docker !== 'running' ? note(where ? 'warn' : 'plain', s.why ? s.why : s.docker === 'missing' ? tp('Docker is not here yet. The same press gets it from Docker and opens it. It is used under its own terms, which it shows you once.', '呢度未有 Docker。撳一下會由 Docker 攞嚟同打開。用佢自己嘅條款，佢會俾你睇一次。') : tp('Docker is not running. The same press opens it.', 'Docker 未開，撳一下會幫你開埋。'), btn(tp('Look again', '再睇過'), () => refresh(key), { kind: 'text' })) : nothing}
       ${busy ? note('plain', tp(s.job!.step, STEPS[s.job!.step] ?? s.job!.step), btn(tp('Stop', '停'), () => void ask({ op: 'site-host-stop', id, where }).then(() => refresh(key, true)), { kind: 'text' })) : s.job?.error ? note('bad', s.job.error) : nothing}
       ${on ? note('ok', hidden ? tp(`It runs on ${far}, and only that computer can open it (${link}).`, `喺 ${far} 行緊，淨係嗰部電腦開到（${link}）。`) : html`<a href=${link} target="_blank" rel="noreferrer">${link}</a>`, html`${btn(tp('Copy', '複製'), () => void copy(link, 'Link'), { kind: 'text' })}${btn(tp('Take down', '落架'), () => void ask({ op: 'site-host-stop', id, where }).then(() => refresh(key, true)), { kind: 'text' })}`) : nothing}
       ${textField(tp('Port (empty picks a free one)', '埠（留空會自己揀）'), form.port, (v) => { form.port = v; redraw(); }, { type: 'number' })}
       ${toggle(tp('Others on this network can open it', '同一個網絡嘅人都開到'), form.everyone, (v) => { form.everyone = v; redraw(); })}
       ${uses('chat') ? toggle(tp('Let it ask the model with my account', '用我個戶口問模型'), form.token, (v) => { form.token = v; redraw(); }, tp('The container gets your token. It is not written into the image or the files.', '容器會攞到你個 token，唔會寫入映像或者檔案。')) : nothing}
-      <div class="row">${btn(on ? tp('Put up this version', '換上呢個版本') : tp('Build and start', '整好同開始'), () => void start(), { kind: 'filled', icon: 'rocket_launch', disabled: busy || s.docker !== 'running' })}</div>
+      <div class="row">${btn(on ? tp('Put up this version', '換上呢個版本') : tp('Build and start', '整好同開始'), () => void start(), { kind: 'filled', icon: 'rocket_launch', disabled: busy || (!!where && s.docker !== 'running') })}</div>
       <p class="muted">${tp('The one running now stays up until the new one answers.', '新版本答到先會接手，之前嗰個會一直行。')}</p>
       ${s.job?.log.length ? html`<details><summary>${tp('What Docker said', 'Docker 講咗咩')}</summary><pre class="t-area">${s.job.log.join('\n')}</pre></details>` : nothing}
       ${closed() && on ? people(id, where, key) : closed() ? html`<p class="muted">${tp('Once it runs, you add the people who may sign in here.', '行咗之後，喺呢度加可以登入嘅人。')}</p>` : nothing}

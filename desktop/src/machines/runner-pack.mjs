@@ -38,7 +38,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const BUILDER = ['installer', 'installer-kinds', 'installer-msix', 'installer-sign', 'pack', 'disks', 'problem', 'run'];
 export const program = async (installers = false) => [...(installers ? BUILDER.map((n) => [`machines/${n}.mjs`, join(here, `${n}.mjs`)]) : []), ['machines/zip.mjs', join(here, 'zip.mjs')], ['machines/sealed.mjs', join(here, 'sealed.mjs')], ['machines/runner-job.mjs', join(here, 'runner-job.mjs')], ['local/minecraft/zip.mjs', join(here, '..', 'local', 'minecraft', 'zip.mjs')], ['local/minecraft/say.mjs', join(here, '..', 'local', 'minecraft', 'say.mjs')]].reduce(async (all, [name, from]) => [...await all, { name, text: await readFile(from, 'utf8') }], Promise.resolve([]));
 
-export function createRunnerPack({ gh, spawnGh, dir, secret, wait = (ms) => new Promise((r) => setTimeout(r, ms)), part = PART_BYTES }) {
+export function createRunnerPack({ need = async () => {}, gh, spawnGh, dir, secret, wait = (ms) => new Promise((r) => setTimeout(r, ms)), part = PART_BYTES }) {
   const file = join(dir, 'jobs.json'); let jobs, signing, going;
   const load = async () => { if (!jobs) { try { jobs = JSON.parse(await readFile(file, 'utf8')); } catch { jobs = []; } } return jobs; };
   const save = async () => { await mkdir(dir, { recursive: true }); await writeFile(`${file}.new`, JSON.stringify(jobs)); await rename(`${file}.new`, file); };
@@ -53,8 +53,9 @@ export function createRunnerPack({ gh, spawnGh, dir, secret, wait = (ms) => new 
     // A token that is not from this sign-in names no scopes; then the first refusal says what is missing.
     return { installed: true, signedIn: true, login, missing: have?.some(Boolean) ? SCOPES.filter((s) => !have.includes(s)) : [] };
   }
-  function signIn(more) {
-    if (signing) return Promise.resolve({ code: signing.code });
+  async function signIn(more) {
+    if (signing) return { code: signing.code };
+    await need();
     return new Promise((ok, no) => {
       const child = spawnGh([...(more ? ['auth', 'refresh'] : ['auth', 'login', '--web', '--git-protocol', 'https']), '--hostname', 'github.com', '--scopes', SCOPES.join(',')]); let said = '';
       const hear = (d) => { said += d; const code = /code:?\s*([A-Z0-9]{4}-[A-Z0-9]{4})/i.exec(said)?.[1]; if (code && !signing) { signing = { code, child }; ok({ code }); } };

@@ -1,11 +1,12 @@
-# The connection to Claude and Codex, tried with the real desktop apps on Windows.
+# The connection to Claude and Codex, tried with the real desktop apps on Windows, and the programs
+# this app fetches for itself, taken from their makers.
 name: Connect check
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/src/local/links.mjs', 'desktop/src/local/app-setup.mjs', 'desktop/src/local/other-apps.mjs', 'desktop/src/local/bridge-server.mjs', 'scripts/connect-check.mjs', '.github/workflows/connect-check.yml']
+    paths: ['desktop/src/local/links.mjs', 'desktop/src/local/app-setup.mjs', 'desktop/src/local/other-apps.mjs', 'desktop/src/local/bridge-server.mjs', 'desktop/src/local/bring.mjs', 'desktop/src/local/published.mjs', 'scripts/bring-check.mjs', 'scripts/connect-check.mjs', '.github/workflows/connect-check.yml']
 
 permissions:
   contents: read
@@ -31,9 +32,22 @@ jobs:
           node-version: 24
       - run: npm install --no-save --ignore-scripts --prefix desktop smol-toml@1.9.1
       - run: node scripts/connect-check.mjs ${{ matrix.app }}
-      - uses: actions/upload-artifact@v4
-        if: always()
+
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
         with:
-          name: pictures-${{ matrix.app }}
-          path: connect-pictures
-          retention-days: 3
+          sparse-checkout: |
+            desktop/src
+            desktop/package.json
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/bring-check.mjs

@@ -21,7 +21,7 @@ export function setUpDataFolders() {
   return folders;
 }
 
-export function registerRecords(folders) {
+export function registerRecords(folders, needGh = async () => {}) {
   const profile = app.getPath('userData');
   const handle = (channel, fn) => ipcMain.handle(channel, (event, ...args) => {
     if (!event.senderFrame?.url.startsWith('app://ui/')) throw new Error('Refused.');
@@ -36,7 +36,7 @@ export function registerRecords(folders) {
   const saveHistory = createHistoryGit({ dir: profile, run });
   handle('records:history', (_e, entries) => saveHistory(entries));
 
-  const problems = createProblemLog({ file: join(profile, 'problem-log.json'), gh: (args, input) => run('gh', args, input), spawnGh: (args) => spawn('gh', args, { windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }) });
+  const problems = createProblemLog({ need: needGh, file: join(profile, 'problem-log.json'), gh: (args, input) => run('gh', args, input), spawnGh: (args) => spawn('gh', args, { windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }) });
   handle('problems:status', () => problems.status());
   handle('problems:sign-in', () => problems.signIn());
   handle('problems:cancel-sign-in', () => problems.cancelSignIn());

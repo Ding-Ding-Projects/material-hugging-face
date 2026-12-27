@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const group = (prefix, names) => Object.fromEntries(Object.entries(names).map(([name, channel]) => [name, invoke(`${prefix}:${channel}`)]));
-const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program'];
+const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program', 'helper'];
 
 contextBridge.exposeInMainWorld('materialHuggingFace', {
   window: {
@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
   // The GitHub sign-in is held by the GitHub CLI; no token passes through the page.
   problems: group('problems', { status: 'status', signIn: 'sign-in', cancelSignIn: 'cancel-sign-in', setRepo: 'set-repo', setEnabled: 'set-enabled', add: 'add', send: 'send', clear: 'clear' }),
   data: group('data', { get: 'get', choose: 'choose', apply: 'apply', restart: 'restart' }),
-  editor: group('editor', { list: 'list', choose: 'choose', add: 'add', open: 'open', openExport: 'export' }),
+  editor: group('editor', { list: 'list', choose: 'choose', add: 'add', open: 'open', openExport: 'export', get: 'get' }),
   paths: { of: (file) => webUtils.getPathForFile(file), info: invoke('paths:info'), browse: invoke('paths:browse') },
   // Lock and one-time code secrets, encrypted by the operating system.
   vault: group('vault', { available: 'available', put: 'put', get: 'get', remove: 'remove' }),

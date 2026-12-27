@@ -18,7 +18,7 @@ export function cleanDiagnostics(items) {
   });
 }
 
-export function createProblemLog({ file, gh, spawnGh, now = () => Date.now() }) {
+export function createProblemLog({ need = async () => {}, file, gh, spawnGh, now = () => Date.now() }) {
   let state = null;
   let signingIn = null;
 
@@ -53,8 +53,9 @@ export function createProblemLog({ file, gh, spawnGh, now = () => Date.now() }) 
       return { signedIn: !!who, login: who || undefined, repo: s.repo, private: !!s.repo, enabled: !!s.enabled, paused: s.paused, queued: s.queue.length, lastSent: s.lastSent ? new Date(s.lastSent).toISOString() : undefined, signingIn: signingIn && { code: signingIn.code, url: signingIn.url } };
     },
     /** Starts the GitHub CLI's device sign-in and hands back the one-time code it prints. */
-    signIn() {
-      if (signingIn) return Promise.resolve({ ok: true });
+    async signIn() {
+      if (signingIn) return { ok: true };
+      try { await need(); } catch (e) { return { ok: false, error: e.message }; }
       return new Promise((resolve) => {
         const child = spawnGh(['auth', 'login', '--web', '--hostname', 'github.com', '--git-protocol', 'https']);
         let text = '';
@@ -66,7 +67,7 @@ export function createProblemLog({ file, gh, spawnGh, now = () => Date.now() }) 
         child.stdout?.on('data', read);
         child.stderr?.on('data', read);
         child.stdin?.write('\n');
-        child.on('error', (e) => resolve({ ok: false, error: e.code === 'ENOENT' ? 'The GitHub command line tool (gh) is not installed. Install it from cli.github.com, then try again.' : e.message }));
+        child.on('error', (e) => resolve({ ok: false, error: e.code === 'ENOENT' ? 'The GitHub command line tool (gh) is not installed.' : e.message }));
         child.on('close', (code) => { if (signingIn?.child === child) signingIn = null; resolve(code === 0 ? { ok: true } : { ok: false, error: 'Sign-in did not finish.' }); });
       });
     },

@@ -2192,5 +2192,20 @@
   "The kept copy of {} is gone, so that file was left as it is.": "{} 嘅副本冇咗，所以個檔原封不動。",
   "An organization manages the settings of Claude on this computer, so they cannot be changed from here.": "呢部電腦嘅 Claude 設定由機構管理，喺呢度改唔到。",
   "The model server at {} does not answer. Start the model in Material Hugging Face.": "{} 嘅模型伺服器冇答。喺 Material Hugging Face 開返個模型。",
-  "Hugging Face could not be reached. Check the connection.": "搵唔到 Hugging Face。檢查下網絡。"
+  "Hugging Face could not be reached. Check the connection.": "搵唔到 Hugging Face。檢查下網絡。",
+  "{} is not published for this computer in a form this app can fetch.": "{} 冇出呢部電腦用得、呢個程式又攞到嘅版本。",
+  "Node.js is not published for this computer in a form this app can fetch.": "Node.js 冇出呢部電腦用得、呢個程式又攞到嘅版本。",
+  "The list of Node.js versions could not be read.": "讀唔到 Node.js 嘅版本名單。",
+  "The sum of that Node.js file could not be read.": "讀唔到嗰個 Node.js 檔嘅核對碼。",
+  "The size of that Node.js file could not be read.": "讀唔到嗰個 Node.js 檔嘅大細。",
+  "Claude Code could not be installed. {}": "裝唔到 Claude Code。{}",
+  "Docker needs the password of this computer to be installed. Install Docker Engine from docs.docker.com, then try again.": "裝 Docker 要用呢部電腦嘅密碼。喺 docs.docker.com 裝咗 Docker Engine，再試過。",
+  "Docker is not running. Start it, then try again.": "Docker 未開。開咗佢再試過。",
+  "Docker is not published for this computer.": "Docker 冇出呢部電腦用嘅版本。",
+  "The file is not signed by Docker, so it was not opened.": "個檔唔係 Docker 簽名，所以冇開。",
+  "Docker could not be installed ({}).": "裝唔到 Docker（{}）。",
+  "Docker was installed but cannot be found.": "裝咗 Docker，但係搵唔到佢。",
+  "Docker was opened but is not ready. Look at its own window, then try again.": "開咗 Docker，但係未準備好。睇下佢個視窗，再試過。",
+  "That program is not known here.": "呢度唔識嗰個程式。",
+  "{} was fetched but cannot be found.": "攞咗 {}，但係搵唔到佢。"
 }

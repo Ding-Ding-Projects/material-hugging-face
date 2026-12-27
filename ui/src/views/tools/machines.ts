@@ -65,7 +65,7 @@ export const state = () => html`<div class="m-said">${busy ? html`<p class="m-bu
 
 /* Overview */
 
-function line(good: boolean | undefined, title: string, detail: string): TemplateResult {
+function line(good: boolean | undefined, title: string, detail: string | TemplateResult): TemplateResult {
   return html`<li class="m-line">${icon(good ? 'check_circle' : good === false ? 'warning' : 'remove_circle')}<span class="t-grow"><strong>${title}</strong><span class="muted">${detail}</span></span></li>`;
 }
 
@@ -79,7 +79,7 @@ function overview(): TemplateResult {
     </ul>`)}
     ${load<Host>('machines:check', () => ask({ op: 'check' }), (h) => panel(tp('This computer', '呢部機'), !h.supported ? html`<p class="t-pad">${tp('Virtual disks and test machines work on Windows only. Quick pack and the installer builder work here too: what needs Windows is made on a runner of GitHub.', '虛擬磁碟同測試機淨係 Windows 用得。快速打包同安裝程式製作喺度都用得：要 Windows 先整到嘅，會喺 GitHub 嘅 runner 整。')}</p>` : html`<ul class="t-list">
       ${line(true, 'Windows', h.windows!)}
-      ${line(h.vmware, 'VMware Workstation', h.vmware ? tp('Found', '搵到') : tp('Not installed. Test machines need it; get it from the VMware website.', '未裝。測試機要靠佢，去 VMware 網站攞。'))}
+      ${line(h.vmware, 'VMware Workstation', h.vmware ? tp('Found', '搵到') : html`${tp('Not installed. Test machines need it. Its maker, Broadcom, gives it only after you sign in there, so this one is yours to get.', '未裝。測試機要靠佢。開發商 Broadcom 要你登入先畀，所以要你自己攞。')} <a href="https://www.vmware.com/products/desktop-hypervisor/workstation-and-fusion" target="_blank" rel="noreferrer">${tp('Its page', '佢個網頁')}</a>`)}
       ${line(h.virtualbox || undefined, 'VirtualBox', h.virtualbox ? tp('Found. It is not driven from here yet.', '搵到。呢度暫時未識指揮佢。') : tp('Not installed. Not needed.', '未裝，唔使裝住。'))}
       ${line(h.docker === 'running', 'Docker', h.docker === 'running' ? tp('Running', '行緊') : h.docker === 'stopped' ? tp('Installed, not running', '裝咗，但未開') : tp('Not installed', '未裝'))}
     </ul>`, btn(tp('Check again', '再查一次'), () => refresh('machines:check'), { kind: 'text', icon: 'refresh' })))}

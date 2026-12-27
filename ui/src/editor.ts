@@ -3,7 +3,7 @@ import { canMend, mender } from './mend';
 import { openModal } from './modal';
 import { TemplateResult } from 'lit';
 import { html } from './words';
-import { t } from './i18n';
+import { t, tp } from './i18n';
 import { btn, select } from './c';
 import { toast, record } from './ui';
 import { editorApi, Editor, Outcome } from './local';
@@ -43,7 +43,7 @@ export function editorSetting(update: () => void): TemplateResult {
   return html`<div class="editor-setting">
     ${found.editors.length
       ? select(t('set.editor'), found.chosen, found.editors.map((e) => [e.id, e.name] as [string, string]), (id) => void after(api.choose(id)))
-      : html`<p class="help">${t('editor.none')} <a href="https://code.visualstudio.com/Download" target="_blank" rel="noreferrer">${t('editor.get')}</a></p>`}
+      : html`<p class="help">${t('editor.none')} ${t('editor.get')}</p>${btn(tp('Get VSCodium', '攞 VSCodium'), () => void after(api.get()), { kind: 'tonal', icon: 'download' })}`}
     <div class="row">${btn(t('editor.lookAgain'), () => void look(), { kind: 'text', icon: 'refresh' })}
       ${btn(t('editor.add'), () => void after(api.add()), { kind: 'outlined', icon: 'add' })}
       ${btn(t('editor.openWorkspace'), () => void openInEditor(), { kind: 'tonal', icon: 'open_in_new', shortcut: 'Ctrl+E' })}</div>

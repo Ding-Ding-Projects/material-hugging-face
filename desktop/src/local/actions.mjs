@@ -8,12 +8,15 @@ import { runSessions } from './agent-sessions.mjs';
 import { runSites } from './sites.mjs';
 import { amazon } from './amazon.mjs';
 import { links } from './links.mjs';
+import { bring } from './bring.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
 let token;
 /** Where the account's token is read when a person lets a site of theirs use it. */
 export const setToken = (f) => { token = f; };
 
+/** Programs this app brings along: found again at the start, and shown while one is fetched. */
+export const startBringing = (changed) => { bring().ready(); bring().watch(changed); return (id) => bring().need(id); };
 /** Connections of other desktop apps. hub() says where Hugging Face answers and with which token. */
 export const startLinks = (hub) => { void links({ hub }).resume(); };
 export const linksConnected = () => links().connected();
