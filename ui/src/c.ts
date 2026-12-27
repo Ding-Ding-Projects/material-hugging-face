@@ -89,7 +89,7 @@ export function slider(label: string, value: number, min: number, max: number, s
   label = zh(label);
   const handler = (e: Event) => onChange(Number((e.target as HTMLInputElement).value));
   if (plain()) return html`<label class="plain-field"><span>${label.endsWith(String(value)) ? label : `${label}: ${value}`}</span><input id=${id ?? nothing} type="range" min=${min} max=${max} step=${step} .value=${String(value)} @change=${handler}></label>`;
-  return html`<label class="slider-field"><span class="label">${label}</span><md-slider id=${id ?? nothing} labeled ticks min=${min} max=${max} step=${step} .value=${value} @change=${handler} aria-label=${label}></md-slider></label>`;
+  return html`<label class="slider-field"><span class="label">${label}</span><md-slider id=${id ?? nothing} labeled ?ticks=${(max - min) / step <= 12} min=${min} max=${max} step=${step} .value=${value} @change=${handler} aria-label=${label}></md-slider></label>`;
 }
 
 export function chip(label: string, selected: boolean, onClick: () => void): TemplateResult {

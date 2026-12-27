@@ -81,7 +81,7 @@ export function viewFor(l: Location): TemplateResult {
     case 'changelog': return changelogView(draw);
     case 'help': return helpView(current.params, draw);
     case 'settings': return settingsView(l.params, draw);
-    default: return hubPage(l.name, l.params) ?? html`<p>${t('shell.notFound')} <a href="#/home">${t('shell.goHome')}</a></p>`;
+    default: return hubPage(l.name, l.params) ?? html`<div class="empty lost">${plain() ? nothing : icon('explore_off')}<p>${t('shell.notFound')}</p><a class="h-pill" href="#/home">${plain() ? nothing : icon('home')}${t('shell.goHome')}</a></div>`;
   }
 }
 
@@ -161,11 +161,11 @@ const placeOf = (name: string) => [...name].reduce((n, c) => (n * 7 + c.charCode
 function newButton(): TemplateResult {
   const go = (hash: string) => () => { location.hash = hash; };
   const items = (): MenuItem[] => [
-    { label: tp('New chat', '新對話'), run: go('#/chat/new') }, { label: tp('Download a model', '下載模型'), run: go('#/local/downloads') }, { label: tp('Make a picture', '整張相'), run: go('#/inference/text-to-image') },
-    { label: tp('Make a repository', '整個倉庫'), run: go('#/publish') }, { label: tp('Fine-tune a model', '微調模型'), run: go('#/train') }, { label: tp('Run something on rented hardware', '租機行嘢'), run: go('#/compute') }, { label: tp('Open a tool', '開個工具'), run: go('#/tools') },
+    { label: tp('New chat', '新對話'), icon: 'forum', run: go('#/chat/new') }, { label: tp('Download a model', '下載模型'), icon: 'download', run: go('#/local/downloads') }, { label: tp('Make a picture', '整張相'), icon: 'image', run: go('#/inference/text-to-image') },
+    { label: tp('Make a repository', '整個倉庫'), icon: 'upload', run: go('#/publish') }, { label: tp('Fine-tune a model', '微調模型'), icon: 'model_training', run: go('#/train') }, { label: tp('Run something on rented hardware', '租機行嘢'), icon: 'memory', run: go('#/compute') }, { label: tp('Open a tool', '開個工具'), icon: 'handyman', run: go('#/tools') },
   ];
   const label = tp('Start something new', '開始新嘢');
-  return html`<button class="fab" aria-label=${label} title=${label} aria-haspopup="menu" @click=${(e: Event) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); contextMenu(r.right + 8, r.top, items()); }}>${icon('add')}</button>`;
+  return html`<button class="fab" aria-label=${label} title=${label} aria-haspopup="menu" @click=${(e: Event) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); contextMenu(r.right + 8, r.top, items()); document.querySelector('.context-menu')?.classList.add('starts'); }}>${icon('add')}</button>`;
 }
 
 let drawnAt = '';

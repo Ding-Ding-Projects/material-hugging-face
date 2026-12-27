@@ -358,7 +358,7 @@ function headMenu(c: Chat, e: Event): void { const r = (e.currentTarget as HTMLE
 const ideas = () => [[say('Explain something'), say('Explain how a language model picks its next word, in five short sentences.'), 'school'], [say('Write code'), say('Write a small Python function that finds duplicate lines in a text file.'), 'code'], [say('Translate'), say('Translate "Where is the nearest tram stop?" into Cantonese, with jyutping.'), 'translate'], [say('Find a model'), say('Find three small open models that are good at summarizing, and compare their licenses.'), 'search']] as const;
 
 let stick = true;
-function scrolled(): void { queueMicrotask(() => { const el = document.querySelector<HTMLElement>('.c-thread'); if (el && stick) el.scrollTop = el.scrollHeight; }); }
+function scrolled(): void { queueMicrotask(() => { const el = document.querySelector<HTMLElement>('.c-thread'); if (el && stick) el.scrollTop = el.querySelector('.c-hello') ? 0 : el.scrollHeight; }); }
 
 export function chatView(params: string[]): TemplateResult {
   if (!ready) { ready = true; void chats.load().then(() => redraw()); }

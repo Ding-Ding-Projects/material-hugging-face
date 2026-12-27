@@ -1,7 +1,7 @@
 // First-run setup: choose where the data comes from, a look and a language, then start.
 import { nothing } from 'lit';
 import { settings } from './settings';
-import { btn, select } from './c';
+import { btn, icon, plain, select } from './c';
 import { refresh } from './load';
 import { t, tf } from './i18n';
 import { openModal, Modal } from './modal';
@@ -10,6 +10,9 @@ import { html } from './words';
 import { buildLine } from './build';
 import { accountStep, folderStep } from './hub/setup';
 import { startTour } from './records/tour';
+
+/** One shape for each step: it turns into the next one as the setup goes on. */
+const ART = ['waving_hand', 'account_circle', 'hard_drive', 'palette', 'celebration'] as const;
 
 export function startOnboarding(): void {
   // Closing the window half way keeps the place.
@@ -31,9 +34,10 @@ export function startOnboarding(): void {
     step = Math.min(Math.max(step, 0), steps.length - 1);
     const cur = steps[step];
     const last = step === steps.length - 1;
-    return html`<p class="muted">${tf('ob.step', { step: step + 1, of: steps.length })}</p>${step ? nothing : buildLine()}
+    return html`${plain() ? nothing : html`<div class="ob-art at-${step}" aria-hidden="true"><i></i><b>${icon(ART[step])}</b></div><div class="ob-dots" aria-hidden="true">${steps.map((_, i) => html`<i class=${i === step ? 'on' : i < step ? 'done' : ''}></i>`)}</div>`}
+      <p class="muted">${tf('ob.step', { step: step + 1, of: steps.length })}</p>${step ? nothing : buildLine()}
       <h2 class="md-typescale-headline-small">${cur.title}</h2>${cur.body}
-      <div class="row">${step > 0 ? btn(t('ob.back'), () => { step--; settings.set({ setupStep: step }); update(); }, { kind: 'text' }) : nothing}
+      <div class="row ob-go">${step > 0 ? btn(t('ob.back'), () => { step--; settings.set({ setupStep: step }); update(); }, { kind: 'text' }) : nothing}
         ${last ? nothing : btn(t('ob.skip'), () => m.close(), { kind: 'text' })}
         ${btn(last ? t('ob.start') : t('ob.next'), () => { if (last) { finished = true; m.close(); } else { step++; settings.set({ setupStep: step }); update(); } }, { important: true })}</div>`;
   }, { label: t('ob.welcome'), className: 'onboarding', onClose: () => {

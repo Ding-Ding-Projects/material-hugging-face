@@ -6,7 +6,7 @@ import { breakWhenGone, pressedRow } from './motion/drama';
 import { render, nothing, TemplateResult } from 'lit';
 import { newSearch, searchBox, filterBy } from './regex/search-box';
 import { settings } from './settings';
-import { plain } from './c';
+import { icon, plain } from './c';
 import { history } from './history';
 import { t, tf } from './i18n';
 import { openModal } from './modal';
@@ -172,7 +172,7 @@ export function narrate(text: string, category = 'info'): void {
 }
 
 // Context menus: every element can be right-clicked. Items show their keyboard shortcut.
-export interface MenuItem { label: string; shortcut?: string; run: () => void; disabled?: string }
+export interface MenuItem { label: string; icon?: string; shortcut?: string; run: () => void; disabled?: string }
 let menuHost: HTMLElement | null = null;
 export function contextMenu(x: number, y: number, items: MenuItem[]): void {
   items = items.map((i) => ('label' in i ? { ...i, label: zh(i.label) } : i));
@@ -194,7 +194,7 @@ export function contextMenu(x: number, y: number, items: MenuItem[]): void {
     const found = filterBy(state, items, (i) => i.label, draw);
     render(html`${searchBox({ label: t('menu.filter'), state, onChange: draw })}
       <p class="sr-only" role="status">${tf('menu.count', { count: found.items.length })}</p>
-      <div role="menu">${found.items.map((i) => html`<button role="menuitem" ?disabled=${!!i.disabled} title=${i.disabled ?? nothing} aria-keyshortcuts=${i.shortcut ? i.shortcut.replace('Ctrl', 'Control') : nothing} @click=${() => { close(); i.run(); }}><span>${i.label}</span>${i.shortcut ? html`<kbd>${i.shortcut}</kbd>` : nothing}</button>`)}</div>
+      <div role="menu">${found.items.map((i) => html`<button role="menuitem" ?disabled=${!!i.disabled} title=${i.disabled ?? nothing} aria-keyshortcuts=${i.shortcut ? i.shortcut.replace('Ctrl', 'Control') : nothing} @click=${() => { close(); i.run(); }}>${i.icon && !plain() ? icon(i.icon) : nothing}<span>${i.label}</span>${i.shortcut ? html`<kbd>${i.shortcut}</kbd>` : nothing}</button>`)}</div>
       ${found.items.length || found.pending ? nothing : html`<p class="help">${t('menu.noMatch')}</p>`}`, host);
   };
   draw();
