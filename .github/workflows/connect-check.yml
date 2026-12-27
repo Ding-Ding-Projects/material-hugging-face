@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [claude, codex]
+        app: [claude, codex, 'claude qwen3:0.6b']
         os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
