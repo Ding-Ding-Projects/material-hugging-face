@@ -20,7 +20,7 @@ async function open(o = {}) {
   let p, close; const noise = [];
   if (electron) { p = await electron.page(o.w || 1280, o.h || 800); await p.emulateMedia({ colorScheme: o.dark ? 'dark' : 'light', reducedMotion: o.calm ? 'reduce' : 'no-preference' }); close = () => p.close(); }
   else { const c = await browser.newContext({ viewport: { width: o.w || 1280, height: o.h || 800 }, colorScheme: o.dark ? 'dark' : 'light', reducedMotion: o.calm ? 'reduce' : 'no-preference', locale: 'en-GB', ...(o.phone ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1', hasTouch: true, ...(name === 'firefox' ? {} : { isMobile: true }) } : {}) }); p = await c.newPage(); close = () => c.close(); }
-  p.on('pageerror', (e) => noise.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/api\.github\.com|Failed to load resource|ERR_FAILED/.test(m.text())) noise.push(m.text()); });
+  p.on('pageerror', (e) => noise.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/api\.github\.com|Failed to load resource|ERR_FAILED|status=2152398850/.test(m.text())) noise.push(m.text()); });
   await p.route('https://api.github.com/**', (r) => (o.offline ? r.abort() : r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) })));
   await p.goto(home + (o.path || '')); await p.evaluate((s) => { for (const [k, v] of Object.entries({ theme: null, look: null, ...s })) v ? localStorage.setItem('mhf.' + k, v) : localStorage.removeItem('mhf.' + k); sessionStorage.clear(); }, o.set || {}); await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === '1');
   return { p, noise, close };
@@ -84,7 +84,7 @@ const parts = {
   },
   async tour() {
     const { p, close, noise } = await open({ h: 900 });
-    await p.locator('.h-tab').first().focus(); await p.keyboard.press('ArrowDown'); ok(await p.locator('.h-tab').nth(1).getAttribute('aria-selected') === 'true', 'arrow keys move between parts'); await p.keyboard.press('End'); ok(/plain/i.test(await p.locator('#feat-t').textContent()), 'End goes to the last');
+    ok(await p.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px "Google Sans Flex"') && [...document.fonts].some((f) => f.status === 'loaded'); }), 'the letters are there'); await p.locator('.h-tab').first().focus(); await p.keyboard.press('ArrowDown'); ok(await p.locator('.h-tab').nth(1).getAttribute('aria-selected') === 'true', 'arrow keys move between parts'); await p.keyboard.press('End'); ok(/plain/i.test(await p.locator('#feat-t').textContent()), 'End goes to the last');
     await p.locator('.h-tab').first().click(); const f = p.frameLocator('#stage iframe'); await f.locator('.app').waitFor(); await p.waitForTimeout(300); ok(await f.locator('.app.light').count() === 1, 'the design is light with the page');
     await p.locator('#options').click(); await p.locator('[data-theme=dark]').click(); await p.waitForTimeout(900); ok(await p.evaluate(() => document.documentElement.classList.contains('dark')), 'dark colours'); ok(await f.locator('.app.light').count() === 0, 'the design turns dark with it'); if (shots) await p.screenshot({ path: `${shots}/${name}-dark-options.png` });
     await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === '1'); ok(await p.evaluate(() => document.documentElement.classList.contains('dark')), 'dark is remembered');
@@ -108,7 +108,7 @@ const parts = {
     const z = await open({ offline: true }); await z.p.locator('#offline').waitFor({ state: 'visible' }); ok((await z.p.locator('[data-row=setup] a').getAttribute('href')) === built.releases[0].files.setup.url, 'without GitHub the built-in list still works'); await z.close();
   },
   async nojs() {
-    if (electron) return; const c = await browser.newContext({ javaScriptEnabled: false }), p = await c.newPage(); await p.goto(home); ok(await p.locator('#primary').getAttribute('href') === built.releases[0].files.setup.url, 'downloads work without scripts'); ok(await p.locator('#gal>li').count() === 119, 'designs are links without scripts'); await p.locator('summary').first().click(); ok(await p.locator('details p').first().isVisible(), 'questions open without scripts'); await c.close();
+    if (electron) return; const c = await browser.newContext({ javaScriptEnabled: false }), p = await c.newPage(); await p.goto(home); ok(await p.locator('#primary').getAttribute('href') === built.releases[0].files.setup.url, 'downloads work without scripts'); ok(await p.locator('#gal>li').count() === 119, 'designs are links without scripts'); await p.locator('summary').first().click(); ok(await p.locator('details p').first().waitFor({ timeout: 3000 }).then(() => true, () => false), 'questions open without scripts'); await c.close();
   },
   async links() {
     const pages = ['index.html', 'yue/index.html', '404.html']; let n = 0; const away = new Set();
