@@ -1,6 +1,7 @@
 // Everything that moves or answers on the page. Without it the page still reads, downloads and links.
 import * as U from './ui.js';
 import { pick } from './releases.js';
+import { setup } from './try.js';
 const D = JSON.parse(document.getElementById('data').textContent), t = D.t;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, body = document.body;
@@ -43,6 +44,8 @@ async function answer(i) {
 }
 const next = () => { if (queue.length) answer(queue.shift()); };
 $$('[data-ask]').forEach((b) => b.addEventListener('click', () => { busy ? queue.length < 3 && queue.push(+b.dataset.ask) : answer(+b.dataset.ask); }));
+
+setup({ t, lang: D.lang, still, el, wait, cookie, $, $$ });
 
 /* List boxes */
 class List {
@@ -139,17 +142,18 @@ function show(i, focus) {
   const bar = tabs[i].parentElement; if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: tabs[i].offsetLeft - (bar.clientWidth - tabs[i].offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' });
   if (stage.dataset.on) mountStage();
 }
-function mountStage() { stage.dataset.on = '1'; if (plain()) return stage.replaceChildren(); const x = t.features[feat], f = frame('app/' + x.id, x.t, true), b = el(`<button type="button" class="h-frame-btn h-ib" data-open="app/${x.id}" style="width:auto;height:auto;background:none;border-radius:inherit" aria-label="${U.esc(t.openDesign + ': ' + x.t)}"></button>`); stage.replaceChildren(f, b); fit(stage, f, stageWidth()); }
+const ph = $('.h-ph', stage);
+function mountStage() { stage.dataset.on = '1'; if (plain()) return stage.replaceChildren(); const x = t.features[feat], f = frame('app/' + x.id, x.t, true), b = el(`<button type="button" class="h-frame-btn h-ib" data-open="app/${x.id}" style="width:auto;height:auto;background:none;border-radius:inherit" aria-label="${U.esc(t.openDesign + ': ' + x.t)}"></button>`); stage.replaceChildren(ph.cloneNode(true), f, b); f.addEventListener('load', () => f.classList.add('there')); fit(stage, f, stageWidth()); }
 tabs.forEach((b, i) => { b.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); show(i); }); b.addEventListener('keydown', (e) => { const g = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (g) { e.preventDefault(); show((i + g + tabs.length) % tabs.length, true); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); show(e.key === 'Home' ? 0 : tabs.length - 1, true); } else if (e.key === ' ') { e.preventDefault(); show(i); } }); });
-new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); mountStage(); } }, { rootMargin: '600px' }).observe(stage);
+new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); mountStage(); } }, { rootMargin: '1500px' }).observe(stage);
 
 /* The designs */
 const cards = $$('#gal>li').map((li) => ({ li, box: $('.h-thumb', li), id: li.dataset.id, g: li.dataset.g, s: li.dataset.s, w: +li.dataset.w, t: $('b', li).textContent, gn: $('span', $('.h-cap', li)).textContent }));
-const near = new IntersectionObserver((es) => es.forEach((e) => { const c = cards.find((x) => x.box === e.target); if (e.isIntersecting && !c.f && !plain()) { c.f = frame(c.id, c.t, true); c.box.append(c.f); fit(c.box, c.f, thumbWidth(c)); } }), { rootMargin: '250px' });
-const far = new IntersectionObserver((es) => es.forEach((e) => { const c = cards.find((x) => x.box === e.target); if (!e.isIntersecting && c.f) { c.f.remove(); c.f = null; } }), { rootMargin: '1400px' });
-const thumbWidth = (c) => (c.id.startsWith('page/') || c.w < 500 ? c.w : c.box.clientWidth < 380 && innerWidth < 861 ? 720 : 1440);
+const near = new IntersectionObserver((es) => es.forEach((e) => { const c = cards.find((x) => x.box === e.target); if (e.isIntersecting && !c.f && !plain()) { c.f = frame(c.id, c.t, true); c.f.addEventListener('load', () => c.f?.classList.add('there')); c.box.append(c.f); fit(c.box, c.f, thumbWidth(c)); } }), { rootMargin: '900px' });
+const far = new IntersectionObserver((es) => es.forEach((e) => { const c = cards.find((x) => x.box === e.target); if (!e.isIntersecting && c.f) { c.f.remove(); c.f = null; } }), { rootMargin: '2400px' });
+const thumbWidth = (c) => (c.id.startsWith('page/') || c.w < 500 ? c.w : c.box.clientWidth < 380 && innerWidth < 861 ? 560 : 1440);
 let group = '', dq = '', drx = false, limit = 0;
-const step = () => (innerWidth < 561 ? 5 : innerWidth < 1101 ? 8 : 9);
+const step = () => (innerWidth < 1101 ? 8 : 12);
 function gallery(reset) {
   if (reset) limit = step(); const m = U.match(dq, drx), hit = cards.filter((c) => (!group || c.g === group) && m.ok(c.s)), n = plain() ? hit.length : limit;
   let i = 0; for (const c of cards) { const on = hit.includes(c) && i++ < n; if (c.li.hidden === on || c.on !== on) { c.li.hidden = !on; c.on = on; for (const o of [near, far]) on && !plain() ? o.observe(c.box) : o.unobserve(c.box); if ((!on || plain()) && c.f) { c.f.remove(); c.f = null; } } }

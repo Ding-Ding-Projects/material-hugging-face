@@ -1,5 +1,6 @@
 // The page itself. The build makes the site from it, and site/boards.mjs makes the design boards from it.
 import { esc, icon, shape, badge, face, listbox, findbox, mb, navLinks } from './ui.js';
+import { app, areas, start } from './live.js';
 import { fill } from './strings.mjs';
 export const REPO = 'https://github.com/Ding-Ding-Projects/material-hugging-face';
 const RAW = 'https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/main/';
@@ -13,7 +14,7 @@ export const day = (iso, tag) => new Intl.DateTimeFormat(tag === 'yue-Hant-HK' ?
 
 export function chat(t, turn = 0) {
   const d = t.demo[turn];
-  return `<div class="h-chat"><div class="h-chat-top"><b>${esc(t.demoTitle)}</b><span class="h-pill">${icon('cube')}${esc(t.demoModel)}</span><span class="h-pill h-where">${icon('local')}${esc(t.demoWhere)}</span></div>
+  return `<div class="h-chat"><p class="h-chat-top"><span class="h-pill">${icon('cube')}${esc(t.demoModel)}</span><span class="h-pill h-where">${icon('local')}${esc(t.demoWhere)}</span></p>
 <div class="h-log" id="log" role="log" tabindex="0" aria-label="${esc(t.demoTitle)}"><p class="h-msg h-me">${esc(d.q)}</p><p class="h-msg h-ai">${esc(d.a)}</p></div>
 <div class="h-asks"><p id="demo-note">${esc(t.demoNote)}</p><div class="h-chips" role="group" aria-labelledby="demo-note">${t.demo.map((x, i) => `<button type="button" class="h-chip" data-ask="${i}" aria-pressed="${i === turn}">${esc(x.q)}</button>`).join('')}</div></div></div>`;
 }
@@ -26,13 +27,13 @@ export function hero(t, o) {
 <div class="h-acts"><a class="h-btn h-sun h-big" id="primary" data-file="setup" href="${esc(s.url)}">${icon('down')}<span>${esc(t.dlWin)}</span></a><a class="h-btn h-ton h-big" href="#get">${esc(t.allDl)}</a></div>
 <p class="h-meta" id="meta">${esc(fill(t.meta, { v: v.v, size: mb(s.size), date: day(v.date, o.tag) }))}</p><p class="h-meta">${esc(t.independent)}</p>
 <div class="h-phone" id="phone"${o.phone ? '' : ' hidden'}><span>${esc(t.phone)}</span><button type="button" class="h-btn h-gho" data-act="share">${icon('link')}${esc(t.share)}</button></div></div>
-<div class="h-stagebox"><svg class="h-cookie" id="cookie" viewBox="0 0 100 100" aria-hidden="true">${shape('cookie').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>${chat(t, o.turn || 0)}</div></div></section>`;
+<div class="h-stagebox"><svg class="h-cookie" id="cookie" viewBox="0 0 100 100" aria-hidden="true">${shape('cookie').replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>${app(t, o, chat(t, o.turn || 0))}</div></div></section>`;
 }
 export function what(t, o) {
   const at = o.at || 0, f = t.features[at];
-  return `<section class="h-what" id="what"><div class="h-wrap"><h2 class="h-h2">${esc(t.whatH)}</h2><p class="h-sub">${esc(t.whatP)}</p>
-<div class="h-explore"><div class="h-tabs" role="tablist" aria-label="${esc(t.whatH)}" aria-orientation="vertical">${t.features.map((x, i) => `<a class="h-tab" role="tab" id="tab-${x.id}" href="${o.designs}app/${x.id}.html" aria-selected="${i === at}" aria-controls="panel"${i === at ? '' : ' tabindex="-1"'} data-i="${i}">${icon(x.icon)}<span>${esc(x.t)}</span></a>`).join('')}</div>
-<div class="h-panel" id="panel" role="tabpanel" aria-labelledby="tab-${f.id}"><div class="h-panel-top"><div><h3 class="h-h3" id="feat-t">${esc(f.t)}</h3><p id="feat-d">${esc(f.d)}</p></div><a class="h-btn h-ton" id="feat-open" href="${o.designs}app/${f.id}.html" data-open="app/${f.id}">${esc(t.openDesign)}</a></div><div class="h-frame" id="stage">${o.inside ? o.inside(f.id) : ''}</div></div></div></div></section>`;
+  return `<section class="h-what" id="what"><div class="h-wrap"><h2 class="h-h2">${esc(t.tourH)}</h2><p class="h-sub">${esc(t.whatP)}</p>
+<div class="h-explore"><div class="h-tabs" role="tablist" aria-label="${esc(t.tourH)}" aria-orientation="vertical">${t.features.map((x, i) => `<a class="h-tab" role="tab" id="tab-${x.id}" href="${o.designs}app/${x.id}.html" aria-selected="${i === at}" aria-controls="panel"${i === at ? '' : ' tabindex="-1"'} data-i="${i}">${icon(x.icon)}<span>${esc(x.t)}</span></a>`).join('')}</div>
+<div class="h-panel" id="panel" role="tabpanel" aria-labelledby="tab-${f.id}"><div class="h-panel-top"><div><h3 class="h-h3" id="feat-t">${esc(f.t)}</h3><p id="feat-d">${esc(f.d)}</p></div><a class="h-btn h-ton" id="feat-open" href="${o.designs}app/${f.id}.html" data-open="app/${f.id}">${esc(t.openDesign)}</a></div><div class="h-frame" id="stage"><span class="h-ph">${shape('cookie')}${icon('spark')}</span>${o.inside ? o.inside(f.id) : ''}</div></div></div></div></section>`;
 }
 export function get(t, o) {
   const v = o.releases[0];
@@ -40,8 +41,9 @@ export function get(t, o) {
   return `<section class="h-get" id="get"><div class="h-wrap"><div class="h-get-in"><div class="h-get-side"><div><h2 class="h-h2">${esc(t.getH)}</h2><p class="h-sub">${esc(t.getP)}</p></div>${o.versionBox}<p class="h-small" id="offline" hidden>${esc(t.offline)}</p><p class="h-small" id="mac" hidden>${esc(t.mac)}</p><p class="h-small">${esc(t.unsigned)}</p><p class="h-links h-small"><a class="h-link" id="sums-win" href="${esc(v.files.sumsWin?.url || REPO + '/releases')}">${esc(t.sumsWin)}</a><a class="h-link" id="sums-linux" href="${esc(v.files.sumsLinux?.url || REPO + '/releases')}">${esc(t.sumsLinux)}</a><a class="h-link" href="${REPO}/releases">${esc(t.releases)}</a></p></div><ul class="h-files" id="files">${FILES.map(row).join('')}</ul></div>
 <div class="h-one"><div><h3 class="h-h3">${esc(t.oneH)}</h3><p>${esc(t.oneP)}</p></div><div class="h-one-r"><div class="h-seg" role="group" aria-label="${esc(t.oneH)}"><button type="button" data-cmd="win" aria-pressed="${o.cmd !== 'linux'}">${esc(t.windows)}</button><button type="button" data-cmd="linux" aria-pressed="${o.cmd === 'linux'}">${esc(t.linux)}</button></div>${['win', 'linux'].map((k) => `<div class="h-code" data-code="${k}"${(o.cmd || 'win') === k ? '' : ' hidden'}><code aria-label="${esc(k === 'win' ? t.shellWin : t.shellLinux)}">${esc(COMMANDS[k])}</code><button type="button" class="h-btn" data-copy="${k}">${icon('copy')}<span>${esc(t.copy)}</span></button></div>`).join('')}</div></div></div></section>`;
 }
+const PH = ['cookie', 'flower', 'clover', 'gem', 'sunny'], tint = (g) => [...g].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
 export function designs(t, o) {
-  const card = (d, i) => `<li data-id="${esc(d.id)}" data-g="${esc(d.gid)}" data-s="${esc(d.search)}" data-w="${d.w}"${i < (o.show || 9) ? '' : ' data-later'}><div class="h-card"><div class="h-thumb">${o.thumb ? o.thumb(d) : ''}</div><a class="h-cap" href="${o.designs}${esc(d.id)}.html" data-open="${esc(d.id)}"><b>${esc(d.t)}</b><span>${esc(d.g)}</span></a></div></li>`;
+  const card = (d, i) => `<li data-id="${esc(d.id)}" data-g="${esc(d.gid)}" data-s="${esc(d.search)}" data-w="${d.w}"${i < (o.show || 12) ? '' : ' data-later'}><div class="h-card"><div class="h-thumb" data-c="${tint(d.gid)}"><span class="h-ph">${shape(PH[tint(d.gid)])}${icon(d.icon)}</span>${o.thumb ? o.thumb(d) : ''}</div><a class="h-cap" href="${o.designs}${esc(d.id)}.html" data-open="${esc(d.id)}"><b>${esc(d.t)}</b><span>${esc(d.g)}</span></a></div></li>`;
   return `<section class="h-des" id="designs"><div class="h-wrap"><h2 class="h-h2">${esc(t.desH)}</h2><p class="h-sub">${esc(fill(t.desP, { n: o.list.length }))}</p>
 <div class="h-tools">${findbox(t, { id: 'dq', hint: t.desSearch, q: o.q, rx: o.rx })}${o.groupBox}<p class="h-count" id="dcount" role="status">${esc(fill(t.desCount, { n: o.count ?? o.list.length }))}</p></div>
 <ul class="h-gal" id="gal">${(o.cards || o.list).map(card).join('')}</ul><p class="h-none" id="dnone" hidden>${esc(t.desNone)}</p><div class="h-more"${o.noMore ? ' hidden' : ''}><button type="button" class="h-btn h-ton h-big" id="more">${esc(t.desMore)}</button></div></div></section>`;
@@ -59,5 +61,5 @@ export const versions = (t, o) => o.releases.map((r, i) => ({ v: r.v, t: r.v + (
 export const groups = (t, o) => [{ v: '', t: t.allGroups, s: '' }, ...o.groups.map((g) => ({ v: g.id, t: g.t, s: g.n === 1 ? t.desCount1 : fill(t.desCount, { n: g.n }) }))];
 export const groupBox = (t, o, x = {}) => listbox(t, { id: 'group', label: t.desGroup, find: t.findGroup, value: '', all: groups(t, o), options: groups(t, o), ...x });
 export function body(t, o) {
-  return `<a class="h-skip" href="#what">${esc(t.skip)}</a>${bar(t, o)}<main>${hero(t, o)}${what(t, o)}${get(t, o)}${designs(t, o)}${questions(t, o)}</main>${foot(t)}`;
+  return `<a class="h-skip" href="#try">${esc(t.skip)}</a>${bar(t, o)}<main>${hero(t, o)}${areas(t, o)}${what(t, o)}${get(t, o)}${start(t)}${designs(t, o)}${questions(t, o)}</main>${foot(t)}`;
 }

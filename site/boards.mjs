@@ -40,11 +40,11 @@ function whole(lang, th, phone) {
 const panel = (title, inner, w = '') => `<section style="${w}"><h2 class="h-h3" style="margin:0 0 20px">${esc(title)}</h2>${inner}</section>`;
 
 const boards = [
-  { id: 'Page', w: 1440, h: 5660, name: { en: 'The page, light', yue: '成版，淺色' }, draw: () => whole('en', 'light') },
-  { id: 'PageDark', w: 1440, h: 5660, name: { en: 'The page, dark', yue: '成版，深色' }, draw: () => whole('en', 'dark') },
-  { id: 'Phone', w: 390, h: 7400, name: { en: 'The page on a phone', yue: '手機版' }, draw: () => whole('en', 'light', true) },
-  { id: 'Cantonese', w: 1440, h: 5640, name: { en: 'The page in Cantonese', yue: '廣東話版' }, draw: () => whole('yue', 'light') },
-  { id: 'Plain', w: 1440, h: 4995, name: { en: 'The plain look', yue: '樸素外觀' }, draw: () => { const [t, o] = base('en', { show: 200, noMore: true }); return { html: wrap('light plain', P.body(t, o)), css: plain }; } },
+  { id: 'Page', w: 1440, h: 9431, name: { en: 'The page, light', yue: '成版，淺色' }, draw: () => whole('en', 'light') },
+  { id: 'PageDark', w: 1440, h: 9431, name: { en: 'The page, dark', yue: '成版，深色' }, draw: () => whole('en', 'dark') },
+  { id: 'Phone', w: 390, h: 14395, name: { en: 'The page on a phone', yue: '手機版' }, draw: () => whole('en', 'light', true) },
+  { id: 'Cantonese', w: 1440, h: 9261, name: { en: 'The page in Cantonese', yue: '廣東話版' }, draw: () => whole('yue', 'light') },
+  { id: 'Plain', w: 1440, h: 8044, name: { en: 'The plain look', yue: '樸素外觀' }, draw: () => { const [t, o] = base('en', { show: 200, noMore: true }); return { html: wrap('light plain', P.body(t, o)), css: plain }; } },
   { id: 'Lists', w: 1440, h: 1320, name: { en: 'List boxes with search', yue: '有搜尋嘅清單' }, draw: lists },
   { id: 'Menus', w: 1440, h: 860, name: { en: 'Page options and right-click menu', yue: '版面選項同右鍵選單' }, draw: menus },
   { id: 'Viewer', w: 1440, h: 900, name: { en: 'A design, opened', yue: '打開咗嘅設計圖' }, draw: () => { const [t] = base('en'), u = new Used(); const d = live(u, 'Main', 1408); return { html: `<div class="h light" style="position:relative;height:900px"><div class="h-body" style="height:100%"><div class="h-view on" style="position:absolute">${viewer(t, { t: 'Chat window', g: 'Chat', w: 'wide', inside: d })}</div></div></div>`, css: css + u.css() }; } },

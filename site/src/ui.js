@@ -49,7 +49,7 @@ export function sheet(t, o) {
 ${o.lang}
 <button type="button" class="h-switch" role="switch" aria-checked="${!!o.plain}" data-act="plain"><span><b>${esc(t.plain)}</b><small>${esc(t.plainD)}</small></span><i class="h-sw"></i></button></div>`;
 }
-export const navLinks = (t) => [['#what', t.navWhat, 'spark'], ['#get', t.navGet, 'down'], ['#designs', t.navDesigns, 'palette'], ['#questions', t.navAsk, 'info']];
+export const navLinks = (t) => [['#try', t.navTry, 'play'], ['#what', t.navWhat, 'spark'], ['#get', t.navGet, 'down'], ['#designs', t.navDesigns, 'palette'], ['#questions', t.navAsk, 'info']];
 export const context = (items) => items.map((x) => (x === '-' ? '<hr class="h-sep">' : `<button type="button" class="h-mi" role="menuitem" data-do="${x[0]}">${icon(x[1])}${esc(x[2])}</button>`)).join('');
 export function viewer(t, o) {
   return `<div class="h-view-top"><div><b id="view-t">${esc(o.t)}</b><small>${esc(o.g)}</small></div><div class="h-seg" role="group" aria-label="${esc(t.width)}"><button type="button" data-w="wide" aria-pressed="${o.w === 'wide'}">${esc(t.wide)}</button><button type="button" data-w="narrow" aria-pressed="${o.w === 'narrow'}">${esc(t.narrow)}</button></div><button type="button" class="h-ib" data-act="prev" aria-label="${esc(t.prev)}">${icon('back')}</button><button type="button" class="h-ib" data-act="next" aria-label="${esc(t.next)}">${icon('next')}</button><button type="button" class="h-ib h-x" data-act="close-view" aria-label="${esc(t.close)}">${icon('close')}</button></div><div class="h-canvas">${o.inside || ''}</div>`;

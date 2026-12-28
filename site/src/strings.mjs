@@ -1,3 +1,4 @@
+import * as MORE from './more.mjs';
 // Every word on the page, in English and in Hong Kong Cantonese.
 export const LANGS = [
   { id: 'en', tag: 'en', name: 'English', also: 'English', path: '' },
@@ -182,5 +183,6 @@ for (const k of Object.keys(yue.files)) yue.files[k] = { ...en.files[k], ...yue.
 export const GROUPS_YUE = {
   Hub: 'Hub', Chat: '傾偈', Look: '外觀', Repositories: '倉庫', Spaces: 'Spaces', Inference: '推理', 'Jobs and storage': '工作同儲存', 'This PC': '呢部電腦', Training: '訓練', Evaluation: '評測', Agents: '代理', Account: '帳戶', 'App features': '程式功能', 'Built-in tools': '內置工具', 'Plain mode': '樸素模式', 'Small windows': '細視窗', 'This page': '呢個網頁',
 };
+Object.assign(en, MORE.en); Object.assign(yue, MORE.yue);
 export const T = { en, yue };
 export const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));

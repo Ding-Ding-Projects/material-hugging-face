@@ -15,7 +15,7 @@ if (process.argv[2]) { const now = pick(JSON.parse(readFileSync(process.argv[2],
 const fonts = (up) => `@font-face{font-family:'Google Sans Flex';src:url(${up}fonts/google-sans-flex.woff2) format('woff2');font-weight:400 700;font-stretch:100% 125%;font-display:swap}\n@font-face{font-family:'Google Sans Code';src:url(${up}fonts/google-sans-code.woff2) format('woff2');font-weight:300 800;font-display:swap}\n`;
 out('assets/site.css', fonts('../') + tokenCss + read('src/site.css'));
 out('assets/plain.css', read('src/plain.css'));
-for (const f of ['site.js', 'ui.js', 'icons.js', 'releases.js', 'early.js', 'design.js']) out('assets/' + f, read('src/' + f));
+for (const f of ['site.js', 'ui.js', 'icons.js', 'releases.js', 'early.js', 'design.js', 'live.js', 'try.js']) out('assets/' + f, read('src/' + f));
 mkdirSync(new URL('fonts/', dist));
 for (const f of ['google-sans-flex.woff2', 'google-sans-code.woff2', 'LICENSE-google-sans-flex.txt', 'LICENSE-google-sans-code.txt']) copyFileSync(new URL('fonts/' + f, here), new URL('fonts/' + f, dist));
 copyFileSync(new URL('../ui/public/icon.svg', here), new URL('icon.svg', dist));
@@ -45,7 +45,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 const site = 'https://ding-ding-projects.github.io/material-hugging-face/';
 for (const l of LANGS) {
   const t = T[l.id], base = l.path ? '../' : './', L = list(l.id, page);
-  const o = { tag: l.id === 'en' ? 'en' : l.tag, releases, designs: base + 'designs/', faq: faq(l.id), show: 9, ...L };
+  const o = { tag: l.id === 'en' ? 'en' : l.tag, releases, designs: base + 'designs/', faq: faq(l.id), show: 12, ...L };
   o.versionBox = P.versionBox(t, o); o.groupBox = P.groupBox(t, o);
   const data = { lang: l.id, base, t, releases, groups: L.groups, langs: LANGS };
   out(l.path + 'index.html', `<!doctype html>
