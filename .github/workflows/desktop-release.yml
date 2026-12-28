@@ -5,7 +5,7 @@ name: Desktop release
 on:
   push:
     branches: [main]
-    paths-ignore: ['huggingface/**', 'design/boards/**', 'design/preview/**']
+    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'design/boards/**', 'design/preview/**']
   workflow_dispatch:
 
 permissions:
