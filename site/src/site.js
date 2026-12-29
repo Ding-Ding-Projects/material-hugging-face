@@ -2,6 +2,7 @@
 import * as U from './ui.js';
 import { pick } from './releases.js';
 import { setup } from './try.js';
+import { parts, html as alone, svg } from './export.js';
 const D = JSON.parse(document.getElementById('data').textContent), t = D.t;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement, body = document.body;
@@ -108,7 +109,7 @@ $$('[data-cmd]').forEach((b) => b.addEventListener('click', () => command(b.data
 
 /* A download starts */
 let snackOff;
-function snack(inner) { $('.h-snack')?.remove(); clearTimeout(snackOff); const s = el(`<div class="h-snack" role="status">${inner}</div>`); body.append(s); snackOff = setTimeout(() => s.remove(), 6500); }
+function snack(inner) { $('.h-snack')?.remove(); clearTimeout(snackOff); const s = el(`<div class="h-snack" role="status">${inner}</div>`); (view?.open ? view : body).append(s); snackOff = setTimeout(() => s.remove(), 6500); }
 async function leap(from, then) {
   if (still() || !from.animate) return then();
   const r = from.getBoundingClientRect(), b = el(`<div class="h-burst">${U.shape('cookie', 'var(--sun)')}${U.icon('down')}</div>`); body.append(b);
@@ -148,7 +149,7 @@ tabs.forEach((b, i) => { b.addEventListener('click', (e) => { if (e.ctrlKey || e
 new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); mountStage(); } }, { rootMargin: '1500px' }).observe(stage);
 
 /* The designs */
-const cards = $$('#gal>li').map((li) => ({ li, box: $('.h-thumb', li), id: li.dataset.id, g: li.dataset.g, s: li.dataset.s, w: +li.dataset.w, t: $('b', li).textContent, gn: $('span', $('.h-cap', li)).textContent }));
+const cards = $$('#gal>li').map((li) => ({ li, file: $('.h-take1', li).dataset.file2, box: $('.h-thumb', li), id: li.dataset.id, g: li.dataset.g, s: li.dataset.s, w: +li.dataset.w, t: $('b', li).textContent, gn: $('span', $('.h-cap', li)).textContent }));
 const near = new IntersectionObserver((es) => es.forEach((e) => { const c = cards.find((x) => x.box === e.target); if (e.isIntersecting && !c.f && !plain()) { c.f = frame(c.id, c.t, true); c.f.addEventListener('load', () => c.f?.classList.add('there')); c.box.append(c.f); fit(c.box, c.f, thumbWidth(c)); } }), { rootMargin: '900px' });
 const far = new IntersectionObserver((es) => es.forEach((e) => { const c = cards.find((x) => x.box === e.target); if (!e.isIntersecting && c.f) { c.f.remove(); c.f = null; } }), { rootMargin: '2400px' });
 const thumbWidth = (c) => (c.id.startsWith('page/') || c.w < 500 ? c.w : c.box.clientWidth < 380 && innerWidth < 861 ? 560 : 1440);
@@ -171,7 +172,7 @@ gallery(true);
 let view, at, mode, backTo;
 function openView(id, push = true) {
   const c = cards.find((x) => x.id === id); if (!c) return;
-  if (!view) { view = el(`<dialog class="h-view" aria-labelledby="view-t"></dialog>`); body.append(view); view.addEventListener('close', () => { view.replaceChildren(); body.style.overflow = ''; if (location.hash.startsWith('#design=')) history.replaceState(null, '', '#designs'); backTo?.focus({ preventScroll: true }); }); view.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const l = shown.includes(at) ? shown : cards, i = l.indexOf(at); if (b.dataset.act === 'close-view') view.close(); else if (b.dataset.act === 'next' || b.dataset.act === 'prev') openView(l[(i + (b.dataset.act === 'next' ? 1 : -1) + l.length) % l.length].id); else if (b.dataset.w) { mode = b.dataset.w; $$('[data-w]', view).forEach((x) => x.setAttribute('aria-pressed', x === b)); place(); } }); view.addEventListener('keydown', (e) => { if (e.target.closest('.h-seg')) return; if (e.key === 'ArrowRight') $('[data-act=next]', view).click(); if (e.key === 'ArrowLeft') $('[data-act=prev]', view).click(); }); }
+  if (!view) { view = el(`<dialog class="h-view" aria-labelledby="view-t"></dialog>`); body.append(view); view.addEventListener('close', () => { view.replaceChildren(); body.style.overflow = ''; if (location.hash.startsWith('#design=')) history.replaceState(null, '', '#designs'); backTo?.focus({ preventScroll: true }); }); view.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const l = shown.includes(at) ? shown : cards, i = l.indexOf(at); if (b.dataset.act === 'take') takeMenu(b, at); else if (b.dataset.act === 'close-view') view.close(); else if (b.dataset.act === 'next' || b.dataset.act === 'prev') openView(l[(i + (b.dataset.act === 'next' ? 1 : -1) + l.length) % l.length].id); else if (b.dataset.w) { mode = b.dataset.w; $$('[data-w]', view).forEach((x) => x.setAttribute('aria-pressed', x === b)); place(); } }); view.addEventListener('keydown', (e) => { if (e.target.closest('.h-seg,[role=menu]')) return; if (e.key === 'ArrowRight') $('[data-act=next]', view).click(); if (e.key === 'ArrowLeft') $('[data-act=prev]', view).click(); }); }
   const had = view.contains(document.activeElement) ? document.activeElement.dataset.act : null;
   at = c; mode ||= innerWidth < 700 ? 'narrow' : 'wide'; view.innerHTML = U.viewer(t, { t: c.t, g: c.gn, w: mode });
   $('.h-seg', view).hidden = c.id.startsWith('page/') || c.w < 500; $('.h-canvas', view).append(frame(c.id, c.t, false));
@@ -228,7 +229,7 @@ addEventListener('contextmenu', (e) => {
   if (link) items.push(['open', 'arrow_ne', t.cOpen], ['link', 'link', t.cCopyLink], '-');
   items.push(['dl', 'down', main === 'setup' ? t.dlWin : t.dlLinux]); if (!link) items.push(['part', 'link', t.cPart]);
   items.push('-', ['find', 'search', t.cFind], ['theme', dark() ? 'light' : 'dark', dark() ? t.toLight : t.toDark], ['options', 'tune', t.options], '-', ['top', 'up', t.top]);
-  menu = el(`<div class="h-menu h-ctx" role="menu" aria-label="${U.esc(t.menu)}">${U.context(items)}</div>`); body.append(menu);
+  menu = el(`<div class="h-menu h-ctx" role="menu" aria-label="${U.esc(t.menu)}">${U.context(items)}</div>`); menuAt = scrollY; body.append(menu);
   let x = e.clientX, y = e.clientY; if (!x && !y) { const r = e.target.getBoundingClientRect(); x = r.left + 16; y = r.bottom; }
   const w = menu.offsetWidth, h = menu.offsetHeight, l = Math.max(8, Math.min(x, innerWidth - w - 8)), tp = Math.max(8, Math.min(y, innerHeight - h - 8)); menu.style.left = l + 'px'; menu.style.top = tp + 'px'; menu.style.transformOrigin = `${x - l}px ${y - tp}px`;
   const its = $$('.h-mi', menu); its[0].focus({ preventScroll: true });
@@ -238,9 +239,32 @@ addEventListener('contextmenu', (e) => {
     if (d === 'copytext') copy(picked); else if (d === 'open') window.open(link.href, '_blank', 'noopener'); else if (d === 'link') copy(link.href); else if (d === 'part') copy(location.origin + location.pathname + part); else if (d === 'dl') $('#primary').click(); else if (d === 'find') { location.hash = '#designs'; search.focus(); } else if (d === 'theme') setTheme(dark() ? 'light' : 'dark', { getBoundingClientRect: () => ({ left: x, top: y, width: 0, height: 0 }) }); else if (d === 'options') { scrollTo({ top: scrollY }); openSheet(); } else if (d === 'top') scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
   });
 });
-addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
-addEventListener('scroll', () => closeMenu(), { passive: true });
+addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menu.dataset.of && menuBack.contains(e.target))) closeMenu(); });
+let menuAt = 0; addEventListener('scroll', () => { if (menu && Math.abs(scrollY - menuAt) > 24) closeMenu(); }, { passive: true });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { if (menu) closeMenu(true); else if (sh) closeSheet(true); } });
+
+/* Taking a design with you: the browser puts one file together, the way the build does for the zip */
+const kept = {}, b64 = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(b); });
+const grab = (p) => (kept[p] ??= fetch(D.base + p).then((r) => { if (!r.ok) throw new Error(p); return /woff2$/.test(p) ? r.blob().then(b64) : r.text(); }).catch((e) => { delete kept[p]; throw e; }));
+async function take(c, kind, from) {
+  const file = `${c.file}.${kind}`; snack(U.say('down', fill(t.takeWait, { n: c.t }))); let url;
+  try {
+    const p = await parts(await grab(`designs/${c.id}.html`), grab), text = kind === 'svg' ? svg(p, !dark()) : alone(p), blob = new Blob([text], { type: kind === 'svg' ? 'image/svg+xml' : 'text/html' });
+    url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = file; a.hidden = true; (view?.open ? view : body).append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const done = () => snack(U.snack(t, file, U.mb(blob.size))); view?.open ? done() : leap(from, done);
+  } catch { snack(U.say('retry', t.takeFail)); }
+}
+function takeMenu(btn, c) {
+  if (menu?.dataset.of === c.id) return closeMenu(true);
+  closeMenu(); List.now?.close(); menuBack = btn; const home = btn.closest('dialog') || body;
+  menu = el(`<div class="h-menu h-down" role="menu" aria-label="${U.esc(fill(t.takeOne, { n: c.t }))}">${U.context([['html', 'globe', t.takeHtml], ['svg', 'pic', t.takeSvg]])}</div>`); menu.dataset.of = c.id; menuAt = scrollY; home.append(menu);
+  const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, up = r.bottom + h + 16 > innerHeight; menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px'; menu.style.top = (up ? r.top - h - 8 : r.bottom + 8) + 'px'; menu.style.transformOrigin = up ? '100% 100%' : '100% 0';
+  const its = $$('.h-mi', menu); its[0].focus({ preventScroll: true });
+  menu.addEventListener('keydown', (k) => { const i = its.indexOf(document.activeElement); if (k.key === 'ArrowDown' || k.key === 'ArrowUp') { k.preventDefault(); its[(i + 1) % 2].focus(); } else if (k.key === 'Escape' || k.key === 'Tab') { k.preventDefault(); k.stopPropagation(); closeMenu(true); } });
+  menu.addEventListener('click', (k) => { const b = k.target.closest('[data-do]'); if (!b) return; k.stopPropagation(); closeMenu(true); take(c, b.dataset.do, btn); });
+}
+$('#gal').addEventListener('click', (e) => { const b = e.target.closest('.h-take1'); if (b) takeMenu(b, cards.find((c) => c.li.contains(b))); });
+$('#take-all').addEventListener('click', (e) => { const a = e.currentTarget; leap(a, () => snack(U.snack(t, 'material-hugging-face-designs.zip', U.mb(D.zip)))); });
 
 /* Copy and send */
 async function copy(text, btn) {

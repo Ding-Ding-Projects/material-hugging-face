@@ -28,6 +28,7 @@ export const en = {
   toolH: 'And a box of tools', toolP: 'They came along with the app and work on your own computer.',
   tools: { Converter: ['File converter', 'Pictures, sound, video and documents'], Base64: ['Base64', 'Text and files, both ways'], Quicktype: ['Types from JSON', 'For many programming languages'], ApiMachine: ['API client', 'Send requests and keep collections'], WebAppMaker: ['Web app builder', 'Drag parts onto a page'], InstallerMaker: ['Installer maker', 'Seven kinds of installer'], VirtualDisks: ['Virtual disks', 'Make, grow and join them on Windows'], Minecraft: ['Minecraft server', 'In a container, with its own page'], OllamaSuite: ['Ollama manager', 'Every model, with what fits here'], Drawing: ['Drawing', 'Pens for any picture'], Authenticator: ['Authenticator', 'Codes for signing in'], Writer: ['Formatted text', 'Headings, lists and tables'] },
 
+  takeOne: 'Download: {n}', takeIt: 'Download', takeHtml: 'As a page (HTML)', takeSvg: 'As a picture (SVG)', takeAll: 'All designs, {size}', takeP: 'Take any of them with you, as a page or a picture that opens by itself. They are under the licence of the project:', takeLic: 'MIT with additional terms', takeWait: 'Putting {n} together', takeFail: 'That did not work. Try again in a moment.',
   startH: 'Your first five minutes', starts: [['Get it', 'Run the installer, or open the portable file. It installs nothing.'], ['Look around', 'Search models, read their pages and look through datasets. No account needed.'], ['Add your account', 'Paste a token in its own small window. Your computer encrypts it, and then you can chat and upload.']],
   tourH: 'Walk through the screens', navTry: 'Try it',
 };
@@ -58,6 +59,7 @@ export const yue = {
   lookH: '變成你鍾意嘅樣', lookP: '揀任何顏色，調校邊角同字嘅大細，或者轉深色。', lookPick: '顏色', lookCorner: '邊角', lookRound: '圓', lookSquare: '方', looks: ['藍', '綠', '梅紫', '珊瑚', '金黃'], lookHi: '早晨', lookOne: '繼續', lookTwo: '搵嘢',
   toolH: '仲有一箱工具', toolP: '跟住程式一齊嚟，喺你自己部電腦行。',
   tools: { Converter: ['檔案轉換', '圖、聲、片同文件'], Base64: ['Base64', '文字同檔案，兩邊都得'], Quicktype: ['由 JSON 整型別', '好多種程式語言'], ApiMachine: ['API 工具', '送請求，儲存收藏'], WebAppMaker: ['網頁程式製作', '將元件拉上版面'], InstallerMaker: ['安裝檔製作', '七種安裝檔'], VirtualDisks: ['虛擬磁碟', '喺 Windows 整、加大同合併'], Minecraft: ['Minecraft 伺服器', '喺容器入面，有自己一版'], OllamaSuite: ['Ollama 管理', '所有模型，仲話你知行唔行到'], Drawing: ['畫圖', '喺任何圖上面畫'], Authenticator: ['驗證器', '登入用嘅碼'], Writer: ['格式文字', '標題、清單同表格'] },
+  takeOne: '下載：{n}', takeIt: '下載', takeHtml: '網頁（HTML）', takeSvg: '圖片（SVG）', takeAll: '全部設計圖，{size}', takeP: '每張都可以攞走，做網頁或者圖片，自己就打得開。用返成個項目嘅授權：', takeLic: 'MIT 加附加條款', takeWait: '砌緊 {n}', takeFail: '搞唔掂，等陣再試。',
   startH: '頭五分鐘', starts: [['攞咗先', '行安裝檔，或者打開免安裝版，後者乜都唔會裝。'], ['周圍睇下', '搵模型、睇介紹、睇數據集。唔使帳戶。'], ['加你嘅帳戶', '喺一個獨立細視窗貼上 token，電腦會加密佢。之後就可以傾偈同上載。']],
   tourH: '逐個畫面睇', navTry: '試下',
 };

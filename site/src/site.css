@@ -151,6 +151,11 @@
 .h-more{display:flex;justify-content:center;margin-top:44px}
 .h-none{background:var(--c1);border-radius:28px;padding:40px;text-align:center;margin:0;color:var(--on2)}
 
+/* Taking designs along */
+.h-takeall{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:28px}.h-takeall p{margin:0;flex:1 1 280px;max-width:64ch;color:var(--on2);font-size:16px}
+.h-body .h-take1{position:absolute;z-index:3;right:10px;top:10px;background:var(--low);color:var(--on);border-radius:16px;box-shadow:var(--shade);transition:border-radius .35s var(--spring),background .2s}.h-body .h-take1:hover,.h-body .h-take1:focus-visible{border-radius:24px;background:var(--sun);color:var(--onsun)}html:not(.js) .h-take1{display:none}
+.h-down{position:fixed;z-index:70;min-width:236px;padding:8px}.h-body .h-dl{min-height:44px;padding:0 18px 0 14px}
+
 /* One design, opened */
 .h-view{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--c3);color:var(--on);z-index:50;overflow:hidden}
 .h-view[open],.h-view.on{display:flex;flex-direction:column}
@@ -293,6 +298,7 @@
 .h-snack{bottom:16px;width:calc(100vw - 24px)}
 }
 @media (max-width:560px){.h-cmp{grid-template-columns:minmax(0,1fr)}.h-body .h-cmp-a{min-height:0;border-radius:14px}.h-body .h-cmp-a:first-child{border-radius:24px 24px 14px 14px}.h-body .h-cmp-a:last-child{border-radius:14px 14px 24px 24px}.h-toolbox{grid-template-columns:minmax(0,1fr)}.h-toolbox a{padding:10px 12px}.h-ticks{grid-template-columns:minmax(0,1fr)}.h-flow{padding:20px 10px 16px}.h-flow .h-shape{width:60px;height:60px}.h-flow>i{margin-top:27px}.h-row .h-btn{flex:1 1 100%}.h-row .h-ctl{flex:1 1 100%}}
+@media (max-width:560px){.h-body .h-dl{padding:0;width:48px;min-height:48px;justify-content:center;background:none}.h-dl span{display:none}}
 @media (max-width:400px){.h-app-tabs .h-ic{display:none}}
 @media (max-width:350px){.h-body .h-app-tabs button{padding:0 7px;font-size:14px;gap:4px}.h-tag{padding:5px 8px}.h-app-top{gap:6px}.h-flow>div{min-width:60px}.h-body .h-seeds button{width:44px;height:44px}}
 @media (min-width:861px) and (max-width:1100px){.h-tile{padding:26px 24px}.w4,.w5,.w7{grid-column:span 6}#try-tools{grid-column:1/-1}#try-price{grid-column:span 12}.h-toolbox{grid-template-columns:repeat(3,minmax(0,1fr))}.h-cmp{grid-template-columns:minmax(0,1fr)}.h-body .h-cmp-a{min-height:0}}
