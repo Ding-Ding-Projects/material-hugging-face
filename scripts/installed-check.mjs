@@ -27,6 +27,8 @@ async function ask(expression, seconds = 600) {
   const r = await Promise.race([new Promise((ok) => { ws.onmessage = (e) => ok(JSON.parse(e.data)); ws.onclose = () => ok({ gone: true }); ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); }), wait(seconds * 1000).then(() => ({ late: true }))]);
   ws.close(); return r.result?.result?.value ?? r;
 }
+/** One press of the real mouse or keyboard. */
+async function hand(method, params) { const ws = new WebSocket(await page()); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); await new Promise((ok) => { ws.onmessage = ok; ws.onclose = ok; ws.send(JSON.stringify({ id: 1, method, params })); }); ws.close(); }
 const drawn = () => until(async () => { const v = await ask("({ frame: !!document.querySelector('.app'), words: document.body.innerText.length, broken: document.querySelectorAll('.error-panel').length })", 10); return v?.frame && v.words > 100 ? v : undefined; }, 90);
 const start = (file, args = [], shell = false) => spawn(file, [`--remote-debugging-port=${PORT}`, ...args], { env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_HOME: join(work, 'hf') }, stdio: 'ignore', shell });
 async function fetchTo(asset) { const r = await fetch(asset.browser_download_url, { headers: { 'user-agent': headers['user-agent'] } }); if (!r.ok) throw new Error(`${asset.name}: ${r.status}`); const f = join(work, asset.name); writeFileSync(f, Buffer.from(await r.arrayBuffer())); return f; }
@@ -37,7 +39,16 @@ async function firstUse() {
   const press = (re, root = 'document') => ask(`(() => { ${FIND} const x = all(${root} ?? document).find((e) => ${re}.test(named(e))); x?.click(); return !!x; })()`, 20);
   const sees = (js, seconds) => until(async () => { const v = await ask(js, 20); return v && !v.gone && !v.result ? v : undefined; }, seconds);
   const type = (id, text) => ask(`(() => { const i = document.querySelector(${JSON.stringify(id)}); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`, 20);
-  await press(/Skip setup/); await wait(1500); await ask("location.hash = '#/chat/new'; true"); await sees("!!document.querySelector('#chat-message')", 30);
+  await press(/Skip setup/); await wait(1500);
+  // A menu and a dropdown list opened with the real mouse close with Escape.
+  const spot = (js) => ask(`(() => { const r = (${js})?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`, 20);
+  const click = async ([x, y]) => { for (const type of ['mousePressed', 'mouseReleased']) await hand('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await wait(700); };
+  const escape = async () => { for (const type of ['keyDown', 'keyUp']) await hand('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await wait(700); };
+  for (const [what, hash, button, open] of [['a menu', '#/home', "document.querySelector('button.fab')", "document.querySelectorAll('.context-menu').length"], ['a dropdown list', '#/hub/models', "[...document.querySelectorAll('mr-select')].find((e) => { const r = e.getBoundingClientRect(); return r.width && r.y > 90 && r.bottom < innerHeight - 100; })", "document.querySelectorAll('mr-select[open]').length"]]) {
+    await ask(`location.hash = '${hash}'; true`); await sees(`!!(${button})`, 30); await wait(1000); await click(await spot(button)); const was = await ask(open); await escape(); const now = await ask(open);
+    say(was === 1 && now === 0, `${what} opened with the mouse closes with Escape`, `open ${was}, then ${now}`);
+  }
+  await ask("location.hash = '#/chat/new'; true"); await sees("!!document.querySelector('#chat-message')", 30);
   say(!!(await sees("/Get Qwen3 .* and chat/.test(document.body.innerText)", 60)), 'a chat with no account offers a model for this computer');
   await type('#chat-message', 'What is the capital of France? Answer in one short sentence.'); await wait(500); await press(/^\s*(send)?\s*Send\b/, "document.querySelector('.c-box')");
   say(!!(await sees("document.querySelectorAll('.c-who li').length > 3", 30)), 'pressing Send asks who should answer');
