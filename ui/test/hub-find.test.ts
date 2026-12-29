@@ -15,6 +15,7 @@ describe('what a person types when looking for a model', () => {
     expect(understand('small chat model')).toMatchObject({ words: '', task: 'text-generation', max: 4e9 });
     expect(understand('best model for translation')).toMatchObject({ words: '', task: 'translation' });
     expect(understand('quen 3 8b')).toMatchObject({ words: 'qwen 3 8b', read: ['qwen'] }); expect(understand('mistal under7b')).toMatchObject({ words: 'mistral', max: 7e9 });
+    expect(understand('text to speech')).toMatchObject({ words: '', task: 'text-to-speech' }); expect(understand('image generator')).toMatchObject({ words: '', task: 'text-to-image' });
     expect(understand('meta-llama/')).toMatchObject({ author: 'meta-llama', words: '' });
     for (const w of ['qwen3', 'llama', 'gemma', 'phi', 'painter', 'instruct', 'turbo']) expect(spelt(w), w).toBeUndefined(); expect(spelt('deepsek')).toBe('deepseek');
   });
@@ -34,6 +35,10 @@ describe('searching on the page', () => {
     type('https://huggingface.co/tiny/gated-13b'); await until(() => box.querySelectorAll('.h-repo').length === 1, 'one'); expect(box.querySelector('.h-repo')!.textContent).toContain('tiny/gated-13b');
     type('7b chat'); await until(() => box.querySelector('.h-repo')?.textContent?.includes('tiny/chat-7b') && box.querySelectorAll('.h-repo').length === 2, 'both');
     type(''); await until(() => box.querySelectorAll('.h-repo').length > 3, 'all again');
+  });
+  it('is not content with names that only begin with the same letters', async () => {
+    const all = [...['a', 'b', 'c'].map((x) => ({ id: `quentin/${x}-3-8b`, downloads: 500 })), { id: 'Qwen/Qwen3-8B', downloads: 9e6 }];
+    const r = await findModels('quen 3 8b', {}, (async (_o: string, v: any) => all.filter((m) => v.search.toLowerCase().split(' ').every((w: string) => m.id.toLowerCase().includes(w)))) as any); expect(r.items[0].id).toBe('Qwen/Qwen3-8B'); expect(r.read).toEqual(['qwen']);
   });
   it('falls back to what the words mean when no name holds them', async () => { const r = await findModels('small painter model', {}, get); expect(r.items.map((x) => x.id)).toContain('tiny/painter'); });
 });

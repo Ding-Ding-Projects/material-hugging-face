@@ -1,4 +1,5 @@
 // The first page: what is going on, where you were, and what is popular today.
+import { quickButtons } from './download-sheet';
 import { FIELDS } from './find';
 import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
@@ -37,7 +38,7 @@ function bigCard(type: RepoType | 'paper', r: any, n = 0): TemplateResult {
     <a href=${type === 'paper' ? at('paper', r.at) : repoHref(type, r.id)}><small>${owner || (type === 'paper' ? tp('Paper', '論文') : nothing)}</small><strong>${type === 'space' && d.emoji ? `${d.emoji} ` : ''}${d.title && type === 'space' ? d.title : name}</strong>
       <span>${[r.pipeline_tag ?? (type === 'space' ? r.sdk : ''), size ? say`${size} parameters` : ''].filter(Boolean).join(', ')}</span>${about ? html`<span class="h-more">${about}</span>` : nothing}
       <span class="row wrap">${fit ? html`<span class="label-chip" title=${fit.why}>${fit.text}</span>` : nothing}${r.gated ? html`<span class="label-chip">${icon('key')}${tp('Asks first', '要先問')}</span>` : nothing}</span></a>
-    <div class="row">${type === 'model' || type === 'dataset' ? iconBtn('download', `${say('Download')}: ${r.id}`, () => { void import('./local').then((m) => m.openDownload(type, r.id)); }) : nothing}${type === 'model' && /^(text-generation|image-text-to-text|conversational)$/.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}<span class="f1"></span>${stat('favorite', count(r.likes), say('Likes'))}</div></li>`;
+    <div class="row">${type === 'model' || type === 'dataset' ? quickButtons(type, r.id) : nothing}${type === 'model' && /^(text-generation|image-text-to-text|conversational)$/.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}<span class="f1"></span>${stat('favorite', count(r.likes), say('Likes'))}</div></li>`;
 }
 
 export function homeView(): TemplateResult {

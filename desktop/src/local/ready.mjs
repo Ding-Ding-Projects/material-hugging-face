@@ -90,12 +90,15 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
       step(job, 'model', { total: found.v.size });
       const d = await h.downloads.add({ type: 'model', repo: found.repo, files }); if (!d.ok) throw Object.assign(new Error(d.error), { needs: d.needs });
       const mine = async () => (await h.downloads.list()).find((x) => x.id === d.id); job.download = d.id;
+      // A stop pauses it. It stays in the list, to be gone on with.
+      const halt = () => void h.downloads.pause(d.id); signal.addEventListener('abort', halt, { once: true });
       for (;;) {
         const x = await mine(); if (!x) throw new Error('The download was taken off the list.');
         Object.assign(job, { done: x.done, total: x.total, held: x.state === 'paused' });
         if (x.state === 'done') break; if (x.state === 'failed') throw Object.assign(new Error(x.error), { needs: x.needs });
         await pause(every, signal);
       }
+      signal.removeEventListener('abort', halt);
       const path = join(d.path, ...found.v.first.split('/')), near = found.v.near[0] && join(d.path, ...found.v.near[0].path.split('/'));
       return { ...(await serve(job, path, near, signal)), what: { kind: 'file', path, near, repo: found.repo } };
     },
@@ -112,7 +115,7 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
       }
       const has = async () => (await og('ollama-status')).models.find((x) => x.name === w.model || x.name === `${w.model}:latest`);
       if (!(await has())) {
-        step(job, 'model'); await og('ollama-pull', { name: w.model });
+        step(job, 'model'); await og('ollama-pull', { name: w.model }); signal.addEventListener('abort', () => void ollama({ op: 'ollama-cancel', name: w.model }), { once: true });
         for (;;) { await pause(every, signal); const d = (await og('ollama-downloads')).find((x) => x.name === w.model); if (!d) break; Object.assign(job, { done: d.done, total: d.total, held: d.state === 'stopped' }); if (d.state === 'failed') throw new Error(d.error); if (d.state === 'done') break; }
         if (!(await has())) throw new Error('The download ended before the model was there.');
       }

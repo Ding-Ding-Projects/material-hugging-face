@@ -13,40 +13,14 @@ import { confirm, superConfirm, toast } from '../ui';
 import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
 import { clearPull, pausePull, pull, type Pull, pulls } from './arrivals';
+import { openDownload, startDownload } from './download-sheet';
 import { ring } from './ring';
 import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
 import { runLocalPart } from './run-local';
 import { state } from './state';
 import { fail } from './form';
 
-export async function startDownload(type: RepoType, repo: string, o: { files?: string[]; include?: string[]; exclude?: string[]; revision?: string; dir?: string } = {}): Promise<void> {
-  const h = hub();
-  if (!h) { toast(WHY_NO_HUB, { tone: 'error' }); return; }
-  const r = await h.download({ type, repo, ...o });
-  if (r.ok) toast(say`Downloading ${repo}`, { action: say('Show'), onAction: () => { location.hash = at('local', 'downloads'); } });
-  else if (!r.cancelled) fail(Object.assign(new Error(r.error), { extra: {} }));
-}
-
-const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
-/** Choosing what to download: everything, or files that fit a pattern, and where they go. */
-export function openDownload(type: RepoType, repo: string): void {
-  let include = '', exclude = '', revision = 'main', where = 'cache';
-  let plan: { files: { path: string; size: number }[]; total: number; of: number } | undefined, error = '', busy = false;
-  let timer: ReturnType<typeof setTimeout> | undefined, turn = 0;
-  const m = openModal((modal) => html`<div class="sheet-head"><h2>${say`Download ${repo}`}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${() => modal.close()}>×</button></div>
-    <div class="h-fields">${textField(say('Only these files'), include, (v) => { include = v; look(); }, { placeholder: '*.safetensors, *.json', supporting: say('Leave empty for all of them') })}${textField(say('But not these'), exclude, (v) => { exclude = v; look(); }, { placeholder: '*.bin' })}${textField(say('Version'), revision, (v) => { revision = v || 'main'; look(); })}
-      ${select(say('Where to'), where, [['cache', say('The shared Hugging Face cache')], ['folder', say('A folder I choose')]], (v) => { where = v; modal.redraw(); })}</div>
-    <p class="muted">${where === 'cache' ? say('Other Hugging Face programs on this computer find it there too.') : say('Ordinary files, easy to move or open.')}</p>
-    ${busy ? progress() : error ? html`<p class="h-error" role="alert">${error}</p>` : plan ? html`<p role="status"><strong>${bytes(plan.total)}</strong> ${say`in ${plan.files.length} of ${plan.of} files`}${state.free !== undefined ? html`, ${say`${bytes(state.free)} free`}` : nothing}</p><details><summary>${say('Show the files')}</summary><ul class="h-rows small">${plan.files.slice(0, 300).map((f) => html`<li><code class="f1">${f.path}</code><small>${bytes(f.size)}</small></li>`)}</ul></details>${state.free !== undefined && plan.total > state.free ? html`<p class="h-error">${say('There is not enough free space for this.')}</p>` : nothing}` : nothing}
-    <div class="row end">${btn(t('action.cancel'), () => modal.close(), { kind: 'text' })}${btn(say('Download'), () => { modal.close(); void startDownload(type, repo, { include: lines(include), exclude: lines(exclude), revision, ...(where === 'folder' ? { dir: 'choose' } : {}) }); }, { important: true, icon: 'download', disabled: !plan?.files.length })}</div>`, { label: say`Download ${repo}`, className: 'sheet' });
-  const look = () => { clearTimeout(timer); timer = setTimeout(async () => {
-    const mine = ++turn; busy = true; error = ''; m.redraw();
-    const r = await hub()?.planDownload({ type, repo, revision, include: lines(include), exclude: lines(exclude) });
-    if (mine !== turn) return;
-    busy = false; if (r?.ok) plan = r; else { plan = undefined; error = r?.error ?? WHY_NO_HUB; } m.redraw();
-  }, plan ? 350 : 0); };
-  look();
-}
+export { openDownload, startDownload };
 
 /** Several repositories at once, after saying how much that is. */
 export async function chooseMany(list: { type: RepoType; id: string }[]): Promise<void> {

@@ -12,6 +12,7 @@ import { Answer, ask, get, hub, more, RepoType, WHY_NO_HUB } from './api';
 import { at, bytes, count, repoHref, stat, tagText, TYPE_ICON } from './format';
 import { me, state } from './state';
 import { openAction } from './form';
+import { quickButtons } from './download-sheet';
 import { peek } from './peek';
 import { FIELDS, findModels, repoIn } from './find';
 import { collectionPane, paperPane } from './paper';
@@ -97,9 +98,10 @@ export function repoRow(type: RepoType, r: any): TemplateResult {
   const lead = r.pipeline_tag ?? (type === 'space' ? r.sdk : undefined), fit = type === 'model' ? fitOf(r) : undefined;
   return html`<li class="h-repo" data-key=${`${type}/${r.id}`}><span class="h-shape type-${type}">${type === 'space' && r.cardData?.emoji ? r.cardData.emoji : icon(TYPE_ICON[type])}</span>
     <a class="f1" href=${repoHref(type, r.id)}><strong>${r.id}</strong><span class="row h-stats">${lead ? html`<span class="label-chip lead">${lead}</span>` : nothing}${paramText(r) ? html`<small>${say`${paramText(r)} parameters`}</small>` : nothing}${stat('download', count(r.downloads), say('Downloads'))}${stat('favorite', count(r.likes), say('Likes'))}${r.gated ? html`<span class="label-chip warm">${icon('key')}${tp('Asks first', '要先問')}</span>` : nothing}${r.private ? html`<span class="label-chip">${icon('lock')}${say('Private')}</span>` : nothing}${fit ? html`<span class="label-chip fit-${fit.tone}" title=${fit.why}>${fit.text}<span class="sr-only">. ${fit.why}</span></span>` : nothing}</span></a>
-    ${type === 'model' && /^(text-generation|image-text-to-text|conversational)$/.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}${type === 'space' ? nothing : iconBtn('download', `${say('Download')}: ${r.id}`, () => { void import('./local').then((m) => m.openDownload(type, r.id)); })}</li>`;
+    ${type === 'model' && CHATS.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}${type === 'space' ? nothing : quickButtons(type, r.id)}</li>`;
 }
 
+const CHATS = /^(text-generation|image-text-to-text|conversational)$/;
 const paramText = (m: any): string => count(m.safetensors?.total ?? m.gguf?.total);
 /** The colours a Space's own card may name. */
 const HUES = ['red', 'yellow', 'green', 'blue', 'indigo', 'purple', 'pink', 'gray'];
@@ -112,13 +114,13 @@ export function repoCard(type: string, r: any): TemplateResult {
     return html`<li class="h-card h-spc" data-key=${`space/${r.id}`}><a href=${repoHref('space', r.id)} class="from-${hue(d.colorFrom)} to-${hue(d.colorTo ?? d.colorFrom)}"><span class="h-emoji" aria-hidden="true">${d.emoji ?? icon('widgets')}</span><span class="h-space-text"><strong>${d.title ?? name}</strong><span>${String(d.short_description ?? r.ai_short_description ?? '').trim().slice(0, 90) || owner}</span></span>
       <span class="row h-stats">${stage ? html`<span class="h-state ${stage === 'RUNNING' ? 'on' : ''}">${stage.replace(/_/g, ' ').toLowerCase()}</span>` : nothing}${r.sdk ? html`<span>${r.sdk}</span>` : nothing}<span class="f1"></span>${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${stat('favorite', count(r.likes), say('Likes'))}</span></a></li>`;
   }
-  return html`<li class="h-card" data-key=${`${type}/${r.id}`}><a href=${repoHref(type, r.id)}>
+  return html`<li class="h-card ${type === 'model' ? 'h-data' : ''}" data-key=${`${type}/${r.id}`}><a href=${repoHref(type, r.id)}>
     <span class="row"><span class="h-shape type-${type}">${type === 'space' && r.cardData?.emoji ? r.cardData.emoji : icon(TYPE_ICON[type])}</span><span class="f1"><small class="muted">${owner}</small><strong>${type === 'space' && r.cardData?.title ? r.cardData.title : name}</strong></span>
       ${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${r.gated ? html`<span title=${say('Asks for permission')}>${icon('key')}</span>` : nothing}</span>
     ${r.description || r.cardData?.short_description || r.ai_short_description ? html`<p>${String(r.description ?? r.cardData?.short_description ?? r.ai_short_description).trim().slice(0, 160)}</p>` : nothing}
     <span class="labels">${lead ? html`<span class="label-chip lead">${lead}</span>` : nothing}${paramText(r) ? html`<span class="label-chip">${say`${paramText(r)} parameters`}</span>` : nothing}${tags.filter((x) => x !== lead).slice(0, 3).map((x) => html`<span class="label-chip">${tagText(x)}</span>`)}</span>
     <span class="row h-stats">${stat('favorite', count(r.likes), say('Likes'))}${stat('download', count(r.downloads), say('Downloads'))}${r.runtime?.stage ? html`<span class="badge state-${String(r.runtime.stage).toLowerCase()}">${String(r.runtime.stage).replace(/_/g, ' ').toLowerCase()}</span>` : nothing}<span class="f1"></span><small class="muted">${r.lastModified ? when(r.lastModified) : nothing}</small></span>
-  </a></li>`;
+  </a>${type === 'model' || type === 'dataset' ? html`<div class="row h-acts">${type === 'model' && CHATS.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}<span class="f1"></span>${quickButtons(type, r.id)}</div>` : nothing}</li>`;
 }
 /** The Hub writes a range as 1K<n<10K. */
 const sizeText = (s: string): string => s.replace(/^n<(.+)$/, '< $1').replace(/^n>(.+)$/, '> $1').replace(/^(.+)<n<(.+)$/, '$1 – $2');
@@ -127,7 +129,7 @@ function datasetCard(r: any): TemplateResult {
   const stream = `from datasets import load_dataset\n\nrows = load_dataset(${JSON.stringify(r.id)}, streaming=True)`, size = (r.tags ?? []).find((x: string) => x.startsWith('size_categories:'))?.slice(16), kinds = (r.tags ?? []).filter((x: string) => x.startsWith('modality:')).map((x: string) => x.slice(9));
   return html`<li class="h-card h-data" data-key=${`dataset/${r.id}`}><a href=${repoHref('dataset', r.id)}>${peek(r)}<span class="row"><span class="h-shape type-dataset">${icon(TYPE_ICON.dataset)}</span><span class="f1"><strong>${r.id}</strong><small class="muted">${String(r.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 90)}</small></span>${r.private ? html`<span title=${say('Private')}>${icon('lock')}</span>` : nothing}${r.gated ? html`<span title=${say('Asks for permission')}>${icon('key')}</span>` : nothing}</span>
     <span class="labels">${size ? html`<span class="label-chip">${tp(`${sizeText(size)} rows`, `${sizeText(size)} 行`)}</span>` : nothing}${kinds.slice(0, 3).map((k: string) => html`<span class="label-chip">${k}</span>`)}<span class="f1"></span><span class="row h-stats">${stat('favorite', count(r.likes), say('Likes'))}${stat('download', count(r.downloads), say('Downloads'))}</span></span></a>
-    <div class="row h-acts">${btn(tp('Rows', '睇行'), () => { location.hash = repoHref('dataset', r.id, 'viewer'); }, { kind: 'tonal', icon: 'visibility' })}${iconBtn('play_arrow', `${tp('Copy the code that streams it', '複製串流讀佢嘅程式碼')}: ${r.id}`, () => void copy(stream, 'Code'))}${iconBtn('download', `${say('Download')}: ${r.id}`, () => { void import('./local').then((m) => m.openDownload('dataset', r.id)); })}</div></li>`;
+    <div class="row h-acts">${btn(tp('Rows', '睇行'), () => { location.hash = repoHref('dataset', r.id, 'viewer'); }, { kind: 'tonal', icon: 'visibility' })}${iconBtn('play_arrow', `${tp('Copy the code that streams it', '複製串流讀佢嘅程式碼')}: ${r.id}`, () => void copy(stream, 'Code'))}${quickButtons('dataset', r.id)}</div></li>`;
 }
 /** Papers beside each other: the list, and the one being read. */
 function reading(items: any[], id = '', kind: Kind): TemplateResult {

@@ -33,7 +33,7 @@ export function understand(text: string, plain = false): Wish {
   const exact = repoIn(text), read: string[] = [];
   if (exact) return { words: exact, exact, read };
   const w: Wish = { words: '', read }, keep: string[] = [], owner = /^([\w.-]+)\/$/.exec(text.trim()); if (owner) return { words: '', author: owner[1], read };
-  for (const raw of text.trim().replace(/[,;"“”]+/g, ' ').split(/\s+/)) {
+  for (const raw of (plain ? text : text.replace(/\b(text|speech|image|video)[ -](to|2)[ -](speech|text|image|video)\b/gi, '$1-to-$3').replace(/\b(image|picture) (generation|generator|maker)\b/gi, 'image-generation').replace(/\bspeech recognition\b/gi, 'asr')).trim().replace(/[,;"“”]+/g, ' ').split(/\s+/)) {
     const x = raw.toLowerCase(); if (!x) continue; if (plain) { keep.push(raw); continue; }
     const size = /^(under|below|max|<|<=)?(\d+(?:\.\d+)?)b$/.exec(x), task = TASKS.find(([re]) => re.test(x));
     if (x === 'gguf') { w.gguf = true; continue; } if (/^(small|tiny|little|mini|light|lightweight|fast|quick)$/.test(x)) { w.max = 4e9; read.push('small'); continue; }
@@ -60,9 +60,11 @@ export async function findModels(text: string, o: FindOptions, get: Get): Promis
   const both = async (w: Wish) => { const l = await Promise.all(['downloads', 'trendingScore'].map((sort) => get<any[]>('models.list', { ...base(w), sort }))); const all = new Map<string, any>(); for (const x of l.flat()) all.set(x.id, x); return [...all.values()]; };
   const order = (l: any[], words: string) => l.map((x) => [score(x.id, words, x.downloads, x.trendingScore), x] as const).sort((a, b) => b[0] - a[0]).map(([, x]) => x).slice(0, limit);
   const as = understand(text, true), mine = understand(text), first = await both(as);
-  // Good when several people use what was found. Otherwise the words are read again, and the names found so far follow.
-  const good = first.filter((x) => (x.downloads ?? 0) >= 100).length;
-  if (as.exact || as.author || good >= 3) return { items: order(first, as.words), read: [] };
+  // Good when several models that people use carry these very words. Otherwise the words are read again, and the names found so far follow.
+  const want = parts(as.words), good = first.filter((x) => { const have = new Set(parts(x.id)); return (x.downloads ?? 0) >= 100 && want.every((w) => have.has(w)); }).length;
+  // Words that only say what a model is for are not a name, however many are called that.
+  const purpose = !!mine.task && !mine.words;
+  if (as.exact || as.author || (good >= 3 && !purpose)) return { items: order(first, as.words), read: [] };
   const other = mine.words !== as.words || mine.task || mine.gguf || mine.max || mine.min ? await both(mine) : [];
   if (!other.length) return { items: order(first, as.words), read: [] };
   const seen = new Set(other.map((x) => x.id));

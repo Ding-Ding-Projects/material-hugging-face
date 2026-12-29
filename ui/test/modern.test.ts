@@ -134,7 +134,7 @@ describe('motion', () => {
 describe('important button shine', () => {
   // One main action per view. A new entry here is a decision, not an accident.
   const MAIN: Record<string, number> = {
-    'onboarding.ts': 1, 'hub/run-local.ts': 2, 'hub/account.ts': 1, 'hub/actions.ts': 1, 'hub/chat/agents.ts': 1, 'hub/chat/servers.ts': 1, 'hub/chat/view.ts': 4, 'hub/commands.ts': 1, 'hub/compute.ts': 7, 'hub/deploy.ts': 1, 'hub/copy-repo.ts': 1, 'hub/evaluate.ts': 2, 'hub/form.ts': 1, 'hub/local.ts': 1, 'hub/org.ts': 5, 'hub/own-tests.ts': 2, 'hub/playground.ts': 1, 'hub/publish.ts': 2, 'hub/repo.ts': 2, 'hub/results.ts': 1, 'hub/rows.ts': 1, 'hub/shape-model.ts': 1, 'hub/space.ts': 1, 'hub/sql.ts': 1, 'hub/train.ts': 1, 'hub/upload.ts': 2,
+    'onboarding.ts': 1, 'hub/run-local.ts': 2, 'hub/account.ts': 1, 'hub/actions.ts': 1, 'hub/chat/agents.ts': 1, 'hub/chat/servers.ts': 1, 'hub/chat/view.ts': 4, 'hub/commands.ts': 1, 'hub/compute.ts': 7, 'hub/deploy.ts': 1, 'hub/copy-repo.ts': 1, 'hub/evaluate.ts': 2, 'hub/form.ts': 1, 'hub/download-sheet.ts': 1, 'hub/org.ts': 5, 'hub/own-tests.ts': 2, 'hub/playground.ts': 1, 'hub/publish.ts': 2, 'hub/repo.ts': 2, 'hub/results.ts': 1, 'hub/rows.ts': 1, 'hub/shape-model.ts': 1, 'hub/space.ts': 1, 'hub/sql.ts': 1, 'hub/train.ts': 1, 'hub/upload.ts': 2,
     'views/updates.ts': 1, 'views/tools/converter.ts': 1,
   };
   it('is carried by exactly the listed buttons', () => {
