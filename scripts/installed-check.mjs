@@ -31,6 +31,28 @@ const drawn = () => until(async () => { const v = await ask("({ frame: !!documen
 const start = (file, args = [], shell = false) => spawn(file, [`--remote-debugging-port=${PORT}`, ...args], { env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_HOME: join(work, 'hf') }, stdio: 'ignore', shell });
 async function fetchTo(asset) { const r = await fetch(asset.browser_download_url, { headers: { 'user-agent': headers['user-agent'] } }); if (!r.ok) throw new Error(`${asset.name}: ${r.status}`); const f = join(work, asset.name); writeFileSync(f, Buffer.from(await r.arrayBuffer())); return f; }
 
+/** What a person does first, by pressing the same buttons: chat with no account and no model, search, download, pause, close. */
+async function firstUse() {
+  const FIND = "const all = (r) => [...r.querySelectorAll('button, md-filled-button, md-filled-tonal-button, md-text-button, md-icon-button')], named = (e) => `${e.textContent} ${e.getAttribute('aria-label') ?? ''} ${e.title ?? ''}`;";
+  const press = (re, root = 'document') => ask(`(() => { ${FIND} const x = all(${root} ?? document).find((e) => ${re}.test(named(e))); x?.click(); return !!x; })()`, 20);
+  const sees = (js, seconds) => until(async () => { const v = await ask(js, 20); return v && !v.gone && !v.result ? v : undefined; }, seconds);
+  const type = (id, text) => ask(`(() => { const i = document.querySelector(${JSON.stringify(id)}); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`, 20);
+  await press(/Skip setup/); await wait(1500); await ask("location.hash = '#/chat/new'; true"); await sees("!!document.querySelector('#chat-message')", 30);
+  say(!!(await sees("/Get Qwen3 .* and chat/.test(document.body.innerText)", 60)), 'a chat with no account offers a model for this computer');
+  await type('#chat-message', 'What is the capital of France? Answer in one short sentence.'); await wait(500); await press(/^\s*(send)?\s*Send\b/, "document.querySelector('.c-box')");
+  say(!!(await sees("document.querySelectorAll('.c-who li').length > 3", 30)), 'pressing Send asks who should answer');
+  await press(/Get it and chat: Qwen3 0.6B/);
+  const said = await sees("(() => { const m = [...document.querySelectorAll('.c-msg:not(.me)')].at(-1), done = m?.getAttribute('aria-busy') === 'false'; return done ? { text: m.querySelector('.c-bub:not(.bad)')?.innerText ?? '', bad: m.querySelector('.bad')?.innerText ?? '' } : null; })()", 420);
+  say(/paris/i.test(said?.text ?? ''), 'the model is fetched, started and answers', JSON.stringify(said ?? 'nothing in seven minutes'));
+  await ask("location.hash = '#/hub/models'; true"); await sees("document.querySelectorAll('.h-repo').length > 5", 60);
+  for (const [words, want] of [['quen 3 8b', 'Qwen/Qwen3-8B'], ['https://huggingface.co/openai/gpt-oss-20b', 'openai/gpt-oss-20b']]) { await type('#hub-search', words); say(!!(await sees(`document.querySelector('.h-repo')?.dataset.key === ${JSON.stringify(`model/${want}`)}`, 30)), `searching for ${words} finds ${want} first`, await ask("document.querySelector('.h-repo')?.dataset.key")); }
+  await type('#hub-search', 'Qwen/Qwen3-4B-GGUF'); await sees("document.querySelector('.h-repo')?.dataset.key === 'model/Qwen/Qwen3-4B-GGUF'", 30); await press(/Quick download: Qwen\/Qwen3-4B-GGUF/);
+  say(!!(await sees("materialHuggingFace.hub.downloads().then((d) => d.list.some((x) => x.repo === 'Qwen/Qwen3-4B-GGUF' && x.state === 'running' && x.done > 5e7))", 90)), 'one press on a listing downloads the version that fits');
+  await press(/Pause: Qwen\/Qwen3-4B-GGUF/, "document.querySelector('.work')");
+  const held = "(() => { const w = document.querySelector('.work'); return !!w && /paused/.test(w.innerText) && /Qwen3-4B-GGUF/.test(w.innerText); })()"; say(!!(await sees(held, 20)), 'a paused download stays in the bar'); const was = await ask("materialHuggingFace.hub.downloads().then((d) => d.list.find((x) => x.repo === 'Qwen/Qwen3-4B-GGUF').done)");
+  await endApp(); start(portable); await drawn(); say(!!(await sees(held, 40)), 'it is still there after the app was closed'); await press(/Go on: Qwen\/Qwen3-4B-GGUF/, "document.querySelector('.work')");
+  say(!!(await sees(`materialHuggingFace.hub.downloads().then((d) => d.list.find((x) => x.repo === 'Qwen/Qwen3-4B-GGUF').done > ${was} + 3e7)`, 90)), 'and goes on from where it stopped', `${was} bytes`);
+}
 const all = (await (await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers })).json()).filter((r) => version(r.tag_name) && !r.draft && !r.prerelease).sort((a, b) => version(b.tag_name).localeCompare(version(a.tag_name), undefined, { numeric: true }));
 const [next, before] = all;
 console.log(`Newest: ${next.tag_name}. Installing first: ${before.tag_name}.`);
@@ -65,7 +87,7 @@ if (seen) {
 await endApp();
 const portable = await fetchTo(next.assets.find((a) => a.name.endsWith('portable.exe')));
 start(portable); const p = await drawn(); say(!!p, 'the portable version opens', JSON.stringify(p));
-if (p) { const s = await ask('materialHuggingFace.updates.status()'); say(s?.canInstall === false, 'the portable version says it does not replace itself'); }
+if (p) { const s = await ask('materialHuggingFace.updates.status()'); say(s?.canInstall === false, 'the portable version says it does not replace itself'); await firstUse(); }
 await endApp();
 spawnSync(join(home, 'Update.exe'), ['--uninstall', '-s'], { stdio: 'ignore' });
 say(!!(await until(async () => !userPath().toLowerCase().includes(bin.toLowerCase()), 60)), 'removing it takes the command off PATH');
