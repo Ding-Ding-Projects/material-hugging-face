@@ -6,6 +6,7 @@ import { T, LANGS } from './src/strings.mjs';
 import { list, faq } from './src/data.mjs';
 import { tokenCss, light, dark } from './src/tokens.mjs';
 import { sheet, listbox, viewer, context, snack, shape, icon, badge, esc, match, mb } from './src/ui.js';
+import { shopBoards } from './shop-boards.mjs';
 const here = new URL('./', import.meta.url), read = (p) => readFileSync(new URL(p, here), 'utf8');
 const releases = JSON.parse(read('releases.json'));
 const css = tokenCss + read('src/site.css'), plain = read('src/plain.css');
@@ -50,6 +51,7 @@ const boards = [
   { id: 'Viewer', w: 1440, h: 900, name: { en: 'A design, opened', yue: '打開咗嘅設計圖' }, draw: () => { const [t] = base('en'), u = new Used(); const d = live(u, 'Main', 1408); return { html: `<div class="h light" style="position:relative;height:900px"><div class="h-body" style="height:100%"><div class="h-view on" style="position:absolute">${viewer(t, { t: 'Chat window', g: 'Chat', w: 'wide', inside: d })}</div></div></div>`, css: css + u.css() }; } },
   { id: 'Moments', w: 1440, h: 1070, name: { en: 'Moments of movement', yue: '動起上嚟嘅一刻' }, draw: moments },
   { id: 'Parts', w: 1440, h: 1100, name: { en: 'Colours, type and shapes', yue: '顏色、字體同形狀' }, draw: parts },
+  ...shopBoards,
 ];
 function lists() {
   const [t, o] = base('en'), V = P.versions(t, o), G = P.groups(t, o);
