@@ -32,6 +32,8 @@ jobs:
           node-version: 24
       - run: npm install --no-save --ignore-scripts --prefix desktop smol-toml@1.9.1
       - run: node scripts/connect-check.mjs ${{ matrix.app }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   programs:
     strategy:
@@ -51,3 +53,5 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/bring-check.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
