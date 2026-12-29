@@ -24,9 +24,9 @@ export const CHANGES: Record<string, [string, string, number?][]> = {
 export const changes = (): Plugin => ({ name: 'changes', enforce: 'pre', transform: (code, id) => { const w = id.startsWith(ui) && CHANGES[id.slice(ui.length)]; return w ? change(code, w) : null; } });
 const swap = (): Plugin => ({
   name: 'workshop', enforce: 'pre',
-  async resolveId(id, from) {
+  async resolveId(id, from, more) {
     if (!from || from.startsWith(at('./')) || !id.startsWith('.')) return null;
-    const r = await this.resolve(id, from, { skipSelf: true });
+    const r = await this.resolve(id, from, { ...more, skipSelf: true });
     const own = r && r.id.startsWith(ui) && OWN[r.id.slice(ui.length)];
     return own ? at(own) : r;
   },

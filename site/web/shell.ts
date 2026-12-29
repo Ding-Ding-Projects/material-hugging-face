@@ -24,7 +24,6 @@ import { accessButton, openAccess } from '@app/a11y';
 import { confusionView } from '@app/views/confusion';
 import { questionsView } from '@app/views/questions';
 import { problemsView } from '@app/views/problems';
-import { changelogView } from '@app/views/changelog';
 import { activityView } from '@app/views/activity';
 import { historyView } from '@app/views/history';
 import { helpView } from '@app/views/help';
@@ -70,7 +69,6 @@ export function viewFor(l: Location): TemplateResult {
     case 'problems': return problemsView();
     case 'activity': return activityView();
     case 'history': return historyView(draw);
-    case 'changelog': return changelogView(draw);
     case 'help': return helpView(current.params, draw);
     case 'settings': return settingsView(l.params, draw);
     default: return hubPage(l.name, l.params) ?? html`<div class="empty lost">${plain() ? nothing : icon('explore_off')}<p>${t('shell.notFound')}</p><a class="h-pill" href="#/home">${plain() ? nothing : icon('home')}${t('shell.goHome')}</a></div>`;

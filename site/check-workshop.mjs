@@ -14,7 +14,7 @@ const browser = process.env.ELECTRON ? null : await pw[name].launch(); if (proce
 const PAGES = ['home', 'tools', 'draw', 'downloads', 'designs', 'pictures', 'status', 'changelog', 'features', 'activity', 'notifications', 'appearance', 'locks', 'tickets', 'authenticator', 'confusion', 'help', 'questions', 'history', 'problems', 'settings'];
 const TOOLS = ['converter', 'base64', 'types', 'json', 'web', 'writer', 'regex', 'colour', 'api'], KEY = 'material-hugging-face.settings.v1';
 const site = JSON.parse(readFileSync(dist + 'workshop/site.json', 'utf8')), run = (n, c, s = 'completed') => ({ name: n, path: `.github/workflows/${n}.yml`, status: s, conclusion: c, run_started_at: site.built, updated_at: site.built, html_url: 'https://github.com/x', head_commit: { message: 'A change' }, id: 1, run_number: 1 });
-const releases = site.releases.slice(0, 3).map((r) => ({ tag_name: `desktop-v${r.v}-1-abc`, name: r.v, body: '## New\n- One thing', html_url: 'https://github.com/Ding-Ding-Projects/material-hugging-face/releases', published_at: r.date, assets: Object.values(r.files).map((f) => ({ name: f.name, size: f.size, browser_download_url: f.url })) }));
+const releases = site.releases.slice(0, 3).map((r) => ({ tag_name: `desktop-v${r.v}-1-abc`, name: r.v, body: '## New\n- One thing', html_url: 'https://github.com/Ding-Ding-Projects/material-hugging-face/releases', published_at: r.date, assets: [...Object.values(r.files), { name: 'RELEASES', size: 1 }, { name: 'App-full.nupkg', size: 1 }].map((f) => ({ name: f.name, size: f.size, browser_download_url: f.url ?? '' })) }));
 export async function open(o = {}) {
   let p, close; const noise = [];
   if (electron) { p = await electron.page(o.w || 1280, o.h || 800); await p.emulateMedia({ colorScheme: o.dark ? 'dark' : 'light', reducedMotion: 'reduce' }); close = () => p.close(); }
@@ -58,6 +58,18 @@ const parts = {
     await go(p, 'home'); await page.locator('.tool-card').first().click({ button: 'right' }); ok(await p.locator('.context-menu').isVisible(), 'a right click has a menu of its own'); await p.waitForTimeout(400); await p.keyboard.press('Escape'); ok(await p.locator('.context-menu').waitFor({ state: 'detached', timeout: 4000 }).then(() => 1, () => 0), 'and Escape closes it');
     await go(p, 'tools'); await page.locator('a.tool-card', { hasText: 'Virtual disks' }).click(); await shows('A VHD holds at most 2040 GB', 'the article about the tools for a computer opens');
     ok(!noise.length, 'the tools say nothing in the console', [...new Set(noise)].slice(0, 6)); await close();
+  },
+  // What a person changes stays changed: language, look, a lock, own words, the setup and the tour.
+  async yours() {
+    const { p, noise, close } = await open({ set: {} }), page = p.locator('.dock-page:visible').last(), kept = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY), press = (n) => page.getByRole('button', { name: n }).first().click();
+    await go(p, 'home'); await press('Make it yours'); ok(await p.locator('.onboarding').isVisible(), 'the setup opens'); for (let i = 0; i < 4; i++) { await p.locator('.onboarding').getByRole('button', { name: 'Next' }).click(); await p.waitForTimeout(150); } await p.locator('.onboarding .ob-go').getByRole('button').last().click(); await p.locator('.onboarding').waitFor({ state: 'detached' }); ok((await kept()).onboarded, 'and ends');
+    await press('Show me around'); ok(await p.locator('.tour-card h2').first().waitFor({ timeout: 4000 }).then(() => 1, () => 0), 'the tour starts'); await p.keyboard.press('Escape');
+    await p.keyboard.press('Control+Shift+F'); await p.locator('.palette').waitFor(); await p.keyboard.type('Cantonese'); await p.waitForTimeout(500); await p.locator('.palette [role=option]', { hasText: 'Language: Cantonese' }).first().click(); await p.waitForTimeout(500); ok(await p.locator('.rail').innerText().then((x) => /工作室/.test(x)), 'the language changes from the search', (await kept()).language);
+    await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.language = 'en'; localStorage.setItem(k, JSON.stringify(s)); }, KEY); await p.reload(); await p.waitForSelector('.dock-page');
+    await go(p, 'settings/connection'); await press('Use the plain look'); await p.waitForTimeout(500); ok(await p.evaluate(() => document.getElementById('plain-look').disabled === false && document.querySelector('.menu-bar')), 'the plain look comes with its menus'); await p.reload(); await p.waitForSelector('.menu-bar'); ok((await kept()).look === 'plain', 'and stays');
+    await go(p, 'locks'); await press('Lock this page'); await p.waitForTimeout(400); ok(/Locked|Unlock|unlock/.test(await page.innerText()), 'a page can be locked', await page.innerText());
+    await go(p, 'changelog'); await page.locator('.wd-change').first().waitFor().catch(() => {}); ok(await page.locator('.wd-change').count() > 0, 'each version has its changes'); await go(p, 'history'); ok(/look|language|Look|Language/.test(await page.innerText()), 'the changes are in the history');
+    ok(!noise.length, 'nothing in the console', [...new Set(noise)].slice(0, 5)); await close();
   },
   // The list of features is true: every door opens a real page, and every count is what the list says.
   async features() {

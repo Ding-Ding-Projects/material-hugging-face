@@ -57,6 +57,15 @@ const downloadsView = (): TemplateResult => withSite((s) => {
     ${said ? card(html`<h2>${icon('new_releases')}${tp(`New in ${r.v}`, `${r.v} 有乜新`)}</h2><div data-user-text>${rendered(said.notes, { label: t('rendered.release'), base: said.url })}</div>`) : trouble ? html`<p role="status">${trouble}</p>` : nothing}`;
 });
 
+/* What changed: the notes of every version, read from GitHub */
+const seek = newSearch();
+const changesView = (): TemplateResult => withSite((s) => { askNews(s.releases[0].v);
+  const { items } = filterBy(seek, notes ?? [], (n) => `${n.version} ${n.date} ${n.notes}`, redraw);
+  return html`${pageHeader(t('nav.changelog'), tp('What is new in each version, newest first.', '每個版本有乜新，最新行先。'), notes?.length ? btn(tp('Export', '匯出'), () => exportData('changelog', items.map((n) => ({ version: n.version, date: n.date, notes: n.notes }))), { kind: 'text', icon: 'download' }) : undefined)}
+    <div class="wd-filter">${searchBox({ label: tp('Search the changes', '搜尋改動'), state: seek, onChange: redraw, id: 'changes-search' })}</div>
+    ${trouble ? card(html`<p role="status">${trouble}</p>${btn(tp('Try again', '再試'), () => { trouble = ''; asked = false; redraw(); }, { kind: 'tonal', icon: 'refresh' })}`) : !notes ? html`<p class="muted" role="status">${tp('Asking GitHub', '問緊 GitHub')}</p>` : items.length ? items.map((n, i) => html`<details class="card wd-change" data-m="change:${n.version}" ?open=${!i || !!seek.text}><summary><strong>${n.version}</strong> <span class="muted">${n.date}</span></summary><div data-user-text>${rendered(n.notes, { label: t('rendered.release'), base: n.url })}</div></details>`) : empty(tp('No version says that.', '冇版本提過呢樣。'), 'update')}`;
+});
+
 /* Status */
 const statusView = (): TemplateResult => withSite((s) => html`${pageHeader(tp('Status', '狀態'), tp('How the project and this site are doing right now.', '個項目同呢個網站而家點。'))}
   ${checksChart()}
@@ -90,5 +99,5 @@ const homeView = (): TemplateResult => withSite((s) => { const r = s.releases[0]
     <h2>${tp('Also here', '仲有')}</h2><ul class="tool-grid">${tile('#/help', 'menu_book', t('nav.help'), tp('Articles about every part of the app', '程式每部分嘅文章'), 0)}${tile('../material-hugging-face-guide.pdf', 'picture_as_pdf', tp('The guide as a PDF', '教學 PDF'), tp('Every article, with pages the size of a phone', '全部文章，手機咁大一頁'), 1)}${tile('#/pictures', 'photo_library', tp('Pictures', '相'), tp('The app as it runs', '程式行緊嘅樣'), 2)}${tile('#/questions', 'quiz', t('nav.questions'), tp('Short answers', '簡短答案'), 1)}${tile('#/appearance', 'palette', t('nav.appearance'), tp('Change how anything here looks', '改呢度任何嘢嘅樣'), 2)}${tile('#/status', 'monitoring', tp('Status', '狀態'), tp('The checks of the project, live', '個項目嘅檢查，即時'), 3)}${tile('#/features', 'checklist', tp('What is here', '呢度有乜'), tp('Every feature and where to try it', '每樣功能同去邊度試'), 0)}${tile('../', 'arrow_back', tp('Start page', '首頁'), tp('Pictures and the short story', '有圖嘅簡介'), 1)}</ul>
   </div>`; });
 
-const VIEWS: Record<string, () => TemplateResult> = { home: homeView, downloads: downloadsView, designs: designsView, pictures: picturesView, status: statusView, features: featuresView };
+const VIEWS: Record<string, () => TemplateResult> = { home: homeView, downloads: downloadsView, designs: designsView, pictures: picturesView, changelog: changesView, status: statusView, features: featuresView };
 export const hubPage = (name: string, _params: string[]): TemplateResult | undefined => VIEWS[name]?.();
