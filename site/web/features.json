@@ -72,6 +72,7 @@
 {"en": "Letters and signs from this site, not from elsewhere", "yue": "字體同圖示全部喺呢個網站", "state": "done", "at": "#/appearance"},
 {"en": "A real picture when the address is shared", "yue": "分享個網址會見到真嘅圖", "state": "done", "at": "../social-preview.png"},
 {"en": "All articles in one PDF for a phone", "yue": "全部文章一個手機版 PDF", "state": "done", "at": "../material-hugging-face-guide.pdf"},
+{"en": "The same articles in the wiki of the project", "yue": "項目 wiki 有齊同一批文章", "state": "partly", "at": "#/help", "note": ["The pages are written and wait in the repository. Until they are in the wiki, read them here.", "頁面寫好咗，擺喺倉庫等緊。未上到 wiki 之前，喺度睇住先。"]},
 {"en": "Private words only from your own file", "yue": "私人用字淨係由你個檔案嚟", "state": "done", "at": "#/settings/wording"},
 {"en": "The checks of the project, live", "yue": "個項目嘅檢查，即時", "state": "done", "at": "#/status"},
 {"en": "A shared status board for many projects", "yue": "好多項目共用嘅狀態板", "state": "not", "at": "#/status", "note": ["This project is not on such a board. Its own checks are on the Status page.", "呢個項目冇上嗰種板。佢自己嘅檢查喺狀態頁。"]},

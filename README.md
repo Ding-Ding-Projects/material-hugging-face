@@ -6,6 +6,8 @@
 
 **A Material Design 3 desktop app for [Hugging Face](https://huggingface.co): models, datasets, Spaces, a real chat window, downloads, jobs and every setting in one place.**
 
+**[Website](https://ding-ding-projects.github.io/material-hugging-face/)** · [Tools in your browser](https://ding-ding-projects.github.io/material-hugging-face/workshop/) · [The guide as a PDF](https://ding-ding-projects.github.io/material-hugging-face/material-hugging-face-guide.pdf)
+
 [![CI](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/ci.yml)
 [![Desktop release](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/desktop-release.yml/badge.svg?branch=main)](https://github.com/Ding-Ding-Projects/material-hugging-face/actions/workflows/desktop-release.yml)
 
