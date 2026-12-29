@@ -240,6 +240,7 @@
 .h-toolbox{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.h-toolbox a{display:flex;align-items:center;gap:14px;background:var(--low);color:inherit;text-decoration:none;border-radius:22px;padding:14px;height:100%;box-sizing:border-box;transition:border-radius .4s var(--spring)}.h-toolbox a:hover{border-radius:36px}.h-toolbox a:hover .h-shape svg:first-child{transform:rotate(45deg)}.h-toolbox b{display:block;font-weight:600;font-size:16px;line-height:1.25}.h-toolbox small{display:block;margin-top:2px}
 
 /* The first five minutes */
+.h-shop{padding:104px 0 0}.h-doors{list-style:none;margin:32px 0 28px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.h-doors a{display:flex;align-items:center;gap:14px;min-height:92px;padding:14px 18px;border-radius:32px;background:var(--c1);color:var(--on);text-decoration:none;box-sizing:border-box;height:100%;transition:border-radius .3s,background .2s}.h-doors a:hover{background:var(--c2);border-radius:20px}.h-doors .h-shape{width:58px;height:58px;flex:none}.h-doors span{min-width:0}.h-doors b{display:block;font-weight:600}.h-doors small{font-size:14px;color:var(--on2)}
 .h-start{padding:104px 0 0}.h-steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.h-steps li{background:var(--c1);border-radius:36px;padding:28px 28px 32px}.h-steps .h-shape{width:88px;height:88px}.h-steps .h-shape .h-ic{width:38px;height:38px}.h-steps h3{margin:20px 0 0;font-size:26px}.h-steps p{margin:8px 0 0;color:var(--on2);text-wrap:pretty}
 
 /* What stands in for a design until it is drawn */
@@ -286,6 +287,7 @@
 .h-get{margin:0 8px;border-radius:40px;padding:48px 0 32px}.h-get-in{grid-template-columns:minmax(0,1fr);gap:32px}
 .h-app{border-radius:32px;padding:10px}.h-body .h-app-tabs button{padding:0 10px;gap:6px}.h-pane{height:auto;min-height:392px}.h-pane .h-log{flex:none;height:236px}.h-mods,.h-loads{flex:none;height:310px;box-sizing:border-box}
 .h-areas{padding:8px 0 56px}.h-bento{gap:12px;margin:24px -10px 0}.h-tile,.h-tile[class]{grid-column:1/-1}.h-tile{border-radius:32px;padding:24px 20px;gap:16px}.h-tile .h-h3{font-size:25px}.h-say{min-height:0}
+.h-shop{padding-top:56px}.h-doors{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:22px -10px 22px}.h-doors a{flex-direction:column;align-items:flex-start;gap:10px;padding:16px;border-radius:28px}
 .h-start{padding-top:56px}.h-steps{grid-template-columns:minmax(0,1fr);gap:10px;margin:22px -10px 0}.h-steps li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 18px;padding:20px;border-radius:28px;align-items:start}.h-steps .h-shape{width:72px;height:72px;grid-row:1/3}.h-steps h3{margin:2px 0 0;font-size:22px}.h-steps p{margin-top:4px}
 .h-get .h-lb,.h-get .h-lb-b{width:100%}.h-pop{width:100%;min-width:0;max-width:none}
 .h-file{grid-template-columns:48px minmax(0,1fr);padding:16px;gap:2px 14px}.h-shape{width:48px;height:48px}.h-size{grid-column:2;grid-row:auto}.h-file .h-btn{grid-column:1/-1;grid-row:auto;margin-top:10px}

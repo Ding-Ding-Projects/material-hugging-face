@@ -5,7 +5,7 @@ name: Landing page
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'design/preview/**', 'design/canvas.json', 'design/icons.json', 'docs/faq*.md', '.github/workflows/site.yml']
+    paths: ['site/**', 'design/preview/**', 'design/canvas.json', 'design/icons.json', 'docs/**', 'social-preview.png', '.github/workflows/site.yml']
   # A new version of the app: the page then names it even for people who cannot reach the GitHub API.
   workflow_run:
     workflows: [Desktop release]
@@ -42,6 +42,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - name: The packages the workshop is made of
+        run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - name: Public language check
         run: node scripts/check-public-language.mjs
       - name: The icons are the ones the page uses
@@ -77,6 +82,7 @@ jobs:
         with:
           ref: main
           sparse-checkout: site
+          # The files of the top folder come along, and with them the picture for shared addresses.
       - uses: actions/download-artifact@v4
         with:
           name: site
@@ -95,6 +101,12 @@ jobs:
           SHOTS: ${{ runner.temp }}/pictures
           ONLINE: ${{ matrix.browser == 'chromium' && '1' || '' }}
         run: node site/check.mjs ${{ matrix.browser }}
+      - name: Try the workshop
+        if: success() || failure()
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw
+          SHOTS: ${{ runner.temp }}/pictures
+        run: node site/check-workshop.mjs ${{ matrix.browser }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -118,7 +130,7 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Read it back
         run: |
-          for p in "" yue/ designs/app/Main.html designs/page/Page.html assets/site.js; do
+          for p in "" yue/ designs/app/Main.html designs/page/Page.html assets/site.js workshop/ workshop/site.json workshop/offline.js social-preview.png material-hugging-face-guide.pdf; do
             for i in 1 2 3 4 5 6; do
               code=$(curl -sL -o /tmp/p -w '%{http_code}' "${{ steps.put.outputs.page_url }}$p?r=${{ github.run_id }}-$i") && [ "$code" = 200 ] && break
               sleep 10

@@ -1,5 +1,10 @@
 // Makes the site in site/dist. Usage: node site/build.mjs [file with the newest answer of GitHub about releases]
-import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { guide } from './guide.mjs';
+import { pictures } from './pictures.mjs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
 import * as P from './src/page.mjs';
 import { T, LANGS } from './src/strings.mjs';
 import { list, faq, pick } from './src/data.mjs';
@@ -54,10 +59,33 @@ const readme = `The designs of Material Hugging Face\n\nhtml/  ${all.length} des
 const bundle = zip([['README.txt', readme], ['LICENSE.txt', readFileSync(new URL('../LICENSE', here), 'utf8')], ...['google-sans-flex', 'google-sans-code'].map((f) => [`fonts/LICENSE-${f}.txt`, readFileSync(new URL(`fonts/LICENSE-${f}.txt`, here), 'utf8')]), ...pack]);
 writeFileSync(new URL('designs/all-designs.zip', dist), bundle);
 
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
 const site = 'https://ding-ding-projects.github.io/material-hugging-face/';
+// The picture that shows when the address is shared. Its address changes when the picture does.
+const social = readFileSync(new URL('../social-preview.png', here)), mark = createHash('sha256').update(social).digest('hex').slice(0, 10), card = `<meta property="og:site_name" content="Material Hugging Face"><meta property="og:image" content="${site}social-preview.png?v=${mark}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="The home page of the app beside its name"><meta name="twitter:card" content="summary_large_image">`;
+writeFileSync(new URL('social-preview.png', dist), social); copyFileSync(new URL('icons/icon-180.png', here), new URL('icon-180.png', dist));
+
+// The workshop, made from the parts of the app. It needs the packages of the repository: npm ci.
+if (!process.env.NO_WORKSHOP) {
+  const root = fileURLToPath(new URL('../', here)), vite = fileURLToPath(new URL('../node_modules/vite/bin/vite.js', here)), git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+  for (const c of ['site/web/vite.config.ts', 'site/web/vite.editor.config.ts']) execFileSync(process.execPath, [vite, 'build', '-c', c, '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+  mkdirSync(new URL('pictures/', dist), { recursive: true }); // the articles show them
+  for (const f of readdirSync(new URL('../docs/pictures/', here)).filter((x) => x.endsWith('.webp'))) copyFileSync(new URL('../docs/pictures/' + f, here), new URL('pictures/' + f, dist));
+  const yue = new Map(list('yue', page).list.map((d) => [d.id, d]));
+  out('workshop/site.json', JSON.stringify({ built: new Date().toISOString(), zip: bundle.length, releases, designs: list('en', page).list.map((d) => ({ id: d.id, t: d.t, tYue: yue.get(d.id).t, g: d.g, gYue: yue.get(d.id).g, w: d.w, h: d.h, file: d.file2 })) }));
+  out('workshop/build.json', JSON.stringify({ version: releases[0].v, commit: git('rev-parse', 'HEAD'), changed: git('log', '-1', '--format=%cI') }));
+  out('workshop/pictures.json', JSON.stringify(pictures()));
+  const g = await guide(releases[0].v, releases[0].date.slice(0, 10)); writeFileSync(new URL('material-hugging-face-guide.pdf', dist), g.bytes); console.log(`Guide: ${g.articles} articles on ${g.pages} pages, ${g.inside} links between them, ${Math.round(g.bytes.length / 1e3)} KB`);
+  // The workshop opens without a connection once it was open with one, and can be put on a home screen.
+  for (const n of [192, 512]) copyFileSync(new URL(`icons/icon-${n}.png`, here), new URL(`workshop/icon-${n}.png`, dist));
+  out('workshop/manifest.webmanifest', JSON.stringify({ name: 'Material Hugging Face workshop', short_name: 'Workshop', description: 'Tools, guides, designs and downloads', start_url: './', scope: './', display: 'standalone', background_color: '#f3f5fb', theme_color: '#f3f5fb', icons: [192, 512].map((n) => ({ src: `icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })) }));
+  const files = readdirSync(new URL('workshop/', dist), { recursive: true }).filter((f) => /\.(js|css|html|json|svg|woff2)$/.test(f)), main = files.filter((f) => /^(index\.html|plain\.css|icon\.svg|site\.json|build\.json|pictures\.json|assets\/(index-.*\.(js|css)|(google-sans-\w+-latin-(wght|full)-normal|material-symbols-rounded)-.*\.woff2))$/.test(f));
+  out('workshop/offline.js', read('web/offline.js').replace('__NAME__', createHash('sha256').update(files.sort().join()).update(git('rev-parse', 'HEAD')).digest('hex').slice(0, 12)).replace('__FIRST__', JSON.stringify(['./', ...main])));
+  const shop = new URL('workshop/index.html', dist); writeFileSync(shop, readFileSync(shop, 'utf8').replace('</title>', `</title>${card}<link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="./manifest.webmanifest">`));
+}
+
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
 for (const l of LANGS) {
-  const t = T[l.id], base = l.path ? '../' : './', L = list(l.id, page);
+  const base = l.path ? '../' : './', t = { ...T[l.id], shop: base + 'workshop/' }, L = list(l.id, page);
   const o = { tag: l.id === 'en' ? 'en' : l.tag, releases, designs: base + 'designs/', faq: faq(l.id), show: 12, zip: bundle.length, ...L };
   o.versionBox = P.versionBox(t, o); o.groupBox = P.groupBox(t, o);
   const data = { lang: l.id, base, t, zip: bundle.length, releases, groups: L.groups, langs: LANGS };
@@ -67,7 +95,7 @@ for (const l of LANGS) {
 <title>${esc(t.title)}</title><meta name="description" content="${esc(t.description)}">
 <meta name="theme-color" content="${light.bg}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="${dark.bg}" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="${site}${l.path}">${LANGS.map((x) => `<link rel="alternate" hreflang="${x.tag}" href="${site}${x.path}">`).join('')}
-<meta property="og:title" content="${esc(t.title)}"><meta property="og:description" content="${esc(t.description)}"><meta property="og:type" content="website"><meta property="og:url" content="${site}${l.path}">
+<meta property="og:title" content="${esc(t.title)}"><meta property="og:description" content="${esc(t.description)}"><meta property="og:type" content="website">${card}<link rel="apple-touch-icon" href="${base}icon-180.png"><meta property="og:url" content="${site}${l.path}">
 <link rel="icon" href="${base}icon.svg" type="image/svg+xml">
 <link rel="stylesheet" id="css-modern" href="${base}assets/site.css"><link rel="stylesheet" id="css-plain" href="${base}assets/plain.css" media="not all">
 <script src="${base}assets/early.js"></script><script type="module" src="${base}assets/site.js"></script></head>

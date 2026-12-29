@@ -52,6 +52,13 @@ export function designs(t, o) {
 export function questions(t, o) {
   return `<section class="h-ask" id="questions"><div class="h-wrap h-ask-in"><h2 class="h-h2">${esc(t.askH)}</h2><div class="h-qs">${[...t.asks.slice(0, 1), ...o.faq, ...t.asks.slice(1)].map((x, i) => `<details class="h-qd"${o.openQ === i ? ' open' : ''}><summary class="h-q"><span>${esc(x.q)}</span>${icon('chev')}</summary><p>${esc(x.a)}</p></details>`).join('')}</div></div></section>`;
 }
+/* The workshop: the tools that work right in the browser. */
+const DOORS = [['converter', 'drag', 'cookie', 'sun', 'onsun'], ['writer', 'edit', 'flower', 'gr', 'ongr'], ['web', 'globe', 'sunny', 'pc', 'onpc'], ['json', 'code', 'gem', 'sun', 'onsun'], ['colour', 'palette', 'puffy', 'gr', 'ongr'], ['draw', 'trend', 'clover', 'pc', 'onpc'], ['codes', 'key', 'burst', 'sun', 'onsun'], ['help', 'book', 'circle', 'gr', 'ongr']];
+const PLACE = { draw: 'draw', codes: 'authenticator', help: 'help' };
+export function shop(t) {
+  const to = t.shop || '#';
+  return `<section class="h-shop" id="workshop"><div class="h-wrap"><h2 class="h-h2">${esc(t.shopH)}</h2><p class="h-sub">${esc(t.shopP)}</p><ul class="h-doors">${DOORS.map(([k, ic, s, bg, fg]) => `<li><a href="${to}#/${PLACE[k] || 'tools/' + k}">${badge(s, `var(--${bg})`, `var(--${fg})`, ic)}<span><b>${esc(t.doors[k][0])}</b><small>${esc(t.doors[k][1])}</small></span></a></li>`).join('')}</ul><a class="h-btn h-sun h-big" href="${to}">${icon('tools')}<span>${esc(t.shopGo)}</span></a></div></section>`;
+}
 export function foot(t) {
   return `<footer class="h-foot"><div class="h-wrap h-foot-in"><div><p>${esc(t.footP)}</p><p>${esc(t.privacy)}</p></div><nav aria-label="GitHub"><a href="${REPO}">${esc(t.source)}</a><a href="${REPO}/blob/main/LICENSE">${esc(t.licence)}</a><a href="${REPO}/issues">${esc(t.report)}</a></nav></div></footer>`;
 }
@@ -62,5 +69,5 @@ export const versions = (t, o) => o.releases.map((r, i) => ({ v: r.v, t: r.v + (
 export const groups = (t, o) => [{ v: '', t: t.allGroups, s: '' }, ...o.groups.map((g) => ({ v: g.id, t: g.t, s: g.n === 1 ? t.desCount1 : fill(t.desCount, { n: g.n }) }))];
 export const groupBox = (t, o, x = {}) => listbox(t, { id: 'group', label: t.desGroup, find: t.findGroup, value: '', all: groups(t, o), options: groups(t, o), ...x });
 export function body(t, o) {
-  return `<a class="h-skip" href="#try">${esc(t.skip)}</a>${bar(t, o)}<main>${hero(t, o)}${areas(t, o)}${what(t, o)}${get(t, o)}${start(t)}${designs(t, o)}${questions(t, o)}</main>${foot(t)}`;
+  return `<a class="h-skip" href="#try">${esc(t.skip)}</a>${bar(t, o)}<main>${hero(t, o)}${areas(t, o)}${what(t, o)}${get(t, o)}${start(t)}${shop(t)}${designs(t, o)}${questions(t, o)}</main>${foot(t)}`;
 }
