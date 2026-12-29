@@ -73,7 +73,7 @@ test('a model of Ollama gets the program, a start and the model, as far as each 
   w.og.running = false; w.og.did.length = 0; assert.equal((await w.wait({ kind: 'ollama', model: 'demo' })).state, 'done'); assert.ok(w.og.did.includes('ollama-start') && !w.og.did.includes('ollama-pull'));
 });
 test('a stop is a stop, and a refusal says why', async (t) => {
-  const w = await setup(t); w.fake.state.slow = 50; const p = w.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF' }); await new Promise((r) => setTimeout(r, 120)); await w.run('here-stop', { key: 'repo tiny/chat-7b-GGUF ' }); assert.equal((await p).state, 'stopped'); await new Promise((r) => setTimeout(r, 150)); assert.equal((await w.hub.downloads.list())[0].state, 'paused');
+  const w = await setup(t); w.fake.state.slow = 50; const p = w.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF' }); await new Promise((r) => setTimeout(r, 120)); await w.run('here-stop', { key: 'repo tiny/chat-7b-GGUF ' }); assert.equal((await p).state, 'stopped'); for (let i = 0; i < 100 && (await w.hub.downloads.list())[0].state === 'running'; i++) await new Promise((r) => setTimeout(r, 50)); assert.equal((await w.hub.downloads.list())[0].state, 'paused');
   assert.match((await w.wait({ kind: 'repo', repo: 'no/such' })).error, /No repository has that name/); assert.match((await w.wait({ kind: 'file', path: '/no/where.gguf' })).error, /no longer there/);
 });
 test('the shelf of Ollama is read while it does not run', async (t) => {

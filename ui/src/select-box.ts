@@ -6,6 +6,7 @@
 // move, Enter picks, Escape closes and returns focus, typing goes to the search bar. Alt+R toggles
 // regex. A broken pattern says so and keeps the last good result. The list never covers the screen.
 
+import { onTop } from './layers';
 export interface SelectOption { value: string; label: string; hint?: string; disabled?: boolean }
 
 const CSS = `
@@ -112,6 +113,7 @@ export class MrSelect extends HTMLElement {
   private active = 0;
   private shown: SelectOption[] = [];
   private uidKey = `mrs${++uid}`;
+  private down?: () => void;
   private outside = (e: Event) => { if (!e.composedPath().includes(this) && !(this.pop && e.composedPath().includes(this.pop))) this.close(false); };
   private reflow = () => this.place();
 
@@ -183,6 +185,9 @@ export class MrSelect extends HTMLElement {
     this.active = Math.max(0, idx);
     this.list();
     this.place();
+    this.down = onTop(pop, () => this.close(true));
+    // A press on the list's own edge or on the regex button takes the focus off the search bar.
+    pop.shadowRoot!.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); this.close(true); } });
     document.addEventListener('pointerdown', this.outside, true);
     window.addEventListener('resize', this.reflow);
     window.addEventListener('scroll', this.reflow, true);
@@ -191,7 +196,7 @@ export class MrSelect extends HTMLElement {
 
   close(refocus: boolean) {
     if (!this.pop) return;
-    this.pop.remove();
+    this.pop.remove(); this.down?.();
     this.pop = undefined;
     this.removeAttribute('open');
     this.root.querySelector('button')?.setAttribute('aria-expanded', 'false');

@@ -153,7 +153,8 @@ test('several models wait in line, a waiting one can be stopped, and sizes come 
   await until(async () => (await states()).e === 'done');
   assert.deepEqual(await states(), { a: 'done', b: 'done', c: 'done', d: 'stopped', e: 'done' });
   // The next start of the app knows them all: the paused one is still there to go on with.
-  const again = createOllama({ url: base, root: () => kept }), later = Object.fromEntries(answer(await again.run({ op: 'ollama-downloads' })).map((d) => [d.name, d.state])); assert.deepEqual(later, await states());
+  // The list is written a moment after the last model is in.
+  const now = JSON.stringify(await states()); let later; await until(async () => { const again = createOllama({ url: base, root: () => kept }); later = Object.fromEntries(answer(await again.run({ op: 'ollama-downloads' })).map((d) => [d.name, d.state])); return JSON.stringify(later) === now; }); assert.deepEqual(later, JSON.parse(now));
   assert.equal(most, 3); assert.ok(!order.includes('d'));
   assert.equal(answer(await o.run({ op: 'ollama-size', name: 'hf.co/some/model-GGUF:Q4_K_M' })).size, 125);
   assert.match((await o.run({ op: 'ollama-size', name: 'nothing' })).error, /no model with that name/);

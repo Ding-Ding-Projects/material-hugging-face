@@ -1,5 +1,6 @@
 // One accessible modal: labelled dialog, focus kept inside, Escape and a click outside close it,
 // and focus returns to where it was. The page behind is inert while it is open.
+import { onTop } from './layers';
 import { growFrom, opener, shrinkTo } from './motion/grow';
 import { moving } from './motion/list';
 import { render, TemplateResult } from 'lit';
@@ -29,7 +30,7 @@ export function openModal(view: (m: Modal) => TemplateResult, o: { label: string
     },
     close() {
       if (!open) return;
-      open = false;
+      open = false; down();
       shrinkTo(host.querySelector<HTMLElement>('.scrim > div'), 'dialogs', from);
       host.remove();
       if (--openCount === 0) behind?.removeAttribute('inert');
@@ -46,6 +47,7 @@ export function openModal(view: (m: Modal) => TemplateResult, o: { label: string
     if (e.shiftKey && i <= 0) { e.preventDefault(); list[list.length - 1].focus(); }
     else if (!e.shiftKey && i === list.length - 1) { e.preventDefault(); list[0].focus(); }
   };
+  const down = onTop(host, () => void leave());
   modal.redraw();
   growFrom(host.querySelector<HTMLElement>('.scrim > div'), typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 'sheets' : 'dialogs', from);
   (host.querySelector<HTMLElement>('[autofocus]') ?? host.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]'))?.focus();
