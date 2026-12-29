@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -22,6 +23,9 @@ async function sender(t, options = {}) {
 }
 const answer = (r) => JSON.parse(r.output);
 const get = (url, more = {}) => ({ op: 'api-send', request: { method: 'GET', url, ...more } });
+
+/** A folder of its own: the list of downloads is kept in it. */
+const ownRoot = (t) => { const d = mkdtempSync(join(tmpdir(), 'ollama-')); t.after(() => rmSync(d, { recursive: true, force: true })); return () => d; };
 
 test('link-local, metadata and unspecified addresses are always refused, in any spelling', () => {
   for (const a of ['169.254.169.254', '169.254.0.1', '0.0.0.0', '224.0.0.1', '255.255.255.255', '100.100.100.200', '::', 'fe80::1', 'ff02::1', 'fd00:ec2::254', '::ffff:169.254.169.254', '::ffff:a9fe:a9fe', '0:0:0:0:0:ffff:a9fe:a9fe', '64:ff9b::a9fe:a9fe']) assert.ok(blockedAddress(a), a);
@@ -120,7 +124,7 @@ test('local models: status, a download with progress, and a chat', async (t) => 
       res.statusCode = 404; res.end(body);
     });
   }, t);
-  const o = createOllama({ url: base });
+  const o = createOllama({ url: base, root: ownRoot(t) });
   const status = answer(await o.run({ op: 'ollama-status' }));
   assert.equal(status.running, true);
   assert.equal(status.models[0].name, 'demo:1b');
@@ -138,8 +142,8 @@ test('local models: status, a download with progress, and a chat', async (t) => 
 test('several models wait in line, a waiting one can be stopped, and sizes come from the published lists', async (t) => {
   let open = 0, most = 0; const order = [], held = [];
   const base = await listen((q, res) => { let body = ''; q.on('data', (d) => { body += d; }); q.on('end', () => { if (q.url !== '/api/pull') return res.end('{}'); order.push(JSON.parse(body).model); most = Math.max(most, ++open); held.push(() => { open--; res.end('{"status":"success"}\n'); }); }); }, t);
-  const asked = [];
-  const o = createOllama({ url: base, fetcher: async (u, more) => { if (String(u).startsWith(base)) return fetch(u, more); asked.push(String(u)); return String(u).includes('nothing') ? new Response('', { status: 404 }) : Response.json({ config: { size: 5 }, layers: [{ size: 100 }, { size: 20 }] }); } });
+  const asked = [], kept = ownRoot(t)();
+  const o = createOllama({ url: base, root: () => kept, fetcher: async (u, more) => { if (String(u).startsWith(base)) return fetch(u, more); asked.push(String(u)); return String(u).includes('nothing') ? new Response('', { status: 404 }) : Response.json({ config: { size: 5 }, layers: [{ size: 100 }, { size: 20 }] }); } });
   for (const n of ['a', 'b', 'c', 'd', 'e']) await o.run({ op: 'ollama-pull', name: n });
   const states = async () => Object.fromEntries(answer(await o.run({ op: 'ollama-downloads' })).map((d) => [d.name, d.state]));
   assert.deepEqual(await states(), { a: 'running', b: 'running', c: 'running', d: 'waiting', e: 'waiting' });
@@ -148,6 +152,8 @@ test('several models wait in line, a waiting one can be stopped, and sizes come 
   await until(() => held.length === 3); held.shift()(); await until(() => held.length === 3); while (held.length) held.shift()();
   await until(async () => (await states()).e === 'done');
   assert.deepEqual(await states(), { a: 'done', b: 'done', c: 'done', d: 'stopped', e: 'done' });
+  // The next start of the app knows them all: the paused one is still there to go on with.
+  const again = createOllama({ url: base, root: () => kept }), later = Object.fromEntries(answer(await again.run({ op: 'ollama-downloads' })).map((d) => [d.name, d.state])); assert.deepEqual(later, await states());
   assert.equal(most, 3); assert.ok(!order.includes('d'));
   assert.equal(answer(await o.run({ op: 'ollama-size', name: 'hf.co/some/model-GGUF:Q4_K_M' })).size, 125);
   assert.match((await o.run({ op: 'ollama-size', name: 'nothing' })).error, /no model with that name/);

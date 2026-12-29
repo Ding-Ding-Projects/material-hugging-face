@@ -13,23 +13,24 @@ import { at, bytes, count, repoHref, stat, tagText, TYPE_ICON } from './format';
 import { me, state } from './state';
 import { openAction } from './form';
 import { peek } from './peek';
+import { FIELDS, findModels, repoIn } from './find';
 import { collectionPane, paperPane } from './paper';
 
 type Kind = 'models' | 'datasets' | 'spaces' | 'papers' | 'collections';
 const KINDS: [Kind, [string, string], string][] = [['models', ['Models', '模型'], 'deployed_code'], ['datasets', ['Datasets', '數據集'], 'database'], ['spaces', ['Spaces', 'Spaces'], 'widgets'], ['papers', ['Papers', '論文'], 'article'], ['collections', ['Collections', '收藏'], 'collections_bookmark']];
 const SORTS: Record<string, [string, string, string][]> = {
-  models: [['trendingScore', 'Trending', '熱門'], ['downloads', 'Most downloaded', '最多人下載'], ['likes', 'Most liked', '最多心心'], ['lastModified', 'Recently updated', '最近更新'], ['createdAt', 'Newest', '最新']],
+  models: [['', 'Best match', '最啱'], ['trendingScore', 'Trending', '熱門'], ['downloads', 'Most downloaded', '最多人下載'], ['likes', 'Most liked', '最多心心'], ['lastModified', 'Recently updated', '最近更新'], ['createdAt', 'Newest', '最新']],
   papers: [['publishedAt', 'Newest', '最新'], ['trending', 'Trending', '熱門']],
   collections: [['trending', 'Trending', '熱門'], ['upvotes', 'Most upvoted', '最多人撐'], ['lastModified', 'Recently updated', '最近更新']],
 };
-SORTS.datasets = SORTS.models;
-SORTS.spaces = SORTS.models.filter(([k]) => k !== 'downloads');
+SORTS.datasets = SORTS.models.slice(1);
+SORTS.spaces = SORTS.datasets.filter(([k]) => k !== 'downloads');
 
 interface Query { search: string; author: string; sort: string; task: string; filters: string[]; gated: string; provider: string; warm: boolean; size: [string, string]; meaning: boolean; date: string }
 const fresh = (kind: Kind): Query => ({ search: '', author: '', sort: SORTS[kind][0][0], task: '', filters: [], gated: '', provider: '', warm: false, size: ['', ''], meaning: false, date: '' });
 const queries = new Map<Kind, Query>();
 const query = (k: Kind): Query => { if (!queries.has(k)) queries.set(k, fresh(k)); return queries.get(k)!; };
-interface Found { key: string; busy: boolean; items: any[]; next?: string; total?: number; error?: Error }
+interface Found { read?: string[]; key: string; busy: boolean; items: any[]; next?: string; total?: number; error?: Error }
 const results = new Map<Kind, Found>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let showFilters = true;
@@ -43,7 +44,7 @@ function values(kind: Kind, q: Query): [string, Record<string, unknown>] {
   if (kind === 'collections') return ['collections.list', { q: q.search, owner: q.author ? [q.author] : undefined, sort: q.sort, limit: 40 }];
   if (kind === 'spaces' && q.meaning && q.search) return ['spaces.semantic', { q: q.search, filter: q.filters }];
   return [`${kind}.list`, {
-    search: q.search, author: q.author, sort: q.sort, limit: 36, filter: q.filters.length ? q.filters : undefined, full: true,
+    search: q.search, author: q.author, sort: q.sort || 'trendingScore', limit: 36, filter: q.filters.length ? q.filters : undefined, ...(kind === 'models' ? { expand: FIELDS } : { full: true }),
     ...(kind !== 'spaces' && q.gated ? { gated: q.gated === 'yes' } : {}),
     ...(kind === 'models' ? { pipeline_tag: q.task, inference: q.warm ? 'warm' : undefined, inference_provider: q.provider ? [q.provider] : undefined, num_parameters: q.size[0] || q.size[1] ? [q.size[0] && `min:${q.size[0]}`, q.size[1] && `max:${q.size[1]}`].filter(Boolean).join(',') : undefined } : {}),
   }];
@@ -51,14 +52,19 @@ function values(kind: Kind, q: Query): [string, Record<string, unknown>] {
 
 async function search(kind: Kind): Promise<void> {
   const [op, v] = values(kind, query(kind));
-  const key = JSON.stringify([op, v]);
+  const key = JSON.stringify([op, v, query(kind).sort]);
   const before = results.get(kind);
   results.set(kind, { key, busy: true, items: before?.items ?? [] });
   redraw();
   let r: Answer | undefined, error: Error | undefined;
-  try { r = await ask(op, v); } catch (e) { error = e as Error; }
+  const q = query(kind), best = kind === 'models' && !q.sort && q.search.trim();
+  let read: string[] = [];
+  try {
+    if (best) { const { search: _s, sort: _o, limit: _l, expand: _e, ...values } = v, l = await findModels(q.search, { values, limit: 60 }, get); r = { ok: true, data: l.items, status: 200, ms: 0 } as Answer; read = l.read; }
+    else r = await ask(op, { ...v, ...(typeof v.search === 'string' && repoIn(v.search) ? { search: repoIn(v.search) } : {}) });
+  } catch (e) { error = e as Error; }
   if (results.get(kind)?.key !== key) return; // a newer search is on its way
-  results.set(kind, { key, busy: false, items: r ? list(r.data) : [], next: r?.next, total: r?.total, error });
+  results.set(kind, { key, busy: false, items: r ? list(r.data) : [], next: r?.next, total: r?.total, error, read });
   redraw();
 }
 const list = (d: any): any[] => (Array.isArray(d) ? d : d?.items ?? d?.collections ?? []);
@@ -180,7 +186,7 @@ export function browseView(params: string[]): TemplateResult {
     <div class="h-split ${showFilters && !paired ? '' : 'wide'}">${showFilters && !paired ? filters(kind) : nothing}<div class="h-main" aria-busy=${String(!!f?.busy)}>
       ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : f?.error ? errorView(f.error, () => void search(kind)) : nothing}
       ${f?.busy ? progress() : nothing}
-      <p class="muted" role="status">${f && !f.busy && !f.error ? (f.total ? say`${count(f.total)} found` : say`${f.items.length}${f.next ? '+' : ''} shown`) : ''}</p>
+      <p class="muted" role="status">${f && !f.busy && !f.error ? (f.total ? say`${count(f.total)} found` : say`${f.items.length}${f.next ? '+' : ''} shown`) : ''}${f?.read?.length && !f.busy ? html` <span>${tp(`Read as: ${f.read.join(', ')}.`, `當你搵：${f.read.join('、')}。`)}</span>` : nothing}</p>
       ${f?.items.length && kind !== 'papers' && kind !== 'collections' && !asCards(kind) ? html`<ul class="h-repos">${f.items.map((x) => repoRow(type as RepoType, x))}</ul>` : f?.items.length && (kind === 'papers' || kind === 'collections') ? reading(f.items, params[1], kind) : f?.items.length ? html`<ul class="h-grid">${f.items.map((x) => (kind === 'datasets' ? datasetCard(x) : repoCard(type, x)))}</ul>` : f && !f.busy && !f.error ? empty(say('Nothing matches. Try fewer filters or another word.'), 'search_off') : nothing}
       ${f?.next && !f.busy ? html`<div class="row center">${btn(say('Load more'), () => void next(kind), { kind: 'tonal', icon: 'keyboard_arrow_down' })}</div>` : nothing}
     </div></div>`;

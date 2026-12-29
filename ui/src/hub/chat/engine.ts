@@ -1,6 +1,7 @@
 // Asks the model and keeps the conversation up to date while the answer arrives. Any number of
 // chats can be answering at once, and what is written meanwhile waits in line and goes by itself.
 import { helperFor, helperSpecs, settingsOf } from './agents';
+import { zh } from '../../cantonese';
 import { hub } from '../api';
 import { onStream } from '../state';
 import { redraw } from '../../load';
@@ -9,6 +10,8 @@ import { notifications } from '../../notifications';
 import { newChat, add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
 import { specs, TOOLS } from './tools';
 import { serverTool, wake } from './servers';
+import { hereOf, prepare, stepText } from './here';
+import { canAct } from '../../bridge';
 
 interface Live { stream?: number; chat: Chat; message: Message; started: number; thinking?: number; rounds: number; stopped?: boolean }
 const live = new Map<string, Live>(); // by the id of the message being written
@@ -99,7 +102,7 @@ const helping = new Map<string, Chat[]>(); // the chats of helpers, by the chat 
 const ended = new Map<string, (m: Message) => void>();
 /** Another agent does one part of the work in a chat of its own, which can be opened like any other. */
 async function runHelper(from: Chat, name: string, task: string): Promise<string> {
-  const a = helperFor(name)!, c = newChat({ ...settingsOf(a), ...(a.model ? {} : { model: from.model, provider: from.provider, server: from.server }), title: `${a.name}: ${task}`.replace(/\s+/g, ' ').slice(0, 80), named: true, helper: true, helpers: [], archived: true, folder: from.folder });
+  const a = helperFor(name)!, c = newChat({ ...settingsOf(a), ...(a.model ? { here: undefined } : { model: from.model, provider: from.provider, server: from.server, here: from.here }), title: `${a.name}: ${task}`.replace(/\s+/g, ' ').slice(0, 80), named: true, helper: true, helpers: [], archived: true, folder: from.folder });
   chats.put(c); helping.set(from.id, [...(helping.get(from.id) ?? []), c]);
   try {
     const done = new Promise<Message>((ok) => ended.set(c.id, ok));
@@ -159,6 +162,18 @@ async function start(c: Chat, m: Message, rounds = 0, started = Date.now()): Pro
   live.set(m.id, l);
   redraw();
   if (c.servers?.length) { const bad = await wake(c.servers); if (bad) { m.error = bad; m.ms = 0; end(l); return; } if (l.stopped) { m.stopped = true; end(l); return; } }
+  const w = canAct() ? hereOf(c) : undefined;
+  if (w) {
+    // Fetched and started when needed, so a chat goes on answering after the app was closed.
+    try {
+      const j = await prepare(w, (x) => { m.step = { text: stepText(x), share: x.total ? x.done / x.total : undefined }; soon(); }, () => !!l.stopped);
+      m.step = undefined;
+      if (l.stopped || j.state === 'stopped') { m.stopped = true; end(l); return; }
+      if (j.state !== 'done' || !j.answer) { m.error = zh(j.error || 'The model could not be started.'); m.needs = j.needs ?? 'here'; m.ms = 0; end(l); return; }
+      c.server = j.answer.url; c.model = m.model = j.answer.model; if (j.answer.what) c.here = j.answer.what; else c.here = w;
+      l.started = Date.now(); void chats.save(c);
+    } catch (e) { m.step = undefined; m.error = (e as Error).message; m.needs = (e as any).needs ?? 'here'; m.ms = 0; end(l); return; }
+  }
   const r = await hub()!.chat(requestFor(c, m));
   if (r.ok) { l.stream = r.id; if (l.stopped) void hub()!.stopStream(r.id); }
   else { m.error = r.error; m.needs = r.needs; m.ms = 0; end(l); }

@@ -1,23 +1,52 @@
-// Run by the "Real use check" workflow: node scripts/real-check.mjs search|chat
-const part = process.argv[2];
-const get = async (path) => { const r = await fetch(`https://huggingface.co${path}`); if (!r.ok) return { bad: `${r.status} ${(await r.text()).slice(0, 200)}` }; return { data: await r.json(), link: !!r.headers.get('link') }; };
+// Run by the "Real use check" workflow, on Windows, with no account: node scripts/real-check.mjs search|chat
+// It uses the app's own code against the real Hugging Face and the real llama.cpp.
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHub } from '../desktop/src/hf/hub.mjs';
+import { findModels } from '../ui/src/hub/find.ts';
+
+const part = process.argv[2], dir = await mkdtemp(join(tmpdir(), 'real-')), heard = [];
+process.env.MHF_DATA = dir;
+// Shared runners use up GitHub's hourly limit for people without a name, so the runner's own is used for GitHub alone.
+const plain = globalThis.fetch;
+globalThis.fetch = (u, o = {}) => plain(u, String(u).startsWith('https://api.github.com/') && process.env.GITHUB_TOKEN ? { ...o, headers: { ...o.headers, authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : o);
+const hub = await createHub({ dir: join(dir, 'app'), home: dir, env: { HF_HOME: join(dir, 'hf') }, emit: (n, v) => heard.push([n, v]) });
+let bad = 0; const check = (ok, what) => { console.log(`${ok ? 'ok ' : 'NOT OK '} ${what}`); if (!ok) bad++; };
+const get = async (op, v) => { const clean = Object.fromEntries(Object.entries(v ?? {}).filter(([, x]) => x !== undefined && x !== '')); const r = await hub.call(op, clean); if (!r.ok) throw new Error(`${op}: ${r.error}`); return r.data; };
+const GB = (n) => `${(n / 1e9).toFixed(2)} GB`;
+
 if (part === 'search') {
-  const words = ['qwen', 'llama 3.1 8b', 'llama3', 'qwen3 8b gguf', 'deepseek r1', 'meta llama 3', 'Qwen/Qwen3-8B', 'https://huggingface.co/Qwen/Qwen3-8B', 'gpt oss', 'gemma 3 4b it', 'small chat model', 'whisper large', 'quen 3', 'stable diffusion xl', '8b llama', 'mistral 7b instruct', 'qwen3-8b gguf'];
-  for (const w of words) {
-    console.log(`\n== ${w}`);
-    for (const [k, p] of [['trending', '&sort=trendingScore'], ['downloads', '&sort=downloads'], ['none', '']]) {
-      const r = await get(`/api/models?search=${encodeURIComponent(w)}&limit=6${p}`);
-      console.log(` ${k}: ${r.bad ?? (r.data.map((m) => `${m.id} (${m.downloads})`).join(' | ') || 'NOTHING')}`);
-    }
-    const q = await get(`/api/quicksearch?q=${encodeURIComponent(w)}&type=model&limit=6`);
-    console.log(` quick: ${q.bad ?? (q.data.models ?? []).map((m) => m.id).join(' | ')} ${q.data ? Object.entries(q.data).filter(([x]) => /count/i.test(x)).join(' ') : ''}`);
+  // What was typed, and what has to be among the first three.
+  const WANT = [['qwen3 8b', 'Qwen/Qwen3-8B'], ['llama 3.1 8b', 'meta-llama/Llama-3.1-8B-Instruct'], ['https://huggingface.co/Qwen/Qwen3-8B', 'Qwen/Qwen3-8B'], ['ollama run hf.co/Qwen/Qwen3-8B-GGUF:Q4_K_M', 'Qwen/Qwen3-8B-GGUF'], ['quen 3 8b', 'Qwen/Qwen3-8B'], ['qwen3 8b gguf', 'Qwen/Qwen3-8B-GGUF'], ['gpt oss', 'openai/gpt-oss-20b'], ['gemma 3 4b it', 'google/gemma-3-4b-it'], ['whisper large', 'openai/whisper-large-v3'], ['deepsek r1', 'deepseek-ai/DeepSeek-R1'], ['stable diffusion xl', 'stabilityai/stable-diffusion-xl-base-1.0'], ['mistral 7b instruct', 'mistralai/Mistral-7B-Instruct-v0.3']];
+  for (const [text, want] of WANT) { const at = Date.now(), r = await findModels(text, { limit: 36 }, get), top = r.items.slice(0, 5).map((m) => m.id); check(top.slice(0, 3).includes(want), `${text} (${Date.now() - at} ms): ${top.join(' | ')}`); }
+  for (const text of ['small chat model', 'best model for translation', 'text to speech', 'draw', 'qwen under4b']) { const r = await findModels(text, { limit: 36 }, get); check(r.items.length >= 10 && r.items.slice(0, 5).every((m) => (m.downloads ?? 0) > 100), `${text}: ${r.items.slice(0, 5).map((m) => `${m.id} (${m.downloads}, ${((m.safetensors?.total ?? m.gguf?.total ?? 0) / 1e9).toFixed(1)}B)`).join(' | ')}`); }
+  const some = (await findModels('qwen3', { limit: 20 }, get)).items; check(some.filter((m) => m.safetensors?.total || m.gguf?.total).length > 12, `${some.filter((m) => m.safetensors?.total || m.gguf?.total).length} of ${some.length} say how large they are`);
+} else {
+  const { createReady } = await import('../desktop/src/local/ready.mjs'), { llama } = await import('../desktop/src/local/llama.mjs'), { runOllama } = await import('../desktop/src/local/ollama.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const ready = createReady({ ollama: runOllama, llama, hub: () => hub }), run = async (op, more = {}) => { const r = await ready.run({ op, ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
+  console.log('computer', JSON.stringify(await run('here-computer')));
+  // Every model the app suggests has to be there, in the size it says.
+  const list = [...(await readFile(new URL('../ui/src/hub/chat/who.ts', import.meta.url), 'utf8')).matchAll(/repo: '([^']+)', name: '[^']+', size: ([\d.e]+)/g)];
+  for (const [, repo, size] of list) { const f = await run('here-find', { repo }).catch((e) => ({ error: e.message })); check(!f.error, `${repo}: ${f.error ?? `${f.file}, ${GB(f.size)}, ${f.of} versions; the app says ${GB(Number(size))}`}`); }
+  const other = await run('here-find', { repo: 'Qwen/Qwen3-4B' }).catch((e) => ({ error: e.message })); check(!other.error, `Qwen/Qwen3-4B, published for other programs: ${JSON.stringify(other)}`);
+  const go = async (what, during) => { let j = await run('here-go', { what }), last = ''; const at = Date.now(); while (j.state === 'running') { await new Promise((r) => setTimeout(r, 300)); j = (await run('here-state')).find((x) => x.key === j.key); if (j.step !== last) { last = j.step; console.log(`  ${((Date.now() - at) / 1000).toFixed(1)} s: ${last}`); } await during?.(j); } return j; };
+  let paused = 0;
+  const j = await go({ kind: 'repo', repo: 'Qwen/Qwen3-0.6B-GGUF' }, async (x) => {
+    if (x.step !== 'model' || paused || !(x.done > 2e7)) return; paused = 1;
+    await hub.downloads.pause(x.download); await new Promise((r) => setTimeout(r, 1500)); const d = (await hub.downloads.list())[0]; check(d.state === 'paused' && d.done > 1e7, `paused with ${GB(d.done)} of ${GB(d.total)} kept`); await hub.downloads.resume(x.download);
+  });
+  check(j.state === 'done', `the model is ready: ${j.error || j.answer.url}`); if (j.log) console.log(j.log);
+  const say = async (text) => {
+    const from = heard.length, r = hub.streams.chat({ server: j.answer.url, model: j.answer.model, messages: [{ role: 'user', content: text }], params: { max_tokens: 400 } }); if (!r.ok) return r;
+    for (let i = 0; i < 1200; i++) { const e = heard.slice(from).find(([n, v]) => n === 'stream' && v.id === r.id && v.type === 'end'); if (e) return e[1]; await new Promise((k) => setTimeout(k, 100)); } return { error: 'no answer in two minutes' };
+  };
+  if (j.state === 'done') {
+    const e = await say('What is the capital of France? Answer in one short sentence.'); check(e.ok && /paris/i.test(e.message.content), `it says: ${JSON.stringify(e.message?.content ?? e.error)} in ${e.ms} ms`);
+    const l = await run('here-list'); check(l.some((x) => x.repo === 'Qwen/Qwen3-0.6B-GGUF' && x.running), `on this computer: ${JSON.stringify(l.map((x) => [x.name, x.from, x.running]))}`);
+    llama().stopAll(); await new Promise((r) => setTimeout(r, 1500)); const again = await go(j.answer.what); check(again.state === 'done', `started again after a stop: ${again.error || again.answer.url}`);
   }
-  const f = await get('/api/models?search=qwen3&limit=2&full=true&sort=trendingScore');
-  console.log('\nfull', JSON.stringify(f.data?.[0] ?? f.bad).slice(0, 1800));
-  const e = await get('/api/models?search=qwen3&limit=3&sort=downloads&expand[]=safetensors&expand[]=gguf&expand[]=pipeline_tag&expand[]=downloads&expand[]=likes&expand[]=lastModified&expand[]=gated&expand[]=tags&expand[]=library_name&expand[]=inferenceProviderMapping');
-  console.log('\nexpand', JSON.stringify(e.data?.map((m) => ({ ...m, tags: undefined })) ?? e.bad).slice(0, 2500));
-  const g = await get('/api/models?filter=gguf,base_model:quantized:Qwen/Qwen3-4B&sort=downloads&limit=5&expand[]=gguf&expand[]=downloads');
-  console.log('\ngguf of', JSON.stringify(g.data ?? g.bad).slice(0, 2500));
-  const t = await get('/api/models/Qwen/Qwen3-4B-GGUF?expand[]=gguf&expand[]=siblings');
-  console.log('\none', JSON.stringify(t.data ?? t.bad).slice(0, 1800));
-} else console.log('Nothing to try yet.');
+  llama().stopAll();
+}
+await writeFile(join(dir, 'end'), ''); hub.close(); console.log(bad ? `${bad} NOT OK` : 'all ok'); process.exit(bad ? 1 : 0);

@@ -12,6 +12,7 @@ import { openModal } from '../modal';
 import { confirm, superConfirm, toast } from '../ui';
 import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
+import { clearPull, pausePull, pull, type Pull, pulls } from './arrivals';
 import { ring } from './ring';
 import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
 import { runLocalPart } from './run-local';
@@ -71,6 +72,15 @@ export function downloadRow(d: Download): TemplateResult {
     ${d.files && d.count > 1 ? html`<details><summary>${say`${d.finished} of ${d.count} files`}</summary><ul class="h-rows small">${d.files.map((f) => html`<li>${icon(f.state === 'done' ? 'check' : f.state === 'running' ? 'downloading' : f.state === 'failed' ? 'error' : 'schedule')}<code class="f1">${f.path}</code><small>${f.state === 'done' ? bytes(f.size) : `${bytes(f.got)} / ${bytes(f.size)}`}</small></li>`)}</ul></details>` : nothing}</li>`;
 }
 
+/** A model on its way to Ollama, told the same way as a repository. */
+function pullRow(d: Pull): TemplateResult {
+  const held = d.state === 'stopped' || d.state === 'failed', share = d.total ? (d.done / d.total) * 100 : 0;
+  return html`<li class="card h-dl" data-key=${`o:${d.name}`}><div class="row"><span class="h-shape type-model">${icon('deployed_code')}</span><span class="f1"><a href="#/tools/models"><strong>${d.name}</strong></a><small class="muted">Ollama, ${d.state === 'stopped' ? say('Paused') : d.state === 'waiting' ? say('Waiting') : d.state === 'failed' ? say('Failed') : d.state === 'done' ? say('Done') : say('Downloading')}</small></span>${d.total ? html`<small data-n="done">${bytes(d.done)} / ${bytes(d.total)}</small>` : nothing}
+      ${held ? iconBtn('play_arrow', `${tp('Go on', '繼續')}: ${d.name}`, () => void pull(d.name)) : d.state === 'done' ? nothing : iconBtn('pause', `${say('Pause')}: ${d.name}`, () => void pausePull(d.name))}${held || d.state === 'done' ? iconBtn('close', say('Take it off the list'), () => void clearPull(d.name)) : nothing}</div>
+    ${d.state === 'done' ? nothing : html`<div class="h-bar ${d.state === 'running' ? 'live' : ''}" role="progressbar" aria-label=${d.name} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(share)}><i style=${`width:${share}%`}></i></div>`}
+    ${d.error ? html`<p class="h-error">${zh(d.error)}</p>` : nothing}</li>`;
+}
+
 const speedCard = () => { const c = speedChart(state.downloads.some((d) => d.state === 'running')); return c === nothing ? nothing : html`<section class="card">${c}</section>`; };
 
 const want = { type: 'model' as RepoType, repo: '' };
@@ -86,7 +96,8 @@ function downloadsView(): TemplateResult {
         <div class="h-bar live" role="progressbar" aria-label=${main.repo} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round((share ?? 0) * 100)}><i style=${`width:${(share ?? 0) * 100}%`}></i></div>
         ${main.now.length ? html`<p class="muted">${tp('Now', '而家')}: ${main.now.slice(0, 3).map((f) => html`<code>${f}</code> `)}</p>` : nothing}${main.count > 1 ? html`<p class="muted">${say`${main.finished} of ${main.count} files`}</p>` : nothing}`, 'h-warm') : nothing}
       ${speedCard()}
-      ${rest.length ? html`<div class="row sb"><h2>${main ? tp('The others', '其他') : tp('Downloads', '下載')}</h2>${rest.some((d) => d.state === 'done') ? btn(tp('Clear the finished ones', '清走完成咗嘅'), () => { for (const d of rest.filter((x) => x.state === 'done')) act(hub()?.removeDownload(d.id)); }, { kind: 'text' }) : nothing}</div><ul class="h-stack">${rest.map(downloadRow)}</ul>` : main ? nothing : empty(say('Nothing downloaded yet. Find a model and press Download.'), 'download', btn(say('Find a model'), () => { location.hash = at('hub', 'models'); }))}</div>
+      ${pulls().length ? html`<h2>${tp('Models for Ollama', '俾 Ollama 用嘅模型')}</h2><ul class="h-stack">${pulls().map(pullRow)}</ul>` : nothing}
+      ${rest.length ? html`<div class="row sb"><h2>${main ? tp('The others', '其他') : tp('Downloads', '下載')}</h2>${rest.some((d) => d.state === 'done') ? btn(tp('Clear the finished ones', '清走完成咗嘅'), () => { for (const d of rest.filter((x) => x.state === 'done')) act(hub()?.removeDownload(d.id)); }, { kind: 'text' }) : nothing}</div><ul class="h-stack">${rest.map(downloadRow)}</ul>` : main || pulls().length ? nothing : empty(say('Nothing downloaded yet. Find a model and press Download.'), 'download', btn(say('Find a model'), () => { location.hash = at('hub', 'models'); }))}</div>
     <aside class="h-side">${card(html`<h2>${icon('add')}${tp('New download', '新下載')}</h2><form class="h-stack" @submit=${(e: Event) => { e.preventDefault(); if (good) go(); }}>
         ${textField(tp('Repository or its address', '儲存庫或者網址'), want.repo, (v) => { want.repo = v; redraw(); }, { id: 'download-repo', placeholder: 'owner/name' })}
         ${hit ? nothing : select(say('Kind'), want.type, [['model', say('Models')], ['dataset', say('Datasets')], ['space', 'Spaces']], (v) => { want.type = v as RepoType; redraw(); }, 'download-kind')}
@@ -139,7 +150,7 @@ function serversView(): TemplateResult {
 export function localView(params: string[]): TemplateResult {
   const tab = params[0] ?? 'downloads';
   const tabs: [string, string, string][] = [['downloads', tp('Downloads', '下載'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['servers', say('Model servers'), 'memory']];
-  const live = state.downloads.filter((d) => d.state !== 'done').length;
+  const live = state.downloads.filter((d) => d.state !== 'done').length + pulls().filter((d) => d.state !== 'done').length;
   return html`${pageHeader(say('On this computer'), undefined, btn(say('Settings of the folders'), () => { location.hash = at('config', 'folders'); }, { kind: 'text', icon: 'tune' }))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('local', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span>${k === 'downloads' && live ? html`<small>${live}</small>` : nothing}</a>`)}</nav>
     ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'servers' ? serversView() : downloadsView()}`;

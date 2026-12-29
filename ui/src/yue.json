@@ -2207,5 +2207,13 @@
   "Docker was installed but cannot be found.": "裝咗 Docker，但係搵唔到佢。",
   "Docker was opened but is not ready. Look at its own window, then try again.": "開咗 Docker，但係未準備好。睇下佢個視窗，再試過。",
   "That program is not known here.": "呢度唔識嗰個程式。",
-  "{} was fetched but cannot be found.": "攞咗 {}，但係搵唔到佢。"
+  "{} was fetched but cannot be found.": "攞咗 {}，但係搵唔到佢。",
+  "Hugging Face cannot be reached from here.": "喺呢度聯絡唔到 Hugging Face。",
+  "Nobody has published this model in a form that runs on this computer. Choose another model, or run it at Hugging Face.": "冇人發佈過呢個模型喺呢部電腦行到嘅版本。揀第個模型，或者喺 Hugging Face 度行。",
+  "There is no llama.cpp for this kind of computer. Choose a model of Ollama.": "呢種電腦冇 llama.cpp。揀個 Ollama 嘅模型。",
+  "llama.cpp could not be fetched.": "攞唔到 llama.cpp。",
+  "The model could not be started.": "開唔到個模型。",
+  "That file is no longer there. Download the model again.": "嗰個檔案唔喺度喇。再下載個模型。",
+  "That is not the name of a model.": "嗰個唔係模型嘅名。",
+  "The download was taken off the list.": "嗰個下載已經喺清單攞走咗。"
 }

@@ -8,10 +8,14 @@ import { runSessions } from './agent-sessions.mjs';
 import { runSites } from './sites.mjs';
 import { amazon } from './amazon.mjs';
 import { links } from './links.mjs';
+import { createReady } from './ready.mjs';
 import { bring } from './bring.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
-let token;
+let token, hugging;
+/** The Hugging Face side: the models on this computer come from its downloads. */
+export const setHub = (h) => { hugging = h; };
+const ready = createReady({ ollama: runOllama, llama, hub: () => hugging });
 /** Where the account's token is read when a person lets a site of theirs use it. */
 export const setToken = (f) => { token = f; };
 
@@ -26,6 +30,7 @@ export async function runAction(op) {
   const kind = typeof op?.op === 'string' ? op.op.split('-')[0] : '';
   if (kind === 'api') return runApi(op);
   if (kind === 'ollama') return runOllama(op);
+  if (kind === 'here') return ready.run(op);
   if (kind === 'llama') return llama().run(op);
   if (kind === 'ext') return runExtensions(op);
   if (kind === 'trace') return runSessions(op);

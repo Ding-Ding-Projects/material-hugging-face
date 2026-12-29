@@ -1,4 +1,5 @@
 // Ctrl+Shift+F: one search over pages, settings, repositories and actions.
+import { findModels } from './hub/find';
 import { nothing } from 'lit';
 import { t, tp } from './i18n';
 import { settings } from './settings';
@@ -31,7 +32,7 @@ function askHub(text: string, redraw: () => void): void {
   if (q.length < 2 || !hub()) { online = []; asking = false; return; }
   asking = true;
   timer = setTimeout(() => {
-    void Promise.all((['model', 'dataset', 'space'] as const).map((k) => get<{ id: string; likes?: number }[]>(`${k}s.list`, { search: q, limit: 4, sort: 'likes' }).then((l) => l.map((r): Command => ({ id: `hub:${repoHref(k, r.id)}`, group: 'hub', label: r.id, detail: typeName(k), run: () => { location.hash = repoHref(k, r.id); } })), () => [] as Command[])))
+    void Promise.all((['model', 'dataset', 'space'] as const).map((k) => (k === 'model' ? findModels(q, { limit: 6 }, get).then((r) => r.items as { id: string }[]) : get<{ id: string; likes?: number }[]>(`${k}s.list`, { search: q, limit: 4, sort: 'likes' })).then((l) => l.map((r): Command => ({ id: `hub:${repoHref(k, r.id)}`, group: 'hub', label: r.id, detail: typeName(k), run: () => { location.hash = repoHref(k, r.id); } })), () => [] as Command[])))
       .then((l) => { if (asked !== q) return; online = l.flat(); asking = false; redraw(); });
   }, 350);
 }

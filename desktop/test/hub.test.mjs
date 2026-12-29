@@ -168,6 +168,30 @@ test('pause, close, open again and resume', async () => {
   assert.match(fake.state.requests.filter((q) => q.path.includes('/resolve/')).at(-1).headers.range, /^bytes=\d{5,}-$/);
 });
 
+test('a download that ran when the app closed goes on by itself, and a paused one waits for the person', async () => {
+  fake.state.slow = 25;
+  const one = await hub.downloads.add({ repo: 'tiny/chat-7b', files: ['model.safetensors'] }), two = await hub.downloads.add({ repo: 'tiny/chat-7b', files: ['config.json'] });
+  await hub.downloads.pause(two.id);
+  await until(async () => (await hub.downloads.list()).find((d) => d.id === one.id).done > 60_000);
+  hub.close(); await new Promise((r) => setTimeout(r, 200)); fake.state.slow = 0;
+  const again = await make();
+  const l = await again.downloads.list(); assert.equal(l.length, 2); assert.ok(l.find((d) => d.id === one.id).done > 40_000, 'what was there is counted');
+  await until(async () => (await again.downloads.list()).find((d) => d.id === one.id).state === 'done');
+});
+
+test('more than two wait in line, can be paused there, and start by themselves', async () => {
+  fake.state.slow = 25;
+  const ids = []; for (const f of [['model.safetensors'], ['model.safetensors', 'config.json'], ['model.safetensors', 'sub/notes.txt'], ['model.safetensors', 'README.md']]) ids.push((await hub.downloads.add({ repo: 'tiny/chat-7b', files: f, dir: join(dir, `to${ids.length}`) })).id);
+  const state = async (i) => (await hub.downloads.list()).find((d) => d.id === ids[i]).state;
+  assert.deepEqual([await state(0), await state(1), await state(2), await state(3)], ['running', 'running', 'waiting', 'waiting']);
+  await hub.downloads.pause(ids[2]); assert.equal(await state(2), 'paused');
+  const twice = await hub.downloads.add({ repo: 'tiny/chat-7b', files: ['model.safetensors'], dir: join(dir, 'to0') }); assert.equal(twice.id, ids[0]);
+  await hub.downloads.pause(ids[0]); await hub.downloads.resume(ids[0]); // pressed twice in a hurry
+  fake.state.slow = 0;
+  await until(async () => (await state(0)) === 'done' && (await state(1)) === 'done' && (await state(3)) === 'done');
+  assert.equal(await state(2), 'paused'); await hub.downloads.resume(ids[2]); await until(async () => (await state(2)) === 'done');
+});
+
 test('a file that is not what was published is thrown away', async () => {
   const good = fake.files['sub/notes.txt'];
   const p = await hub.downloads.plan({ repo: 'tiny/chat-7b', files: ['sub/notes.txt'] });

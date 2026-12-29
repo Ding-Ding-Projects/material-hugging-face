@@ -71,7 +71,7 @@ const STARTS: [string, string, [string, string]][] = [['#/local/downloads', 'dow
 
 export function activityView(): TemplateResult {
   setTimeout(() => void watch(), 0);
-  const all = allWork(), on = all.filter((w) => !w.waiting), next = all.filter((w) => w.waiting), bad = broken(), held = state.downloads.filter((d) => d.state === 'paused'), done = jobs.done(), files = state.downloads.filter((d) => d.state === 'done'), can = on.filter((w) => w.pause);
+  const all = allWork(), on = all.filter((w) => !w.waiting && !w.held), next = all.filter((w) => w.waiting), bad = broken(), held = state.downloads.filter((d) => d.state === 'paused'), done = jobs.done(), files = state.downloads.filter((d) => d.state === 'done'), can = on.filter((w) => w.pause);
   const said = on.length ? tp(on.length === 1 ? '1 thing is running. You can keep working.' : `${on.length} things are running. You can keep working.`, `${on.length} 樣嘢做緊，你可以繼續做其他嘢。`) : tp('Nothing is running.', '而家冇嘢做緊。');
   return html`${pageHeader(tp('Right now', '而家'), `${said}${bad.length ? ` ${tp(bad.length === 1 ? '1 needs a look.' : `${bad.length} need a look.`, `${bad.length} 樣要你睇吓。`)}` : ''}`, can.length ? btn(tp('Pause all downloads', '暫停晒啲下載'), () => { for (const w of can) w.pause!(); }, { kind: 'tonal', icon: 'pause' }) : undefined)}
     <div class="h-two-col"><div class="h-main">

@@ -1,0 +1,154 @@
+// Gets a model on this computer ready to answer, whatever is missing: the program that runs it, the
+// file itself, or only its start. One press begins it, every step says how far it is, and asking again
+// for a model that runs already costs nothing.
+import { stat, readdir, readFile } from 'node:fs/promises';
+import os from 'node:os';
+import { basename, isAbsolute, join } from 'node:path';
+import { pick, variants } from '../hf/variants.mjs';
+import { cards } from './graphics.mjs';
+import { findModels } from './llama.mjs';
+
+const REPO = /^[\w.-]+\/[\w.-]+$/, OLLAMA = 'http://127.0.0.1:11434';
+const pause = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(new Error('Stopped.')); }, t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms); if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true }); });
+export const keyOf = (w) => (w.kind === 'ollama' ? `ollama ${w.model}` : w.kind === 'file' ? `file ${w.path}` : `repo ${w.repo} ${w.file ?? ''}`);
+
+/** The models Ollama keeps, read from its folder, so that they are known while it does not run. */
+export async function ollamaShelf(root = process.env.OLLAMA_MODELS || join(os.homedir(), '.ollama', 'models')) {
+  const out = [], base = join(root, 'manifests'), names = (d) => readdir(d, { withFileTypes: true }).catch(() => []);
+  for (const host of await names(base)) for (const owner of await names(join(base, host.name))) for (const model of await names(join(base, host.name, owner.name))) {
+    if (!host.isDirectory() || !owner.isDirectory() || !model.isDirectory()) continue;
+    for (const tag of await names(join(base, host.name, owner.name, model.name))) {
+      const m = await readFile(join(base, host.name, owner.name, model.name, tag.name), 'utf8').then(JSON.parse, () => undefined); if (!m) continue;
+      const lead = host.name === 'registry.ollama.ai' ? (owner.name === 'library' ? '' : `${owner.name}/`) : `${host.name}/${owner.name}/`;
+      out.push({ name: `${lead}${model.name}:${tag.name}`, size: (m.layers ?? []).reduce((n, l) => n + (Number(l?.size) || 0), 0) });
+    }
+  }
+  return out;
+}
+
+/** How large a file may be to run with ease: what the graphics card takes, or what the processor manages. */
+export function room({ memory, cards: list = [] }) {
+  const own = list.filter((c) => !c.shared), card = Math.max(0, ...own.map((c) => c.memory)), shared = list.some((c) => c.shared);
+  return Math.max(card * 0.82 - 5e8, shared ? memory * 0.55 : Math.min(memory * 0.4, 9e9));
+}
+
+export function createReady({ ollama, llama, hub = () => undefined, computer = async () => ({ memory: os.totalmem(), free: os.freemem(), cards: await cards(), threads: os.cpus().length }), shelf = ollamaShelf, every = 400 } = {}) {
+  const jobs = new Map();
+  const og = async (op, o = {}) => { const r = await ollama({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
+  const ll = async (op, o = {}) => { const r = await llama().run({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
+  const step = (job, id, more = {}) => Object.assign(job, { step: id, done: 0, total: 0, ...more });
+
+  /** Looks up which file of a repository fits here. A model published in another form is sought in its GGUF versions. */
+  async function choose(repo, file) {
+    const h = hub(); if (!h) throw new Error('Hugging Face cannot be reached from here.');
+    const read = async (id) => { const r = await h.downloads.plan({ type: 'model', repo: id }); if (!r.ok) throw Object.assign(new Error(r.error), { needs: r.needs }); return variants(r.files); };
+    const space = room(await computer()), all = await read(repo), named = file && all.find((v) => v.first === file || v.files.includes(file));
+    if (named) return { repo, v: named, of: all.length };
+    const own = pick(all, space); if (own) return { repo, v: own, of: all.length };
+    const r = await h.client.call('models.list', { filter: ['gguf', `base_model:quantized:${repo}`], sort: 'downloads', limit: 8, full: true });
+    if (!r.ok) throw new Error(r.error);
+    for (const m of r.data) { if (m.gated) continue; const l = await read(m.id).catch(() => []), v = pick(l, space); if (v) return { repo: m.id, v, of: l.length, from: repo }; }
+    throw new Error('Nobody has published this model in a form that runs on this computer. Choose another model, or run it at Hugging Face.');
+  }
+
+  /** llama.cpp in the app's own folder, fetched when it is not there yet. */
+  async function program(job, signal) {
+    let s = await ll('llama-state'); if (s.own) return;
+    if (!s.can) throw new Error('There is no llama.cpp for this kind of computer. Choose a model of Ollama.');
+    step(job, 'program'); if (s.job?.state !== 'running') await ll('llama-get', { kind: s.kinds[0] });
+    const stop = () => void llama().run({ op: 'llama-cancel' }); signal.addEventListener('abort', stop, { once: true });
+    for (;;) { await pause(every, signal); s = await ll('llama-state'); if (s.job) Object.assign(job, { done: s.job.done ?? 0, total: s.job.total ?? 0 }); if (s.own && s.job?.state !== 'running') break; if (s.job?.state === 'failed') throw new Error(s.job.error); if (s.job && s.job.state !== 'running' && !s.own) throw new Error('llama.cpp could not be fetched.'); }
+    signal.removeEventListener('abort', stop);
+  }
+  async function serve(job, path, near, signal, name) {
+    step(job, 'start');
+    const settings = { context: 8192, flash: 'auto' }, was = (await ll('llama-state')).list.find((r) => r.path === path && ['running', 'starting'].includes(r.state));
+    // It fits itself to the graphics card. Where the card cannot do it at all, the processor does it alone.
+    for (const more of [{}, { layers: 0 }]) {
+      const r = was && !more.layers && more.layers !== 0 ? was : await ll('llama-start', { path, near, settings: { ...settings, ...more } });
+      for (;;) {
+        const now = (await ll('llama-state')).list.find((x) => x.id === r.id);
+        if (now?.state === 'running') return { url: now.url, model: now.name, name: name ?? now.name };
+        if (!now || now.state === 'failed' || now.state === 'stopped') { job.log = now?.log?.slice(-1500); if (more.layers === 0) throw new Error(now?.error || 'The model could not be started.'); break; }
+        await pause(every, signal);
+      }
+    }
+    throw new Error('The model could not be started.');
+  }
+
+  const HOW = {
+    async server(job, w) { return { url: w.url, model: w.model }; },
+    async file(job, w, signal) {
+      if (typeof w.path !== 'string' || !isAbsolute(w.path) || !(await stat(w.path).catch(() => null))) throw new Error('That file is no longer there. Download the model again.');
+      await program(job, signal); return { ...(await serve(job, w.path, w.near, signal)), what: { kind: 'file', path: w.path, near: w.near, repo: w.repo } };
+    },
+    async repo(job, w, signal) {
+      if (!REPO.test(w.repo ?? '')) throw new Error('That is not the name of a model.');
+      step(job, 'look'); const h = hub(), found = await choose(w.repo, w.file), files = found.v.files.concat(found.v.near.slice(0, 1).map((f) => f.path));
+      Object.assign(job, { repo: found.repo, file: found.v.first, size: found.v.size, from: found.from });
+      await program(job, signal);
+      step(job, 'model', { total: found.v.size });
+      const d = await h.downloads.add({ type: 'model', repo: found.repo, files }); if (!d.ok) throw Object.assign(new Error(d.error), { needs: d.needs });
+      const mine = async () => (await h.downloads.list()).find((x) => x.id === d.id); job.download = d.id;
+      for (;;) {
+        const x = await mine(); if (!x) throw new Error('The download was taken off the list.');
+        Object.assign(job, { done: x.done, total: x.total, held: x.state === 'paused' });
+        if (x.state === 'done') break; if (x.state === 'failed') throw Object.assign(new Error(x.error), { needs: x.needs });
+        await pause(every, signal);
+      }
+      const path = join(d.path, ...found.v.first.split('/')), near = found.v.near[0] && join(d.path, ...found.v.near[0].path.split('/'));
+      return { ...(await serve(job, path, near, signal)), what: { kind: 'file', path, near, repo: found.repo } };
+    },
+    async ollama(job, w, signal) {
+      if (typeof w.model !== 'string' || !w.model) throw new Error('Choose a model first.');
+      let s = await og('ollama-status');
+      if (!s.running) {
+        if (!s.installed) {
+          step(job, 'program'); await og('ollama-get'); const stop = () => void ollama({ op: 'ollama-get-stop' }); signal.addEventListener('abort', stop, { once: true });
+          for (;;) { await pause(every, signal); const j = (await og('ollama-status')).job; if (!j) break; Object.assign(job, { done: j.done, total: j.total }); if (j.state === 'failed') throw new Error(j.error); if (j.state !== 'running') break; }
+        }
+        step(job, 'start'); if (!(await og('ollama-status')).running) await og('ollama-start');
+        s = await og('ollama-status'); if (!s.running) throw new Error('Ollama was started but does not answer.');
+      }
+      const has = async () => (await og('ollama-status')).models.find((x) => x.name === w.model || x.name === `${w.model}:latest`);
+      if (!(await has())) {
+        step(job, 'model'); await og('ollama-pull', { name: w.model });
+        for (;;) { await pause(every, signal); const d = (await og('ollama-downloads')).find((x) => x.name === w.model); if (!d) break; Object.assign(job, { done: d.done, total: d.total, held: d.state === 'stopped' }); if (d.state === 'failed') throw new Error(d.error); if (d.state === 'done') break; }
+        if (!(await has())) throw new Error('The download ended before the model was there.');
+      }
+      return { url: OLLAMA, model: (await has()).name };
+    },
+  };
+
+  function go(w) {
+    if (!Object.hasOwn(HOW, w?.kind ?? '')) throw new Error('Choose a model first.');
+    const key = keyOf(w), was = jobs.get(key);
+    if (was?.state === 'running') return was;
+    const job = { key, what: w, name: w.model ?? w.repo ?? basename(w.path ?? ''), state: 'running', step: 'look', done: 0, total: 0, error: '', at: Date.now(), stop: new AbortController() };
+    jobs.set(key, job); for (const k of [...jobs.keys()].slice(0, Math.max(0, jobs.size - 50))) if (jobs.get(k).state !== 'running') jobs.delete(k);
+    HOW[w.kind](job, w, job.stop.signal).then((r) => { job.state = 'done'; job.answer = r; }, (e) => { job.state = job.stop.signal.aborted ? 'stopped' : 'failed'; job.error = job.state === 'failed' ? e.message : ''; job.needs = e.needs; });
+    return job;
+  }
+  const shown = ({ stop, ...j }) => j;
+  const ops = {
+    'here-go': async (o) => shown(go(o.what)),
+    'here-state': async () => [...jobs.values()].map(shown),
+    'here-stop': async (o) => { jobs.get(o.key)?.stop.abort(); return {}; },
+    'here-find': async (o) => { if (!REPO.test(o.repo ?? '')) throw new Error('That is not the name of a model.'); const f = await choose(o.repo, o.file); return { repo: f.repo, file: f.v.first, quant: f.v.quant, size: f.v.size, of: f.of, from: f.from }; },
+    'here-computer': async () => { const c = await computer(); return { ...c, room: room(c) }; },
+    /** Every model that can answer without the internet: the ones that run, and the ones that only need a start. */
+    async 'here-list'() {
+      const h = hub(), s = await og('ollama-status').catch(() => ({ running: false, models: [] })), run = (await ll('llama-state').catch(() => ({ list: [] }))).list.filter((r) => r.state === 'running');
+      const folders = h ? [h.config.cache(), ...(await h.downloads.list()).filter((d) => d.state === 'done' && d.path && d.type === 'model').map((d) => d.path)] : [];
+      const files = (await findModels([...new Set(folders)])).filter((f, i, l) => l.findIndex((x) => x.path === f.path) === i && !/imatrix/i.test(f.file));
+      const kept = s.running ? s.models.map((m) => ({ name: m.name, size: m.size })) : await shelf().catch(() => []);
+      const theirs = h ? (await h.servers()).filter((x) => x.url !== OLLAMA && !run.some((r) => r.url === x.url)) : [];
+      return [
+        ...files.map((f) => ({ what: { kind: 'file', path: f.path, near: f.near, repo: f.repo }, name: basename(f.file).replace(/\.gguf$/i, '').replace(/-00001-of-\d{5}$/, ''), size: f.size, from: 'llama.cpp', repo: f.repo, running: run.some((r) => r.path === f.path) })),
+        ...kept.map((m) => ({ what: { kind: 'ollama', model: m.name }, name: m.name, size: m.size, from: 'Ollama', running: s.running })),
+        ...theirs.flatMap((x) => x.models.map((m) => ({ what: { kind: 'server', url: x.url, model: m }, name: m, from: x.name, running: true }))),
+      ];
+    },
+  };
+  return { async run(op) { try { const f = Object.hasOwn(ops, op?.op ?? '') ? ops[op.op] : undefined; if (!f) throw new Error('That action is not allowed.'); return { ok: true, output: JSON.stringify(await f(op)) }; } catch (e) { return { ok: false, output: '', error: e.message, needs: e.needs }; } } };
+}

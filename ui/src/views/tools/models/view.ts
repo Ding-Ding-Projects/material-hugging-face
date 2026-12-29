@@ -11,9 +11,10 @@ import { confirm, toast, record } from '../../../ui';
 import { askBridge } from '../../../bridge';
 import { go } from '../../../router';
 import { hasHost } from '../api/send';
-import { provide } from '../../../workbar';
+import { onPulls, type Pull, pulls, watchPulls } from '../../../hub/arrivals';
 import { redraw } from '../../../load';
 import { get as askHub } from '../../../hub/api';
+import { findModels } from '../../../hub/find';
 import { size } from '../api/view';
 import { computerLine, type Computer, fitPill, verdict } from './fit';
 import { coders, level, levels, library, log, makeOwn, server } from './more';
@@ -21,14 +22,12 @@ import { coders, level, levels, library, log, makeOwn, server } from './more';
 const SECTIONS = [['runtime', 'memory'], ['get', 'download'], ['chat', 'chat'], ['code', 'terminal']] as const;
 interface Model { name: string; size: number; params: string }
 interface Status { here?: boolean; own?: boolean; ownVersion?: string; mine?: boolean; job?: { state: string; step: string; done: number; total: number; error?: string }; running: boolean; installed: boolean; url: string; version?: string; error?: string; computer: Computer; models: Model[]; loaded: { name: string; size: number; graphics?: number; until?: string }[] }
-interface Download { name: string; state: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; error: string }
 interface Turn { role: 'user' | 'assistant'; content: string; tokens?: number; ms?: number; error?: string }
 
 let status: Status | null = null;
 let failed = '';
 let asked = false;
-let downloads: Download[] = [];
-let timer = 0;
+let downloads: Pull[] = pulls();
 let draw: () => void = () => {};
 const search = newSearch();
 
@@ -47,18 +46,8 @@ async function refresh(): Promise<void> {
   } catch (e) { failed = String(e); }
   draw();
 }
-/** Asks about downloads while one is running, less often when another page is open. */
-provide('ollama', () => downloads.filter((d) => d.state === 'running' || d.state === 'waiting').map((d) => ({ id: `o:${d.name}`, icon: 'download', title: d.name, waiting: d.state === 'waiting', detail: d.total ? `${size(d.done)} / ${size(d.total)}` : undefined, share: d.total ? d.done / d.total : undefined, href: '#/tools/models/get', stop: () => { void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads); } })));
-async function watchDownloads(): Promise<void> {
-  clearTimeout(timer);
-  const next = await ask<Download[]>({ op: 'ollama-downloads' });
-  if (!next) return;
-  const finished = downloads.some((d) => d.state === 'running' && next.find((n) => n.name === d.name)?.state === 'done');
-  downloads = next;
-  if (location.hash.startsWith('#/tools/models')) draw(); else redraw();
-  if (finished) void refresh();
-  if (next.some((d) => d.state === 'running' || d.state === 'waiting')) timer = window.setTimeout(() => void watchDownloads(), location.hash.startsWith('#/tools/models') ? 1000 : 2500);
-}
+onPulls((finished) => { downloads = pulls(); if (location.hash.startsWith('#/tools/models')) draw(); if (finished) void refresh(); });
+const watchDownloads = watchPulls;
 
 const fit = (m: Model, here = false) => fitPill(m.size, status?.computer, { here });
 
@@ -145,7 +134,7 @@ export function sizesOf(files: { path: string; size: number }[]): { tag: string;
 const hubSearch = { text: '', busy: false, error: '', found: undefined as { id: string; downloads?: number; gated?: unknown }[] | undefined, open: '', sizes: {} as Record<string, { tag: string; size: number }[] | string> };
 async function lookOnHub(): Promise<void> {
   hubSearch.busy = true; hubSearch.error = ''; draw();
-  try { hubSearch.found = await askHub('models.list', { search: hubSearch.text.trim(), filter: ['gguf'], sort: 'downloads', limit: 30 }); } catch (e) { hubSearch.error = e instanceof Error ? e.message : String(e); }
+  try { hubSearch.found = (await findModels(hubSearch.text.trim(), { gguf: true, limit: 30 }, askHub)).items; } catch (e) { hubSearch.error = e instanceof Error ? e.message : String(e); }
   hubSearch.busy = false; draw();
 }
 async function openSizes(id: string): Promise<void> {
@@ -186,8 +175,8 @@ function get(s: Status): TemplateResult {
     <section class="card"><h2>${t('models.downloads')}</h2>
       ${downloads.length ? html`<ul class="download-list">${downloads.map((d) => html`<li>
           <span data-user-text><strong>${d.name}</strong></span><span class="status-pill ${d.state === 'done' ? 'ok' : d.state === 'failed' ? 'bad' : ''}">${t(`models.state.${d.state}`)}</span>
-          ${d.state === 'running' || d.state === 'waiting' ? btn(t('models.stop'), () => void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads), { kind: 'text', icon: 'stop' }) : iconBtn('close', t('models.dismiss'), () => void ask({ op: 'ollama-clear', name: d.name }).then(watchDownloads))}
-          ${d.state === 'running' ? html`<progress max=${d.total || 1} value=${d.total ? d.done : nothing} aria-label=${d.name}></progress><small>${d.total ? `${size(d.done)} / ${size(d.total)}` : d.step}</small>` : d.error ? html`<small role="alert">${zh(d.error)}</small>` : nothing}</li>`)}</ul>`
+          ${d.state === 'running' || d.state === 'waiting' ? btn(tp('Pause', '暫停'), () => void ask({ op: 'ollama-cancel', name: d.name }).then(watchDownloads), { kind: 'text', icon: 'pause' }) : html`<span class="row">${d.state === 'done' ? nothing : btn(tp('Go on', '繼續'), () => void ask({ op: 'ollama-pull', name: d.name }).then(watchDownloads), { kind: 'tonal', icon: 'play_arrow' })}${iconBtn('close', t('models.dismiss'), () => void ask({ op: 'ollama-clear', name: d.name }).then(watchDownloads))}</span>`}
+          ${d.state === 'running' || d.state === 'stopped' ? html`<progress max=${d.total || 1} value=${d.total ? d.done : nothing} aria-label=${d.name}></progress><small>${d.total ? `${size(d.done)} / ${size(d.total)}` : d.step}</small>` : d.error ? html`<small role="alert">${zh(d.error)}</small>` : nothing}</li>`)}</ul>`
         : html`<p class="muted">${t('models.downloads.none')}</p>`}</section>`;
 }
 

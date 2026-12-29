@@ -28,6 +28,10 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
   const answering = () => fetcher(`${url}/api/version`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
   const own = createOwn({ root, fetcher, answers: answering });
   const downloads = new Map();
+  // The list outlives the app: what was still coming goes on, and what a person paused stays there to be gone on with.
+  const listFile = () => join(root(), 'downloads.json'); let writing = Promise.resolve(), listed;
+  const keep = () => (writing = writing.catch(() => {}).then(async () => { await mkdir(root(), { recursive: true }); await writeFile(`${listFile()}.new`, JSON.stringify([...downloads.values()].map(({ stop, parts, ...d }) => d))); await rename(`${listFile()}.new`, listFile()); }).catch(() => {}));
+  const readList = () => (listed ??= readFile(listFile(), 'utf8').then(JSON.parse).then((l) => { for (const d of Array.isArray(l) ? l : []) if (MODEL.test(d?.name ?? '') && !downloads.has(d.name)) downloads.set(d.name, { ...d, state: ['running', 'waiting'].includes(d.state) ? 'waiting' : d.state, stop: new AbortController() }); }, () => {}).then(async () => { if ([...downloads.values()].some((d) => d.state === 'waiting') && await answering()) nextPull(); }));
   const chats = new Map();
   let nextChat = 0, making;
   const coders = createCoders({ url: url.replace(/\/$/, ''), root, get: (id) => bring().need(id) });
@@ -128,9 +132,10 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
     needModel(name);
     if (['running', 'waiting'].includes(downloads.get(name)?.state)) return;
     if (downloads.size >= 200) throw new Error('Two hundred downloads are listed. Clear some first.');
-    downloads.delete(name);
-    downloads.set(name, { name, state: 'waiting', step: 'Waiting', done: 0, total: 0, error: '', stop: new AbortController() });
-    nextPull();
+    const was = downloads.get(name);
+    // Ollama goes on where it stopped, so the figures stay as they were until it says more.
+    downloads.set(name, { name, state: 'waiting', step: 'Waiting', done: was?.state === 'stopped' ? was.done : 0, total: was?.state === 'stopped' ? was.total : 0, error: '', added: was?.added ?? Date.now(), stop: new AbortController() });
+    nextPull(); void keep();
   }
   /** Starts the next ones in line, so that a long list is worked through by itself. */
   function nextPull() {
@@ -138,16 +143,17 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
     for (const d of all.filter((x) => x.state === 'waiting').slice(0, Math.max(0, room))) begin(d);
   }
   function begin(d) {
-    const { name } = d; d.state = 'running'; d.step = 'Starting';
+    const { name } = d; d.state = 'running'; d.step = 'Starting'; const parts = new Map(); let told = 0;
     call('/api/pull', { model: name, stream: true }, 'POST', d.stop.signal)
       .then((res) => lines(res, (l) => {
         if (l.error) throw new Error(l.error);
         d.step = String(l.status ?? d.step);
-        if (l.total) { d.total = l.total; d.done = l.completed ?? 0; }
+        // A model comes in parts, and each line tells of one, so they are added up.
+        if (l.total) { parts.set(l.digest ?? 'all', [l.completed ?? 0, l.total]); d.total = 0; d.done = 0; for (const [got, all] of parts.values()) { d.done += got; d.total += all; } if (Date.now() - told > 5000) { told = Date.now(); void keep(); } }
       }))
       .then(() => { if (d.step !== 'success') throw new Error('The download ended early.'); d.state = 'done'; })
       .catch((e) => { d.state = d.stop.signal.aborted ? 'stopped' : 'failed'; d.error = d.state === 'failed' ? e.message : ''; })
-      .finally(nextPull);
+      .finally(() => { nextPull(); void keep(); });
   }
 
   function chat(model, messages) {
@@ -174,6 +180,7 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
   async function run(op) {
     const ok = (value = {}) => ({ ok: true, output: JSON.stringify(value) });
     try {
+      if (/^ollama-(downloads|pull|cancel|clear)$/.test(op.op)) await readList();
       switch (op.op) {
         case 'ollama-status': return ok(await status());
         case 'ollama-get-plan': return ok(await own.plan());
@@ -200,9 +207,9 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
         case 'ollama-remove': await own.remove(); return ok();
         case 'ollama-downloads': return ok([...downloads.values()].map(({ stop, ...d }) => d));
         case 'ollama-pull': pull(op.name); return ok();
-        case 'ollama-cancel': { const d = downloads.get(op.name); if (d?.state === 'waiting') d.state = 'stopped'; else d?.stop.abort(); return ok(); }
+        case 'ollama-cancel': { const d = downloads.get(op.name); if (d?.state === 'waiting') { d.state = 'stopped'; void keep(); } else d?.stop.abort(); return ok(); }
         case 'ollama-size': return ok({ size: await sizeOf(needModel(op.name)) });
-        case 'ollama-clear': if (!['running', 'waiting'].includes(downloads.get(op.name)?.state)) downloads.delete(op.name); return ok();
+        case 'ollama-clear': if (!['running', 'waiting'].includes(downloads.get(op.name)?.state)) { downloads.delete(op.name); void keep(); } return ok();
         case 'ollama-delete': await call('/api/delete', { model: needModel(op.name) }, 'DELETE'); return ok();
         case 'ollama-unload': await call('/api/generate', { model: needModel(op.name), keep_alive: 0 }); return ok();
         case 'ollama-chat': return ok(chat(op.model, op.messages));

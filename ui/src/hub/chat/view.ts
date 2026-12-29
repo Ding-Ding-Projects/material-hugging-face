@@ -16,7 +16,7 @@ import { rendered } from '../../records/rendered';
 import { settings } from '../../settings';
 import { t, tp } from '../../i18n';
 import { get, hub, WHY_NO_HUB } from '../api';
-import { at, count, duration, fromWeb, repoHref } from '../format';
+import { at, bytes, count, duration, fromWeb, repoHref } from '../format';
 import { code } from '../form';
 import { me, onStream } from '../state';
 import { shapeAvatar } from '../shape';
@@ -27,6 +27,9 @@ import { requestCode } from './request-code';
 import { serverTool, toolServers } from './servers';
 import { editAgent, fromChat, helperFor } from './agents';
 import { choosePrompt, libraryView } from './library';
+import { hereOf, locals, machine, sameHere } from './here';
+import { canAnswer, openWho, suggested, use } from './who';
+import { askBridge, canAct } from '../../bridge';
 
 const find = newSearch();
 let folder = '', filter: 'all' | 'unread' | 'archived' = 'all';
@@ -54,18 +57,29 @@ const modelOf = (c: Chat) => known.find((m) => m.id === c.model);
 const short = (id: string) => id.split('/').pop() ?? id;
 const save = (c: Chat) => { keepDefaults(c); void chats.save(c); redraw(); };
 
-function start(o: Partial<Chat> = {}): Chat { const c = newChat({ ...o }); if (!c.model && known.length) c.model = known[0].id; return c; }
+/** With an account a chat starts at Hugging Face. Without one it waits for a model of this computer to be picked. */
+function start(o: Partial<Chat> = {}): Chat { const c = newChat({ ...o }); if (!c.model && known.length && me() && !c.server) c.model = known[0].id; return c; }
+let wish = ''; // a model an address named, before it is known who can run it
+/** A model nobody serves, or one asked for without an account, runs on this computer. */
+function settle(c: Chat): void {
+  if (!wish || c.model !== wish || c.here || c.server) { wish = ''; return; }
+  if (me() && !known.length && !routerFailed) return;
+  if (canAct() && (!me() || !known.some((m) => m.id === wish))) { use(c, { here: { kind: 'repo', repo: wish }, name: wish }); c.model = wish; }
+  wish = '';
+}
+let routerFailed = false;
 let blank: Chat | undefined;
 /** The chat an address names. A new one is only kept once something is said in it. */
 function current(params: string[]): Chat | undefined {
   if (params[0] === 'new' || !params[0]) {
     const model = params[1];
     if (!params[0] && !blank) { const last = chats.all().find((c) => !c.archived); if (last) return last; }
-    if (!blank || (model && blank.model !== model)) blank = start(model ? { model, server: undefined, provider: 'fastest' } : {});
-    if (!blank.model && known.length) blank.model = known[0].id;
+    if (!blank || (model && blank.model !== model)) { blank = start(model ? { model, server: undefined, here: undefined, provider: 'fastest' } : {}); wish = model ?? ''; }
+    if (!blank.model && known.length && me() && !blank.server) blank.model = known[0].id;
+    settle(blank);
     return blank;
   }
-  if (params[0] === 'local') { if (!blank || blank.server !== params[1] || blank.model !== params[2]) blank = start({ server: params[1], model: params[2] ?? '' }); return blank; }
+  if (params[0] === 'local') { if (!blank || blank.server !== params[1] || blank.model !== params[2]) blank = start({ server: params[1], here: undefined, model: params[2] ?? '' }); return blank; }
   return chats.get(params[0]) ?? (blank?.id === params[0] ? blank : undefined);
 }
 const openChat = (id: string) => { location.hash = at('chat', id); };
@@ -202,8 +216,8 @@ function bubble(c: Chat, m: Message, prev: Message | undefined): TemplateResult 
     ${shapeAvatar(m.model ?? c.model, 38, { spin: busy })}
     <div class="c-stack">${thought ? html`<details class="c-think" ?open=${shownThoughts.has(m.id)} @toggle=${(e: Event) => { if ((e.target as HTMLDetailsElement).open) shownThoughts.add(m.id); else shownThoughts.delete(m.id); }}><summary>${icon('psychology')}<span>${thinking ? say('Thinking…') : m.thoughtMs ? say`Thought for ${duration(m.thoughtMs)}` : say('Its thinking')}</span>${icon('keyboard_arrow_down')}</summary><div class="c-plain">${thought}</div></details>` : nothing}
       ${before}${(m.tools ?? []).map((x) => toolRow(c, m, x, true))}
-      ${text ? html`<div class="c-bub tail">${bubbleText(text)}${m.finish === 'length' ? html`<p class="muted">${say('It stopped at the length limit.')} <button class="h-link" @click=${() => void send(c, say('Please go on from where you stopped.'))}>${say('Go on')}</button></p>` : nothing}</div>` : busy && !thinking && !m.tools ? html`<div class="c-bub tail"><span class="c-dots3" role="status" aria-label=${say`${short(m.model ?? '')} is writing`}><i></i><i></i><i></i></span></div>` : nothing}
-      ${m.error ? html`<div class="c-bub tail bad" role="alert"><p><strong>${say('That did not work')}</strong></p><p>${zh(m.error)}</p><div class="row wrap">${m.needs === 'token' ? btn(say('Add your account'), () => void addAccount(), { kind: 'tonal' }) : nothing}${btn(t('action.retry'), () => again(c, m), { kind: 'tonal', icon: 'refresh' })}</div></div>` : nothing}
+      ${text ? html`<div class="c-bub tail">${bubbleText(text)}${m.finish === 'length' ? html`<p class="muted">${say('It stopped at the length limit.')} <button class="h-link" @click=${() => void send(c, say('Please go on from where you stopped.'))}>${say('Go on')}</button></p>` : nothing}</div>` : busy && m.step ? html`<div class="c-bub tail c-getting" role="status"><span>${m.step.text}</span><div class="h-bar live" role="progressbar" aria-label=${m.step.text} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${m.step.share === undefined ? nothing : Math.round(m.step.share * 100)}><i style=${`width:${Math.round((m.step.share ?? 1) * 100)}%`}></i></div><small>${tp('You can do something else meanwhile. The answer comes by itself.', '你可以做住其他嘢先，答案會自己嚟。')}</small></div>` : busy && !thinking && !m.tools ? html`<div class="c-bub tail"><span class="c-dots3" role="status" aria-label=${say`${short(m.model ?? '')} is writing`}><i></i><i></i><i></i></span></div>` : nothing}
+      ${m.error ? html`<div class="c-bub tail bad" role="alert"><p><strong>${say('That did not work')}</strong></p><p>${zh(m.error)}</p><div class="row wrap">${m.needs === 'token' ? btn(say('Add your account'), () => void addAccount(() => again(c, m)), { kind: 'tonal' }) : nothing}${canAct() ? btn(tp('Choose who answers', '揀邊個答'), () => whoFor(c, () => again(c, m)), { kind: 'tonal', icon: 'swap_horiz' }) : nothing}${btn(t('action.retry'), () => again(c, m), { kind: 'tonal', icon: 'refresh' })}</div></div>` : nothing}
       ${busy ? nothing : html`<div class="c-meta"><span>${clock(m.at)}</span>${m.stopped ? html`<span>${say('Stopped')}</span>` : nothing}${m.provider ? html`<span>${m.provider}</span>` : nothing}${m.tokens ? html`<span title=${say`${m.tokens.in} read, ${m.tokens.out} written`}>${say`${m.tokens.out} tokens`}${speed ? html`, ${say`${speed} a second`}` : nothing}</span>` : nothing}${versions}
         <span class="c-acts">${act('content_copy', say('Copy'), () => void copy(text, 'Message'))}${act(speaking === m.id ? 'stop' : 'volume_up', speaking === m.id ? say('Stop reading') : say('Read aloud'), () => read(m))}${act('refresh', say('Another answer'), () => again(c, m))}${act('favorite', m.liked ? say('Take the heart back') : say('Heart'), () => { m.liked = !m.liked; void chats.save(c); redraw(); })}${act('delete', say('Delete this answer'), () => { const kept = structuredClone(c); drop(c, m.id); void chats.save(c); redraw(); toast(say('Deleted'), { action: say('Undo'), onAction: () => { chats.put(kept); redraw(); } }); })}</span>${m.liked ? html`<span class="c-heart">${icon('favorite')}</span>` : nothing}</div>`}</div></li>`;
 }
@@ -255,18 +269,22 @@ async function dictate(c: Chat): Promise<void> {
   } catch { recorder = undefined; toast(say('The microphone is not available. Check its permission in the settings of this computer.'), { tone: 'error' }); redraw(); }
 }
 
+/** Lets the person pick who answers, then goes on with what they wanted. */
+function whoFor(c: Chat, then: () => void = () => {}, why?: string): void { openWho(c, () => { save(c); refresh('here-list', true); then(); redraw(); }, { why }); }
 function grow(el: HTMLTextAreaElement): void { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 260)}px`; }
 function composer(c: Chat): TemplateResult {
   const d = composing(c.id);
   const busy = isLive(c);
   const full = !!d.text.trim() || d.pictures.length > 0 || d.files.length > 0;
-  const sees = !c.server && known.length ? (modelOf(c)?.architecture?.input_modalities ?? ['text']).includes('image') : true;
-  const why = !hub() ? WHY_NO_HUB : !c.model ? say('Choose a model first') : !c.server && !me() ? say('Add an account first, or choose a model on this computer') : d.pictures.length && !sees ? say('This model cannot look at pictures') : undefined;
+  const sees = !c.server && !c.here && known.length ? (modelOf(c)?.architecture?.input_modalities ?? ['text']).includes('image') : true;
+  const why = !hub() ? WHY_NO_HUB : d.pictures.length && !sees ? say('This model cannot look at pictures') : undefined;
   const go = () => {
     if (!full || why) { if (why) toast(why, { tone: 'error' }); return; }
+    // Nobody to answer yet: the choice comes up, and what was written goes on its way right after it.
+    if (!canAnswer(c)) { whoFor(c, go, tp('Your message goes as soon as you pick one.', '揀咗就即刻送出。')); return; }
     const { text, pictures, files } = d;
     drafts.delete(c.id); c.draft = undefined;
-    if (!chats.get(c.id)) { chats.put(c); if (blank === c) blank = undefined; }
+    put(c);
     launch(document.querySelector('.c-box textarea'), document.querySelector('.c-box md-filled-button'));
     void send(c, text.trim(), pictures, files);
     if (!location.hash.includes(c.id)) openChat(c.id);
@@ -341,11 +359,13 @@ function settingsSide(c: Chat): TemplateResult {
   const providers = m?.providers ?? [];
   const price = (x: any) => (x.is_free ? say('Free') : x.pricing ? say`$${x.pricing.input} in, $${x.pricing.output} out per million` : '');
   return html`<aside class="c-side" aria-label=${say('Model settings')}><div class="row sb"><h2>${say('Model settings')}</h2>${iconBtn('close', say('Hide settings'), () => { sideOpen = false; localStorage.setItem('mhf.chat.side', 'no'); redraw(); })}</div>
-    ${select(say('Runs at'), c.server ? 'local' : 'hub', [['hub', say('Hugging Face')], ['local', say('This computer or my own server')]], (v) => { if (v === 'hub') { c.server = undefined; c.model = known[0]?.id ?? ''; } else c.server = 'http://127.0.0.1:11434'; save(c); }, 'chat-where')}
-    ${c.server ? html`${load('servers', () => hub()!.servers(), (l) => (l.length ? html`<div class="row wrap h-chips">${l.map((s) => chip(s.name, c.server === s.url, () => { c.server = s.url; c.model = s.models[0] ?? ''; save(c); }))}</div>` : html`<p class="muted">${say('No model server answers on this computer right now.')} <button class="h-link" @click=${() => refresh('servers')}>${say('Look again')}</button></p>`))}
-        ${textField(say('Address of the server'), c.server, (v) => { c.server = v.trim() || 'http://127.0.0.1:11434'; save(c); }, { placeholder: 'http://127.0.0.1:8080' })}
-        ${load(`server-models:${c.server}`, async () => { const r = await hub()!.serverModels(c.server!); if (!r.ok) throw new Error(r.error); return r.models; }, (l) => select(say('Model'), c.model, [...new Set([...l, ...(c.model ? [c.model] : [])])].map((x): [string, string] => [x, x]), (v) => { c.model = v; save(c); }, 'chat-model'))}`
-      : html`${hub() ? load('router-models', async () => { known = await models(); if (!c.model && known[0]) c.model = known[0].id; return known; }, (l) => html`<mr-select id="chat-model" label=${say('Model')} ?plain=${plain()} .options=${[...l.map((x) => ({ value: x.id, label: x.id, hint: [say`${x.providers.length} providers`, x.architecture?.input_modalities?.includes('image') ? say('sees pictures') : '', x.providers.some((k) => k.supports_tools) ? say('uses tools') : ''].filter(Boolean).join(', ') })), ...(c.model && !l.some((x) => x.id === c.model) ? [{ value: c.model, label: c.model, hint: say('Not in the list of running models') }] : [])]} .value=${c.model} @change=${(e: Event) => { c.model = (e.target as any).value; if (!['fastest', 'cheapest', 'preferred'].includes(c.provider)) c.provider = 'fastest'; save(c); }}></mr-select>
+    ${select(say('Runs at'), c.server || c.here ? 'local' : 'hub', [['hub', say('Hugging Face')], ['local', say('This computer or my own server')]], (v) => { if (v === 'hub') { c.here = undefined; c.server = undefined; c.model = known[0]?.id ?? ''; } else { c.server = 'http://127.0.0.1:11434'; c.model = ''; void locals().then((l) => { const x = l.find((k) => k.running) ?? l[0]; if (x && !c.model) { use(c, { here: x.what, name: x.name }); save(c); } }); } save(c); }, 'chat-where')}
+    ${c.server || c.here ? html`${canAct() ? load('here-list', locals, (l) => { const now = l.findIndex((x) => sameHere(x.what, hereOf(c))); return html`${l.length ? select(say('Model'), now < 0 ? '' : String(now), [...(now < 0 ? [['', c.model || say('Choose')] as [string, string]] : []), ...l.map((x, i): [string, string] => [String(i), `${x.name} (${x.from})`])], (v) => { const x = l[Number(v)]; if (v !== '' && x) { use(c, { here: x.what, name: x.name }); save(c); } }, 'chat-here') : html`<p class="muted">${tp('No model is on this computer yet.', '呢部電腦未有模型。')}</p>`}`; }) : nothing}
+        <div class="row wrap">${btn(tp('Get another model', '攞第個模型'), () => whoFor(c), { kind: 'tonal', icon: 'download' })}</div>
+        <details ?open=${!c.here && !!c.server && !/:11434\/?$/.test(c.server)}><summary>${tp('A server of my own', '我自己嘅伺服器')}</summary>${load('servers', () => hub()!.servers(), (l) => (l.length ? html`<div class="row wrap h-chips">${l.map((s) => chip(s.name, c.server === s.url && !c.here, () => { c.here = undefined; c.server = s.url; c.model = s.models[0] ?? ''; save(c); }))}</div>` : html`<p class="muted">${say('No model server answers on this computer right now.')} <button class="h-link" @click=${() => refresh('servers')}>${say('Look again')}</button></p>`))}
+        ${textField(say('Address of the server'), c.server ?? '', (v) => { c.here = undefined; c.server = v.trim() || 'http://127.0.0.1:11434'; save(c); }, { placeholder: 'http://127.0.0.1:8080' })}
+        ${c.server && !c.here ? load(`server-models:${c.server}`, async () => { const r = await hub()!.serverModels(c.server!); if (!r.ok) throw new Error(r.error); return r.models; }, (l) => select(say('Model'), c.model, [...new Set([...l, ...(c.model ? [c.model] : [])])].map((x): [string, string] => [x, x]), (v) => { c.model = v; save(c); }, 'chat-model')) : nothing}</details>`
+      : html`${hub() ? load('router-models', async () => { known = await models(); if (!c.model && known[0] && me()) c.model = known[0].id; return known; }, (l) => html`<mr-select id="chat-model" label=${say('Model')} ?plain=${plain()} .options=${[...l.map((x) => ({ value: x.id, label: x.id, hint: [say`${x.providers.length} providers`, x.architecture?.input_modalities?.includes('image') ? say('sees pictures') : '', x.providers.some((k) => k.supports_tools) ? say('uses tools') : ''].filter(Boolean).join(', ') })), ...(c.model && !l.some((x) => x.id === c.model) ? [{ value: c.model, label: c.model, hint: say('Not in the list of running models') }] : [])]} .value=${c.model} @change=${(e: Event) => { c.model = (e.target as any).value; if (!['fastest', 'cheapest', 'preferred'].includes(c.provider)) c.provider = 'fastest'; save(c); }}></mr-select>
         <mr-select id="chat-provider" label=${say('Provider')} ?plain=${plain()} .options=${[{ value: 'fastest', label: say('Fastest') }, { value: 'cheapest', label: say('Cheapest') }, { value: 'preferred', label: say('My order on the website') }, ...providers.map((x) => ({ value: x.provider, label: x.provider_name ?? x.provider, hint: [price(x), x.context_length ? say`${count(x.context_length)} context` : '', x.throughput ? say`${Math.round(x.throughput)} tokens a second` : ''].filter(Boolean).join(', ') }))]} .value=${c.provider} @change=${(e: Event) => { c.provider = (e.target as any).value; save(c); }}></mr-select>`) : html`<p class="muted">${WHY_NO_HUB}</p>`}
         ${c.model ? html`<p><a href=${repoHref('model', c.model)}>${say('About this model')}</a></p>` : nothing}`}
     ${textField(say('Instructions for the model'), c.system, (v) => { c.system = v; save(c); }, { multiline: true, rows: 4, placeholder: say('You are a helpful assistant.'), id: 'chat-system' })}
@@ -357,6 +377,20 @@ function settingsSide(c: Chat): TemplateResult {
 function headMenu(c: Chat, e: Event): void { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); rowMenu(c, r.left, r.bottom); }
 const ideas = () => [[say('Explain something'), say('Explain how a language model picks its next word, in five short sentences.'), 'school'], [say('Write code'), say('Write a small Python function that finds duplicate lines in a text file.'), 'code'], [say('Translate'), say('Translate "Where is the nearest tram stop?" into Cantonese, with jyutping.'), 'translate'], [say('Find a model'), say('Find three small open models that are good at summarizing, and compare their licenses.'), 'search']] as const;
 
+/** Nobody can answer yet: the model that suits this computer with one press, or another way in. */
+function nobody(c: Chat): TemplateResult {
+  if (!hub()) return html`<p>${WHY_NO_HUB}</p>`;
+  const more = html`<div class="row wrap center">${btn(tp('Choose another', '揀第個'), () => whoFor(c), { kind: 'tonal', icon: 'list' })}${me() ? nothing : btn(say('Add your account'), () => void addAccount(), { kind: 'text', icon: 'person_add' })}</div>`;
+  if (!canAct()) return more;
+  return html`${load('here-list', locals, (l) => { const x = l.find((k) => k.running) ?? l[0];
+    if (x) return html`<p>${tp('This one is on this computer and needs no account.', '呢個喺呢部電腦，唔使戶口。')}</p>${btn(tp(`Chat with ${x.name}`, `同 ${x.name} 傾偈`), () => { use(c, { here: x.what, name: x.name }); save(c); }, { icon: 'forum', important: true })}`;
+    return load('here-computer', machine, (pc) => { const s = suggested(pc); return html`<p>${tp('A model on this computer needs no account, and nothing you write leaves it.', '喺呢部電腦行嘅模型唔使戶口，你寫嘅嘢亦唔會離開。')}</p>${btn(tp(`Get ${s.name} and chat, ${bytes(s.size)}`, `攞 ${s.name} 傾偈，${bytes(s.size)}`), () => { use(c, { here: { kind: 'repo', repo: s.repo }, name: s.name }); save(c); void send(put(c), tp('Hello! Who are you, and what can you help me with?', '你好！你係邊個，可以幫我做啲咩？')); if (!location.hash.includes(c.id)) openChat(c.id); }, { icon: 'download', important: true })}`; }, () => progress()); }, () => progress())}${more}`;
+}
+/** What pressing Send will bring first, for a model that is not here yet. */
+const repoNote = (repo: string): TemplateResult => load(`here-find:${repo}`, async () => { const r = await askBridge({ op: 'here-find', repo }); return r.ok ? { ...JSON.parse(r.output), error: '' } : { error: r.error ?? '' }; }, (f: any) => (f.error ? html`<p class="h-error" role="alert">${zh(f.error)}</p>` : html`<p>${f.from ? tp(`Runs here as ${f.repo}, made from it.`, `會用 ${f.repo} 喺呢度行，由佢整成。`) : ''} ${tp(`Your first message fetches it: ${bytes(f.size)}${f.quant ? `, packed as ${f.quant}` : ''}.`, `第一個訊息會先攞佢：${bytes(f.size)}${f.quant ? `，壓縮成 ${f.quant}` : ''}。`)}</p>`), () => html`<p class="muted" role="status">${tp('Looking for the version that fits this computer', '搵緊啱呢部電腦嘅版本')}</p>`);
+/** Keeps a new chat once something is said in it. */
+const put = (c: Chat): Chat => { if (!chats.get(c.id)) { chats.put(c); if (blank === c) blank = undefined; } return c; };
+
 let stick = true;
 function scrolled(): void { queueMicrotask(() => { const el = document.querySelector<HTMLElement>('.c-thread'); if (el && stick) el.scrollTop = el.querySelector('.c-hello') ? 0 : el.scrollHeight; }); }
 
@@ -366,7 +400,7 @@ export function chatView(params: string[]): TemplateResult {
   if (params[0] === 'compare') return compareView();
   if (params[0] === 'settings') { const c = params[1] ? current([params[1]]) : current(['new']); return c ? generation(c) : empty(say('That chat is not on this computer.'), 'forum'); }
   if (params[0] === 'library') return libraryView(params.slice(1));
-  if (hub() && !known.length) queueMicrotask(() => load('router-models', async () => { known = await models(); redraw(); return known; }, () => html``));
+  if (hub() && !known.length && !routerFailed) queueMicrotask(() => load('router-models', async () => { try { known = await models(); } catch (e) { routerFailed = true; throw e; } finally { redraw(); } return known; }, () => html``));
   const c = current(params);
   if (!c) return html`<div class="c-page">${side(undefined)}<section class="c-main">${empty(say('That chat is not on this computer.'), 'forum', btn(say('New chat'), fresh))}</section></div>`;
   lookAt(c.id);
@@ -375,11 +409,11 @@ export function chatView(params: string[]): TemplateResult {
   scrolled();
   return html`<div class="c-page ${sideOpen ? '' : 'no-side'}">${side(c)}
     <section class="c-main" aria-label=${say('Conversation')}>
-      <header class="c-head"><button class="h-round c-back" aria-label=${say('Chats')} @click=${() => { listOpen = true; redraw(); }}>${icon('arrow_back')}</button>${shapeAvatar(c.model || '?', 46)}<div class="f1"><h2>${c.model ? short(c.model) : say('Choose a model')}</h2><p class="muted">${isLive(c) ? html`<i class="c-on live"></i>${say('Writing…')}` : c.server ? html`<i class="c-on"></i>${say`On ${c.server}`}` : c.model ? html`<i class="c-on ${me() ? '' : 'off'}"></i>${me() ? c.provider === 'fastest' ? say('Sent to the fastest provider') : c.provider === 'cheapest' ? say('Sent to the cheapest provider') : say`Sent to ${c.provider}` : say('Needs an account')}` : nothing}</p></div>
+      <header class="c-head"><button class="h-round c-back" aria-label=${say('Chats')} @click=${() => { listOpen = true; redraw(); }}>${icon('arrow_back')}</button>${shapeAvatar(c.model || '?', 46)}<div class="f1"><h2><button class="c-who-btn" id="chat-who" aria-haspopup="dialog" title=${tp('Choose who answers', '揀邊個答')} @click=${() => whoFor(c)}><span>${canAnswer(c) ? short(c.model) : say('Choose a model')}</span>${icon('keyboard_arrow_down')}</button></h2><p class="muted">${isLive(c) ? html`<i class="c-on live"></i>${say('Writing…')}` : c.here || (hereOf(c) && canAct()) ? html`<i class="c-on"></i>${tp('On this computer, starts by itself', '喺呢部電腦，會自己開')}` : c.server ? html`<i class="c-on"></i>${say`On ${c.server}`}` : c.model ? html`<i class="c-on ${me() ? '' : 'off'}"></i>${me() ? c.provider === 'fastest' ? say('Sent to the fastest provider') : c.provider === 'cheapest' ? say('Sent to the cheapest provider') : say`Sent to ${c.provider}` : say('Needs an account')}` : nothing}</p></div>
         ${iconBtn('search', say('Search this chat'), () => { insideOpen = !insideOpen; inside = ''; redraw(); })}${iconBtn('more_vert', say('More'), (e) => headMenu(c, e))}${sideOpen ? nothing : iconBtn('tune', say('Model settings'), () => { sideOpen = true; localStorage.setItem('mhf.chat.side', 'yes'); redraw(); })}</header>
       ${insideOpen ? html`<div class="c-find">${textField(say('Search this chat'), inside, (v) => { inside = v; redraw(); }, { id: 'chat-inside' })}<ul class="h-rows small">${found.slice(0, 20).map((m) => html`<li><button class="h-link f1" @click=${() => { stick = false; document.querySelector(`.c-msg[data-key="${m.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>${m.text.slice(Math.max(0, m.text.toLowerCase().indexOf(inside.toLowerCase()) - 30)).slice(0, 110)}</button></li>`)}</ul>${inside && !found.length ? html`<p class="muted">${say('Not in this chat.')}</p>` : nothing}</div>` : nothing}
       <ol class="c-thread" aria-live="polite" aria-relevant="additions" @scroll=${(e: Event) => { const el = e.target as HTMLElement; stick = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
-        ${list.length ? list.map((m, i) => bubble(c, m, list[i - 1])) : html`<li class="c-hello">${shapeAvatar(c.model || 'hello', 84)}<h2>${say('What shall we talk about?')}</h2>${!c.server && !me() ? html`<p>${say('Models at Hugging Face answer through your account. A model on this computer needs none.')}</p><div class="row wrap center">${btn(say('Add your account'), () => void addAccount(), { important: true })}${btn(say('Use a model on this computer'), () => { c.server = 'http://127.0.0.1:11434'; c.model = ''; sideOpen = true; save(c); }, { kind: 'tonal' })}</div>` : nothing}<div class="c-ideas">${ideas().map(([title, text, i]) => html`<button @click=${() => { composing(c.id).text = text; redraw(); document.querySelector<HTMLElement>('.c-box textarea')?.focus(); }}>${icon(i)}<strong>${title}</strong><small>${text}</small></button>`)}</div></li>`}</ol>
+        ${list.length ? list.map((m, i) => bubble(c, m, list[i - 1])) : html`<li class="c-hello">${shapeAvatar(c.model || 'hello', 84)}<h2>${say('What shall we talk about?')}</h2>${canAnswer(c) ? c.here?.kind === 'repo' ? repoNote(c.here.repo) : nothing : nobody(c)}<div class="c-ideas">${ideas().map(([title, text, i]) => html`<button @click=${() => { composing(c.id).text = text; redraw(); document.querySelector<HTMLElement>('.c-box textarea')?.focus(); }}>${icon(i)}<strong>${title}</strong><small>${text}</small></button>`)}</div></li>`}</ol>
       ${composer(c)}</section>${sideOpen ? settingsSide(c) : nothing}</div>`;
 }
 

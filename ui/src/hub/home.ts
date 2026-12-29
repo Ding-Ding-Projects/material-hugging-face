@@ -1,4 +1,5 @@
 // The first page: what is going on, where you were, and what is popular today.
+import { FIELDS } from './find';
 import { addAccount } from './account';
 import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
@@ -21,7 +22,7 @@ import { buildLine } from '../build';
 type Start = 'find' | 'ask' | 'make';
 let jump = '', tab = 'models', start: Start = 'find';
 const TRENDING: Record<string, [string, Record<string, unknown>, RepoType?]> = {
-  models: ['models.list', { sort: 'trendingScore', limit: 8, full: true }, 'model'], datasets: ['datasets.list', { sort: 'trendingScore', limit: 8, full: true }, 'dataset'],
+  models: ['models.list', { sort: 'trendingScore', limit: 8, expand: FIELDS }, 'model'], datasets: ['datasets.list', { sort: 'trendingScore', limit: 8, full: true }, 'dataset'],
   spaces: ['spaces.list', { sort: 'trendingScore', limit: 8, full: true }, 'space'], papers: ['papers.daily', { limit: 10 }],
 };
 const TAB_NAMES: Record<string, () => string> = { models: () => say('Models'), datasets: () => say('Datasets'), spaces: () => 'Spaces', papers: () => tp('Papers', '論文') };
@@ -42,7 +43,7 @@ function bigCard(type: RepoType | 'paper', r: any, n = 0): TemplateResult {
 export function homeView(): TemplateResult {
   const a = me();
   const last = recent.list().slice(0, 8);
-  const now = allWork().filter((w) => !w.waiting);
+  const now = allWork().filter((w) => !w.waiting && !w.held);
   const hour = new Date().getHours();
   const hello = hour < 5 ? say('Good night') : hour < 12 ? say('Good morning') : hour < 18 ? say('Good afternoon') : say('Good evening');
   const go = (e: Event) => {

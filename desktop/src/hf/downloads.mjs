@@ -16,14 +16,28 @@ export function matcher(patterns) {
   return (path) => list.some((r) => r.test(path));
 }
 
+/** Repositories that arrive at the same time. The others wait in line and start by themselves. */
+const AT_ONCE = 2;
+
 export function createDownloads({ file, client, config, emit = () => {}, onDone = () => {} }) {
+  let closing = false;
   let list = [];
   const active = new Map(); // id -> AbortController
   const speed = new Map();
   let ready = null;
   let queue = Promise.resolve();
   const save = () => (queue = queue.catch(() => {}).then(async () => { await mkdir(dirname(file), { recursive: true }); await writeFile(`${file}.new`, JSON.stringify(list)); await rename(`${file}.new`, file); }));
-  const load = () => (ready ??= readFile(file, 'utf8').then((t) => { list = JSON.parse(t).map((d) => (['running', 'waiting', 'checking'].includes(d.state) ? { ...d, state: 'paused' } : d)); }, () => {}).catch(() => { list = []; }));
+  const load = () => (ready ??= readFile(file, 'utf8').then(async (t) => { list = JSON.parse(t).map((d) => (['running', 'checking'].includes(d.state) ? { ...d, state: 'waiting' } : d)); await Promise.all(list.filter((d) => d.state !== 'done').map(weigh)); }, () => {}).catch(() => { list = []; }).then(next));
+  /** How much of each file is really on the disk: what was written down last can be older than that. */
+  async function weigh(d) {
+    const root = join(config.cache(), folderName(d.type, d.repo));
+    for (const f of d.files) if (f.state !== 'done') { const t = d.dir ? inside(d.dir, f.path) : join(root, 'blobs', f.oid); f.got = Math.min(f.size, (await stat(`${t}.incomplete`).catch(() => null))?.size ?? 0); if (f.state === 'running') f.state = 'waiting'; }
+  }
+  /** Starts what waits, the longest waiting first, as far as there is room. */
+  function next() {
+    if (closing) return;
+    for (const d of [...list].reverse()) { if (active.size >= AT_ONCE) break; if (d.state === 'waiting' && !active.has(d.id)) void run(d); }
+  }
 
   const view = (d) => ({ id: d.id, type: d.type, repo: d.repo, revision: d.revision, commit: d.commit, state: d.state, error: d.error, needs: d.needs, total: d.total, done: Math.min(d.total, d.files.reduce((n, f) => n + (f.state === 'done' ? f.size : f.got ?? 0), 0)), speed: d.state === 'running' ? speed.get(d.id)?.rate ?? 0 : 0, added: d.added, ended: d.ended, dir: d.dir, path: d.path, count: d.files.length, finished: d.files.filter((f) => f.state === 'done').length, now: d.files.filter((f) => f.state === 'running').map((f) => f.path).slice(0, 4), files: d.files.length <= 400 ? d.files.map((f) => ({ path: f.path, size: f.size, got: f.state === 'done' ? f.size : f.got ?? 0, state: f.state, error: f.error })) : undefined });
   let timer = null;
@@ -63,6 +77,9 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
     if (!p.ok) return p;
     if (!p.files.length) return { ok: false, error: 'No file of this repository matches that choice.' };
     const { type = 'model', repo, revision = 'main', dir } = request;
+    // Asked for twice: the one that is there goes on, so there are never two of the same.
+    const want = p.files.map((f) => f.path).sort().join('\n'), same = list.find((d) => d.type === type && d.repo === repo && d.commit === p.commit && (d.dir || '') === (dir || '') && d.state !== 'done' && d.files.map((f) => f.path).sort().join('\n') === want);
+    if (same) { if (['paused', 'failed'].includes(same.state)) await resume(same.id); return { ok: true, id: same.id, path: same.path, already: true }; }
     const room = await free(dir || config.cache());
     if (room !== null && room < p.total) return { ok: false, error: `There is not enough space: ${size(p.total)} is needed and ${size(room)} is free.` };
     const d = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type, repo, revision, commit: p.commit, dir: dir || '', state: 'waiting', added: Date.now(), total: p.total, files: p.files.map((f) => ({ ...f, state: 'waiting', got: 0 })) };
@@ -70,8 +87,8 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
     list.unshift(d);
     await save();
     tell(d, true);
-    void run(d);
-    return { ok: true, id: d.id };
+    next();
+    return { ok: true, id: d.id, path: d.path };
   }
 
   async function free(dir) {
@@ -179,7 +196,7 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
     await Promise.all(Array.from({ length: Math.min(config.parallel(), Math.max(1, todo.length)) }, worker));
     active.delete(d.id);
     speed.delete(d.id);
-    if (stop.signal.aborted) { if (d.state !== 'removed') d.state = 'paused'; }
+    if (stop.signal.aborted) { if (d.state !== 'removed') d.state = closing || d.again ? 'waiting' : 'paused'; delete d.again; }
     else if (failed) { d.state = 'failed'; Object.assign(d, failed); }
     else {
       if (!d.dir) await writeRef(join(config.cache(), folderName(d.type, d.repo)), d.revision, d.commit).catch(() => {});
@@ -188,23 +205,33 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
       onDone(view(d));
     }
     if (d.state === 'removed') list = list.filter((x) => x !== d);
+    next();
     await save();
     tell(d, true);
+  }
+  async function resume(id) {
+    await load();
+    const d = find(id);
+    if (!d || d.state === 'done') return { ok: false, error: 'There is nothing left to download.' };
+    if (active.has(id)) { if (active.get(id).signal.aborted) d.again = true; return { ok: true }; } // pressed before the pause was through
+    for (const f of d.files) if (f.state === 'failed') f.state = 'waiting';
+    d.state = 'waiting'; d.error = undefined; d.needs = undefined;
+    tell(d, true); next(); await save();
+    return { ok: true };
   }
 
   const find = (id) => list.find((d) => d.id === id);
   return {
     plan, add, files, free: () => free(config.cache()),
     list: async () => { await load(); return list.map(view); },
-    async pause(id) { active.get(id)?.abort(new Error('paused')); return { ok: true }; },
-    async resume(id) {
+    async pause(id) {
       await load();
       const d = find(id);
-      if (!d || d.state === 'done') return { ok: false, error: 'There is nothing left to download.' };
-      for (const f of d.files) if (f.state === 'failed') f.state = 'waiting';
-      void run(d);
+      if (active.has(id)) active.get(id).abort(new Error('paused'));
+      else if (d?.state === 'waiting') { d.state = 'paused'; tell(d, true); await save(); }
       return { ok: true };
     },
+    resume,
     /** Takes it off the list. Finished files stay; pieces of unfinished ones are removed. */
     async remove(id) {
       await load();
@@ -218,7 +245,7 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
       tell(d, true);
       return { ok: true };
     },
-    busy: () => active.size, stopAll: () => { for (const s of active.values()) s.abort(new Error('closing')); },
+    busy: () => active.size, stopAll: () => { closing = true; for (const s of active.values()) s.abort(new Error('closing')); },
   };
 }
 

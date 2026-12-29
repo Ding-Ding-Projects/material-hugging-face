@@ -17,7 +17,11 @@ const files = {
 };
 const SCANS = { 'old/weights.bin': { status: 'unsafe', avScan: { virusFound: false }, pickleImportScan: { status: 'unsafe', highestSafetyLevel: 'dangerous', pickleImports: [{ module: 'torch._utils', name: '_rebuild_tensor_v2', safety: 'innocuous' }, { module: 'os', name: 'system', safety: 'dangerous' }] }, jFrogScan: { status: 'unscanned', message: 'Not scanned yet' } } };
 const EXTRA = new Set(['old/weights.bin', 'sub/session.jsonl', 'eval.yaml']); // only in the dataset
-const LARGE = new Set(['model.safetensors']);
+// One model packed in three ways, only in the repository of packed files.
+const PACKED = ['chat-7b-Q2_K.gguf', 'chat-7b-Q4_K_M.gguf', 'chat-7b-Q8_0-00001-of-00002.gguf', 'chat-7b-Q8_0-00002-of-00002.gguf'];
+PACKED.forEach((p, i) => { files[p] = Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(120_000 + i * 40_000, i + 1)]); });
+const inRepo = (id, p) => (/GGUF$/.test(id) ? PACKED.includes(p) || p === 'README.md' : !PACKED.includes(p) && (id === 'tiny/questions' || !EXTRA.has(p)));
+const LARGE = new Set(['model.safetensors', ...PACKED]);
 const entry = (p) => ({ type: 'file', path: p, size: files[p].length, oid: git(files[p]), ...(LARGE.has(p) ? { lfs: { oid: sha(files[p]), size: files[p].length, pointerSize: 130 } } : {}), lastCommit: { id: SHA, title: 'First files', date: '2026-12-01T10:00:00.000Z' }, securityFileStatus: SCANS[p] ?? { status: 'safe', avScan: { virusFound: false } } });
 
 const model = (id, o = {}) => ({ _id: id, id, modelId: id, author: id.split('/')[0], likes: 1200, downloads: 345678, trendingScore: 55, private: false, gated: false, tags: ['transformers', 'safetensors', 'text-generation', 'license:apache-2.0', 'en', 'arxiv:2401.00001'], pipeline_tag: 'text-generation', library_name: 'transformers', createdAt: '2026-10-01T10:00:00.000Z', lastModified: '2026-12-20T10:00:00.000Z', sha: SHA, safetensors: { parameters: { BF16: 7_000_000_000 }, total: 7_000_000_000 }, ...o });
@@ -43,14 +47,17 @@ export function createFakeHub() {
     const no = (status, error, code) => json({ error }, status, { ...(code ? { 'x-error-code': code } : {}), 'x-error-message': error });
     const body = () => { try { return JSON.parse(raw.toString('utf8')); } catch { return {}; } };
     const list = (all) => {
-      const q = (url.searchParams.get('search') ?? '').toLowerCase(), limit = Number(url.searchParams.get('limit') ?? 30), from = Number(url.searchParams.get('cursor') ?? 0);
+      // As the real one does: every word has to be in the name, in any order, and an address is only letters to it.
+      const q = (url.searchParams.get('search') ?? '').toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean), expand = url.searchParams.getAll('expand').length ? url.searchParams.getAll('expand') : url.searchParams.getAll('expand[]'), limit = Number(url.searchParams.get('limit') ?? 30), from = Number(url.searchParams.get('cursor') ?? 0);
       const author = url.searchParams.get('author'), tag = url.searchParams.get('pipeline_tag'), filters = url.searchParams.getAll('filter');
-      let found = all.filter((x) => x.id.toLowerCase().includes(q) && (!author || x.author === author) && (!tag || x.pipeline_tag === tag) && filters.every((f) => x.tags.includes(f)));
+      let found = all.filter((x) => q.every((w) => x.id.toLowerCase().includes(w)) && (!author || x.author === author) && (!tag || x.pipeline_tag === tag) && filters.every((f) => x.tags.includes(f)));
       const sort = url.searchParams.get('sort');
       if (sort) found = [...found].sort((a, b) => (b[sort] > a[sort] ? 1 : b[sort] < a[sort] ? -1 : 0));
       const next = from + limit < found.length ? new URL(req.url, base) : null;
       if (next) next.searchParams.set('cursor', String(from + limit));
-      json(found.slice(from, from + limit), 200, next ? { link: `<${next}>; rel="next"` } : {});
+      // The size of a model is only told to those who ask for it by name.
+      const told = (x) => { const { safetensors, gguf, ...rest } = x; return { ...rest, ...(safetensors && expand.includes('safetensors') ? { safetensors } : {}), ...(gguf && expand.includes('gguf') ? { gguf } : {}) }; };
+      json(found.slice(from, from + limit).map(told), 200, next ? { link: `<${next}>; rel="next"` } : {});
     };
 
     if (path === '/api/whoami-v2') return auth ? json({ type: 'user', id: 'u1', name: 'tester', fullname: 'Test Person', email: 'x', isPro: true, avatarUrl: '', orgs: [{ type: 'org', name: 'tiny', fullname: 'Tiny', roleInOrg: 'admin' }], auth: { type: 'access_token', accessToken: { displayName: 'laptop', role: 'write', createdAt: '2026-12-01' } } }) : no(401, 'Invalid username or password.');
@@ -130,13 +137,13 @@ export function createFakeHub() {
       if (!info) return no(404, 'Repository not found', 'RepoNotFound');
       if (url.searchParams.getAll('expand[]').concat(url.searchParams.getAll('expand')).includes('inferenceProviderMapping') && id === 'tiny/painter') return json({ _id: 'p1', id, inference: 'warm', inferenceProviderMapping: { 'hf-inference': { status: 'live', providerId: id, task: 'text-to-image' } } });
       if (rest.startsWith('paths-info/')) return json([].concat(body().paths ?? []).filter((x) => x in files).map((x) => ({ type: 'file', path: x, size: 10, oid: SHA })));
-      if (rest === '' || rest.startsWith('revision/')) return json({ ...info, cardData: info.cardData ?? { license: 'apache-2.0', language: ['en'], tags: ['demo'] }, siblings: Object.keys(files).filter((p) => id === 'tiny/questions' || !EXTRA.has(p)).map((f) => ({ rfilename: f })), config: { architectures: ['TinyForCausalLM'] }, inferenceProviderMapping: { together: { status: 'live', providerId: id, task: 'conversational' } }, ...(url.searchParams.getAll('expand').includes('evalResults') || url.searchParams.getAll('expand[]').includes('evalResults') ? { evalResults: state.results } : {}) });
+      if (rest === '' || rest.startsWith('revision/')) return json({ ...info, cardData: info.cardData ?? { license: 'apache-2.0', language: ['en'], tags: ['demo'] }, siblings: Object.keys(files).filter((p) => inRepo(id, p)).map((f) => ({ rfilename: f })), config: { architectures: ['TinyForCausalLM'] }, inferenceProviderMapping: { together: { status: 'live', providerId: id, task: 'conversational' } }, ...(url.searchParams.getAll('expand').includes('evalResults') || url.searchParams.getAll('expand[]').includes('evalResults') ? { evalResults: state.results } : {}) });
       if (rest === 'duplicate') return state.noCopy ? no(400, 'This repository cannot be duplicated') : auth ? json({ url: `${base}/${body().repository}` }) : no(401, 'Sign in');
       if (rest === 'lfs-files') return auth ? json([{ fileOid: 'f1', filename: 'model.safetensors', oid: 'c'.repeat(64), size: 300000, pushedAt: '2026-12-02T10:00:00.000Z', ref: 'main', pusher: { user: 'ana' } }]) : no(401, 'Sign in first');
       if (rest.startsWith('user-access-request/')) return auth ? json([{ status: rest.split('/')[1], timestamp: '2026-12-20T10:00:00.000Z', user: { _id: 'u9', user: 'ana', fullname: 'Ana' } }]) : no(401, 'Sign in first');
       if (rest.startsWith('tree/')) {
         const folder = rest.split('/').slice(2).join('/');
-        const all = Object.keys(files).filter((p) => id === 'tiny/questions' || !EXTRA.has(p)).filter((p) => !folder || p.startsWith(`${folder}/`));
+        const all = Object.keys(files).filter((p) => inRepo(id, p)).filter((p) => !folder || p.startsWith(`${folder}/`));
         if (url.searchParams.get('recursive') === 'true') return json(all.map(entry));
         const out = [], seen = new Set();
         for (const p of all) { const r = folder ? p.slice(folder.length + 1) : p; if (r.includes('/')) { const d = [folder, r.split('/')[0]].filter(Boolean).join('/'); if (!seen.has(d)) { seen.add(d); out.push({ type: 'directory', path: d, oid: SHA, size: 0 }); } } else out.push(entry(p)); }

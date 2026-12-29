@@ -96,6 +96,7 @@ async function start() {
     local.stopGameServers().finally(() => { stopped = true; app.quit(); });
   });
 
+  local.setHub(hub);
   local.setToken(() => hub.accounts.token());
   local.startLinks(() => ({ base: hub.config.hosts().router, token: hub.accounts.token(), headers: hub.config.billTo() ? { 'x-hf-bill-to': hub.config.billTo() } : {} }));
   serving = local.linksConnected;

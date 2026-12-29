@@ -53,7 +53,7 @@ export async function findModels(folders, limit = 400) {
       if (e.isDirectory()) { if (depth && e.name !== 'blobs' && !e.name.startsWith('.')) await walk(p, root, depth - 1); continue; }
       if (!/\.gguf$/i.test(e.name)) continue;
       const s = await stat(p).catch(() => undefined);
-      if (s?.isFile()) { const repo = /^models--(.+?)--(.+)$/.exec(relative(root, p).split(/[\\/]/)[0]); all.set(p, { path: p, file: e.name, size: s.size, repo: repo ? `${repo[1]}/${repo[2]}` : undefined }); }
+      if (s?.isFile() && !all.get(p)?.repo) { const repo = /^models--(.+?)--(.+)$/.exec(relative(root, p).split(/[\\/]/)[0]); all.set(p, { path: p, file: e.name, size: s.size, repo: repo ? `${repo[1]}/${repo[2]}` : undefined }); }
     }
   };
   for (const f of folders) if (typeof f === 'string' && isAbsolute(f)) await walk(f, f, 7);

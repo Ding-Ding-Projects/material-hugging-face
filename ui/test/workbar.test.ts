@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'lit';
 import { allWork, provide, statusLine, workBar } from '../src/workbar';
 import { state } from '../src/hub/state';
+import '../src/hub/arrivals';
 import { fitOf } from '../src/hub/browse';
 import { lastPercent } from '../src/hub/programs';
 import { activityView } from '../src/views/activity';
@@ -22,8 +23,20 @@ describe('the bar of running work', () => {
     expect(bars.map((b) => b.getAttribute('aria-valuenow'))).toEqual(['25', null]); // one without a known end says so
     el.querySelector<HTMLElement>('[aria-label="Stop: A program"], [label="Stop: A program"]')?.click();
     expect(stopped).toBe(1);
-    expect(show(true).querySelectorAll('.work-one').length).toBe(0);
     provide('test', () => []); state.downloads = [];
+  });
+  it('keeps a download that was paused or failed, with the way to go on, also on a narrow screen', () => {
+    const d = { type: 'model', revision: 'main', total: 100, speed: 0, added: 0, path: '', count: 1, finished: 0, now: [], done: 40 };
+    state.downloads = [{ ...d, id: '1', repo: 'a/b', state: 'paused' }, { ...d, id: '2', repo: 'c/d', state: 'failed' }] as any;
+    let gone: string[] = []; (globalThis as any).materialHuggingFace = { hub: { resumeDownload: async (id: string) => { gone.push(id); return { ok: true }; } } };
+    for (const narrow of [false, true]) {
+      const el = show(narrow); expect(el.querySelector('.work-more')?.textContent).toContain('2 paused'); expect(el.querySelector('.work-one')?.textContent).toContain('a/b');
+      expect(el.querySelector('.work-one [role=progressbar]')?.getAttribute('aria-valuenow')).toBe('40');
+      el.querySelector<HTMLElement>('[aria-label="Go on: a/b"], [label="Go on: a/b"]')!.click();
+    }
+    expect(gone).toEqual(['1', '1']);
+    const line = document.createElement('div'); render(statusLine(), line); expect(line.textContent).toContain('2 downloads');
+    state.downloads = []; delete (globalThis as any).materialHuggingFace;
   });
   it('says who is signed in', () => { const el = document.createElement('div'); state.accounts = []; render(statusLine(), el); expect(el.textContent).toContain('No account yet'); });
 });

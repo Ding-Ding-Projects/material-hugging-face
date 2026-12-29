@@ -5,12 +5,12 @@ export interface ToolCall { id: string; name: string; arguments: string; state?:
 export interface Message {
   id: string; parent: string | null; role: 'user' | 'assistant'; at: number; text: string; pictures?: Picture[]; files?: { name: string; text: string }[];
   thought?: string; thoughtMs?: number; tools?: ToolCall[]; before?: { text: string; tools: ToolCall[] }[];
-  model?: string; provider?: string; tokens?: { in: number; out: number }; ms?: number; first?: number; error?: string; needs?: string; stopped?: boolean; finish?: string; liked?: boolean;
+  model?: string; provider?: string; tokens?: { in: number; out: number }; ms?: number; first?: number; error?: string; needs?: string; step?: { text: string; share?: number; held?: string }; stopped?: boolean; finish?: string; liked?: boolean;
 }
 export interface Params { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number; seed?: number; stop?: string[]; reasoning_effort?: string; response_format?: any; tool_choice?: string; logprobs?: boolean; top_logprobs?: number }
 export interface Chat {
   id: string; title: string; named?: boolean; made: number; at: number; pinned?: boolean; folder?: string; archived?: boolean; unread?: number;
-  model: string; provider: string; server?: string; system: string; params: Params; tools: string[]; custom?: string; servers?: string[]; rounds?: number; agent?: string; ask?: string[]; helpers?: string[]; tokens?: number; minutes?: number; helper?: boolean; keep: number; auto: boolean;
+  model: string; provider: string; server?: string; here?: import('./here').Here; system: string; params: Params; tools: string[]; custom?: string; servers?: string[]; rounds?: number; agent?: string; ask?: string[]; helpers?: string[]; tokens?: number; minutes?: number; helper?: boolean; keep: number; auto: boolean;
   messages: Record<string, Message>; pick: Record<string, string>; waiting: { text: string; pictures?: Picture[]; files?: { name: string; text: string }[] }[]; draft?: string;
 }
 export const ROOT = '';
@@ -18,7 +18,7 @@ export const uid = (): string => `${Date.now().toString(36)}${Math.random().toSt
 
 const DEFAULTS_KEY = 'material-hugging-face.chat-defaults.v1';
 export function chatDefaults(): Partial<Chat> { try { return JSON.parse(localStorage.getItem(DEFAULTS_KEY) ?? '{}'); } catch { return {}; } }
-export function keepDefaults(c: Chat): void { localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ model: c.model, provider: c.provider, server: c.server, system: c.system, params: c.params, tools: c.tools, custom: c.custom, keep: c.keep, auto: c.auto })); }
+export function keepDefaults(c: Chat): void { localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ model: c.model, provider: c.provider, server: c.server, here: c.here, system: c.system, params: c.params, tools: c.tools, custom: c.custom, keep: c.keep, auto: c.auto })); }
 export function newChat(o: Partial<Chat> = {}): Chat {
   const d = chatDefaults();
   return { id: uid(), title: '', made: Date.now(), at: Date.now(), model: '', provider: 'fastest', system: '', params: {}, tools: [], keep: 40, auto: true, ...d, messages: {}, pick: {}, waiting: [], ...o };
@@ -91,7 +91,7 @@ export const chats = {
       try {
         const db = await open();
         const list = await new Promise<Chat[]>((ok, no) => { const r = db.transaction('chats').objectStore('chats').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-        for (const c of list) { for (const m of Object.values(c.messages)) if (m.role === 'assistant' && !m.text && !m.error && !m.ms) m.error = 'The app closed before the answer was finished.'; for (const m of Object.values(c.messages)) for (const t of m.tools ?? []) if (t.state === 'running') t.state = 'asking'; memory.set(c.id, c); }
+        for (const c of list) { for (const m of Object.values(c.messages)) if (m.role === 'assistant' && ((m.step = undefined), !m.text && !m.error && !m.ms)) m.error = 'The app closed before the answer was finished.'; for (const m of Object.values(c.messages)) for (const t of m.tools ?? []) if (t.state === 'running') t.state = 'asking'; memory.set(c.id, c); }
       } catch (e) { this.error = String((e as Error)?.message ?? e); }
     }
     this.ready = true;
