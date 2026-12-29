@@ -60,7 +60,7 @@ export function startState(): void {
     }
     workChanged();
     const l = location.hash;
-    if (/^#\/(local|home|hub|chat\/find)/.test(l) || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
+    if (/^#\/(local|home|hub|confusion|activity)/.test(l) || !l || [...before.values()].join() !== e.list.map((d) => d.state).join()) redraw();
   });
   h.on('helper', (l: Helper[]) => { helpers = l; workChanged(); redraw(); });
   h.on('downloaded', (d: Download) => { notifications.add({ source: 'action', tone: 'info', title: `${d.repo} is downloaded`, href: '#/local/downloads' }); refresh('cache', true); moment('downloaded', d.repo, tp('On this computer now', '喺呢部電腦喇')); offerNext({ op: 'download', type: d.type, repo: d.repo }); });

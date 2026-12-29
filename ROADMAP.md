@@ -5,10 +5,14 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 ## Hugging Face
 - [x] Search and read models, datasets, Spaces, papers and collections, proved against the real site without an account
 - [x] A form for each of the 170 documented actions, and for the ones the site lists about itself
+- [x] Search that understands pasted addresses, misspelt names and plain words, tried with 17 searches on the real site
+- [x] Downloads that stay in sight when paused or when the app was closed, and a choice of size and version; pressed through in the published app
 - [x] Accounts, downloads, uploads, the shared cache and the configuration, tested against a made-up Hub
 - [ ] The same with a real account
 - [x] Chat with streaming, versions, tools, a waiting line and side-by-side comparison, tested against a made-up Hub
-- [ ] Chat with a real provider and with a real model server on the computer
+- [x] Chat with a real model on this computer from a fresh start: with no account, one press fetches llama.cpp and a model that fits, starts it and gets an answer; pressed through in the published app on Windows
+- [x] A list of what this computer runs reliably and what it can maybe be pushed to run, from its real memory, graphics card and disk and the real sizes of the files
+- [ ] Chat with a real provider
 - [x] Inference forms, jobs, schedules, endpoints, buckets and webhooks, tested against a made-up Hub
 - [x] A form for the facts of a card, a preview and a check by the Hub; several uploads in a line
 - [x] Changing the rows of CSV, TSV and JSON Lines files of a dataset, tested against a made-up Hub

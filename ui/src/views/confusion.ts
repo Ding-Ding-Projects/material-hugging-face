@@ -23,7 +23,7 @@ function jobRow(j: Job) {
 }
 
 /** Work that tells how far it is: downloads, answers, programs and models, the ones that wait for a person too. */
-const workRow = (w: Work) => html`<li class="job ${w.held ? 'failed' : 'running'}" data-key=${w.id}><div class="row">${plain() ? nothing : icon(w.icon)}<strong class="f1" data-user-text>${w.href ? html`<a href=${w.href}>${w.title}</a>` : w.title}</strong><b>${percent(w)}</b>${w.pause ? iconBtn('pause', `${tp('Pause', '暫停')}: ${w.title}`, w.pause) : nothing}${w.resume ? iconBtn('play_arrow', `${tp('Go on', '繼續')}: ${w.title}`, w.resume) : nothing}${w.stop ? iconBtn('stop', `${tp('Stop', '停')}: ${w.title}`, w.stop) : nothing}</div>
+const workRow = (w: Work) => html`<li class="job ${w.held ? '' : 'running'}" data-key=${w.id}><div class="row">${plain() ? nothing : icon(w.icon)}<strong class="f1" data-user-text>${w.href ? html`<a href=${w.href}>${w.title}</a>` : w.title}</strong><b>${percent(w)}</b>${w.pause ? iconBtn('pause', `${tp('Pause', '暫停')}: ${w.title}`, w.pause) : nothing}${w.resume ? iconBtn('play_arrow', `${tp('Go on', '繼續')}: ${w.title}`, w.resume) : nothing}${w.stop ? iconBtn('stop', `${tp('Stop', '停')}: ${w.title}`, w.stop) : nothing}</div>
   <p class="plain-words">${w.detail ?? tp('Working', '做緊')}</p>${meter(w)}</li>`;
 const byJobs = (w: Work) => w.id.startsWith('j:');
 

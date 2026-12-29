@@ -88,10 +88,10 @@ Pictures of the real app against the made-up Hub of its tests, so the models, an
 
 ## What it does
 
-- **Chat:** bubbles, versions of every message, several chats answering at once, a waiting line for the next message, pictures, tools the model may use, and up to six models side by side. Models run at Hugging Face, at your own address, or on this computer.
+- **Chat:** bubbles, versions of every message, several chats answering at once, a waiting line for the next message, pictures, tools the model may use, and up to six models side by side. One press fetches a model that fits this computer, with the program that runs it, and it answers with no account. Models can also run at Hugging Face or at your own address.
 - **Hub:** search models, datasets, Spaces, papers and collections. Read cards, files, history and discussions. Look through dataset rows with charts.
 - **Inference:** a form for each task, from pictures and speech to translation.
-- **Local:** downloads that pause, resume and check themselves, the shared cache, and model servers on this computer.
+- **Local:** downloads that pause, resume and check themselves and stay in sight, a choice of size and version, a list of what this computer runs reliably and what it can maybe be pushed to run, the shared cache, and model servers on this computer.
 - **Compute:** jobs, schedules, endpoints, buckets and webhooks, with prices shown first.
 - **Publish:** new repositories, uploads, pull requests and collections.
 - **Train and evaluate:** training by nine methods, mixing and shrinking models, live training curves, tests with your own questions, benchmarks and scores.
@@ -131,7 +131,7 @@ On Windows, `build.bat --run` also fetches the right Node first, checks it, and 
 <!-- faq:start -->
 <details><summary>How do I start?</summary>
 
-Look around without an account: search for a model on the Hub page and open it. To chat, upload or see private repositories, add your account on the Account page.
+Look around without an account: search for a model on the Hub page and open it. To chat, press the suggested model in the chat window: it runs on this computer and needs no account. To use models at Hugging Face, upload or see private repositories, add your account on the Account page.
 
 </details>
 
@@ -149,13 +149,13 @@ Models at Hugging Face run at inference providers. Your account has some free us
 
 <details><summary>Can Claude or Codex on my computer use these models?</summary>
 
-Yes. Open Tools, then Connect Claude and Codex, choose a model and press the button. It gets the app and the model if they are missing, asks the model something, writes the other app's settings and opens it. Disconnect puts those settings back exactly. The other app only gets a key to this app, never your Hugging Face token, and it works while this app runs. Anthropic gives no help for models of others in Claude, so a new version of it can stop this from working.
+Yes. Choose a model on the connect page and press the button. It gets the app and the model if they are missing, asks the model something, writes the other app's settings and opens it. Disconnect puts those settings back exactly. The other app only gets a key to this app, never your token, and it works while this app runs.
 
 </details>
 
 <details><summary>Can I chat with no internet?</summary>
 
-Yes, with a model server on this computer such as Ollama, LM Studio or llama.cpp. Choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
+Yes, once a model is on this computer. Press the name above the chat, or "Get it and chat" beside a model: the app fetches the model with the program that runs it and starts it by itself from then on. Your own server, such as LM Studio, works too: choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
 
 </details>
 

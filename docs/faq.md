@@ -1,7 +1,7 @@
 # Questions and answers
 
 ## How do I start? {#start}
-Look around without an account: search for a model on the Hub page and open it. To chat, upload or see private repositories, add your account on the Account page.
+Look around without an account: search for a model on the Hub page and open it. To chat, press the suggested model in the chat window: it runs on this computer and needs no account. To use models at Hugging Face, upload or see private repositories, add your account on the Account page.
 [Open the Account page](#/account)
 
 ## Where do I paste my token, and who can read it? {#token}
@@ -17,7 +17,7 @@ Yes. Choose a model on the connect page and press the button. It gets the app an
 [Open the connect page](#/tools/connect)
 
 ## Can I chat with no internet? {#offline}
-Yes, with a model server on this computer such as Ollama, LM Studio or llama.cpp. Choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
+Yes, once a model is on this computer. Press the name above the chat, or "Get it and chat" beside a model: the app fetches the model with the program that runs it and starts it by itself from then on. Your own server, such as LM Studio, works too: choose it under "Runs at" in the chat settings. Turn on offline mode in Configuration when nothing should use the network.
 [Open the chat](#/chat)
 
 ## Why is a button grey? {#grey-buttons}
