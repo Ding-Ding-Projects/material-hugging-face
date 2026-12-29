@@ -14,6 +14,7 @@ import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
 import { clearPull, pausePull, pull, type Pull, pulls } from './arrivals';
 import { openDownload, startDownload } from './download-sheet';
+import { fitsView } from './fits';
 import { ring } from './ring';
 import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
 import { runLocalPart } from './run-local';
@@ -123,10 +124,10 @@ function serversView(): TemplateResult {
 
 export function localView(params: string[]): TemplateResult {
   const tab = params[0] ?? 'downloads';
-  const tabs: [string, string, string][] = [['downloads', tp('Downloads', '下載'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['servers', say('Model servers'), 'memory']];
+  const tabs: [string, string, string][] = [['downloads', tp('Downloads', '下載'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['fits', tp('What runs here', '呢度行到咩'), 'speed'], ['servers', say('Model servers'), 'memory']];
   const live = state.downloads.filter((d) => d.state !== 'done').length + pulls().filter((d) => d.state !== 'done').length;
   return html`${pageHeader(say('On this computer'), undefined, btn(say('Settings of the folders'), () => { location.hash = at('config', 'folders'); }, { kind: 'text', icon: 'tune' }))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('local', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span>${k === 'downloads' && live ? html`<small>${live}</small>` : nothing}</a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'servers' ? serversView() : downloadsView()}`;
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'fits' ? fitsView() : tab === 'servers' ? serversView() : downloadsView()}`;
 }
 export { card };

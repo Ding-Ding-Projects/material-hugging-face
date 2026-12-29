@@ -95,22 +95,22 @@ export function openDownload(type: RepoType, first: string): void {
 
 const asking = new Set<string>(), LARGE = 40e9;
 /** One press: the version that suits this computer, at once. What is very large, or needs an answer first, is shown before. */
-export async function quick(type: RepoType, repo: string): Promise<void> {
+export async function quick(type: RepoType, repo: string, room?: number): Promise<void> {
   const h = hub(), key = `${type}/${repo}`; if (!h) { toast(WHY_NO_HUB, { tone: 'error' }); return; } if (asking.has(key)) return;
   asking.add(key); redraw();
   try {
     const [r, m] = await Promise.all([h.planDownload({ type, repo, revision: 'main', include: [], exclude: [] }), type === 'model' ? computer() : undefined]);
-    const v = r.ok && type === 'model' ? suggest(variants(r.files), m) : undefined, size = v?.size ?? (r.ok ? r.total : 0);
+    const v = r.ok && type === 'model' ? suggest(variants(r.files), room && m ? { ...m, room } : m) : undefined, size = v?.size ?? (r.ok ? r.total : 0);
     if (!r.ok || !r.files.length || size > LARGE || (state.free !== undefined && size > state.free)) { openDownload(type, repo); return; }
     await startDownload(type, repo, v ? { files: [...v.files, ...v.near.slice(0, 1).map((f) => f.path)], what: `${variantName(v)}, ${bytes(size)}` } : { what: bytes(size) });
   } finally { asking.delete(key); redraw(); }
 }
 /** The button for one press, which tells how far it is once pressed, and the one for choosing. */
-export function quickButtons(type: RepoType, repo: string): TemplateResult {
+export function quickButtons(type: RepoType, repo: string, room?: number): TemplateResult {
   const d = state.downloads.find((x) => x.type === type && x.repo === repo), share = d?.total ? Math.round((d.done / d.total) * 100) : 0, h = hub();
   const one = asking.has(`${type}/${repo}`) ? html`<span class="h-quick" role="status">${plain() ? nothing : icon('hourglass_top')}<small>${tp('Asking', '問緊')}</small></span>`
     : d && d.state !== 'done' ? html`<span class="h-quick on"><small>${share}%</small>${d.state === 'running' || d.state === 'waiting' ? iconBtn('pause', `${say('Pause')}: ${repo}`, () => void h?.pauseDownload(d.id)) : iconBtn('play_arrow', `${tp('Go on', '繼續')}: ${repo}`, () => void h?.resumeDownload(d.id))}</span>`
       : d ? iconBtn('download_done', `${tp('Downloaded, show it', '下載咗，睇吓')}: ${repo}`, () => { location.hash = at('local', 'downloads'); })
-        : iconBtn('download', `${tp('Quick download', '即刻下載')}: ${repo}`, () => void quick(type, repo));
+        : iconBtn('download', `${tp('Quick download', '即刻下載')}: ${repo}`, () => void quick(type, repo, room));
   return html`<span class="h-quicks">${one}${iconBtn('tune', `${tp('Choose size and version', '揀大細同版本')}: ${repo}`, () => openDownload(type, repo))}</span>`;
 }
