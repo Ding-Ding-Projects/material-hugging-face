@@ -25,7 +25,9 @@ if (part === 'search') {
   // The two groups, for a few kinds of computers.
   const { gather, sorted } = await import('../desktop/src/hf/fits.mjs'), all = new Map(), v = { filter: ['gguf'], sort: 'downloads', limit: 100, expand: ['gguf', 'downloads', 'likes', 'pipeline_tag', 'tags', 'gated', 'lastModified'] };
   let r = await hub.call('models.list', v); for (let i = 0; i < 6 && r.ok; i++) { for (const m of r.data) all.set(m.id, m); if (!r.next) break; r = await hub.page(r.next); }
-  const models = gather([...all.values()]); check(models.length > 100, `${models.length} chat models among the ${all.size} most used packed ones`);
+  const models = gather([...all.values()]), { variants } = await import('../desktop/src/hf/variants.mjs'); let off = 0;
+  for (const m of models.slice(0, 60)) { const t = await hub.call('repo.tree', { repo_type: 'model', repo_id: m.id, recursive: true }); if (t.ok) { m.versions = variants(t.data.filter((f) => f.type === 'file')).filter((v) => v.kind === 'gguf'); if (!m.versions.length) off++; } }
+  check(off < 10, `the real files of ${60 - off} of 60 were read`); check(models.length > 100, `${models.length} chat models among the ${all.size} most used packed ones`);
   for (const [name, pc] of [['16 GB, no card', { memory: 17e9, cards: [], disk: 2e11 }], ['32 GB, card of 8 GB', { memory: 34e9, cards: [{ memory: 8.6e9 }], disk: 5e11 }], ['64 GB, card of 24 GB', { memory: 68e9, cards: [{ memory: 25.7e9 }], disk: 9e11 }]]) { const s = sorted(models, pc), t = (l) => l.slice(0, 14).map((m) => `${m.name} ${m.quant} ${GB(m.size)}`).join(' | '); check(s.well.length > 10 && s.push.length > 3, `${name}: ${s.well.length} well, ${s.push.length} push, ${s.no.length} too large\n    well: ${t(s.well)}\n    push: ${t(s.push)}`); }
 } else {
   const { createReady } = await import('../desktop/src/local/ready.mjs'), { llama } = await import('../desktop/src/local/llama.mjs'), { runOllama } = await import('../desktop/src/local/ollama.mjs');

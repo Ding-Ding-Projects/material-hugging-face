@@ -17,7 +17,7 @@ export interface Destination { href: string; label: string; detail: string; icon
 export function destinations(repos: Recent[] = []): Destination[] {
   const words = (key: string) => `${tr(key, 'en')} ${tr(key, 'yue')}`;
   return [
-    ...PAGE_GROUPS.flatMap((g) => PAGES.filter((p) => p.group === g)).map((p) => ({ href: tabHref(p.id), label: p.emojiOnly ? `${p.emojiOnly} ${t(p.key)}` : t(p.key), detail: t(`catalog.group.${p.group}`), icon: p.icon, words: words(p.key) })),
+    ...PAGE_GROUPS.flatMap((g) => PAGES.filter((p) => p.group === g)).map((p) => ({ href: tabHref(p.id), label: p.emojiOnly ?? t(p.key), detail: p.emojiOnly ? t(p.key) : t(`catalog.group.${p.group}`), icon: p.icon, words: words(p.key) })),
     { href: '#/settings/motion', label: t('motion.title'), detail: t('nav.settings'), icon: 'animation', words: words('motion.title') },
     ...SECTIONS.map((id) => ({ href: `#/settings/${id}`, label: sectionTitle(id), detail: t('nav.settings'), icon: 'tune', words: words(`settings.section.${id}`) })),
     ...repos.map((r) => ({ href: r.href, label: r.label, detail: t('catalog.recent'), icon: r.icon, words: r.label })),

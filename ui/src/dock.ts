@@ -55,7 +55,7 @@ function header(key: string): TemplateResult {
   const s = settings.get();
   const pinned = s.pinnedTabs.includes(key);
   const locked = isLocked(key);
-  return html`${pinned ? html`<span class="pin-mark" title=${t('tabs.pinnedMark')} aria-label=${t('tabs.pinnedMark')}>📌</span>` : nothing}${locked ? html`<span class="pin-mark" title=${t('dock.lockedMark')} aria-label=${t('dock.lockedMark')}>🔒</span>` : nothing}${plain() ? nothing : icon(tabIcon(key))}<span class="mr-tab-title">${tabTitle(key)}</span>
+  return html`${pinned ? html`<span class="pin-mark" title=${t('tabs.pinnedMark')} aria-label=${t('tabs.pinnedMark')}>📌</span>` : nothing}${locked ? html`<span class="pin-mark" title=${t('dock.lockedMark')} aria-label=${t('dock.lockedMark')}>🔒</span>` : nothing}${key === 'confusion' ? html`<span class="tab-emoji" role="img" aria-label=${t('confusion.title')}>${tabTitle(key)}</span>` : html`${plain() ? nothing : icon(tabIcon(key))}<span class="mr-tab-title">${tabTitle(key)}</span>`}
     ${pinned || locked ? nothing : html`<button class="tab-close" aria-label="${t('tabs.close')}: ${tabTitle(key)}" @pointerdown=${(e: Event) => e.stopPropagation()} @click=${(e: Event) => { e.stopPropagation(); closeTab(key); }}>${plain() ? '×' : icon('close')}<span>${t('dock.close')}</span></button>`}`;
 }
 
