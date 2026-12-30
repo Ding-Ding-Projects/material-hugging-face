@@ -32,12 +32,12 @@ async function look(): Promise<void> {
   if (mine === asked) { busy = false; redraw(); }
 }
 // The real sizes of the files, asked for the lines a person sees, a few at a time, and kept until the model changes.
-const KEY = 'material-hugging-face.sizes.v2', asking = new Set<string>(); type Kept = Record<string, [string | undefined, [string, number, string][], number?]>; let kept: Kept | undefined;
+const KEY = 'material-hugging-face.sizes.v3', asking = new Set<string>(); type Kept = Record<string, [string | undefined, [string, number, string][], number?]>; let kept: Kept | undefined;
 const store = (): Kept => (kept ??= ((): Kept => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })());
 const known = (m: Model): Model => { const k = store()[m.id]; return k && k[0] === m.at ? { ...m, works: k[2], versions: k[1].map(([quant, size, first]) => ({ id: first, kind: 'gguf', quant, size, first, files: [first], near: [] })) } : m; };
 function sizes(l: Judged[]): void {
   for (const m of l) { if (asking.size >= 4) return; if (m.sure || asking.has(m.id) || store()[m.id]?.[0] === m.at) continue;
-    asking.add(m.id); void get<{ type: string; path: string; size: number }[]>('repo.tree', { repo_type: 'model', repo_id: m.id, recursive: true }).then((f) => variants(f.filter((x) => x.type === 'file')).filter((v) => v.kind === 'gguf' && v.quant && whole(v)), () => []).then(async (v) => {
+    asking.add(m.id); void get<{ type: string; path: string; size: number }[]>('repo.tree', { repo_type: 'model', repo_id: m.id, recursive: true }).then((f) => variants(f.filter((x) => x.type === 'file')).filter((v) => v.kind === 'gguf' && v.quant && !v.helper && whole(v)), () => []).then(async (v) => {
       // A large one whose name does not tell is looked up at the model it was made from.
       const works = m.total > 1.2e10 && share(m.id, m.total, m.kind, m.base) === 1 ? await readText('model', m.base ?? m.id, 'main', 'config.json').then((f) => experts(JSON.parse(f.text)), () => undefined) : undefined;
       store()[m.id] = [m.at, v.map((x) => [x.quant, x.size, x.first.replace(/-\d{5}-of-\d{5}(?=\.gguf$)/i, '')]), works && works < 1 ? works : undefined]; const all = Object.entries(store()); if (all.length > 600) kept = Object.fromEntries(all.slice(-500)) as Kept; try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* full: they are asked again next time */ }

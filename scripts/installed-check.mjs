@@ -50,7 +50,7 @@ async function firstUse() {
   }
   // Who answers can be chosen from a chat that was opened for one model, where nothing of the lists was loaded before.
   await ask("location.hash = '#/chat/new/Qwen%2FQwen3-0.6B'; true"); await sees("/Qwen3-0.6B/.test(document.querySelector('.view, main')?.innerText)", 30); await wait(1000); await press(/Qwen3-0\.6B[^]*keyboard_arrow_down/);
-  say(!!(await sees("document.querySelectorAll('.c-who li').length > 3 && !document.querySelector('.sheet.wide [data-loading]')", 40)), 'the choice of who answers finishes loading'); await press(/Close|×/, "document.querySelector('.sheet-head')"); await wait(700);
+  say(!!(await sees("document.querySelectorAll('.c-who li').length > 3 && !document.querySelector('.sheet.wide [data-loading]')", 40)), 'the choice of who answers finishes loading'); await press(/Close|×/, "document.querySelector('.sheet-head')"); await wait(700); await press(/edit_square/); await wait(700);
   await ask("location.hash = '#/chat/new'; true"); await sees("!!document.querySelector('#chat-message')", 30);
   say(!!(await sees("/Get Qwen3 .* and chat/.test(document.body.innerText)", 60)), 'a chat with no account offers a model for this computer');
   await type('#chat-message', 'What is the capital of France? Answer in one short sentence.'); await wait(500); await press(/^\s*(send)?\s*Send\b/, "document.querySelector('.c-box')");

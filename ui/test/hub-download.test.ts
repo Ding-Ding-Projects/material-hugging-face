@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { render } from 'lit';
 import { backend, until } from './hub-backend';
-import { about, openDownload, quickButtons, suggest } from '../src/hub/download-sheet';
+import { about, onlyHelper, openDownload, quickButtons, suggest } from '../src/hub/download-sheet';
 import { browseView } from '../src/hub/browse';
 import { setRerender } from '../src/load';
 import { startState, state } from '../src/hub/state';
@@ -12,6 +12,10 @@ describe('downloading from a listing', () => {
   const sheet = () => document.querySelector<HTMLElement>('.sheet.wide')!, rows = () => [...sheet().querySelectorAll('.h-pickrow')].map((r) => r.querySelector('strong')!.textContent);
   beforeAll(async () => { b = await backend(); setRerender(() => render(browseView(['models']), box)); startState(); render(browseView(['models']), box); await until(() => box.querySelectorAll('.h-repo').length > 3, 'the list'); });
   afterAll(() => { b.close(); box.remove(); });
+  it('a helper file that was taken for the model before does not count as the model', () => {
+    const d = (...paths: string[]) => ({ type: 'model', files: paths.map((path) => ({ path })) }); expect(onlyHelper(d('MTP/dflash-q-Q8_0.gguf', 'mmproj-F16.gguf'))).toBe(true); expect(onlyHelper(d('q-Q4_K_M.gguf'))).toBe(false); expect(onlyHelper(d('model.safetensors'))).toBe(false);
+    const l = variants([{ path: 'q-Q4_K_M.gguf', size: 5e9 }, { path: 'mtp-q-Q8_0.gguf', size: 2e8 }]); expect(suggest(l, { room: 9e9 } as any)!.first).toBe('q-Q4_K_M.gguf'); expect(about(l[1])).toMatch(/does not answer by itself/);
+  });
   it('has one press on every row, which takes one version and not every file twice', async () => {
     expect(box.querySelectorAll('.h-repo .h-quicks').length).toBe(box.querySelectorAll('.h-repo').length);
     const row = [...box.querySelectorAll('.h-repo')].find((x) => x.getAttribute('data-key') === 'model/tiny/chat-7b-GGUF')!;

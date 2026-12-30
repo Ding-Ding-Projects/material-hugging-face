@@ -89,9 +89,9 @@ test('a model another program put into the shared cache answers without fetching
   assert.equal((await w.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF', file: 'chat-7b-Q4_K_M.gguf' })).state, 'done'); assert.equal((await hits()).length, 1);
 });
 test('a cached model in the form for other programs is listed as such, and half of one is not used', async (t) => {
-  const w = await setup(t); await cached(w, 'tiny/chat-7b', { 'config.json': '{}', 'chat_template.jinja': 'x', 'model-00001-of-00002.safetensors': 'weights' }); await cached(w, 'tiny/ears', { 'config.json': '{}', 'model.safetensors': 'weights' }); await cached(w, 'tiny/half-GGUF', { 'half-Q4_K_M-00001-of-00002.gguf': 'GGUF' });
+  const w = await setup(t); await cached(w, 'tiny/chat-7b', { 'config.json': '{}', 'chat_template.jinja': 'x', 'model-00001-of-00002.safetensors': 'weights' }); await cached(w, 'tiny/ears', { 'config.json': '{}', 'model.safetensors': 'weights' }); await cached(w, 'tiny/helped-GGUF', { 'mtp-helped-Q8_0.gguf': 'GGUF' }); await cached(w, 'tiny/half-GGUF', { 'half-Q4_K_M-00001-of-00002.gguf': 'GGUF' });
   assert.deepEqual(await originals(w.hub.config.cache()), [{ repo: 'tiny/chat-7b', size: 7 }]);
-  const l = await w.run('here-list'), x = l.find((k) => k.original); assert.deepEqual([x.repo, x.what, x.running], ['tiny/chat-7b', { kind: 'repo', repo: 'tiny/chat-7b' }, false]); assert.ok(!l.some((k) => /half/.test(k.name)));
+  const l = await w.run('here-list'), x = l.find((k) => k.original); assert.deepEqual([x.repo, x.what, x.running], ['tiny/chat-7b', { kind: 'repo', repo: 'tiny/chat-7b' }, false]); assert.ok(!l.some((k) => /half|mtp/.test(k.name)));
   const j = await w.wait(x.what); assert.equal(j.state, 'done', j.error); assert.equal(j.repo, 'tiny/chat-7b-GGUF');
 });
 test('an Ollama that is installed but stopped is only started, and the computer says what it has', async (t) => {

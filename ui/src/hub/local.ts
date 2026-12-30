@@ -13,7 +13,7 @@ import { confirm, superConfirm, toast } from '../ui';
 import { t, tp } from '../i18n';
 import { CacheRepo, Download, hub, RepoType, WHY_NO_HUB } from './api';
 import { clearPull, pausePull, pull, type Pull, pulls } from './arrivals';
-import { openDownload, startDownload } from './download-sheet';
+import { onlyHelper, openDownload, quick, startDownload } from './download-sheet';
 import { fitsView } from './fits';
 import { ring } from './ring';
 import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
@@ -43,6 +43,7 @@ export function downloadRow(d: Download): TemplateResult {
       ${d.state === 'running' || d.state === 'waiting' ? iconBtn('pause', say('Pause'), () => act(h?.pauseDownload(d.id))) : d.state === 'paused' || d.state === 'failed' ? iconBtn('play_arrow', d.state === 'failed' ? say('Try again') : say('Go on'), () => act(h?.resumeDownload(d.id))) : nothing}
       ${iconBtn('folder_open', say('Open the folder'), () => act(h?.openDownload(d.id)))}${iconBtn('close', d.state === 'done' ? say('Take it off the list') : say('Cancel'), () => act(h?.removeDownload(d.id)))}</div>
     ${d.state === 'done' ? nothing : html`<div class="h-bar ${d.state === 'running' ? 'live' : ''}" role="progressbar" aria-label=${d.repo} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${d.total ? Math.round((d.done / d.total) * 100) : 0}><i style=${`width:${d.total ? (d.done / d.total) * 100 : 0}%`}></i></div>`}
+    ${onlyHelper(d) ? html`<p>${tp('This is only a small helper file, not the model itself.', '呢個淨係細嘅輔助檔，唔係個模型。')} ${btn(tp('Get the model', '攞個模型'), () => void quick('model', d.repo), { kind: 'text' })}</p>` : nothing}
     ${d.error ? html`<p class="h-error">${zh(d.error)}${d.needs === 'terms' ? html` <a href=${repoHref(d.type, d.repo)}>${say('Open its page')}</a>` : d.needs === 'token' ? html` ${btn(say('Add an account'), () => void addAccount(() => act(h?.resumeDownload(d.id))), { kind: 'text' })}` : nothing}</p>` : nothing}
     ${d.files && d.count > 1 ? html`<details><summary>${say`${d.finished} of ${d.count} files`}</summary><ul class="h-rows small">${d.files.map((f) => html`<li>${icon(f.state === 'done' ? 'check' : f.state === 'running' ? 'downloading' : f.state === 'failed' ? 'error' : 'schedule')}<code class="f1">${f.path}</code><small>${f.state === 'done' ? bytes(f.size) : `${bytes(f.got)} / ${bytes(f.size)}`}</small></li>`)}</ul></details>` : nothing}</li>`;
 }

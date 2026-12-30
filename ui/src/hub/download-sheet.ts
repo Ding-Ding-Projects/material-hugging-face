@@ -1,7 +1,7 @@
 // Choosing what to download: how large a model, which of its versions, or files by their names, and where
 // they go. One press takes the version that suits this computer; the sheet is for choosing another.
 import { nothing, TemplateResult } from 'lit';
-import { pick, siblings, sizeOf, type Variant, variants } from '../../../desktop/src/hf/variants.mjs';
+import { isHelper, pick, siblings, sizeOf, type Variant, variants } from '../../../desktop/src/hf/variants.mjs';
 import { canAct } from '../bridge';
 import { btn, icon, iconBtn, plain, progress, select, textField, toggle } from '../c';
 import { zh } from '../cantonese';
@@ -37,9 +37,10 @@ export function suggest(list: Variant[], m?: Machine): Variant | undefined {
   return pick(list, m?.room ?? (state.memory ? state.memory * 0.4 : undefined)) ?? list.find((v) => v.id === 'safetensors') ?? list.find((v) => v.kind === 'safetensors') ?? list.find((v) => v.kind === 'pytorch');
 }
 const FORMS: Record<string, () => string> = { safetensors: () => 'Safetensors', pytorch: () => 'PyTorch', onnx: () => 'ONNX', gguf: () => 'GGUF', h5: () => 'TensorFlow', msgpack: () => 'Flax', tflite: () => 'TensorFlow Lite', mlmodel: () => 'Core ML' };
-export const variantName = (v: Variant): string => (v.kind === 'gguf' ? v.quant || v.first.split('/').pop()! : `${FORMS[v.kind]?.() ?? v.kind}${v.id.includes('/') ? ` (${v.id.slice(0, v.id.lastIndexOf('/'))})` : ''}`);
+export const variantName = (v: Variant): string => (v.helper ? v.first.split('/').pop()! : v.kind === 'gguf' ? v.quant || v.first.split('/').pop()! : `${FORMS[v.kind]?.() ?? v.kind}${v.id.includes('/') ? ` (${v.id.slice(0, v.id.lastIndexOf('/'))})` : ''}`);
 /** What a packing means, for people who have not met it. */
 export function about(v: Variant): string {
+  if (v.helper) return tp('A small helper that makes the model faster. It does not answer by itself', '幫個模型行快啲嘅細檔案，自己唔識答');
   if (v.kind !== 'gguf') return ({ safetensors: tp('As its maker published it, for training and Python programs', '整佢嗰個人發佈嘅原裝，用嚟訓練同 Python 程式'), pytorch: tp('The older form of the same model', '同一個模型嘅舊格式'), onnx: tp('For ONNX Runtime and programs that use it', '俾 ONNX Runtime 同用佢嘅程式') } as Record<string, string>)[v.kind] ?? tp('The same model for another program', '同一個模型，俾第個程式用');
   const n = Number(/\d+/.exec(v.quant.replace(/^UD-/, ''))?.[0] ?? 0);
   if (/F16|BF16|F32/.test(v.quant)) return tp('Not packed, the largest', '冇壓縮，最大'); if (n >= 8) return tp('Nearly as good as the original', '差唔多同原裝一樣好'); if (n >= 5) return tp('A little better than four bits, and larger', '好過四位元少少，亦大啲'); if (n === 4) return tp('Half the size or less, little is lost', '細一半以上，差唔多冇蝕'); return n ? tp('The smallest, with clear mistakes now and then', '最細，間中會明顯出錯') : '';
@@ -61,11 +62,11 @@ export function openDownload(type: RepoType, first: string): void {
     if (ok) then?.();
   };
   const sheet = openModal((modal) => {
-    const best = suggest(list, m), x = v(), runs = x?.kind === 'gguf' && canAct();
+    const best = suggest(list, m), x = v(), runs = x?.kind === 'gguf' && !x.helper && canAct();
     return html`<div class="sheet-head"><h2>${say`Download ${repo}`}</h2><button class="plain-btn sheet-close" aria-label=${t('action.close')} @click=${() => modal.close()}>×</button></div>
     ${sizes.length > 1 ? html`<h3 id="dl-sizes">${tp('How large a model', '要幾大嘅模型')}</h3><div class="row wrap h-chips" role="radiogroup" aria-labelledby="dl-sizes">${sizes.map((s) => html`<button class="h-size ${s.id === repo ? 'on' : ''}" role="radio" aria-checked=${String(s.id === repo)} title=${s.id} @click=${() => { if (s.id !== repo) swap(s.id); }}>${s.size}</button>`)}</div><p class="muted">${tp('More parameters know more, and need more memory. B stands for a thousand million.', '參數越多識得越多，亦要越多記憶體。B 即係十億。')}</p>` : nothing}
     ${busy ? progress() : error ? html`<p class="h-error" role="alert">${zh(error)}</p>${needs === 'token' && !me() ? btn(say('Add your account'), () => void addAccount(() => { look(); }), { kind: 'tonal' }) : needs === 'terms' ? html`<a href=${`#/repo/model/${encodeURIComponent(repo)}`} @click=${() => modal.close()}>${say('Open its page')}</a>` : nothing}` : nothing}
-    ${list.length && plan ? html`<h3>${tp('Which version', '要邊個版本')}</h3><div class="h-pickrows" role="radiogroup" aria-label=${tp('Which version', '要邊個版本')}>${list.map((y) => choice(y.id, variantName(y), about(y), y.size, { best: y === best && list.length > 1, run: y.kind === 'gguf' }))}
+    ${list.length && plan ? html`<h3>${tp('Which version', '要邊個版本')}</h3><div class="h-pickrows" role="radiogroup" aria-label=${tp('Which version', '要邊個版本')}>${list.map((y) => choice(y.id, variantName(y), about(y), y.size, { best: y === best && list.length > 1, run: y.kind === 'gguf' && !y.helper }))}
         ${choice('all', tp('Everything', '全部'), tp(`All ${plan.of} files`, `全部 ${plan.of} 個檔案`), plan.total)}</div>
       ${x?.near.length ? toggle(tp('With the part that lets it see pictures', '連埋睇到圖嗰部分'), near, (k) => { near = k; modal.redraw(); }, bytes(x.near[0].size)) : nothing}` : nothing}
     ${packed.length ? html`<details class="h-packed" ?open=${!list.some((y) => y.kind === 'gguf')}><summary>${tp('Packed smaller, to run on this computer', '壓縮細咗，可以喺呢部電腦行')}</summary><p class="muted">${tp('Made from this model by others. The most used one is first.', '其他人用呢個模型整嘅，最多人用嗰個排第一。')}</p><ul class="h-rows small">${packed.map((p) => html`<li><span class="f1">${p.id}</span>${btn(tp('See its versions', '睇佢啲版本'), () => swap(p.id), { kind: 'text', title: `${tp('See its versions', '睇佢啲版本')}: ${p.id}` })}</li>`)}</ul></details>` : nothing}
@@ -93,6 +94,8 @@ export function openDownload(type: RepoType, first: string): void {
   look();
 }
 
+/** An older version of the app could take a small helper for the model. Such a download is not the model. */
+export const onlyHelper = (d: { type: string; files?: { path: string }[] }): boolean => { const g = d.type === 'model' ? (d.files ?? []).filter((f) => /\.gguf$/i.test(f.path) && !/mmproj/i.test(f.path)) : []; return g.length > 0 && g.every((f) => isHelper(f.path)); };
 const asking = new Set<string>(), LARGE = 40e9;
 /** One press: the version that suits this computer, at once. What is very large, or needs an answer first, is shown before. */
 export async function quick(type: RepoType, repo: string, room?: number): Promise<void> {
@@ -107,7 +110,7 @@ export async function quick(type: RepoType, repo: string, room?: number): Promis
 }
 /** The button for one press, which tells how far it is once pressed, and the one for choosing. */
 export function quickButtons(type: RepoType, repo: string, room?: number): TemplateResult {
-  const d = state.downloads.find((x) => x.type === type && x.repo === repo), share = d?.total ? Math.round((d.done / d.total) * 100) : 0, h = hub();
+  const d = state.downloads.find((x) => x.type === type && x.repo === repo && !onlyHelper(x)), share = d?.total ? Math.round((d.done / d.total) * 100) : 0, h = hub();
   const one = asking.has(`${type}/${repo}`) ? html`<span class="h-quick" role="status">${plain() ? nothing : icon('hourglass_top')}<small>${tp('Asking', '問緊')}</small></span>`
     : d && d.state !== 'done' ? html`<span class="h-quick on"><small>${share}%</small>${d.state === 'running' || d.state === 'waiting' ? iconBtn('pause', `${say('Pause')}: ${repo}`, () => void h?.pauseDownload(d.id)) : iconBtn('play_arrow', `${tp('Go on', '繼續')}: ${repo}`, () => void h?.resumeDownload(d.id))}</span>`
       : d ? iconBtn('download_done', `${tp('Downloaded, show it', '下載咗，睇吓')}: ${repo}`, () => { location.hash = at('local', 'downloads'); })

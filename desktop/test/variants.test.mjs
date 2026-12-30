@@ -12,6 +12,14 @@ test('a repository of GGUF files is a choice of versions, with parts kept togeth
   assert.equal(l[0].near[0].path, 'mmproj-m-f16.gguf');
   assert.equal(pick(l).quant, 'Q4_K_M'); assert.equal(pick(l, 4 * G).quant, 'Q2_K'); assert.equal(pick(l, G).quant, 'Q2_K');
 });
+test('a small helper beside the model is never taken for the model itself', () => {
+  const big = [{ path: 'Q8/q-35B-A3B-Q8_0-00001-of-00002.gguf', size: 38 * G }, { path: 'Q8/q-35B-A3B-Q8_0-00002-of-00002.gguf', size: 22 * G }, { path: 'q-35B-A3B-UD-Q4_K_M.gguf', size: 35 * G }, { path: 'q-35B-A3B-UD-IQ2_M.gguf', size: 26 * G }];
+  const small = [{ path: 'MTP/mtp-q-35B-A3B-Q8_0.gguf', size: 2 * G }, { path: 'MTP/dflash-q-35B-A3B-Q4_K_M.gguf', size: 0.24 * G }, { path: 'dspark-q-Q8_0.gguf', size: 0.5 * G }, { path: 'q-35B-A3B-assistant-Q8_0.gguf', size: 0.46 * G }];
+  const l = variants([...small, ...big]); assert.deepEqual(l.filter((v) => v.helper).map((v) => v.first).sort(), small.map((f) => f.path).sort()); assert.ok(l.slice(0, 3).every((v) => !v.helper), 'the versions come first');
+  assert.equal(pick(l).quant, 'UD-Q4_K_M'); assert.equal(pick(l, 9 * G).quant, 'UD-IQ2_M', 'the smallest version, not a helper');
+  // A model that is called that way itself, and two sizes of one in the same place, stay models.
+  assert.ok(variants([{ path: 'draft-writer-7B-Q4_K_M.gguf', size: 4 * G }]).every((v) => !v.helper)); assert.ok(variants([{ path: 'm-1B-Q4_K_M.gguf', size: 0.7 * G }, { path: 'm-7B-Q4_K_M.gguf', size: 4.2 * G }]).every((v) => !v.helper));
+});
 test('a small model is kept near to how it was made, and half a file is never offered', () => {
   assert.equal(pick(variants([{ path: 'a-Q4_K_M.gguf', size: 0.4 * G }, { path: 'a-Q8_0.gguf', size: 0.6 * G }])).quant, 'Q8_0');
   assert.equal(pick(variants([{ path: 'a-Q4_K_M-00001-of-00002.gguf', size: G }])), undefined);

@@ -53,7 +53,7 @@ export const room = (pc) => ((pc.cards ?? []).some((c) => c.shared) ? pc.memory 
 export function judge(model, pc) {
   const { total, id } = model, works = model.works ?? share(id, total, model.kind, model.base), disk = pc.disk === undefined ? Infinity : pc.disk, put = (v) => ({ ...v, ...place(v.size, pc, { works }) });
   // The sizes of its real files count where they are known. Until then they are reckoned from the parameters.
-  const real = (model.versions ?? []).filter((v) => v.quant && whole(v)), of = (v) => ({ quant: v.quant, size: v.size, sure: true });
+  const real = (model.versions ?? []).filter((v) => v.quant && !v.helper && whole(v)), of = (v) => ({ quant: v.quant, size: v.size, sure: true });
   const at = (quant) => { if (real.length) { const lead = quant.slice(0, 2), v = real.filter((x) => x.quant.replace(/^(UD-|I)/, '').startsWith(lead)).at(-1) ?? (quant === 'Q2_K' ? real[0] : undefined); return v ? of(v) : { quant, size: Infinity }; } return { quant, size: sizeAt(total, quant) }; };
   const best = real.length ? pick(real.map((v) => ({ ...v, kind: 'gguf' }))) : undefined, first = put(best ? of(best) : at(sizeAt(total, 'Q8_0') < 2.2e9 ? 'Q8_0' : 'Q4_K_M'));
   if (first.size > disk) { const s = at('Q2_K'); return { ...put(s.size > disk ? first : s), group: 'no', where: 'none', why: 'disk' }; }

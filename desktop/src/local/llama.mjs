@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { cpus } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { asked, fetchProgram, findIn, get } from './published.mjs';
+import { isHelper } from '../hf/variants.mjs';
 import { dataDir } from './where.mjs';
 
 const WHO = 'llama.cpp', LIST = 'https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=8';
@@ -58,7 +59,7 @@ export async function findModels(folders, limit = 400) {
   };
   for (const f of folders) if (typeof f === 'string' && isAbsolute(f)) await walk(f, f, 7);
   const list = [...all.values()], part = (m) => later.exec(m.file);
-  return list.filter((m) => !/mmproj/i.test(m.file) && (!part(m) || part(m)[1] === '00001')).map((m) => {
+  return list.filter((m) => !/mmproj/i.test(m.file) && !isHelper(m.file) && (!part(m) || part(m)[1] === '00001')).map((m) => {
     const p = part(m), same = p ? list.filter((x) => dirname(x.path) === dirname(m.path) && x.file.replace(later, '') === m.file.replace(later, '')) : [m];
     if (p && same.length < Number(p[2])) return undefined; // a part is still missing
     return { ...m, size: same.reduce((n, x) => n + x.size, 0), near: list.find((x) => dirname(x.path) === dirname(m.path) && /mmproj/i.test(x.file))?.path };

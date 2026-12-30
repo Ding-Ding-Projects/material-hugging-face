@@ -17,7 +17,18 @@ const sum = (l) => l.reduce((n, f) => n + (f.size ?? 0), 0);
 /** Small files that say how a model is to be used. They go with every version. */
 const side = (path) => !path.includes('/') && /\.(json|txt|model|jinja|py|md|tiktoken)$|^(LICENSE|NOTICE|README)/i.test(path) && !/\.index\.json$/i.test(path);
 
-/** [{ id, kind, quant, files, size, near }], smallest first. `near` are the parts for pictures. */
+// Small files that lie beside a model and make it faster. They carry its name and a packing, and cannot answer alone.
+const HELPER = /(^|[-_./])(mtp|dflash|dspark|draft|drafter|eagle\d?|medusa|imatrix)(?=[-_./]|$)/i;
+export const isHelper = (path) => HELPER.test(path);
+function markHelpers(list) {
+  const g = list.filter((v) => v.kind === 'gguf'), named = g.filter((v) => HELPER.test(v.first)), rest = named.length < g.length ? g.filter((v) => !named.includes(v)) : g;
+  // Some have no word for it in their name, but are far too small for the model they are named after.
+  const reckoned = (v) => (v.size * 8) / (bitsOf(v.quant) || 4.8), most = Math.max(0, ...rest.map(reckoned));
+  for (const v of g) if (!rest.includes(v) || reckoned(v) < most * 0.08) v.helper = true;
+  return list;
+}
+
+/** [{ id, kind, quant, files, size, near, helper }], smallest first and helpers last. `near` are the parts for pictures. */
 export function variants(files) {
   const guides = files.filter((f) => isGguf(f.path) && near(f.path)), groups = new Map();
   const put = (id, kind, f, more = {}) => { if (!groups.has(id)) groups.set(id, { id, kind, files: [], ...more }); groups.get(id).files.push(f); };
@@ -30,11 +41,11 @@ export function variants(files) {
     else if (/\.(h5|msgpack|tflite|mlmodel)$/i.test(f.path)) put(`${dir}${f.path.split('.').pop().toLowerCase()}`, f.path.split('.').pop().toLowerCase(), f, { dir });
   }
   const list = [...groups.values()].filter((g) => sum(g.files) > 0), sides = files.filter((f) => side(f.path));
-  return list.map((g) => {
+  return markHelpers(list.map((g) => {
     const extra = g.kind === 'gguf' ? [] : [...sides, ...files.filter((f) => g.dir && f.path.startsWith(g.dir) && /\.(json|txt|model)$/i.test(f.path) && !g.files.includes(f))];
     const own = [...g.files].sort((a, b) => a.path.localeCompare(b.path));
     return { id: g.id, kind: g.kind, quant: g.quant ?? '', files: [...own, ...extra].map((f) => f.path), first: own[0].path, size: sum(own) + sum(extra), near: g.kind === 'gguf' ? guides.map((f) => ({ path: f.path, size: f.size ?? 0 })) : [] };
-  }).sort((a, b) => a.size - b.size);
+  })).sort((a, b) => Number(!!a.helper) - Number(!!b.helper) || a.size - b.size);
 }
 /** Whether every part of a file in parts is there. */
 export const whole = (v) => { const m = PART.exec(v.first); return !m || v.files.filter((f) => PART.test(f)).length === Number(m[2]); };
@@ -44,7 +55,7 @@ export const whole = (v) => { const m = PART.exec(v.first); return !m || v.files
 const ORDER = ['Q4_K_M', 'UD-Q4_K_XL', 'UD-Q4_K_M', 'Q4_K_S', 'Q4_K_L', 'UD-Q4_K_S', 'Q4_K_XL', 'Q4_0', 'IQ4_XS', 'IQ4_NL', 'MXFP4', 'Q5_K_M', 'Q5_K_S', 'Q6_K', 'Q8_0', 'UD-Q3_K_XL', 'Q3_K_M', 'Q3_K_L', 'Q3_K_S', 'IQ3_M', 'IQ3_XS', 'Q2_K', 'UD-Q2_K_XL', 'IQ2_M'];
 /** The version to offer first: the best that takes no more than `room` bytes, or the smallest there is. */
 export function pick(list, room = Infinity) {
-  const all = list.filter((v) => v.kind === 'gguf' && whole(v));
+  const all = list.filter((v) => v.kind === 'gguf' && !v.helper && whole(v));
   if (!all.length) return undefined;
   const fits = all.filter((v) => v.size <= room), from = fits.length ? fits : [all[0]];
   const small = from.find((v) => v.quant === 'Q8_0' && v.size < 2.2e9);
