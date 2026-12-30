@@ -11,6 +11,8 @@ openssl x509 -req -in ca.csr -signkey ca.key -out ca.pem -days 2 -extfile ext.cn
 openssl req -new -newkey rsa:2048 -nodes -keyout key.pem -out request.csr -subj '/CN=Web Control trial' 2>>"$work/err"
 issue() { openssl x509 -req -in request.csr -CA ca.pem -CAkey ca.key -set_serial "$1" -days "$2" -extfile ext.cnf -extensions leaf -out "$3" 2>>"$work/err"; }
 issue 1 1 first.pem
+# Apple's own root is known to every Mac. Ours has to be introduced, on this throwaway machine only.
+sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain ca.pem
 "$here/sign.sh" "$app" key.pem first.pem
 codesign -dvv "$app" 2>&1 | grep '^Authority=Web Control trial' >/dev/null
 say 'The app is signed with the trial certificate, and the signature checks out.'

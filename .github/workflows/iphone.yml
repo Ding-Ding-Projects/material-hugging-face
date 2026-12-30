@@ -59,6 +59,19 @@ jobs:
           export PATH="$(brew --prefix openssl@3)/bin:$PATH"
           cp -R iphone/build/ipa/Payload/WebControl.app "$RUNNER_TEMP/WebControl.app"
           iphone/signing/trial.sh "$RUNNER_TEMP/WebControl.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-app
+          path: iphone/build/WebControl-unsigned.ipa
+          retention-days: 14
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
       - name: Open it in an iPhone simulator
         working-directory: iphone
         run: |
@@ -73,8 +86,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone
-          path: |
-            iphone/build/WebControl-unsigned.ipa
-            iphone/build/pictures
+          name: iphone-pictures
+          path: iphone/build/pictures
           retention-days: 14
