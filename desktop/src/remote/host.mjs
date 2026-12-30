@@ -5,10 +5,13 @@ import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { networkInterfaces } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { HOST, nameOf, sshEnv, sshWhy, thereArgs } from '../local/far.mjs';
 import { ask as deskArgs, image as imageArgs, LABEL, NAME, start as startArgs } from './host-commands.mjs';
 import { pack } from './pack.mjs';
 
+const away = () => new Error('That address is not one at home, so the page is not opened there. Use the address the computer has on your own network, such as 192.168.1.20, or its name with .local at the end.');
 const pause = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const trouble = (message, needs) => Object.assign(new Error(message), { needs });
 const NOT_HOME = /^(vEthernet|docker|br-|veth|virbr|vmnet|VMware|VirtualBox|Tailscale|ZeroTier|tun|tap|utun|wg|ham)/i;
@@ -18,6 +21,7 @@ const free = (port) => new Promise((ok) => { const s = createServer().once('erro
 async function port(wanted, not = []) { for (let p = wanted; p < wanted + 50; p++) if (!not.includes(p) && await free(p)) return p; throw new Error('No free port was found. Choose one yourself.'); }
 
 export function createHosting({ files, need, version, name = NAME, env = process.env, home = lan, patience = 40_000 }) {
+  const atHome = async (host) => (await import(pathToFileURL(join(files.server, 'server', 'certificate.mjs')).href)).atHome(host);
   /** Docker's own program. What it should not show in a list of programs goes in through the pipe. */
   const docker = (where, args, { input, line, limit = 90_000, job } = {}) => new Promise((ok) => {
     const p = spawn('docker', [...thereArgs(where), ...args], { windowsHide: true, env: { ...env, ...sshEnv(where) } }); let out = '', err = '', half = '';
@@ -71,6 +75,8 @@ export function createHosting({ files, need, version, name = NAME, env = process
       const step = (id, note = '') => { for (const s of job.steps) if (s.state === 'running') s.state = 'done'; const s = job.steps.find((x) => x.id === id); if (s) Object.assign(s, { state: 'running', note }); job.tell(); }, note = (t) => { const s = job.steps.find((x) => x.state === 'running'); if (s) s.note = t; job.tell(); };
       const checked = () => { if (job.stopped) throw trouble('Stopped.', 'stopped'); };
       place(where); job.steps = ['docker', 'files', 'build', 'start', ...(owner ? ['owner'] : []), ...(open || where ? ['home'] : [])].map((id) => ({ id, state: 'waiting', note: '' }));
+      // The page's certificate is good for addresses at home only, so another one is turned down before anything is made.
+      if (where && !(await atHome(nameOf(where)))) throw away();
       step('docker'); let b = await boxes(where);
       if (b.docker !== 'running') { if (where) throw new Error(b.why || 'Docker is not running there. Start it, then try again.'); await need('docker', (t) => note(t.step ?? '')); b = await boxes(where); if (b.docker !== 'running') throw new Error('Docker is not running. Start it, then try again.'); }
       note((await docker(where, ['version', '--format', '{{.Server.Version}}'])).out); checked();
@@ -90,15 +96,19 @@ export function createHosting({ files, need, version, name = NAME, env = process
         const t = await docker(where, startArgs({ name: trial, volume: trial, image: tag, version, here: '' })), good = t.ok && await answers(where, trial); await drop(where, trial); await docker(where, ['volume', 'rm', trial]);
         if (!good) { await docker(where, ['rmi', tag]); throw new Error(`The new version did not answer, so the one before still runs. ${t.err}`.trim()); } checked();
       }
-      const old = was ?? {}, wantFar = !!(where || open || old.far);
+      const kept = !was && (await docker(where, ['volume', 'inspect', name])).ok, old = was ?? {}, wantFar = !!(where || open || old.far);
       const a = here || old.here || (where ? 8787 : await port(8787)), z = wantFar ? far || old.far || (where ? 8788 : await port(8788, [a])) : 0;
       if (a === z) throw trouble('The two ports have to be different.', 'port');
+      try {
       let s = await swap(where, { image: tag, here: a, far: z }); if (s.version && version && s.version !== version) job.odd = s.version;
       if (owner) { step('owner'); if (!s.owner) { await desk(where, { do: 'owner', username: owner.username, word: owner.word }); } else job.kept = s.owner.name; }
-      if (z) { step('home', names(where)[0] ?? ''); const h = await desk(where, { do: 'hosts', hosts: names(where) }); if (where && !h.hosts.length) throw new Error('That address is not one at home, so the page is not opened there.'); }
+      if (z) { step('home', names(where)[0] ?? ''); const h = await desk(where, { do: 'hosts', hosts: names(where) }); if (where && !h.hosts.length) throw away(); }
       s = await desk(where, { do: 'state' }); if (z && !s.owner) s = await swap(where, { image: tag, here: a }); // never open without an owner
       await images(where, tag); for (const x of job.steps) x.state = 'done'; job.tell();
       return { here: a, far: s.owner ? z : 0, state: s };
+      } catch (e) { // A first try that failed leaves nothing behind that the app would not know of.
+        if (!was) { await drop(where, name); if (!kept) await docker(where, ['volume', 'rm', name]); await docker(where, ['rmi', tag]); } throw e;
+      }
     },
     /** Opens or shuts the door to the home network. The page is gone for a few seconds. */
     async open(where, on, { far } = {}) {

@@ -2334,7 +2334,7 @@
   "That password is too easy to guess. A few words that do not belong together work well.": "密碼太易估。幾個唔關事嘅字夾埋就啱。",
   "That did not work. Try again.": "唔得，再試多次。",
   "No free port was found. Choose one yourself.": "搵唔到冇人用嘅埠，自己揀一個。",
-  "That address is not one at home, so the page is not opened there.": "呢個唔係屋企嘅地址，所以唔會喺嗰度開放。",
+  "That address is not one at home, so the page is not opened there. Use the address the computer has on your own network, such as 192.168.1.20, or its name with .local at the end.": "呢個唔係屋企嘅地址，所以唔會喺嗰度開放。用部電腦喺你自己網絡入面嘅地址，例如 192.168.1.20，或者佢個名後面加 .local。",
   "The page is not running.": "嗰版冇行緊。",
   "On another computer the page is only reached over the home network. Stop it to close it.": "喺另一部電腦，淨係經屋企網絡先去到嗰版。想閂就停佢。",
   "The page did not answer.": "嗰版冇反應。",
