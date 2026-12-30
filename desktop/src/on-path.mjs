@@ -59,6 +59,8 @@ export async function addCommand(exe, o = {}) {
     mkdirSync(dir, { recursive: true });
     if (existsSync(file) && !isOurs(file)) throw new Error(`${file} belongs to another program.`);
     writeFileSync(file, launcher(exe));
+    // Written first: Setup ends this step after a while on a slow computer, and then the next start must know to go on.
+    writeFileSync(join(dir, PROBLEM), 'The command is not on PATH yet: it was not finished.\r\n');
     r = await changePath('add', dir, o);
   } catch (e) { r = { ok: false, error: e.message }; }
   // Setup goes on either way. The reason stays beside the command, and the next start tries again.

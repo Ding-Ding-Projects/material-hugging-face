@@ -30,6 +30,25 @@ const plans = new Map<string, Plan>();
 /** Uploads that were started. One repository takes one at a time, in order; different ones run together. */
 const going = new Map<string, Plan[]>(), lanes = new Map<string, Promise<unknown>>();
 const inTurn = <T>(id: string, work: () => Promise<T>): Promise<T> => { const p = (lanes.get(id) ?? Promise.resolve()).then(work, work); lanes.set(id, p.catch(() => {})); return p; };
+/** Uploads to a repository that is still being made wait here, in order. Answers what lets them go. */
+const kept = new Set<Plan>(), news = new Set<() => void>();
+export const whenUploads = (fn: () => void): void => { news.add(fn); };
+const told = () => news.forEach((f) => f());
+export function hold(type: RepoType, repo: string): () => void { let open!: () => void; const gate = new Promise<void>((ok) => { open = ok; }); void inTurn(`${type}/${repo}`, () => gate); return open; }
+export type Waiting = Pick<Plan, 'files' | 'into' | 'title' | 'description' | 'pr'>;
+export const waitingUploads = (type: RepoType, repo: string): Waiting[] => (going.get(`${type}/${repo}`) ?? []).map(({ files, into, title, description, pr }) => ({ files, into, title, description, pr }));
+export function sendWaiting(type: RepoType, repo: string, w: Waiting): void { const id = `${type}/${repo}`, q = { ...planFor(id), ...w }; plans.delete(id); line(id, q); void begin(type, repo, 'main', q); }
+/** Takes away what waits for a repository that will not be made. Nothing of it is ever sent. */
+export function dropWaiting(type: RepoType, repo: string): void { const id = `${type}/${repo}`; for (const q of going.get(id) ?? []) kept.add(q); going.delete(id); lanes.delete(id); told(); }
+const line = (id: string, q: Plan) => { going.set(id, [...(going.get(id) ?? []), q]); told(); };
+async function begin(type: RepoType, repo: string, revision: string, q: Plan): Promise<void> {
+  const id = `${type}/${repo}`;
+  q.error = undefined; q.sending = { step: 'wait', sent: 0, total: q.files.reduce((n, f) => n + f.size, 0) };
+  const ok = await send(type, repo, { key: q.key, revision, title: q.title || say`Upload ${q.files.length} files`, description: q.description, pr: q.pr, ops: q.files.map((f) => ({ add: f.path, from: f.from })) }, () => kept.has(q));
+  q.sending = undefined; if (kept.delete(q)) return;
+  if (ok) going.set(id, (going.get(id) ?? []).filter((x) => x !== q)); else q.error = say('This upload did not go through. Try again, or take it back to change it.');
+  told(); redraw();
+}
 const planFor = (id: string): Plan => { if (!plans.has(id)) plans.set(id, { files: [], into: '', title: '', description: '', pr: false, only: '', leave: '', key: `up-${Date.now()}-${++count}-${id}` }); return plans.get(id)!; };
 let listening = false, count = 0;
 provide('uploads', () => [...going.entries()].flatMap(([id, l]) => l.filter((p) => p.sending).map((p, i) => ({ id: `u:${p.key}`, icon: 'upload', title: p.title || id, waiting: p.sending!.step === 'wait' && i > 0, detail: `${bytes(p.sending!.sent)} / ${bytes(p.sending!.total)}`, share: p.sending!.total ? p.sending!.sent / p.sending!.total : undefined, href: `${repoHref(id.split('/')[0] as RepoType, id.split('/').slice(1).join('/'))}/upload`, stop: () => { void hub()?.stopCommit(p.key); } }))));
@@ -48,10 +67,11 @@ async function take(p: Plan, r: Promise<{ ok: boolean; error?: string; cancelled
 }
 
 /** Sends a set of changes and says how it went. */
-export async function send(type: RepoType, repo: string, o: { title: string; description?: string; pr?: boolean; revision?: string; key?: string; ops: object[] }): Promise<boolean> {
+export async function send(type: RepoType, repo: string, o: { title: string; description?: string; pr?: boolean; revision?: string; key?: string; ops: object[] }, gone: () => boolean = () => false): Promise<boolean> {
   const job = jobs.start('Action', `Upload to ${repo}`, ['Sending the files'], { listed: true });
   const { revision, ...rest } = o;
-  const r = await inTurn(`${type}/${repo}`, () => hub()!.commit({ type, repo, branch: revision ?? 'main', ...rest }));
+  const r = await inTurn(`${type}/${repo}`, () => (gone() ? Promise.resolve(undefined) : hub()!.commit({ type, repo, branch: revision ?? 'main', ...rest })));
+  if (!r) { jobs.finish(job); return false; }
   if (!r.ok) { jobs.fail(job, r.error ?? ''); fail(new Error(r.error)); return false; }
   jobs.finish(job);
   refresh(`repo:${type}:${repo}`);
@@ -75,16 +95,9 @@ export function uploadPanel(type: RepoType, repo: string, revision = 'main'): Te
   askThere(p, type, repo, revision);
   const chosen = sift(p.files, p.only, p.leave), total = chosen.reduce((n, f) => n + f.size, 0), kept = new Set(chosen), sent = p.there;
   const id = `${type}/${repo}`, busy = going.get(id) ?? [];
-  const begin = async (q: Plan) => {
-    q.error = undefined; q.sending = { step: 'wait', sent: 0, total: q.files.reduce((n, f) => n + f.size, 0) };
-    const ok = await send(type, repo, { key: q.key, revision, title: q.title || say`Upload ${q.files.length} files`, description: q.description, pr: q.pr, ops: q.files.map((f) => ({ add: f.path, from: f.from })) });
-    q.sending = undefined;
-    if (ok) going.set(id, (going.get(id) ?? []).filter((x) => x !== q)); else q.error = say('This upload did not go through. Try again, or take it back to change it.');
-    redraw();
-  };
   // The next upload can be put together at once, while this one is on its way.
-  const go = () => { if (going.get(id)?.includes(p)) return; p.files = chosen; plans.delete(id); going.set(id, [...(going.get(id) ?? []), p]); void begin(p); redraw(); };
-  const drop = (q: Plan) => going.set(id, (going.get(id) ?? []).filter((x) => x !== q));
+  const go = () => { if (going.get(id)?.includes(p)) return; p.files = chosen; plans.delete(id); line(id, p); void begin(type, repo, revision, p); redraw(); };
+  const drop = (q: Plan) => { going.set(id, (going.get(id) ?? []).filter((x) => x !== q)); told(); };
   const check = async () => { const r = await runBridge({ op: 'ext-run', hook: 'commit.message', input: { message: `${p.title}${p.description ? `\n\n${p.description}` : ''}` } }); if (r.ok) p.notes = JSON.parse(r.output).results.flatMap((x: any) => x.answer?.notes ?? [x.error].filter(Boolean)); redraw(); };
   return html`<section class="card h-upload" @dragover=${(e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); (e.currentTarget as HTMLElement).classList.add('over'); } }} @dragleave=${(e: DragEvent) => (e.currentTarget as HTMLElement).classList.remove('over')}
       @drop=${(e: DragEvent) => { e.preventDefault(); e.stopPropagation(); (e.currentTarget as HTMLElement).classList.remove('over'); void take(p, hub()!.dropped([...(e.dataTransfer?.files ?? [])], p.into)); }}>
@@ -99,7 +112,7 @@ export function uploadPanel(type: RepoType, repo: string, revision = 'main'): Te
     <div class="h-side"><div class="h-box"><h3>${icon('folder')}${tp('Where and how', '去邊同點樣')}</h3>${textField(say('Folder in the repository'), p.into, (v) => { p.into = v; redraw(); }, { placeholder: 'data/', supporting: say('Used for the next files you add') })}${toggle(say('Open a pull request instead'), p.pr, (v) => { p.pr = v; redraw(); }, say('The owner decides whether it goes in'))}</div>
       <div class="h-box"><h3>${icon('filter_alt')}${tp('Rules', '規則')}</h3>${textField(tp('Only these', '淨係要'), p.only, (v) => { p.only = v; redraw(); }, { id: 'upload-only', placeholder: '*.parquet, *.jsonl' })}${textField(say('Leave out'), p.leave, (v) => { p.leave = v; redraw(); }, { id: 'upload-leave', placeholder: '*.tmp, .DS_Store' })}<p class="muted">${tp('A pattern can use * for anything. Write a comma between two.', '用 * 代表任何嘢，兩個之間用逗號。')}</p></div>
       ${btn(p.pr ? say('Open the pull request') : total ? tp(`Upload ${bytes(total)}`, `上載 ${bytes(total)}`) : say('Upload'), go, { important: true, icon: 'upload', disabled: !chosen.length || !me(), why: !me() ? say('Add an account first') : !chosen.length ? say('Choose at least one file') : undefined })}${btn(say('Check the message'), () => void check(), { kind: 'text', disabled: !p.title })}</div></div>
-    ${busy.length ? html`<h3>${say('On the way')}</h3><ul class="h-stack">${busy.map((q) => { const s = q.sending; return html`<li class="h-sending" data-key=${q.key}><div class="row"><span class="f1"><strong>${q.title || say`Upload ${q.files.length} files`}</strong></span>${s ? btn(say('Stop'), () => { void hub()!.stopCommit(q.key); }, { kind: 'text', icon: 'stop', disabled: s.step === 'wait' && busy[0] !== q, why: say('It waits for the one before it') }) : html`${btn(t('action.retry'), () => { void begin(q); redraw(); }, { kind: 'tonal' })}${btn(say('Take it back'), () => { drop(q); plans.set(id, q); redraw(); }, { kind: 'text', disabled: !!p.files.length, why: say('Send or empty the list above first') })}${iconBtn('close', say('Leave it out'), () => { drop(q); redraw(); })}`}</div>
+    ${busy.length ? html`<h3>${say('On the way')}</h3><ul class="h-stack">${busy.map((q) => { const s = q.sending; return html`<li class="h-sending" data-key=${q.key}><div class="row"><span class="f1"><strong>${q.title || say`Upload ${q.files.length} files`}</strong></span>${s ? btn(say('Stop'), () => { void hub()!.stopCommit(q.key); }, { kind: 'text', icon: 'stop', disabled: s.step === 'wait' && busy[0] !== q, why: say('It waits for the one before it') }) : html`${btn(t('action.retry'), () => { void begin(type, repo, revision, q); redraw(); }, { kind: 'tonal' })}${btn(say('Take it back'), () => { drop(q); plans.set(id, q); redraw(); }, { kind: 'text', disabled: !!p.files.length, why: say('Send or empty the list above first') })}${iconBtn('close', say('Leave it out'), () => { drop(q); redraw(); })}`}</div>
       ${s ? html`${s.total && s.step !== 'wait' ? html`<div class="h-bar" role="progressbar" aria-label=${say('Sent')} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round((s.sent / s.total) * 100)}><i style=${`width:${Math.min(100, (s.sent / s.total) * 100)}%`}></i></div>` : progress()}<p class="muted" role="status">${s.step === 'wait' && busy[0] !== q ? say('Waits for the one before it') : ['wait', 'asking', 'reading'].includes(s.step) ? say('Reading the files') : s.step === 'saving' ? say('Finishing') : say`${bytes(s.sent)} of ${bytes(s.total)} sent`}${s.file ? html` <code>${s.file}</code>` : nothing}</p>` : html`<p class="h-error" role="alert">${zh(q.error)}</p>`}</li>`; })}</ul>` : nothing}
   </section>`;
 }

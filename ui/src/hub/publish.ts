@@ -6,15 +6,14 @@ import { btn, icon, select, textField, toggle } from '../c';
 import { redraw } from '../load';
 import { card, empty, pageHeader } from '../views/parts';
 import { get, hub, RepoType, WHY_NO_HUB } from './api';
-import { act, code } from './form';
+import { allowed, byId, code } from './form';
 import { LICENSES } from './licenses';
-import { readText } from './files';
 import { copy } from '../ui';
 import { tp } from '../i18n';
 import { me, namespaces } from './state';
-import { repoHref, TYPE_ICON, typeName } from './format';
-import { send, uploadPanel } from './upload';
-import { moment } from '../motion/moment';
+import { TYPE_ICON, typeName } from './format';
+import { make, makingCards, startMaking } from './making';
+import { uploadPanel } from './upload';
 import { pathField } from '../pathfield';
 import { runList, startProgram } from './programs';
 
@@ -30,6 +29,7 @@ export function firstCard(type: RepoType, name: string, about: string, license: 
   const parts = type === 'dataset' ? ['What is in it', 'Where it comes from', 'How to use it', 'What to watch out for'] : ['What it does', 'How to use it', 'How it was made', 'What to watch out for'];
   return `${facts.length ? `---\n${(type === 'space' ? facts : facts.slice(0, license ? 1 : 0)).join('\n')}\n---\n\n` : ''}# ${name}\n\n${about ? `${about}\n\n` : ''}${parts.map((x) => `## ${x}\n\n`).join('')}`.replace(/^---\n\n---\n\n/, '').trimEnd() + '\n';
 }
+startMaking((w) => firstCard(w.type, w.name, w.about, w.license));
 export const createLine = (id: string, f: typeof form): string => `hf repos create ${id}${f.type === 'model' ? '' : ` --type ${f.type}`}${f.visibility === 'private' ? ' --private' : ''}${f.type === 'space' ? ` --sdk ${f.sdk}` : ''}`;
 // Whether a name is free, asked once the typing pauses.
 let nameAt = '', nameFree: boolean | undefined, nameTimer: ReturnType<typeof setTimeout> | undefined;
@@ -48,20 +48,15 @@ export function publishView(params: string[]): TemplateResult {
   const bad = form.name && !NAME.test(form.name) ? say('Use letters, numbers, dots, dashes and underscores, up to 96.') : '';
   if (form.name && !bad) askName(form.type, id);
   const taken = form.name && !bad && nameAt === `${form.type}/${id}` && nameFree === false, line = createLine(id, form), carded = form.card && form.type !== 'kernel';
+  // It is made in the background: the page stays free, and files for it can be put together at once.
   const go = async () => {
-    const made = { ...form }, r = await act('repo.create', { name: form.name, organization: owner === me()!.name ? undefined : owner, type: form.type, visibility: form.visibility, ...(form.type === 'space' ? { sdk: form.sdk, hardware: form.hardware || undefined } : {}) });
-    if (!r) return;
-    form.name = ''; form.about = ''; nameAt = '';
-    if (carded) {
-      let text = firstCard(made.type, made.name, made.about.trim(), made.license);
-      // A Space is started by what its card says, so the lines Hugging Face wrote stay in it.
-      if (made.type === 'space') { const old = await readText('space', id, 'main', 'README.md').then((x) => x.text, () => ''), head = /^---\n([\s\S]*?)\n---/.exec(old)?.[1]; text = `---\n${head ?? `title: ${made.name}\nsdk: ${made.sdk}`}${made.license ? `\nlicense: ${made.license}` : ''}${made.about.trim() ? `\nshort_description: ${JSON.stringify(made.about.trim().slice(0, 60))}` : ''}\n---\n${text.replace(/^---[\s\S]*?\n---\n/, '')}`; }
-      await send(made.type, id, { title: 'Add a card', ops: [{ add: 'README.md', text }] });
-    }
-    moment('published', id); location.hash = repoHref(made.type, id, 'upload');
+    const values = { name: form.name, type: form.type, visibility: form.visibility };
+    if (!(await allowed(byId('repo.create')!, values))) return;
+    if (make({ type: form.type, name: form.name, owner, visibility: form.visibility, sdk: form.sdk, hardware: form.hardware, about: form.about.trim(), license: form.license, card: carded })) { form.name = ''; form.about = ''; nameAt = ''; }
+    redraw(); requestAnimationFrame(() => document.querySelector('.h-making')?.scrollIntoView?.({ block: 'nearest' }));
   };
   const seen: [string, string, string, string][] = [['private', say('Private'), say('Only you or your organization'), 'lock'], ['public', say('Public'), say('Everyone'), 'public']];
-  return html`${pageHeader(say('Publish'), say('Put a model, a dataset, a Space or a kernel on Hugging Face.'))}
+  return html`${pageHeader(say('Publish'), say('Put a model, a dataset, a Space or a kernel on Hugging Face.'))}${makingCards()}
     <div class="h-two-col"><div class="h-main"><div class="h-kinds four" role="radiogroup" aria-label=${say('Kind')}>${KINDS.map((k) => html`<button role="radio" aria-checked=${String(form.type === k)} class=${form.type === k ? 'on' : ''} @click=${() => { form.type = k; redraw(); }}>${icon(TYPE_ICON[k])}<strong>${typeName(k)}</strong></button>`)}</div>
       <section class="card"><h2>${icon('badge')}${tp('Name and owner', '名同擁有人')}</h2>${accountPicker(redraw)}
         <div class="h-two">${namespaces().length > 1 ? select(say('Owner'), owner, namespaces().map((n): [string, string] => [n, n]), (v) => { form.owner = v; redraw(); }, 'publish-owner') : nothing}

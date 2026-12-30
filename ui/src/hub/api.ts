@@ -3,6 +3,7 @@
 import { zh } from '../cantonese';
 import { answered } from './speed';
 import { ApiError } from '../api';
+export { ApiError };
 import { jobs } from '../jobs';
 import { offerNext } from '../momentum';
 import { reported } from '../motion/events';

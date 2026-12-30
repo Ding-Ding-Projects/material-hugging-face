@@ -60,7 +60,7 @@ namespace MaterialHuggingFace.Online {
 
   class Panel : Window {
     readonly TextBlock sub = Text(13, Look.Soft), title = Text(24, Look.Ink), body = Text(14, Look.Soft), more = Text(13, Look.Soft); readonly Wave line = new Wave(); readonly StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom }; readonly StackPanel extra = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-    readonly string work = Path.Combine(Path.GetTempPath(), "MaterialHuggingFace-online"); readonly Place place = new Place(Place.Usual); readonly Fetcher fetcher; CancellationTokenSource stop; bool installing; public int Code = 2;
+    readonly string work = Path.Combine(Path.GetTempPath(), "MaterialHuggingFace-online"); readonly Place place = new Place(Place.Usual); readonly Fetcher fetcher; CancellationTokenSource stop; Task under; bool installing; public int Code = 2;
 
     static TextBlock Text(double size, Brush ink) { return new TextBlock { FontSize = size, Foreground = ink, TextWrapping = TextWrapping.Wrap, FontFamily = Look.Font }; }
     const string Shape = "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'><Border x:Name='b' CornerRadius='20' Background='{TemplateBinding Background}' BorderThickness='2' BorderBrush='Transparent' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='.88'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='CornerRadius' Value='12'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}'/></Trigger></ControlTemplate.Triggers></ControlTemplate>";
@@ -82,8 +82,8 @@ namespace MaterialHuggingFace.Online {
       var grid = new Grid(); grid.Children.Add(stack); grid.Children.Add(buttons);
       var card = new Border { CornerRadius = new CornerRadius(28), Background = Look.Page, Padding = new Thickness(28), Margin = new Thickness(20), Child = grid };
       // The shadow is a sheet of its own behind the card, so the words on the card stay sharp.
-      var under = new Border { CornerRadius = new CornerRadius(28), Background = Look.Page, Margin = new Thickness(20), Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Opacity = .28, Direction = 270 } };
-      var whole = new Grid(); whole.Children.Add(under); whole.Children.Add(card); Content = whole; card.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
+      var shade = new Border { CornerRadius = new CornerRadius(28), Background = Look.Page, Margin = new Thickness(20), Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Opacity = .28, Direction = 270 } };
+      var whole = new Grid(); whole.Children.Add(shade); whole.Children.Add(card); Content = whole; card.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
       KeyDown += (s, e) => { if (e.Key == Key.Escape) End(); }; Loaded += (s, e) => Begin();
       Closing += (s, e) => { if (installing) e.Cancel = true; else if (stop != null) stop.Cancel(); };
     }
@@ -102,23 +102,26 @@ namespace MaterialHuggingFace.Online {
       }
     }
     void Do(Action a) { Dispatcher.Invoke(a); }
+    Task<T> Under<T>(Func<T> work) { var t = Task.Run(work); under = t; return t; }
+    /// <summary>After the window was closed: lets what was under way end, and leaves nothing behind when it was cancelled.</summary>
+    public void Tidy() { if (Code != 2) return; try { if (under != null) under.Wait(8000); } catch (AggregateException) { } fetcher.Clean(); }
 
     async void Begin(bool again = false) {
-      stop = new CancellationTokenSource(); var t = stop.Token;
+      stop = new CancellationTokenSource(); var t = stop.Token; Code = 2;
       Show(Say.T("Looking for the newest version", "搵緊最新版本"), Say.T("It is installed for you alone and needs no administrator.", "淨係幫你一個人裝，唔使管理員。"), 0, true); Buttons(Press(Say.T("Cancel", "取消"), End, Look.Tone, Look.OnTone));
       try {
-        var r = await Task.Run(() => fetcher.Newest(t)); sub.Text = "Material Hugging Face " + r.Version;
+        var r = await Under(() => fetcher.Newest(t)); sub.Text = "Material Hugging Face " + r.Version;
         var here = place.Installed();
         if (here != null && here > r.Version) { Code = 0; Show(Say.T("You have a newer one", "你部機嘅仲新"), Say.T("Version " + here + " is already here. An older one is never put over it.", "已經有 " + here + " 版，唔會用舊嘅冚咗佢。")); Buttons(Quiet(Say.T("Close", "閂"), End), Strong(Say.T("Start the app", "開 App"), Open)); return; }
         if (here != null && here == r.Version && !again) { Code = 0; Show(Say.T("It is already here", "已經裝咗"), Say.T("Version " + here + " is the newest. Installing it again mends it when something is broken.", here + " 版已經係最新。如果有嘢壞咗，再裝一次可以整返好。")); Buttons(Quiet(Say.T("Install again", "再裝一次"), () => Begin(true)), Strong(Say.T("Start the app", "開 App"), Open)); return; }
         fetcher.Room(r, Place.Usual);
         Show(Say.T("Getting the app", "下載緊 App"), "", 0, true, " "); Buttons(Press(Say.T("Cancel", "取消"), End, Look.Tone, Look.OnTone));
-        var part = await Task.Run(() => fetcher.Download(r, (done, all, speed) => Do(() => {
+        var part = await Under(() => fetcher.Download(r, (done, all, speed) => Do(() => {
           body.Text = Say.T("Downloading, " + Say.Size(done) + " of " + Say.Size(all), "下載緊，" + Say.Size(done) + " / " + Say.Size(all)); line.Set((double)done / all, true);
           more.Text = speed <= 0 ? " " : Say.T(Say.Size(speed) + " a second, ", "每秒 " + Say.Size(speed) + "，") + Say.Time((all - done) / speed);
         }), t));
         Show(Say.T("Checking it", "檢查緊"), Say.T("The size and the fingerprint must match what the release says.", "大細同指紋要同發佈嗰個一樣。"), 1); Facts(Say.T("Size", "大細"), r.Size.ToString("N0") + Say.T(" bytes", " bytes"), Say.T("Fingerprint", "指紋"), r.Sha256.Substring(0, 32) + "…");
-        var package = await Task.Run(() => fetcher.Verify(r, part, t)); t.ThrowIfCancellationRequested();
+        var package = await Under(() => fetcher.Verify(r, part, t)); t.ThrowIfCancellationRequested();
         installing = true; Show(Say.T("Installing", "安裝緊"), Say.T("This takes a moment. The app starts by itself.", "好快就得，App 會自己開。"), 1, true);
         await Task.Run(() => { place.Install(package, r.Version); fetcher.Clean(); });
         installing = false; Code = 0; Show(Say.T("Ready", "搞掂"), Say.T("It is installed for you and starts by itself. Later versions come from inside the app.", "已經幫你裝好，會自己開。之後嘅新版本喺 App 入面更新。"), 1); Buttons(Strong(Say.T("Close", "閂"), End));
@@ -152,7 +155,7 @@ namespace MaterialHuggingFace.Online {
     [STAThread] static int Main() {
       bool first; using (var one = new Mutex(true, "MaterialHuggingFace.OnlineInstaller", out first)) {
         if (!first) return 0;
-        var w = new Panel(); new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }.Run(w); return w.Code;
+        var w = new Panel(); new Application { ShutdownMode = ShutdownMode.OnMainWindowClose }.Run(w); w.Tidy(); return w.Code;
       }
     }
   }
