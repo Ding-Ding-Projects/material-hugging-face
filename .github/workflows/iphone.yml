@@ -1,0 +1,80 @@
+# The iPhone app: built on GitHub's Mac, opened in an iPhone simulator, and its signing steps tried
+# with a certificate made here. No Apple account takes part, and no secret is read.
+name: iPhone app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, iphone]
+    paths: ['iphone/**', '.github/workflows/iphone.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  key-on-windows:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
+      - name: Make a key and a signing request with what Windows brings along
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $t = Join-Path $env:RUNNER_TEMP 'trial'; New-Item -ItemType Directory $t | Out-Null
+          iphone/signing/make-key.ps1 -RequestFile "$t\r.csr" -KeyFile "$t\k.pem"
+      - name: Check both
+        shell: bash
+        run: |
+          cd "$(cygpath "$RUNNER_TEMP")/trial"
+          openssl req -in r.csr -noout -verify -subject
+          [ "$(openssl pkey -in k.pem -pubout)" = "$(openssl req -in r.csr -noout -pubkey)" ]
+          rm -f k.pem
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
+      - run: xcodebuild -version && xcrun simctl list runtimes && openssl version
+      - name: Build for an iPhone, unsigned
+        working-directory: iphone
+        run: |
+          set -o pipefail
+          xcodebuild -project WebControl.xcodeproj -scheme WebControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tail -40
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/WebControl.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../WebControl-unsigned.ipa Payload)
+          file build/ipa/Payload/WebControl.app/WebControl
+          shasum -a 256 build/WebControl-unsigned.ipa
+      - name: Try the signing steps with a certificate made here
+        run: |
+          export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+          cp -R iphone/build/ipa/Payload/WebControl.app "$RUNNER_TEMP/WebControl.app"
+          iphone/signing/trial.sh "$RUNNER_TEMP/WebControl.app"
+      - name: Open it in an iPhone simulator
+        working-directory: iphone
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl list devices | grep "$id"
+          xcodebuild -project WebControl.xcodeproj -scheme WebControl -destination "id=$id" -derivedDataPath build/sim -resultBundlePath build/result.xcresult test | tail -60
+      - name: Take the pictures out of the test result
+        if: always()
+        working-directory: iphone
+        run: xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/pictures || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone
+          path: |
+            iphone/build/WebControl-unsigned.ipa
+            iphone/build/pictures
+          retention-days: 14
