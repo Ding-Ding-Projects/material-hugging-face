@@ -37,7 +37,8 @@ for (const busy of [false, true]) test(`an update is staged only when both check
   sum = sha('sha256');
   assert.deepEqual(await u.download('desktop-v0.1.2-2-abc'), { ok: true });
   assert.deepEqual(calls, []);
-  await u.restart();
+  // Asking again, as the app does by itself, neither fetches it twice nor forgets that it is ready.
+  sum = '0'.repeat(64); const again = u.download('desktop-v0.1.2-2-abc'); await u.restart(); assert.deepEqual(await again, { ok: true });
   assert.deepEqual(calls, ['--update', '--processStartAndWait', 'quit']);
   await rm(root, { recursive: true, force: true });
 });

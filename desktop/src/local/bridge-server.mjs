@@ -33,7 +33,7 @@ export const guess = (b) => Math.max(1, Math.ceil(JSON.stringify([b.system ?? ''
  * links() gives the apps that may ask: { app, key, models: [{ id, label, source, model, url }] }.
  * hub() gives { base, token, headers } for models at Hugging Face; keyFor(url) the key of an own server.
  */
-export function createBridge({ links, hub, keyFor = () => undefined, fetcher = fetch, port = 47_811, heard = () => {}, plan = () => undefined }) {
+export function createBridge({ links, hub, keyFor = () => undefined, fetcher = fetch, port = 47_811, create = createServer, heard = () => {}, plan = () => undefined }) {
   let server, at = 0;
   const seen = new Map(); // app -> { count, last, error, model }
   const say = (res, status, kind, message) => {
@@ -88,7 +88,7 @@ export function createBridge({ links, hub, keyFor = () => undefined, fetcher = f
         method: 'POST', signal: stop.signal, body: JSON.stringify({ ...b, model: m.model }),
         headers: { 'content-type': 'application/json', accept: String(req.headers.accept ?? '*/*'), ...(kind === 'messages' ? { 'anthropic-version': String(req.headers['anthropic-version'] ?? '2023-06-01') } : {}), ...to.headers },
       });
-      if (m.source !== 'hub') { pass = await plan()?.enter({ kind: 'server', name: m.label, model: m.model }); if (pass && !pass.ok) throw Object.assign(new Error(pass.error), { status: 429 }); }
+      if (m.source !== 'hub') { pass = await plan()?.enter({ kind: 'app', name: m.label, model: m.model }); if (pass && !pass.ok) throw Object.assign(new Error(pass.error), { status: 429 }); }
       note.count++; note.last = Date.now(); note.model = m.label; note.error = '';
       let r;
       try {
@@ -109,14 +109,16 @@ export function createBridge({ links, hub, keyFor = () => undefined, fetcher = f
     /** Starts at the place it had before, because the other apps' settings hold that address. */
     async start(want = port, any = true) {
       if (server) return at;
-      for (let p = want; ; p++) {
-        const s = createServer((req, res) => { answer(req, res).catch(() => say(res, 500, '', 'Something went wrong.')); });
+      for (let p = want, tries = 0; ; tries++) {
+        const s = create((req, res) => { answer(req, res).catch(() => say(res, 500, '', 'Something went wrong.')); });
         s.requestTimeout = 0; s.headersTimeout = 60_000;
         const e = await new Promise((ok) => { s.once('error', ok); s.listen(p, '127.0.0.1', () => ok()); });
         if (!e) { server = s; at = s.address().port; return at; }
         if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e;
         if (!any) throw new Error(`Another program uses the place this connection needs (port ${want}). Close that program, or connect again to move it.`);
-        if (p > want + 50) throw new Error('No free place was found for the connection.');
+        if (tries > 60) throw new Error('No free place was found for the connection.');
+        // Windows keeps whole blocks of a hundred for Hyper-V, WSL and Docker, so one refused place is left with a jump.
+        p += e.code === 'EACCES' ? 100 : 1; if (p > 65_000) p = 20_000 + (p % 1000);
       }
     },
     async stop() { const s = server; server = undefined; at = 0; if (s) { s.closeAllConnections(); await new Promise((r) => s.close(r)); } },

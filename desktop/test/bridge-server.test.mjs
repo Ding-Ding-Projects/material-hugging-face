@@ -60,3 +60,8 @@ test('what only the maker knows is left out', () => {
   assert.deepEqual(plainer('responses', { model: 'm', store: false, reasoning: {}, tools: [{ type: 'web_search' }], tool_choice: 'auto' }), { model: 'm' });
   assert.equal(guess({}), Math.ceil(JSON.stringify(['', [], []]).length / 4));
 });
+
+test('a block of places that Windows keeps for itself is jumped over', async (t) => {
+  const asked = [], b = createBridge({ links: () => [], hub: () => ({}), port: 48_300, create: (f) => { const s = createServer(f), listen = s.listen.bind(s); s.listen = (p, ...r) => { asked.push(p); if (p >= 48_300 && p < 48_500) { queueMicrotask(() => s.emit('error', Object.assign(new Error('x'), { code: 'EACCES' }))); return s; } return listen(p, ...r); }; return s; } });
+  t.after(() => b.stop()); const at = await b.start(); assert.ok(at >= 48_500); assert.deepEqual(asked.slice(0, 3), [48_300, 48_400, 48_500]);
+});

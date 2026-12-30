@@ -42,9 +42,10 @@ export function createUpdater({ version, execPath, stagingDir, fetchFn = fetch, 
       if (!installed()) return { ok: false, error: 'This copy cannot replace itself.' };
       if (typeof tag !== 'string' || !TAG.test(tag)) return { ok: false, error: 'Unknown release.' };
       if (controller) return { ok: false, error: 'A download is already running.' };
-      controller = new AbortController();
-      ready = null;
       const dir = join(stagingDir, tag);
+      // The app looks for updates by itself too. What is fetched and checked already stays ready.
+      if (ready === dir) return { ok: true };
+      controller = new AbortController();
       try {
         // GitHub answers only so many questions an hour for each address, and many computers can share
         // one. The files themselves have no such limit, so their usual addresses are used then. A
