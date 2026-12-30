@@ -7,7 +7,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { familyOf, place, room, share } from '../hf/fits.mjs';
 import { pick, quantOf, variants } from '../hf/variants.mjs';
 import { diskOf } from './disks.mjs';
-import { cards } from './graphics.mjs';
+import { cards, readCards } from './graphics.mjs';
 import { findModels } from './llama.mjs';
 
 const REPO = /^[\w.-]+\/[\w.-]+$/, OLLAMA = 'http://127.0.0.1:11434';
@@ -34,21 +34,25 @@ export async function originals(cache) {
   for (const e of await names(cache)) {
     const m = /^models--(.+?)--(.+)$/.exec(e); if (!m) continue;
     const root = join(cache, e), all = await Promise.all((await names(join(root, 'snapshots'))).map(async (c) => ({ dir: join(root, 'snapshots', c), at: (await stat(join(root, 'snapshots', c)).catch(() => undefined))?.mtimeMs ?? 0 }))), last = all.sort((a, b) => b.at - a.at)[0];
-    if (!last) continue;
-    const files = await names(last.dir), weights = files.filter((f) => /\.(safetensors|bin)$/i.test(f)); if (!weights.length && !files.some((f) => /\.safetensors\.index\.json$/i.test(f))) continue;
-    if (!files.some((f) => /^chat_template\./.test(f)) && !/"chat_template"/.test(await readFile(join(last.dir, 'tokenizer_config.json'), 'utf8').catch(() => ''))) continue;
+    const parts = (await names(join(root, 'blobs'))).filter((f) => f.endsWith('.incomplete')), under = async () => (await Promise.all(parts.map((f) => stat(join(root, 'blobs', f)).then((x) => x.size, () => 0)))).reduce((n, x) => n + x, 0), begun = parts.length > 0 && !/gguf/i.test(m[2]);
+    if (!last) { if (begun) out.push({ repo: `${m[1]}/${m[2]}`, size: await under(), half: true }); continue; }
+    const files = await names(last.dir), weights = files.filter((f) => /\.(safetensors|bin)$/i.test(f)); 
+    // A download that was stopped early has neither a list of parts nor a whole part yet. What tells it is a part under way, or settings with nothing beside them.
+    const started = begun && !weights.length && !files.some((f) => /\.gguf$/i.test(f));
+    if (!weights.length && !started && !files.some((f) => /\.safetensors\.index\.json$/i.test(f))) continue;
+    if (!started && !files.some((f) => /^chat_template\./.test(f)) && !/"chat_template"/.test(await readFile(join(last.dir, 'tokenizer_config.json'), 'utf8').catch(() => ''))) continue;
     const size = (await Promise.all(weights.map((f) => stat(join(last.dir, f)).then((x) => x.size, () => 0)))).reduce((n, x) => n + x, 0);
     // Every part is named by the list of parts, or by the names of the parts themselves.
     const index = files.find((f) => /\.safetensors\.index\.json$/i.test(f)), listed = index ? Object.values((await readFile(join(last.dir, index), 'utf8').then(JSON.parse).catch(() => ({}))).weight_map ?? {}) : [];
     const want = new Set([...listed, ...weights.flatMap((f) => { const p = /^(.*-)\d{5}(-of-(\d{5})\..+)$/.exec(f); return p ? Array.from({ length: Number(p[3]) }, (_, i) => `${p[1]}${String(i + 1).padStart(5, '0')}${p[2]}`) : []; })]);
     const there = new Set((await Promise.all(weights.map((f) => stat(join(last.dir, f)).then(() => f, () => '')))).filter(Boolean)), half = !there.size || [...want].some((f) => !there.has(f));
-    const rest = half ? (await Promise.all((await names(join(root, 'blobs'))).filter((f) => f.endsWith('.incomplete')).map((f) => stat(join(root, 'blobs', f)).then((x) => x.size, () => 0)))).reduce((n, x) => n + x, 0) : 0;
+    const rest = half ? await under() : 0;
     out.push({ repo: `${m[1]}/${m[2]}`, size: size + rest, ...(half ? { half } : {}) });
   }
   return out;
 }
 
-export function createReady({ ollama, llama, hub = () => undefined, computer = async () => ({ memory: os.totalmem(), free: os.freemem(), cards: await cards(), threads: os.cpus().length }), shelf = ollamaShelf, disk = diskOf, every = 400 } = {}) {
+export function createReady({ ollama, llama, hub = () => undefined, computer = async () => ({ memory: os.totalmem(), free: os.freemem(), cards: await cards(), threads: os.cpus().length }), shelf = ollamaShelf, disk = diskOf, cardsNow = readCards, every = 400 } = {}) {
   const jobs = new Map();
   const og = async (op, o = {}) => { const r = await ollama({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
   const ll = async (op, o = {}) => { const r = await llama().run({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
@@ -81,18 +85,24 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
     throw new Error('Nobody has published this model in a form that runs on this computer. Choose another model, or run it at Hugging Face.');
   }
 
-  /** llama.cpp in the app's own folder, fetched when it is not there yet. */
+  /** llama.cpp in the app's own folder, fetched when it is not there yet, or when this computer's card can have a much faster build. */
   async function program(job, signal) {
-    let s = await ll('llama-state'); if (s.own) return;
+    let s = await ll('llama-state'); const better = s.own && s.better && !s.list.some((r) => ['running', 'starting'].includes(r.state)); if (s.own && !better) return;
     if (!s.can) throw new Error('There is no llama.cpp for this kind of computer. Choose a model of Ollama.');
     step(job, 'program'); if (s.job?.state !== 'running') await ll('llama-get', { kind: s.kinds[0] });
     const stop = () => void llama().run({ op: 'llama-cancel' }); signal.addEventListener('abort', stop, { once: true });
     for (;;) { await pause(every, signal); s = await ll('llama-state'); if (s.job) Object.assign(job, { done: s.job.done ?? 0, total: s.job.total ?? 0 }); if (s.own && s.job?.state !== 'running') break; if (s.job?.state === 'failed') throw new Error(s.job.error); if (s.job && s.job.state !== 'running' && !s.own) throw new Error('llama.cpp could not be fetched.'); }
     signal.removeEventListener('abort', stop);
   }
+  /** What to change when a model is about as large as the room on the graphics card: the part that reads pictures goes to the processor, so that the whole model has the card. */
+  async function fitted(path, near, known) {
+    const card = (await cardsNow().catch(() => [])).filter((c) => !c.shared && c.free).sort((a, b) => b.free - a.free)[0]; if (!card) return {};
+    const size = known ?? (await files().catch(() => [])).find((f) => f.path === path)?.size ?? (await stat(path)).size, eye = near ? (await stat(near).catch(() => ({ size: 0 }))).size : 0;
+    return size + eye + 2.2e9 > card.free ? { spare: 512, together: 1, ...(near ? { pictures: 'processor' } : {}) } : {};
+  }
   async function serve(job, path, near, signal, name) {
     step(job, 'start');
-    const settings = { context: 8192, flash: 'auto' }, was = (await ll('llama-state')).list.find((r) => r.path === path && ['running', 'starting'].includes(r.state));
+    const settings = { context: 8192, flash: 'auto', ...(await fitted(path, near, job.size)) }, was = (await ll('llama-state')).list.find((r) => r.path === path && ['running', 'starting'].includes(r.state));
     // It fits itself to the graphics card. Where the card cannot do it at all, the processor does it alone.
     for (const more of [{}, { layers: 0 }]) {
       const r = was && !more.layers && more.layers !== 0 ? was : await ll('llama-start', { path, near, settings: { ...settings, ...more } });
@@ -170,6 +180,12 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
   const ops = {
     'here-go': async (o) => shown(go(o.what)),
     'here-state': async () => [...jobs.values()].map(shown),
+    /** How much of the model that answers is on the graphics card, from 0 to 1, as the program that runs it says. */
+    'here-use': async (o) => {
+      if (/:11434\/?/.test(o.url ?? '')) { const m = (await og('ollama-status')).loaded?.find((x) => x.name === o.model || x.name === `${o.model}:latest`); return m?.size ? { share: Math.min(1, m.graphics / m.size) } : {}; }
+      const r = (await ll('llama-state')).list.find((x) => o.url?.startsWith(x.url)); if (!r) return {};
+      return r.kind === 'processor' ? { share: 0 } : r.card?.of ? { share: r.card.layers / r.card.of } : {};
+    },
     'here-stop': async (o) => { jobs.get(o.key)?.stop.abort(); return {}; },
     'here-find': async (o) => { if (!REPO.test(o.repo ?? '')) throw new Error('That is not the name of a model.'); const have = (f) => ({ repo: f.repo, file: f.file, quant: quantOf(f.file), size: f.size, of: 1, here: true }), own = await here(o.repo, o.file); if (own) return have(own);
       const f = await choose(o.repo, o.file), other = !o.file && f.repo !== o.repo && (await here(f.repo)); if (other) return { ...have(other), from: f.from };
@@ -179,7 +195,7 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
     async 'here-list'() {
       const h = hub(), s = await og('ollama-status').catch(() => ({ running: false, models: [] })), run = (await ll('llama-state').catch(() => ({ list: [] }))).list.filter((r) => r.state === 'running');
       const pc = await computer(), group = (size, name) => (size ? place(size, pc, { works: share(name) }).group : undefined);
-      const mine = await files(), whole = h ? (await originals(h.config.cache())).filter((o) => !mine.some((f) => f.repo === o.repo)) : [];
+      const mine = await files(), coming = h ? (await h.downloads.list()).filter((d) => d.state !== 'done').map((d) => d.repo) : [], whole = h ? (await originals(h.config.cache())).filter((o) => !mine.some((f) => f.repo === o.repo) && !(o.half && coming.includes(o.repo))) : [];
       const kept = s.running ? s.models.map((m) => ({ name: m.name, size: m.size })) : await shelf().catch(() => []);
       const theirs = h ? (await h.servers()).filter((x) => x.url !== OLLAMA && !run.some((r) => r.url === x.url)) : [];
       return [

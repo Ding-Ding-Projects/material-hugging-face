@@ -9,8 +9,10 @@ export function repoIn(text: string): string | undefined {
   const t = text.trim().replace(/^(ollama (run|pull)|hf download|huggingface-cli download|git clone)\s+/i, '');
   const web = /^(?:https?:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/(?:models\/)?([\w.-]+\/[\w.-]+?)(?:[/:?#].*|\.git)?$/i.exec(t);
   if (web && !/^(datasets|spaces|papers|docs|collections|blog|settings|organizations)\//i.test(web[1])) return web[1];
-  return /^[\w.-]+\/[\w.-]+$/.test(t) ? t : undefined;
+  return /^[\w.-]+\/[\w.-]+$/.test(t) && !/^(www\.)?(huggingface\.co|hf\.co)\//i.test(t) ? t : undefined;
 }
+/** The one name in an address such as huggingface.co/gpt2: a person, or one of the oldest models, which have no owner. */
+export const nameIn = (text: string): string | undefined => { const n = /^\s*(?:https?:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([\w.-]+)\/?(?:[?#].*)?$/i.exec(text)?.[1]; return n && !/^(models|datasets|spaces|papers|docs|collections|blog|settings|organizations|pricing|join|login|chat|tasks|learn|posts)$/i.test(n) ? n : undefined; };
 const FAMILIES = ['qwen', 'llama', 'mistral', 'mixtral', 'gemma', 'deepseek', 'phi', 'whisper', 'falcon', 'granite', 'smollm', 'stable-diffusion', 'flux', 'bert', 'roberta', 'command', 'nemotron', 'hermes', 'internlm', 'internvl', 'olmo', 'bloom', 'starcoder', 'codellama', 'tinyllama', 'vicuna', 'yi', 'glm', 'kimi', 'minimax', 'gpt-oss', 'llava', 'clip', 'kokoro', 'bge', 'dolphin', 'ministral', 'devstral', 'codestral'];
 /** How many letters differ, with two letters changed over counted once. */
 export function apart(a: string, b: string): number {
@@ -31,7 +33,7 @@ const NOISE = /^(a|an|the|for|to|of|in|on|that|which|with|and|my|me|i|want|need|
 /** What the words ask for. `plain` leaves them as written, as the first try does. */
 export function understand(text: string, plain = false): Wish {
   const exact = repoIn(text), read: string[] = [];
-  if (exact) return { words: exact, exact, read };
+  if (exact) return { words: exact, exact, read }; const lone = nameIn(text); if (lone) return { words: lone, read };
   const w: Wish = { words: '', read }, keep: string[] = [], owner = /^([\w.-]+)\/$/.exec(text.trim()); if (owner) return { words: '', author: owner[1], read };
   for (const raw of (plain ? text : text.replace(/\b(text|speech|image|video)[ -](to|2)[ -](speech|text|image|video)\b/gi, '$1-to-$3').replace(/\b(image|picture) (generation|generator|maker)\b/gi, 'image-generation').replace(/\bspeech recognition\b/gi, 'asr')).trim().replace(/[,;"“”]+/g, ' ').split(/\s+/)) {
     const x = raw.toLowerCase(); if (!x) continue; if (plain) { keep.push(raw); continue; }
@@ -39,7 +41,8 @@ export function understand(text: string, plain = false): Wish {
     if (x === 'gguf') { w.gguf = true; continue; } if (/^(small|tiny|little|mini|light|lightweight|fast|quick)$/.test(x)) { w.max = 4e9; read.push('small'); continue; }
     if (/^(big|large|huge)$/.test(x)) { w.min = 3e10; read.push('large'); continue; } if (size?.[1]) { w.max = Number(size[2]) * 1e9; continue; }
     if (task) { w.task = task[1]; continue; } if (NOISE.test(x)) continue;
-    const better = spelt(x); if (better) read.push(better); keep.push(better ?? raw);
+    // A misspelt family with its version behind it, as in Qwne3.5-9B.
+    const cut = /^([a-z]+[\d.]*)(-.+)$/.exec(x), head = cut && spelt(cut[1]), better = head ? head + cut![2] : spelt(x); if (better) read.push(better); keep.push(better ?? raw);
   }
   return { ...w, words: keep.join(' ') };
 }

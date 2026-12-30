@@ -50,6 +50,9 @@ export function startState(): void {
   void readAccounts();
   void readConfig();
   void h.downloads().then((d) => { state.downloads = d.list; state.free = d.free; state.memory = d.memory; redraw(); });
+  // The room on the drive changes while something comes in, and by what other programs do.
+  const room = () => { if (!document.hidden) void h.downloads().then((d) => { if (d.free !== state.free) { state.free = d.free; redraw(); } }, () => {}); };
+  setInterval(room, 60_000); let looked = 0; h.on('downloads', () => { if (Date.now() - looked > 5000) { looked = Date.now(); room(); } });
   h.on('downloads', (e: { list: Download[] }) => {
     const before = new Map(state.downloads.map((d) => [d.id, d.state]));
     if (state.ready && e.list.some((d) => !before.has(d.id) && !d.ended)) { const at = pressed(); burst(at.x, at.y, 8, 0.5); }

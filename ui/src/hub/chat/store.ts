@@ -5,7 +5,7 @@ export interface ToolCall { id: string; name: string; arguments: string; state?:
 export interface Message {
   id: string; parent: string | null; role: 'user' | 'assistant'; at: number; text: string; pictures?: Picture[]; files?: { name: string; text: string }[];
   thought?: string; thoughtMs?: number; tools?: ToolCall[]; before?: { text: string; tools: ToolCall[] }[];
-  model?: string; provider?: string; tokens?: { in: number; out: number }; ms?: number; first?: number; error?: string; needs?: string; step?: { text: string; share?: number; held?: string }; stopped?: boolean; finish?: string; liked?: boolean;
+  model?: string; provider?: string; /** How much of a model of this computer was on the graphics card, from 0 to 1. */ card?: number; tokens?: { in: number; out: number }; ms?: number; first?: number; error?: string; needs?: string; step?: { text: string; share?: number; held?: string }; stopped?: boolean; finish?: string; liked?: boolean;
 }
 export interface Params { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number; seed?: number; stop?: string[]; reasoning_effort?: string; response_format?: any; tool_choice?: string; logprobs?: boolean; top_logprobs?: number }
 export interface Chat {

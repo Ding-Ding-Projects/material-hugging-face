@@ -8,7 +8,7 @@ import { btn, icon, iconBtn, plain } from '../c';
 import { load, redraw, refresh } from '../load';
 import { avatar, card, empty, when } from '../views/parts';
 import { get, hub, RepoType, WHY_NO_HUB } from './api';
-import { at, bytes, count, fromWeb, repoHref, stat } from './format';
+import { at, bytes, count, fromWeb, isWeb, repoHref, stat } from './format';
 import { me, state } from './state';
 import { allWork } from '../workbar';
 import { tp } from '../i18n';
@@ -41,6 +41,12 @@ function bigCard(type: RepoType | 'paper', r: any, n = 0): TemplateResult {
     <div class="row">${type === 'model' || type === 'dataset' ? quickButtons(type, r.id) : nothing}${type === 'model' && /^(text-generation|image-text-to-text|conversational)$/.test(r.pipeline_tag ?? '') ? iconBtn('forum', `${say('Chat with it')}: ${r.id}`, () => { location.hash = at('chat', 'new', r.id); }) : nothing}<span class="f1"></span>${stat('favorite', count(r.likes), say('Likes'))}</div></li>`;
 }
 
+/** Goes to what an address means. One name alone is a person, or one of the oldest models, which have no owner in their address. */
+export async function openWeb(web: string): Promise<void> {
+  const lone = /^#\/user\/([^/]+)$/.exec(web)?.[1];
+  const model = lone ? await get<any>('repo.info', { repo_type: 'model', repo_id: decodeURIComponent(lone) }).then((m) => m?.id as string | undefined, () => undefined) : undefined;
+  location.hash = model ? repoHref('model', model) : web;
+}
 export function homeView(): TemplateResult {
   const a = me();
   const last = recent.list().slice(0, 8);
@@ -51,7 +57,7 @@ export function homeView(): TemplateResult {
     e.preventDefault(); const s = jump.trim(); if (!s) return;
     if (start === 'ask') void import('./chat/view').then((m) => m.startWith(s, []));
     else if (start === 'make') void import('./playground').then((m) => m.drawWith(s));
-    else { const web = /^https?:/.test(s) ? fromWeb(s) : /^[\w.-]+\/[\w.-]+$/.test(s) ? at('repo', 'model', s) : null; if (web) location.hash = web; else void import('./browse').then((b) => b.openWith('models', { search: s })); }
+    else { const web = isWeb(s) ? fromWeb(s) : /^[\w.-]+\/[\w.-]+$/.test(s) ? at('repo', 'model', s) : null; if (web) void openWeb(web); else void import('./browse').then((b) => b.openWith('models', { search: s })); }
     jump = '';
   };
   if (!chats.ready) void chats.load().then(redraw);

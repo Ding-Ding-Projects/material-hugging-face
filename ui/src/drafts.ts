@@ -1,11 +1,12 @@
 // Keeps unsent text safe. Typing in a form is remembered per page, put back if the page is drawn
-// again, and the browser warns before the window closes. A successful host action clears the page's
+// again. The desktop app keeps it for the next start and closes at once; a browser warns before the page goes. A successful host action clears the page's
 // drafts, and so does the person emptying the field.
 import { jobs } from './jobs';
 
 interface Draft { initial: string; value: string }
 type Field = HTMLElement & { value: string; type?: string; label?: string; placeholder?: string };
 
+const KEPT = 'material-hugging-face.drafts.v1', inApp = () => !!(globalThis as { materialHuggingFace?: unknown }).materialHuggingFace;
 const store = new Map<string, Draft>();
 const seen = new WeakSet<Element>();
 const SKIP_TYPES = ['search', 'password', 'checkbox', 'radio', 'range', 'color', 'file', 'time', 'button', 'submit'];
@@ -64,7 +65,9 @@ export const drafts = {
       if (el.value === initial) store.delete(key);
       else store.set(key, { initial, value: el.value });
     });
-    addEventListener('beforeunload', (e) => { if (store.size) { e.preventDefault(); e.returnValue = ''; } });
+    if (inApp()) try { for (const [k, d] of JSON.parse(localStorage.getItem(KEPT) ?? '[]')) store.set(k, d); localStorage.removeItem(KEPT); } catch { /* nothing was kept */ }
+    // Electron closes nothing and says nothing when this event is stopped, so there the text is kept instead.
+    addEventListener('beforeunload', (e) => { if (!store.size) return; if (inApp()) localStorage.setItem(KEPT, JSON.stringify([...store].slice(-200))); else { e.preventDefault(); e.returnValue = ''; } });
     const done = new Set<number>();
     jobs.subscribe(() => {
       for (const j of jobs.all()) {

@@ -34,7 +34,7 @@ async function setup(t, o = {}) {
   const ollama = async ({ op, name }) => { og.did.push(op); const ok = (v = {}) => ({ ok: true, output: JSON.stringify(v) });
     if (op === 'ollama-status') return ok({ running: og.running, installed: og.installed, models: og.models }); if (op === 'ollama-start') { og.running = true; return ok(); } if (op === 'ollama-get') { og.installed = og.running = true; return ok(); }
     if (op === 'ollama-pull') { og.models.push({ name: `${name}:latest`, size: 5 }); return ok(); } if (op === 'ollama-downloads') return ok([]); return ok(); };
-  const r = createReady({ ollama, llama: () => l, hub: () => hub, computer: async () => o.pc ?? ({ memory: 16e9, free: 8e9, cards: o.cards ?? [], threads: 8 }), disk: async () => ({ bus: 'USB', slow: true }), shelf: async () => [{ name: 'kept:1b', size: 9 }], every: 10 });
+  const r = createReady({ ollama, llama: () => l, hub: () => hub, computer: async () => o.pc ?? ({ memory: 16e9, free: 8e9, cards: o.cards ?? [], threads: 8 }), disk: async () => ({ bus: 'USB', slow: true }), shelf: async () => [{ name: 'kept:1b', size: 9 }], cardsNow: async () => o.now ?? [], every: 10 });
   t.after(async () => { hub.close(); for (const s of l.servers) s.close(); await fake.close(); await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }); });
   const run = async (op, more = {}) => { const x = await r.run({ op, ...more }); if (!x.ok) throw new Error(x.error); return JSON.parse(x.output); };
   const wait = async (what) => { let j = await run('here-go', { what }); const steps = [j.step]; while (j.state === 'running') { await new Promise((k) => setTimeout(k, 5)); j = (await run('here-state')).find((x) => x.key === j.key); if (j.step !== steps.at(-1)) steps.push(j.step); } return { ...j, steps }; };
@@ -94,6 +94,10 @@ test('a cached model in the form for other programs is listed as such, and half 
   assert.deepEqual(await all(), [{ repo: 'tiny/chat-7b', size: 11, half: true }], 'a stopped download says so');
   await writeFile(join(at, 'model.safetensors.index.json'), JSON.stringify({ weight_map: { a: 'model-00001-of-00002.safetensors', b: 'model-00002-of-00002.safetensors' } })); assert.equal((await all())[0].half, true);
   await rm(join(at, 'model-00001-of-00002.safetensors')); assert.deepEqual(await all(), [{ repo: 'tiny/chat-7b', size: 4, half: true }], 'nothing but its settings came');
+  { // Stopped earlier still: not even the list of parts came, or no settings at all.
+    const early = join(w.hub.config.cache(), 'models--tiny--early'), bare = join(w.hub.config.cache(), 'models--tiny--bare'); await mkdir(join(early, 'blobs'), { recursive: true }); await mkdir(join(early, 'snapshots', 'd'.repeat(40)), { recursive: true }); await writeFile(join(early, 'snapshots', 'd'.repeat(40), 'config.json'), '{}'); await writeFile(join(early, 'blobs', 'x.incomplete'), 'part'); await mkdir(join(bare, 'blobs'), { recursive: true }); await writeFile(join(bare, 'blobs', 'y.incomplete'), 'p');
+    assert.deepEqual((await all()).filter((o) => /early|bare/.test(o.repo)).sort((a, b) => a.repo.localeCompare(b.repo)), [{ repo: 'tiny/bare', size: 1, half: true }, { repo: 'tiny/early', size: 4, half: true }]); await rm(early, { recursive: true }); await rm(bare, { recursive: true });
+  }
   { const k = (await w.run('here-list')).find((v) => v.original); assert.equal(k.half, true); assert.equal((await w.run('here-find', { repo: 'tiny/chat-7b' })).repo, 'tiny/chat-7b-GGUF', 'the packed version is offered, not the rest of this one'); }
   await writeFile(join(at, 'model-00001-of-00002.safetensors'), 'weights'); await writeFile(join(at, 'model-00002-of-00002.safetensors'), 'weights'); assert.deepEqual(await all(), [{ repo: 'tiny/chat-7b', size: 14 }]);
   const l = await w.run('here-list'), x = l.find((k) => k.original); assert.deepEqual([x.repo, x.what, x.running], ['tiny/chat-7b', { kind: 'repo', repo: 'tiny/chat-7b' }, false]); assert.ok(!l.some((k) => /half|mtp/.test(k.name)));
@@ -114,4 +118,9 @@ test('the shelf of Ollama is read while it does not run', async (t) => {
   for (const [p, n] of [['registry.ollama.ai/library/demo/1b', 10], ['hf.co/tiny/chat-GGUF/Q4_K_M', 20]]) { await mkdir(join(dir, 'manifests', ...p.split('/').slice(0, -1)), { recursive: true }); await writeFile(join(dir, 'manifests', ...p.split('/')), JSON.stringify({ layers: [{ size: n }] })); }
   assert.deepEqual((await ollamaShelf(dir)).sort((a, b) => a.size - b.size), [{ name: 'demo:1b', size: 10 }, { name: 'hf.co/tiny/chat-GGUF:Q4_K_M', size: 20 }]); assert.deepEqual(await ollamaShelf(join(dir, 'none')), []);
   assert.ok(room({ memory: 16e9, cards: [] }) < 7e9 && room({ memory: 16e9, cards: [{ memory: 24e9 }] }) > 18e9);
+});
+
+test('a model about as large as the free room on the card has the card for itself', async (t) => {
+  const roomy = await setup(t, { now: [{ name: 'A card', memory: 8e9, free: 7.9e9 }] }); assert.equal((await roomy.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF' })).state, 'done'); assert.equal(roomy.l.asked[0].settings.spare, undefined);
+  const tight = await setup(t, { now: [{ name: 'A card', memory: 8e9, free: 1e9 }] }); await tight.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF' }); assert.equal(tight.l.asked[0].settings.spare, 512); assert.equal(tight.l.asked[0].settings.together, 1);
 });

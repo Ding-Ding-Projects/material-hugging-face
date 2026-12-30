@@ -35,8 +35,10 @@ export const at = (...parts: (string | number)[]): string => `#/${parts.map((p) 
 export const repoHref = (type: string, id: string, ...rest: (string | number)[]): string => at('repo', type, id, ...rest);
 
 /** The page of the app for an address on huggingface.co, or null when the app has none. */
+/** Whether something typed or pasted is an address at Hugging Face, also without the https:// in front. */
+export const isWeb = (s: string): boolean => /^\s*(https?:\/\/|(www\.)?(huggingface\.co|hf\.co)(\/|$))/i.test(s);
 export function fromWeb(url: string): string | null {
-  let u: URL;
+  let u: URL; url = url.trim(); if (isWeb(url) && !/^https?:/i.test(url)) url = `https://${url}`;
   try { u = new URL(url, 'https://huggingface.co'); } catch { return null; }
   if (!/^(www\.)?(huggingface\.co|hf\.co)$/.test(u.hostname)) return null;
   const p = u.pathname.split('/').filter(Boolean).map((x) => { try { return decodeURIComponent(x); } catch { return x; } });

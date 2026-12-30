@@ -102,7 +102,12 @@ export function repoRow(type: RepoType, r: any): TemplateResult {
 }
 
 const CHATS = /^(text-generation|image-text-to-text|conversational)$/;
-const paramText = (m: any): string => count(m.safetensors?.total ?? m.gguf?.total);
+/** How many parameters, as counted in the files. Packed weights and parts for other work are counted wrongly there, so a size in the name goes first when the two are far apart. */
+export function paramsOf(m: any): number | undefined {
+  const n: number | undefined = m.safetensors?.total ?? m.gguf?.total, w = /(?:^|[-_])(\d+(?:\.\d+)?)([BM])(?![a-z\d])/i.exec(String(m.id ?? '').split('/').pop()!), said = w ? Number(w[1]) * (/b/i.test(w[2]) ? 1e9 : 1e6) : 0;
+  return said && n && (n > said * 1.3 || n < said * 0.7) ? said : n;
+}
+const paramText = (m: any): string => count(paramsOf(m));
 /** The colours a Space's own card may name. */
 const HUES = ['red', 'yellow', 'green', 'blue', 'indigo', 'purple', 'pink', 'gray'];
 export function repoCard(type: string, r: any): TemplateResult {

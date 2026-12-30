@@ -18,7 +18,7 @@ import { backupButton, backupsRunning, backupsView } from './backup';
 import { onlyHelper, openDownload, quick, startDownload } from './download-sheet';
 import { fitsView } from './fits';
 import { ring } from './ring';
-import { at, bytes, duration, fromWeb, repoHref, TYPE_ICON, typeName } from './format';
+import { at, bytes, duration, fromWeb, isWeb, repoHref, TYPE_ICON, typeName } from './format';
 import { runLocalPart } from './run-local';
 import { state } from './state';
 import { fail } from './form';
@@ -69,7 +69,9 @@ function downloadsView(): TemplateResult {
   const l = state.downloads, main = l.find((d) => d.state === 'running'), rest = l.filter((d) => d !== main), share = main?.total ? main.done / main.total : undefined;
   const left = main && main.speed > 0 ? ((main.total - main.done) / main.speed) * 1000 : 0;
   const web = fromWeb(want.repo.trim()), hit = web ? /^#\/repo\/(model|dataset|space)\/(.+?)(?:\/|$)/.exec(web) : null;
-  const type = (hit?.[1] as RepoType) ?? want.type, repo = hit ? decodeURIComponent(hit[2]) : want.repo.trim(), good = /^[\w.-]+(\/[\w.-]+)?$/.test(repo);
+  // The oldest models have no owner in their address.
+  const lone = web && isWeb(want.repo) ? /^#\/user\/([^/]+)$/.exec(web)?.[1] : undefined;
+  const type = (hit?.[1] as RepoType) ?? (lone ? 'model' : want.type), repo = hit ? decodeURIComponent(hit[2]) : lone ? decodeURIComponent(lone) : want.repo.trim(), good = /^[\w.-]+(\/[\w.-]+)?$/.test(repo);
   const go = () => openDownload(type, repo);
   return html`<div class="h-two-col"><div class="h-main">
       ${main ? card(html`<div class="row h-now">${ring(share)}<span class="f1"><h2><a href=${repoHref(main.type, main.repo)}>${main.repo}</a></h2><p>${bytes(main.done)} / ${bytes(main.total)}, ${bytes(main.speed)}/s${left ? html`, ${say`${duration(left)} left`}` : nothing}</p></span>${iconBtn('pause', say('Pause'), () => act(hub()?.pauseDownload(main.id)))}${iconBtn('folder_open', say('Open the folder'), () => act(hub()?.openDownload(main.id)))}${iconBtn('close', say('Cancel'), () => act(hub()?.removeDownload(main.id)))}</div>

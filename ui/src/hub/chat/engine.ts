@@ -10,7 +10,7 @@ import { notifications } from '../../notifications';
 import { newChat, add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
 import { specs, TOOLS } from './tools';
 import { serverTool, wake } from './servers';
-import { hereOf, prepare, stepText } from './here';
+import { here, hereOf, prepare, stepText } from './here';
 import { canAct } from '../../bridge';
 
 interface Live { stream?: number; chat: Chat; message: Message; started: number; thinking?: number; rounds: number; stopped?: boolean }
@@ -146,6 +146,7 @@ async function goOn(c: Chat, m: Message, rounds: number, started: number): Promi
 function end(l: Live): void {
   const { chat: c, message: m } = l;
   live.delete(m.id);
+  if (c.server && !m.error && canAct()) void here<{ share?: number }>('here-use', { url: c.server, model: c.model }).then((u) => { if (u.share !== undefined) { m.card = u.share; void chats.save(c); redraw(); } }, () => {});
   c.at = Date.now();
   const told = ended.get(c.id); if (told) { ended.delete(c.id); void chats.save(c); told(m); redraw(); return; }
   if (looking !== c.id || document.hidden) { c.unread = (c.unread ?? 0) + 1; if (!m.stopped) notifications.add({ source: 'action', tone: m.error ? 'error' : 'info', title: m.error ? `${c.title || c.model} could not answer` : `${c.title || c.model} answered`, detail: m.error, href: `#/chat/${c.id}` }); }
