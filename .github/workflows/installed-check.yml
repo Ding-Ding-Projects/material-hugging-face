@@ -40,6 +40,26 @@ jobs:
         shell: pwsh
         run: node scripts/online-check.mjs
 
+  # A model backed up and brought back in the published app. The stand-in for Docker Hub runs on the same computer.
+  backup:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/test
+            scripts
+      - name: Back up a model with a password, remove it and bring it back
+        shell: pwsh
+        run: |
+          $tag = gh release list --limit 20 --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName'
+          gh release download $tag --pattern '*portable.exe' --dir app
+          node scripts/backup-check.mjs (Get-ChildItem app -Filter *.exe | Select-Object -First 1).FullName
+
   setup:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     strategy:

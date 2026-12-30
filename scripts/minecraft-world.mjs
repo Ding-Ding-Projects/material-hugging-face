@@ -17,14 +17,14 @@ const way = process.argv[2] ?? 'here', PORT = 25577, root = await mkdtemp(join(t
 const ask = async (op, more) => { const r = await m.action({ op, ...more }); if (!r.ok) throw new Error(`${op}: ${r.error}`); return JSON.parse(r.output || 'null'); };
 const must = (ok, why) => { if (!ok) throw new Error(why); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
-async function step(name, fn) { const t = Date.now(); try { const more = await fn(); console.log(`ok   ${name}${more ? ` (${more})` : ''}, ${Math.round((Date.now() - t) / 1000)} s`); return true; } catch (e) { bad++; console.log(`FAIL ${name}: ${e.message}\n${await log().then((t) => t.split('\n').slice(-14).map((l) => `     ${l}`).join('\n'), () => '')}`); return false; } }
+async function step(name, fn) { const t = Date.now(); try { const more = await Promise.race([fn(), new Promise((_ok, no) => setTimeout(() => no(new Error('it took more than 15 minutes')), 900_000).unref())]); console.log(`ok   ${name}${more ? ` (${more})` : ''}, ${Math.round((Date.now() - t) / 1000)} s`); return true; } catch (e) { bad++; console.log(`FAIL ${name}: ${e.message}\n${await log().then((t) => t.split('\n').slice(-14).map((l) => `     ${l}`).join('\n'), () => '')}`); return false; } }
 async function until(fn, seconds, why) { for (let i = 0; i < seconds * 2; i++) { const v = await fn(); if (v) return v; await wait(500); } throw new Error(typeof why === 'function' ? await why() : why); }
 
 /** Asks the server the way the game's own list of servers does. */
 const status = (port) => new Promise((ok, no) => {
   const num = (n) => { const b = []; do { let x = n & 127; n >>>= 7; if (n) x |= 128; b.push(x); } while (n); return Buffer.from(b); }, pack = (...p) => { const b = Buffer.concat(p); return Buffer.concat([num(b.length), b]); };
   const s = connect(port, '127.0.0.1', () => s.write(Buffer.concat([pack(num(0), num(767), num(9), Buffer.from('127.0.0.1'), Buffer.from([port >> 8, port & 255]), num(1)), pack(num(0))]))); let got = Buffer.alloc(0);
-  s.setTimeout(8000, () => { s.destroy(); no(new Error('no answer')); }); s.on('error', no);
+  s.setTimeout(8000, () => { s.destroy(); no(new Error('no answer')); }); s.on('error', no); s.on('close', () => no(new Error('it hung up')));
   s.on('data', (d) => { got = Buffer.concat([got, d]); const a = got.indexOf('{'); if (a < 0) return; try { const v = JSON.parse(got.subarray(a).toString('utf8')); s.destroy(); ok(v); } catch { /* the rest is on its way */ } });
 });
 
