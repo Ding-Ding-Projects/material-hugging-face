@@ -4,7 +4,7 @@ name: Web control check
 # the whole thing in a real container.
 on:
   push:
-    branches: [main]
+    branches: [main, remote-check]
     paths: ['remote/**', 'desktop/src/remote/**', 'ui/src/remote/**', 'scripts/remote-check*', '.github/workflows/remote-check.yml']
   workflow_dispatch:
 
@@ -127,5 +127,42 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pictures-app-${{ matrix.browser }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
+
+  # Two copies of the app join a page over the network of a Windows computer, and keep their key there.
+  join:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            browser-extension
+            design
+            desktop
+            docs
+            remote
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node desktop/scripts/copy-ui.mjs
+      - name: Join, leave the window, come back
+        shell: bash
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw
+          SHOTS: ${{ runner.temp }}/pictures
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.66.1
+          cd "$GITHUB_WORKSPACE" && node scripts/remote-join-check.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-join-windows
           path: ${{ runner.temp }}/pictures
           retention-days: 7
