@@ -56,9 +56,9 @@ describe('chatting for the first time', () => {
     expect(handy(all)!.name).toBe('good'); expect(handy(all.slice(0, 3))!.name).toBe('slow'); expect(handy(all.slice(0, 2))).toBeUndefined(); expect(handy([...all, l('on', 1e9, { running: true })])!.name).toBe('on');
   });
   it('a cached model for other programs is shown for what it is, and leads to the version that runs', async () => {
-    here = [{ what: { kind: 'repo', repo: 'some/model-7b' }, name: 'model-7b', repo: 'some/model-7b', size: 5e10, from: 'Hugging Face', running: false, original: true }]; const { refresh } = await import('../src/load'); refresh('here-');
+    here = [{ what: { kind: 'repo', repo: 'some/model-7b' }, name: 'model-7b', repo: 'some/model-7b', size: 5e10, from: 'Hugging Face', running: false, original: true }, { what: { kind: 'repo', repo: 'some/big' }, name: 'big', repo: 'some/big', size: 1.5e9, from: 'Hugging Face', running: false, original: true, half: true }]; const { refresh } = await import('../src/load'); refresh('here-');
     location.hash = '#/chat/new'; draw(); await until(() => /Get Qwen3 4B and chat/.test(box.textContent!), 'the offer'); say('Hi'); press(/^\s*(send)?\s*Send\s*$/, box);
-    await until(() => /in the form for other programs/.test(document.querySelector('.c-who')?.textContent ?? ''), 'the line'); const row = document.querySelector('.c-who li')!; expect(row.textContent).toContain('50 GB here'); press(/Get it and chat/, row);
+    await until(() => /in the form for other programs/.test(document.querySelector('.c-who')?.textContent ?? ''), 'the line'); const row = document.querySelector('.c-who li')!; expect(row.textContent).toContain('50 GB here'); expect(document.querySelectorAll('.c-who li')[1].textContent).toMatch(/download was stopped at 1.5 GB.*smaller version that runs here instead/); press(/Get it and chat/, row);
     await until(() => chats.all()[0] && thread(chats.all()[0])[1]?.text, 'the answer'); expect(went[0]).toEqual({ kind: 'repo', repo: 'some/model-7b' }); here = [{ what: { kind: 'file', path: '/m/a.gguf' }, name: 'mine-Q4', size: 2e9, from: 'llama.cpp', running: false }]; refresh('here-');
   });
   it('runs a model from a listing here when there is no account', async () => {

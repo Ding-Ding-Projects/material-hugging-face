@@ -28,7 +28,7 @@ export async function ollamaShelf(root = process.env.OLLAMA_MODELS || join(os.ho
   return out;
 }
 
-/** Models of the shared cache as their makers published them. Other programs run those, llama.cpp does not. */
+/** Models of the shared cache as their makers published them. Other programs run those, llama.cpp does not. `half` marks one whose download was stopped. */
 export async function originals(cache) {
   const out = [], names = (d) => readdir(d).catch(() => []);
   for (const e of await names(cache)) {
@@ -38,7 +38,12 @@ export async function originals(cache) {
     const files = await names(last.dir), weights = files.filter((f) => /\.(safetensors|bin)$/i.test(f)); if (!weights.length && !files.some((f) => /\.safetensors\.index\.json$/i.test(f))) continue;
     if (!files.some((f) => /^chat_template\./.test(f)) && !/"chat_template"/.test(await readFile(join(last.dir, 'tokenizer_config.json'), 'utf8').catch(() => ''))) continue;
     const size = (await Promise.all(weights.map((f) => stat(join(last.dir, f)).then((x) => x.size, () => 0)))).reduce((n, x) => n + x, 0);
-    out.push({ repo: `${m[1]}/${m[2]}`, size });
+    // Every part is named by the list of parts, or by the names of the parts themselves.
+    const index = files.find((f) => /\.safetensors\.index\.json$/i.test(f)), listed = index ? Object.values((await readFile(join(last.dir, index), 'utf8').then(JSON.parse).catch(() => ({}))).weight_map ?? {}) : [];
+    const want = new Set([...listed, ...weights.flatMap((f) => { const p = /^(.*-)\d{5}(-of-(\d{5})\..+)$/.exec(f); return p ? Array.from({ length: Number(p[3]) }, (_, i) => `${p[1]}${String(i + 1).padStart(5, '0')}${p[2]}`) : []; })]);
+    const there = new Set((await Promise.all(weights.map((f) => stat(join(last.dir, f)).then(() => f, () => '')))).filter(Boolean)), half = !there.size || [...want].some((f) => !there.has(f));
+    const rest = half ? (await Promise.all((await names(join(root, 'blobs'))).filter((f) => f.endsWith('.incomplete')).map((f) => stat(join(root, 'blobs', f)).then((x) => x.size, () => 0)))).reduce((n, x) => n + x, 0) : 0;
+    out.push({ repo: `${m[1]}/${m[2]}`, size: size + rest, ...(half ? { half } : {}) });
   }
   return out;
 }
@@ -181,7 +186,7 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
         ...mine.map((f) => ({ what: { kind: 'file', path: f.path, near: f.near, repo: f.repo }, name: basename(f.file).replace(/\.gguf$/i, '').replace(/-00001-of-\d{5}$/, ''), size: f.size, group: group(f.size, f.repo ?? f.file), from: 'llama.cpp', repo: f.repo, running: run.some((r) => r.path === f.path) })),
         ...kept.map((m) => ({ what: { kind: 'ollama', model: m.name }, name: m.name, size: m.size, group: group(m.size, m.name), from: 'Ollama', running: s.running })),
         ...theirs.flatMap((x) => x.models.map((m) => ({ what: { kind: 'server', url: x.url, model: m }, name: m, from: x.name, running: true }))),
-        ...whole.map((o) => ({ what: { kind: 'repo', repo: o.repo }, name: o.repo.split('/').pop(), size: o.size, from: 'Hugging Face', repo: o.repo, running: false, original: true })),
+        ...whole.map((o) => ({ what: { kind: 'repo', repo: o.repo }, name: o.repo.split('/').pop(), size: o.size, from: 'Hugging Face', repo: o.repo, running: false, original: true, ...(o.half ? { half: true } : {}) })),
       ];
     },
   };

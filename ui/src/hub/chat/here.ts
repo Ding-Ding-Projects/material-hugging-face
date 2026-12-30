@@ -7,7 +7,7 @@ import { bytes } from '../format';
 import type { Chat } from './store';
 
 export type Here = { kind: 'ollama'; model: string } | { kind: 'file'; path: string; near?: string; repo?: string } | { kind: 'repo'; repo: string; file?: string } | { kind: 'server'; url: string; model: string };
-export interface Local { what: Here; name: string; size?: number; from: string; repo?: string; running: boolean; group?: 'well' | 'push' | 'no'; original?: boolean }
+export interface Local { what: Here; name: string; size?: number; from: string; repo?: string; running: boolean; group?: 'well' | 'push' | 'no'; original?: boolean; half?: boolean }
 export interface Job { key: string; what: Here; name: string; state: 'running' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; held?: boolean; error: string; needs?: string; repo?: string; file?: string; size?: number; from?: string; answer?: { url: string; model: string; name?: string; what?: Here } }
 const OLLAMA = /^http:\/\/(127\.0\.0\.1|localhost):11434\/?(v1\/?)?$/;
 

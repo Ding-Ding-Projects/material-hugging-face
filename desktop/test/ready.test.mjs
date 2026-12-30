@@ -90,7 +90,12 @@ test('a model another program put into the shared cache answers without fetching
 });
 test('a cached model in the form for other programs is listed as such, and half of one is not used', async (t) => {
   const w = await setup(t); await cached(w, 'tiny/chat-7b', { 'config.json': '{}', 'chat_template.jinja': 'x', 'model-00001-of-00002.safetensors': 'weights' }); await cached(w, 'tiny/ears', { 'config.json': '{}', 'model.safetensors': 'weights' }); await cached(w, 'tiny/helped-GGUF', { 'mtp-helped-Q8_0.gguf': 'GGUF' }); await cached(w, 'tiny/half-GGUF', { 'half-Q4_K_M-00001-of-00002.gguf': 'GGUF' });
-  assert.deepEqual(await originals(w.hub.config.cache()), [{ repo: 'tiny/chat-7b', size: 7 }]);
+  const root = join(w.hub.config.cache(), 'models--tiny--chat-7b'), at = join(root, 'snapshots', 'c'.repeat(40)), all = () => originals(w.hub.config.cache()); await mkdir(join(root, 'blobs')); await writeFile(join(root, 'blobs', 'ab.incomplete'), 'half');
+  assert.deepEqual(await all(), [{ repo: 'tiny/chat-7b', size: 11, half: true }], 'a stopped download says so');
+  await writeFile(join(at, 'model.safetensors.index.json'), JSON.stringify({ weight_map: { a: 'model-00001-of-00002.safetensors', b: 'model-00002-of-00002.safetensors' } })); assert.equal((await all())[0].half, true);
+  await rm(join(at, 'model-00001-of-00002.safetensors')); assert.deepEqual(await all(), [{ repo: 'tiny/chat-7b', size: 4, half: true }], 'nothing but its settings came');
+  { const k = (await w.run('here-list')).find((v) => v.original); assert.equal(k.half, true); assert.equal((await w.run('here-find', { repo: 'tiny/chat-7b' })).repo, 'tiny/chat-7b-GGUF', 'the packed version is offered, not the rest of this one'); }
+  await writeFile(join(at, 'model-00001-of-00002.safetensors'), 'weights'); await writeFile(join(at, 'model-00002-of-00002.safetensors'), 'weights'); assert.deepEqual(await all(), [{ repo: 'tiny/chat-7b', size: 14 }]);
   const l = await w.run('here-list'), x = l.find((k) => k.original); assert.deepEqual([x.repo, x.what, x.running], ['tiny/chat-7b', { kind: 'repo', repo: 'tiny/chat-7b' }, false]); assert.ok(!l.some((k) => /half|mtp/.test(k.name)));
   const j = await w.wait(x.what); assert.equal(j.state, 'done', j.error); assert.equal(j.repo, 'tiny/chat-7b-GGUF');
 });

@@ -31,6 +31,7 @@ describe('downloading from a listing', () => {
   });
   it('offers the other sizes of the same model and the packed versions, and changes to them', async () => {
     openDownload('model', 'tiny/chat-7b'); await until(() => /chat-7b-GGUF/.test(sheet()?.querySelector('.h-packed')?.textContent ?? ''), 'the packed ones'); expect(rows()).toEqual(['Safetensors', 'Everything']);
+    const packed = sheet().querySelector('.h-packed')!; expect(packed.hasAttribute('open')).toBe(true); expect(packed.textContent).toContain('cannot run it'); expect(packed.compareDocumentPosition(sheet().querySelector('.h-pickrows')!) & Node.DOCUMENT_POSITION_FOLLOWING, 'before the unpacked one').toBeTruthy();
     await until(() => sheet().querySelectorAll('.h-size').length > 1, 'the sizes'); expect(sheet().querySelector('.h-size.on')!.textContent).toBe('7B');
     [...sheet().querySelectorAll<HTMLElement>('.h-size')].find((x) => x.textContent === '13B')!.click(); await until(() => /Download tiny\/chat-13b/.test(sheet().textContent!), 'the larger one');
     sheet().querySelector<HTMLElement>('.sheet-close')!.click();
