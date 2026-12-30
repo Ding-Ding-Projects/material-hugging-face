@@ -7,7 +7,7 @@
 import { presetBar } from '../presets';
 import { nothing, TemplateResult } from 'lit';
 import { t } from '../i18n';
-import { chip, btn, textField } from '../c';
+import { chip, btn, icon, plain, textField } from '../c';
 import { FLAGS, patternError, cleanFlags, RegexAnswer } from './engine';
 import { PIECES } from './pieces';
 import { runWithLimit, WorkerFactory } from './runner';
@@ -92,10 +92,20 @@ export function regexBuilder(state: SearchState, changed: () => void, onChange: 
     </div>`;
 }
 
-export function searchBox(opts: { label: string; state: SearchState; onChange: () => void; id?: string }): TemplateResult {
+/** With small set, the switch stands in the bar and the builder only opens when it is asked for: the form for menus. */
+export function searchBox(opts: { label: string; state: SearchState; onChange: () => void; id?: string; small?: boolean }): TemplateResult {
   const { state, label, onChange } = opts;
   const changed = () => { state.runError = undefined; onChange(); };
   const error = state.regex && state.text ? patternError(state.text, state.flags) ?? state.runError : undefined;
+  if (opts.small) return html`<div class="search-box small">
+    <div class="search-row">
+      ${plain() ? nothing : icon('search')}<input type="search" autocomplete="off" spellcheck="false" data-no-draft aria-label=${label} placeholder=${label} .value=${state.text} aria-invalid=${String(!!error)} @input=${(e: Event) => { state.text = (e.target as HTMLInputElement).value; changed(); }}>
+      ${state.regex ? html`<button type="button" class="rx" aria-label=${t('regex.builder')} title=${t('regex.builder')} aria-expanded=${String(state.builderOpen)} @click=${() => { state.builderOpen = !state.builderOpen; onChange(); }}>${plain() ? '…' : icon('build')}</button>` : nothing}
+      <button type="button" class="rx" aria-label=${t('regex.switch')} title=${t('regex.switch')} aria-pressed=${String(state.regex)} @click=${() => { state.regex = !state.regex; state.builderOpen = false; changed(); }}>.*</button>
+    </div>
+    <p class="regex-error" role="status">${error ? `${t('regex.error')}: ${error}` : ''}</p>
+    ${state.regex && state.builderOpen ? regexBuilder(state, changed, onChange) : nothing}
+  </div>`;
   return html`<div class="search-box">
     <div class="search-row">
       ${textField(label, state.text, (v) => { state.text = v; changed(); }, { type: 'search', id: opts.id })}

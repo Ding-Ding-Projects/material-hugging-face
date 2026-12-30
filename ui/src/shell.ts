@@ -17,6 +17,7 @@ import { drawView } from './views/draw';
 import { syncDock, dockMenu, openLayouts, openTabSearch, resetLayout, scrollTop } from './dock';
 import { openCatalog } from './catalog';
 import { openPalette } from './palette';
+import { installEditMenu } from './edit-menu';
 import { drafts } from './drafts';
 import { notifications, feedFromJobs } from './notifications';
 import { settingsView } from './views/settings';
@@ -267,9 +268,20 @@ export function startShell(el: HTMLElement): void {
     // Not with Alt: AltGr arrives as Ctrl+Alt and types characters on many keyboards.
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e') { e.preventDefault(); void openInEditor(''); }
   });
+  const everywhere = (): MenuItem[] => [
+    { label: t('palette.placeholder'), shortcut: shortcut('palette'), run: openPalette },
+    { label: t('tabs.new'), run: openCatalog },
+    { label: t('tabs.close'), shortcut: shortcut('closeTab'), run: () => closeTab(tabKey(current)) },
+    { label: t('action.openEveryTab'), run: openEveryTab },
+    { label: t('command.reload'), shortcut: 'F5', run: () => location.reload() },
+    { label: t('nav.settings'), run: () => (location.hash = '#/settings') },
+  ];
   addEventListener('contextmenu', (e) => {
     const target = e.target as HTMLElement;
-    if (target.closest('input, textarea, md-outlined-text-field')) return;
+    // A text field gets its menu from the desktop side, which knows what can be pasted and how a word is spelled.
+    // The search field of an open dropdown stands behind a shadow root, so the innermost element is asked.
+    const inner = e.composedPath()[0] as HTMLElement | undefined;
+    if (target.closest('input, textarea, md-outlined-text-field') || target.isContentEditable || inner?.matches?.('input, textarea')) return;
     e.preventDefault();
     const tab = target.closest<HTMLElement>('.dv-tab')?.querySelector<HTMLElement>('.mr-tab[data-key]') ?? target.closest<HTMLElement>('.mr-tab[data-key]');
     const box = target.getBoundingClientRect();
@@ -286,14 +298,10 @@ export function startShell(el: HTMLElement): void {
       ...(link ? [{ label: t('action.open'), run: () => link.click() }, { label: t('menu.copyLink'), run: () => copy(link.href, 'Link') }] : []),
       ...(picture?.naturalWidth ? [{ label: t('draw.onThis'), run: () => void import('./views/draw').then((m) => m.drawOn(picture)) }] : []),
       ...elementMenu(target),
-      { label: t('palette.placeholder'), shortcut: shortcut('palette'), run: openPalette },
-      { label: t('tabs.new'), run: openCatalog },
-      { label: t('tabs.close'), shortcut: shortcut('closeTab'), run: () => closeTab(tabKey(current)) },
-      { label: t('action.openEveryTab'), run: openEveryTab },
-      { label: t('command.reload'), shortcut: 'F5', run: () => location.reload() },
-      { label: t('nav.settings'), run: () => (location.hash = '#/settings') },
+      ...everywhere(),
     ]);
   });
+  installEditMenu(everywhere);
   arrive();
   installPersonal(draw);
   draw();

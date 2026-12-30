@@ -114,7 +114,7 @@ export class MrSelect extends HTMLElement {
   private shown: SelectOption[] = [];
   private uidKey = `mrs${++uid}`;
   private down?: () => void;
-  private outside = (e: Event) => { if (!e.composedPath().includes(this) && !(this.pop && e.composedPath().includes(this.pop))) this.close(false); };
+  private outside = (e: Event) => { if (!(e.target as HTMLElement)?.closest?.('.context-menu') && !e.composedPath().includes(this) && !(this.pop && e.composedPath().includes(this.pop))) this.close(false); };
   private reflow = () => this.place();
 
   constructor() {

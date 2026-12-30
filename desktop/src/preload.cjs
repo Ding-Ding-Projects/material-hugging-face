@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const group = (prefix, names) => Object.fromEntries(Object.entries(names).map(([name, channel]) => [name, invoke(`${prefix}:${channel}`)]));
-const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program', 'helper', 'backup'];
+const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program', 'helper', 'backup', 'coding'];
 
 contextBridge.exposeInMainWorld('materialHuggingFace', {
   window: {
@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
     maximize: () => ipcRenderer.send('window', 'maximize'),
     close: () => ipcRenderer.send('window', 'close'),
   },
+  // Right-click menus of text fields, of pages within the page, and of the title bar.
+  menus: { on: (fn) => { ipcRenderer.on('menu:open', (_event, what) => fn(what)); }, do: (what, word) => ipcRenderer.invoke('menu:do', what, word) },
   // Hugging Face. Tokens stay in the main process; no call here can read one.
   hub: {
     ...group('hub', {

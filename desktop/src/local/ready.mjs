@@ -100,9 +100,11 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
     const size = known ?? (await files().catch(() => [])).find((f) => f.path === path)?.size ?? (await stat(path)).size, eye = near ? (await stat(near).catch(() => ({ size: 0 }))).size : 0;
     return size + eye + 2.2e9 > card.free ? { spare: 512, together: 1, ...(near ? { pictures: 'processor' } : {}) } : {};
   }
-  async function serve(job, path, near, signal, name) {
+  async function serve(job, path, near, signal, name, wide = job.what?.context) {
     step(job, 'start');
-    const settings = { context: 8192, flash: 'auto', ...(await fitted(path, near, job.size)) }, was = (await ll('llama-state')).list.find((r) => r.path === path && ['running', 'starting'].includes(r.state));
+    const settings = { context: Math.max(8192, wide || 0), flash: 'auto', ...(await fitted(path, near, job.size)), ...(wide ? { together: 1 } : {}) }; let was = (await ll('llama-state')).list.find((r) => r.path === path && ['running', 'starting'].includes(r.state));
+    // It runs already, but with less room for text than this work needs: it is started again.
+    if (was && wide > (was.context || Infinity)) { await ll('llama-stop', { id: was.id }); for (let i = 0; i < 40 && (await ll('llama-state')).list.some((r) => r.id === was.id && r.state === 'running'); i++) await pause(every, signal); was = undefined; }
     // It fits itself to the graphics card. Where the card cannot do it at all, the processor does it alone.
     for (const more of [{}, { layers: 0 }]) {
       const r = was && !more.layers && more.layers !== 0 ? was : await ll('llama-start', { path, near, settings: { ...settings, ...more } });
@@ -157,6 +159,8 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
         step(job, 'start'); if (!(await og('ollama-status')).running) await og('ollama-start');
         s = await og('ollama-status'); if (!s.running) throw new Error('Ollama was started but does not answer.');
       }
+      // Ollama cuts a long text short unless it was started with room for it.
+      if (w.context && s.mine) { const now = await og('ollama-settings'); if ((now.context || 0) < w.context) { step(job, 'start'); await og('ollama-settings-save', { settings: { ...now, context: w.context } }); await og('ollama-restart'); } }
       const has = async () => (await og('ollama-status')).models.find((x) => x.name === w.model || x.name === `${w.model}:latest`);
       if (!(await has())) {
         step(job, 'model'); await og('ollama-pull', { name: w.model }); signal.addEventListener('abort', () => void ollama({ op: 'ollama-cancel', name: w.model }), { once: true });

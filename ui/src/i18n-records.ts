@@ -190,7 +190,7 @@ export const RECORDS_COPY: Record<string, [string, string]> = {
   'confusion.running': ['Running now ({count})', '行緊（{count}）'], 'confusion.waiting': ['Waiting ({count})', '排緊（{count}）'], 'confusion.problems': ['Recent problems ({count})', '最近問題（{count}）'],
   'confusion.none': ['Nothing.', '冇。'], 'confusion.wrong': ['What went wrong:', '出咗乜事：'], 'confusion.log': ['Open the problem log', '打開問題紀錄'],
   'confusion.help': ['Help', '說明'], 'confusion.done': ['Finished recently', '最近完成'],
-  'menu.filter': ['Filter menu', '篩選選單'], 'menu.count': ['{count} menu entries', '{count} 個選項'], 'menu.noMatch': ['No entry matches.', '冇符合嘅選項。'],
+  'menu.filter': ['Search this menu', '搵選單'], 'menu.count': ['{count} menu entries', '{count} 個選項'], 'menu.noMatch': ['No entry matches.', '冇符合嘅選項。'],
   'menu.settingLink': ['Copy link to this setting', '複製呢個設定嘅連結'],
   'field.clear': ['Clear', '清除'],
   'guide.example': ['Example:', '例子：'], 'guide.reset': ['Reset', '重設'], 

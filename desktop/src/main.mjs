@@ -21,6 +21,7 @@ import { setUpDataFolders, registerRecords } from './records/register.mjs';
 import { createHub } from './hf/hub.mjs';
 import { takeFirstValues } from './first-values.mjs';
 import { createHandoff, linkIn, SCHEME } from './handoff.mjs';
+import { answerMenus, giveMenus } from './menus.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const roots = { ui: join(here, '..', 'app-ui'), editor: join(here, '..', 'app-editor'), prompt: join(here, 'prompt'), handoff: join(here, 'handoff') };
@@ -47,6 +48,7 @@ function createWindow() {
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true },
   });
   win.once('ready-to-show', () => win.show());
+  giveMenus(win, { bar: true });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) void shell.openExternal(url); return { action: 'deny' }; });
   // The window keeps the preload bridge, so it never leaves the app's own pages.
   win.webContents.on('will-navigate', (event, url) => { if (!url.startsWith('app://ui/')) event.preventDefault(); });
@@ -74,7 +76,9 @@ async function start() {
     const u = new URL(req.url);
     const root = roots[u.hostname];
     if (!root) return new Response('Not found', { status: 404 });
-    let file = resolveInside(root, u.pathname);
+    // The small windows share one menu.
+    const both = ['prompt', 'handoff'].includes(u.hostname) && /^\/menu\.(js|css)$/.test(u.pathname);
+    let file = resolveInside(both ? join(here, 'shared') : root, u.pathname);
     if (!file || !existsSync(file)) file = join(root, 'index.html'); // the page routes by itself
     const res = await net.fetch(pathToFileURL(file).toString());
     const headers = new Headers(res.headers);
@@ -101,19 +105,22 @@ async function start() {
   });
   void backups.ready();
   const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
+  const coding = local.startCoding({ dir: join(profile, 'coding'), version: app.getVersion() });
+  coding.on((e) => main()?.webContents.send('hub:coding', e));
   let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) return;
     hub.close(); void local.aiPlan().stop(); backups.stopAll(); local.ownServers.stopAll(); void local.stopLinks();
-    if (!local.gameServersRunning()) return;
+    if (!local.gameServersRunning() && !coding.live()) return;
     event.preventDefault();
-    local.stopGameServers().finally(() => { stopped = true; app.quit(); });
+    Promise.allSettled([local.stopGameServers(), coding.close()]).finally(() => { stopped = true; app.quit(); });
   });
 
   local.setHub(hub);
   local.setToken(() => hub.accounts.token());
   local.startLinks(() => ({ base: hub.config.hosts().router, token: hub.accounts.token(), headers: hub.config.billTo() ? { 'x-hf-bill-to': hub.config.billTo() } : {} }));
-  serving = local.linksConnected;
+  // A session that works goes on when the window is closed, like a connected app.
+  serving = () => local.linksConnected() || coding.busy();
   const workspace = join(app.getPath('documents'), 'Hugging Face');
   // The seed of the passwords of runner jobs has a file of its own, which the page has no way to ask for.
   const seeds = createVault({ file: join(profile, 'runner-pack.json'), safeStorage });
@@ -128,6 +135,7 @@ async function start() {
     promptPreload: join(here, 'preload-prompt.cjs'),
   });
   registerRecords(folders, () => need('gh'));
+  answerMenus(ipcMain);
   ipcMain.on('window', (e, what) => {
     const w = BrowserWindow.fromWebContents(e.sender);
     if (!w) return;

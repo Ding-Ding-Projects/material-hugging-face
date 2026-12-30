@@ -72,3 +72,17 @@
 :root[data-style="google"] .mr-travel { background: var(--o2); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-style="google"] .toast { border-radius: 8px; background: var(--on); }
 :root[data-style="google"] .ob-art { background: var(--pc); }
+
+/* The search of a menu: the same bar as in every dropdown, always in view. */
+.context-menu[popover] { margin: 0; inset: auto; }
+.context-menu .search-box.small { position: sticky; top: -8px; z-index: 1; margin: -8px 0 4px; padding: 10px 10px 6px; background: inherit; border-radius: inherit; }
+.search-box.small .search-row { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; position: relative; }
+.search-box.small .search-row > md-icon { position: absolute; inset-inline-start: 12px; font-size: 19px; width: 19px; height: 19px; pointer-events: none; color: var(--md-sys-color-on-surface-variant); }
+.search-box.small input[type="search"] { flex: 1; min-width: 0; height: 42px; box-sizing: border-box; margin: 0; padding: 0 14px 0 38px; border: 0; border-radius: 21px; background: var(--s2, var(--md-sys-color-surface-container-lowest)); box-shadow: inset 0 0 0 1px var(--ln2, var(--md-sys-color-outline-variant)); color: inherit; font: inherit; font-size: 14px; }
+.search-box.small input[type="search"]:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--md-sys-color-primary); }
+.context-menu .search-box.small button.rx { flex: none; display: grid; place-items: center; place-content: center; gap: 0; width: 46px; min-width: 46px; height: 42px; min-height: 42px; margin: 0; padding: 0; border: 0; border-radius: 21px; background: var(--s3, transparent); color: inherit; font: 700 13px var(--mono); }
+.context-menu .search-box.small button.rx[aria-pressed="true"] { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-radius: 13px; }
+.context-menu .search-box.small button.rx:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+.context-menu .search-box.small .regex-error { padding: 6px 12px 0; } .context-menu .search-box.small .regex-builder { margin-top: 8px; }
+.context-menu > .help { margin: 4px 16px 10px; }
+.context-menu [role="menuitem"]:disabled { opacity: .5; cursor: default; }
