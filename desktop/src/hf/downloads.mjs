@@ -26,6 +26,7 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
   const speed = new Map();
   let ready = null;
   let queue = Promise.resolve();
+  const runs = new Map(); // what is under way, by download, to wait for its end
   const save = () => (queue = queue.catch(() => {}).then(async () => { await mkdir(dirname(file), { recursive: true }); await writeFile(`${file}.new`, JSON.stringify(list)); await rename(`${file}.new`, file); }));
   const load = () => (ready ??= readFile(file, 'utf8').then(async (t) => { list = JSON.parse(t).map((d) => (['running', 'checking'].includes(d.state) ? { ...d, state: 'waiting' } : d)); await Promise.all(list.filter((d) => d.state !== 'done').map(weigh)); }, () => {}).catch(() => { list = []; }).then(next));
   /** How much of each file is really on the disk: what was written down last can be older than that. */
@@ -36,7 +37,7 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
   /** Starts what waits, the longest waiting first, as far as there is room. */
   function next() {
     if (closing) return;
-    for (const d of [...list].reverse()) { if (active.size >= AT_ONCE) break; if (d.state === 'waiting' && !active.has(d.id)) void run(d); }
+    for (const d of [...list].reverse()) { if (active.size >= AT_ONCE) break; if (d.state === 'waiting' && !active.has(d.id)) runs.set(d.id, run(d).catch(() => {})); }
   }
 
   const view = (d) => ({ id: d.id, type: d.type, repo: d.repo, revision: d.revision, commit: d.commit, state: d.state, error: d.error, needs: d.needs, total: d.total, done: Math.min(d.total, d.files.reduce((n, f) => n + (f.state === 'done' ? f.size : f.got ?? 0), 0)), speed: d.state === 'running' ? speed.get(d.id)?.rate ?? 0 : 0, added: d.added, ended: d.ended, dir: d.dir, path: d.path, count: d.files.length, finished: d.files.filter((f) => f.state === 'done').length, now: d.files.filter((f) => f.state === 'running').map((f) => f.path).slice(0, 4), files: d.files.length <= 400 ? d.files.map((f) => ({ path: f.path, size: f.size, got: f.state === 'done' ? f.size : f.got ?? 0, state: f.state, error: f.error })) : undefined });
@@ -223,13 +224,15 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
   }
 
   const find = (id) => list.find((d) => d.id === id);
+  /** Waits until a stopped download is written down, so a restart right after a pause finds it paused. */
+  const settled = (id) => Promise.race([runs.get(id), new Promise((r) => { setTimeout(r, 3000).unref?.(); })]);
   return {
     plan, add, files, free: () => free(config.cache()),
     list: async () => { await load(); return list.map(view); },
     async pause(id) {
       await load();
       const d = find(id);
-      if (active.has(id)) active.get(id).abort(new Error('paused'));
+      if (active.has(id)) { active.get(id).abort(new Error('paused')); await settled(id); }
       else if (d?.state === 'waiting') { d.state = 'paused'; tell(d, true); await save(); }
       return { ok: true };
     },

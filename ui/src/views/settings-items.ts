@@ -176,7 +176,7 @@ export const ITEMS: SettingItem[] = [
   ...HUB_ITEMS,
   choice('look', 'appearance', 'look', () => [['modern', t('set.look.modern')], ['plain', t('set.look.plain')]], 'set.look.help', 'select'),
   choice('theme', 'appearance', 'theme', () => [['system', t('set.system')], ['light', t('set.theme.light')], ['dark', t('set.theme.dark')]]),
-  choice('glass', 'appearance', 'glass', () => [['auto', t('set.glass.auto')], ['full', t('set.glass.full')], ['light', t('set.glass.light')], ['solid', t('set.glass.solid')]], 'set.glass.help', 'select'),
+  choice('glass', 'appearance', 'glass', () => [['auto', t('set.glass.auto')], ['little', t('set.glass.little')], ['full', t('set.glass.full')], ['light', t('set.glass.light')], ['solid', t('set.glass.solid')]], 'set.glass.help', 'select'),
   {
     id: 'colour', section: 'appearance', label: 'set.colour', help: 'set.colour.help', keys: ['seedColor'],
     control: (s) => html`<input type="color" aria-label=${t('set.colour')} .value=${s.seedColor} @change=${(e: Event) => set({ seedColor: (e.target as HTMLInputElement).value }, 'theme colour')}>`,

@@ -18,7 +18,7 @@ export interface Settings {
   theme: ThemeMode;
   seedColor: string;
   /** How much glass there is: by itself it steps down where drawing is slow or see-through panes are not wanted. */
-  glass: 'auto' | 'full' | 'light' | 'solid';
+  glass: 'auto' | 'little' | 'full' | 'light' | 'solid';
   density: Density;
   fontScale: number;
   reducedMotion: 'system' | 'on' | 'off';
@@ -157,7 +157,7 @@ export function sanitize(raw: unknown): Settings {
     theme: pick(r.theme, ['system', 'light', 'dark'] as const, defaults.theme),
     // A record from before the glass look holds the colour every new copy had then. It moves on with the look, once.
     seedColor: /^#[0-9a-f]{6}$/i.test(String(r.seedColor)) && (r.glass !== undefined || String(r.seedColor).toLowerCase() !== OLD_SEED) ? String(r.seedColor) : defaults.seedColor,
-    glass: pick(r.glass, ['auto', 'full', 'light', 'solid'] as const, defaults.glass),
+    glass: pick(r.glass, ['auto', 'little', 'full', 'light', 'solid'] as const, defaults.glass),
     density: pick(r.density, ['comfortable', 'compact'] as const, defaults.density),
     fontScale: clamp(r.fontScale, 0.8, 1.6, 1),
     reducedMotion: pick(r.reducedMotion, ['system', 'on', 'off'] as const, 'system'),

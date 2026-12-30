@@ -48,7 +48,7 @@ Nothing is signed, so Windows may show an unknown publisher.
 
 ## What it looks like
 
-Clear glass over slow moving lights, in the colour you choose. Sending a message, finishing a download and deleting something each have their own moment, and all of it stops when your system asks for less motion. A plain look with the controls of your system is one setting away.
+Google's Material 3 in the colour you choose: solid, calm tones, with a little glass only on what floats, such as menus and dialogs. Sending a message, finishing a download and deleting something each have their own moment, and all of it stops when your system asks for less motion. A plain look with the controls of your system is one setting away.
 
 <img src="docs/pictures/tour.webp" alt="A recording: the models list, a model, the rows of a dataset, a chat answered word by word, and jobs" width="100%">
 

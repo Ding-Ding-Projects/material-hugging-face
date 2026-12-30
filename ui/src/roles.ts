@@ -52,6 +52,25 @@ export function rolesFor(seed: string, dark: boolean): Roles {
   };
 }
 
+/** The default look: Google's own Material 3. Every resting surface is a solid tone of its scale; only `pop`, for
+ *  what floats over the page for a while, is a little see-through. No lights, no rims, and one accent: primary. */
+export function calmRoles(seed: string, dark: boolean): Roles {
+  const r = rolesFor(seed, dark), from = Hct.fromInt(argbFromHex(seed)), grey = from.chroma < 12, off = 'transparent';
+  const n = TonalPalette.fromHueAndChroma(from.hue, grey ? 1 : 6), v = TonalPalette.fromHueAndChroma(from.hue, grey ? 2 : 8), q = TonalPalette.fromHueAndChroma(from.hue, grey ? 4 : 16);
+  const p = TonalPalette.fromHueAndChroma(from.hue, grey ? 6 : Math.max(40, Math.min(from.chroma, 64)));
+  const soft = TonalPalette.fromHueAndChroma(from.hue, grey ? 4 : 40); // containers stay calmer at night
+  const c = (t: TonalPalette, tone: number) => hexFromArgb(t.tone(tone));
+  const scale = dark ? [4, 10, 12, 17, 22] : [100, 96, 94, 92, 90], [o0, o1, o2, o3, o4] = scale.map((t) => c(n, t));
+  const primary = dark ? { p: c(p, 80), onp: c(p, 20), pc: c(soft, 30), onpc: c(soft, 90) } : { p: c(p, 40), onp: '#ffffff', pc: c(p, 90), onpc: c(p, 10) };
+  const second = dark ? { s: c(q, 80), sc: c(q, 30), onsc: c(q, 90) } : { s: c(q, 40), sc: c(q, 90), onsc: c(q, 10) };
+  return {
+    ...r, ...primary, ...second, bg: c(n, dark ? 6 : 98), on: c(n, dark ? 90 : 10), on2: c(v, dark ? 80 : 30), ln: c(v, dark ? 30 : 80), ln2: c(v, dark ? 60 : 50),
+    o0, o1, o2, o3, o4, s0: o0, s1: dark ? o2 : o1, s2: o3, s3: dark ? o4 : o4, s4: c(n, dark ? 28 : 86), pop: alpha(o2, dark ? 0.8 : 0.76),
+    x: primary.p, onx: primary.onp, x2: primary.p, rim: off, rim2: off, gl: off, l1: off, l2: off, l3: off, l4: off,
+    sh: dark ? '0 2px 6px 2px rgba(0,0,0,.3), 0 1px 2px rgba(0,0,0,.4)' : '0 4px 8px 3px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.2)', sh2: 'none',
+  };
+}
+
 /** The same colours under the names the Material components read. These are always opaque. */
 export function materialFrom(r: Roles, dark: boolean): Roles {
   return {

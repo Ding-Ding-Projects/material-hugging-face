@@ -1,27 +1,31 @@
-// How much glass the window wears. Full: panes let the lights through and what floats blurs what is
-// under it. Light: the same panes, nothing blurs. Solid: no see-through surface at all.
-// Left to itself it starts full and steps down for good reasons only: the system asks for less
-// transparency, the person asks for more contrast, or this computer draws too slowly.
+// How much glass the window wears. Little, the look every copy starts with: Google's own Material 3,
+// where only what floats over the page for a while (a menu, a tooltip, a dialog, the bar of running
+// work) is a little see-through. Solid: the same look with none at all. Full: the earlier look, clear
+// panes with lights behind them. Light: those panes, and nothing blurs.
+// Left to itself it steps down for good reasons only: the system asks for less transparency, the
+// person asks for more contrast, or this computer draws too slowly.
 import type { Settings } from './settings';
-import type { Roles } from './roles';
+import { calmRoles, rolesFor, type Roles } from './roles';
 
-export type Glass = 'full' | 'light' | 'solid';
+export type Glass = 'little' | 'full' | 'light' | 'solid';
 let slow = false;
 const wantsSolid = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-transparency: reduce)').matches;
 
 export function glassFor(s: Pick<Settings, 'glass' | 'contrast'>): Glass {
   if (s.contrast) return 'solid';
   if (s.glass !== 'auto') return s.glass;
-  return wantsSolid() ? 'solid' : slow ? 'light' : 'full';
+  return wantsSolid() || slow ? 'solid' : 'little';
 }
 
-/** The colours as this much glass shows them. What has no blur behind it gets its opaque twin; solid also puts the lights out. */
+/** The colours as this much glass shows them. What has no blur behind it gets its opaque twin. */
 export function dressed(r: Roles, glass: Glass): Roles {
   if (glass === 'full') return r;
-  if (glass === 'light') return { ...r, pop: r.o2 };
-  const off = 'transparent';
-  return { ...r, s0: r.o0, s1: r.o1, s2: r.o2, s3: r.o3, s4: r.o4, pop: r.o2, l1: off, l2: off, l3: off, l4: off };
+  return glass === 'little' ? r : { ...r, pop: r.o2 };
 }
+/** All colours of the window for one chosen colour. */
+export const coloursFor = (seed: string, dark: boolean, glass: Glass): Roles => dressed(calm(glass) ? calmRoles(seed, dark) : rolesFor(seed, dark), glass);
+/** Whether it is Google's look, with the glass on or off, and not the earlier panes. */
+export const calm = (glass: Glass): boolean => glass === 'little' || glass === 'solid';
 
 /** The middle time between frames, in milliseconds. A few long ones are work, not a weak computer. */
 export const middle = (frames: number[]): number => [...frames].sort((a, b) => a - b)[Math.floor(frames.length / 2)] ?? 0;

@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { rolesFor, SEEDS } from '../src/roles';
-import { dressed, glassFor, middle } from '../src/glass';
+import { SEEDS } from '../src/roles';
+import { coloursFor, glassFor, middle } from '../src/glass';
 import { SHAPES, shapeClip } from '../src/shapes';
 import { sanitize } from '../src/settings';
 
@@ -20,9 +20,9 @@ const bright = (c: Rgba) => { const [r, g, b] = c.slice(0, 3).map((v) => { const
 const contrast = (a: Rgba, b: Rgba) => { const [x, y] = [bright(a), bright(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 describe('words on glass', () => {
-  for (const seed of [...SEEDS.map((s) => s.hex), '#777777', '#00ff00', '#ff00aa']) for (const dark of [false, true]) for (const glass of ['full', 'light', 'solid'] as const) {
+  for (const seed of [...SEEDS.map((s) => s.hex), '#777777', '#00ff00', '#ff00aa']) for (const dark of [false, true]) for (const glass of ['little', 'full', 'light', 'solid'] as const) {
     it(`can be read: ${seed}, ${dark ? 'dark' : 'light'}, ${glass}`, () => {
-      const r = dressed(rolesFor(seed, dark), glass), bad: string[] = [];
+      const r = coloursFor(seed, dark, glass), bad: string[] = [];
       const page = read(r.bg), grounds = [page, ...['l1', 'l2', 'l3', 'l4'].map((l) => over(read((r as any)[l]), page))];
       const check = (word: string, ground: Rgba, need: number, where: string) => { const c = contrast(over(read((r as any)[word]), ground), ground); if (c < need) bad.push(`${word} on ${where}: ${c.toFixed(2)}`); };
       grounds.forEach((g, i) => {
@@ -40,7 +40,7 @@ describe('words on glass', () => {
 
 describe('how much glass', () => {
   it('follows the person first, and thins by itself only for a reason', () => {
-    expect(glassFor({ glass: 'auto', contrast: false })).toBe('full');
+    expect(glassFor({ glass: 'auto', contrast: false })).toBe('little');
     expect(glassFor({ glass: 'light', contrast: false })).toBe('light');
     expect(glassFor({ glass: 'full', contrast: true })).toBe('solid');
     expect(middle([16, 16, 400, 17, 16])).toBe(16);
@@ -49,6 +49,33 @@ describe('how much glass', () => {
     expect(sanitize({ seedColor: '#ffc53d' }).seedColor).toBe('#2b6bff');
     expect(sanitize({ seedColor: '#ffc53d', glass: 'auto' }).seedColor).toBe('#ffc53d');
     expect(sanitize({ seedColor: '#386a20' }).seedColor).toBe('#386a20');
+  });
+});
+
+describe('a little glass', () => {
+  // The only places that may let the page through. A new one is a decision, so it has to be written down here.
+  const MAY = ['.context-menu', '.sheet', '.palette', '.super-confirm', '.onboarding', '.dim-sum', '.work-row', '.work-panel', '.guide-card', '.panel-float', '.mr-moment > div', '.mr-moment.is-failed > div'];
+  const css = (name: string) => readFileSync(resolve(__dirname, '../src/styles', name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = (text: string) => [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), blur: body.match(/(?:^|[ ;])backdrop-filter:\s*([^;]+)/)?.[1].trim() })).filter((r) => r.blur);
+  const names = (sel: string) => sel.replace(':root[data-style="google"]', '').replace('.scrim ', '').trim().replace(/^:is\((.*)\)$/, '$1').split(',').map((x) => x.trim());
+  it('is only on what floats for a while', () => {
+    const lit = rules(css('google.css')).filter((r) => r.blur !== 'none').flatMap((r) => names(r.sel));
+    expect(lit.length).toBeGreaterThan(5);
+    expect(lit.filter((x) => !MAY.includes(x))).toEqual([]);
+  });
+  it('leaves no blur of the earlier look behind', () => {
+    const off = rules(css('google.css')).filter((r) => r.blur === 'none').map((r) => r.sel).join(' ');
+    expect(css('google.css')).toMatch(/--blur: none/);
+    for (const r of rules(css('glass.css')).filter((r) => r.blur!.includes('blur('))) for (const x of names(r.sel)) expect(off, x).toContain(x);
+  });
+  it('can be read over anything that may lie under it', () => {
+    for (const { hex: seed } of SEEDS) for (const dark of [false, true]) {
+      const r = coloursFor(seed, dark, 'little') as unknown as Record<string, string>, pop = read(r.pop);
+      for (const under of ['bg', 'o1', 'o2', 'o4', 'pc', 'sc', 'p', 'tc', 'ec']) {
+        const face = over(pop, read(r[under]));
+        for (const [ink, least] of [['on', 4.5], ['on2', 4.5], ['p', 3]] as const) expect(contrast(read(r[ink]), face), `${seed} ${dark ? 'dark' : 'light'}: ${ink} over ${under}`).toBeGreaterThanOrEqual(least);
+      }
+    }
   });
 });
 

@@ -3,8 +3,8 @@
 import { argbFromHex, hexFromArgb, themeFromSourceColor, Scheme } from '@material/material-color-utilities';
 import { settings, Settings } from './settings';
 import { motionVars } from './motion-model';
-import { materialFrom, rolesFor } from './roles';
-import { dressed, glassFor } from './glass';
+import { materialFrom } from './roles';
+import { calm, coloursFor, glassFor } from './glass';
 
 const ROLES: (keyof ReturnType<Scheme['toJSON']>)[] = [
   'primary', 'onPrimary', 'primaryContainer', 'onPrimaryContainer', 'secondary', 'onSecondary', 'secondaryContainer', 'onSecondaryContainer',
@@ -72,7 +72,8 @@ export function applyTheme(s: Settings = settings.effective()): void {
   }
   const glass = glassFor(s);
   root.dataset.glass = glass;
-  const roles = dressed(rolesFor(s.seedColor, prefersDark(s)), glass);
+  root.dataset.style = calm(glass) ? 'google' : 'panes';
+  const roles = coloursFor(s.seedColor, prefersDark(s), glass);
   const scheme = materialFrom(roles, prefersDark(s));
   for (const [k, v] of Object.entries(roles)) root.style.setProperty(`--${k}`, v);
   for (const [k, v] of Object.entries(scheme)) root.style.setProperty(`--md-sys-color-${kebab(k)}`, v);

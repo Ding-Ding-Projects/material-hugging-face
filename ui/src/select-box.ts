@@ -25,8 +25,8 @@ button.trigger:focus-visible, :host([open]) button.trigger { border-color: var(-
 .chev { flex: none; width: 24px; height: 24px; transition: transform .35s cubic-bezier(.38,1.21,.22,1); fill: currentColor; }
 :host([open]) .chev { transform: rotate(180deg); }
 .pop { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 240px; max-width: min(520px, 94vw); overflow: hidden;
-  border-radius: 26px; background: var(--sheen, linear-gradient(transparent, transparent)), var(--pop, var(--md-sys-color-surface-container, #efedf4)); color: var(--md-sys-color-on-surface, #1b1b1f);
-  -webkit-backdrop-filter: var(--blur, none); backdrop-filter: var(--blur, none);
+  border-radius: 26px; background: var(--sheen, linear-gradient(transparent, transparent)), var(--sel-pop, var(--pop, var(--md-sys-color-surface-container, #efedf4))); color: var(--md-sys-color-on-surface, #1b1b1f);
+  -webkit-backdrop-filter: var(--sel-blur, var(--blur, none)); backdrop-filter: var(--sel-blur, var(--blur, none));
   box-shadow: var(--rimsh, 0 0 #0000), var(--sh, 0 8px 28px rgb(0 0 0 / .22)); transform-origin: top center; animation: drop .35s cubic-bezier(.38,1.21,.22,1) both; }
 .pop.up { transform-origin: bottom center; }
 .bar { display: flex; gap: 6px; align-items: center; padding: 10px 10px 6px; }

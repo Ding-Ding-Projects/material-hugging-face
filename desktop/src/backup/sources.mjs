@@ -99,4 +99,6 @@ export async function putBack(index, at, { cache, dir, ollama = ollamaRoot(), li
   for (const ref of index.refs ?? []) if (/^[\w./-]+$/.test(ref) && !ref.includes('..') && !(await stat(join(root, 'refs', ...ref.split('/'))).catch(() => null))) await writeRef(root, ref, index.commit);
   return join(root, 'snapshots', index.commit);
 }
-export const saveText = async (file, text) => { await mkdir(dirname(file), { recursive: true }); await writeFile(`${file}.new`, text); await rename(`${file}.new`, file); };
+let turn = 0;
+/** A name of its own for each write, so two of them can never take the other's file away. */
+export const saveText = async (file, text) => { const fresh = `${file}.${process.pid}-${++turn}.new`; await mkdir(dirname(file), { recursive: true }); await writeFile(fresh, text); await rename(fresh, file).catch(async (e) => { await rm(fresh, { force: true }); throw e; }); };

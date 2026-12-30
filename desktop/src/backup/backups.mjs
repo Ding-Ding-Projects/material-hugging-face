@@ -18,6 +18,7 @@ export function createBackups({ dir, vault, fetch, locate, cache, downloads, lin
   let data = { jobs: [], made: [], user: '' }, who = null, closing = false, queue = Promise.resolve(), timer = null;
   const keys = new Map(), active = new Map(), speed = new Map(), seen = new Map(); // seen: backups opened with a password, until the app ends
   const hubOf = createRegistry({ fetch, locate, account: () => who, agent: `material-hugging-face/${version}`, ...(env.MHF_IMAGE_REGISTRY ? { base: env.MHF_IMAGE_REGISTRY } : {}), ...(env.MHF_IMAGE_HUB ? { hub: env.MHF_IMAGE_HUB } : {}) });
+  const runs = new Map(); // what is under way, by job, to wait for its end
   const save = () => (queue = queue.catch(() => {}).then(() => saveText(file, JSON.stringify(data))));
   const ready = (async () => {
     try { data = { ...data, ...JSON.parse(await readFile(file, 'utf8')) }; } catch { /* the first time */ }
@@ -205,7 +206,7 @@ export function createBackups({ dir, vault, fetch, locate, cache, downloads, lin
   }
 
   // ---- The line ----
-  function next() { if (closing) return; for (const j of [...data.jobs].reverse()) { if (active.size >= 2) return; if (j.state === 'waiting' && !active.has(j.id)) void run(j); } }
+  function next() { if (closing) return; for (const j of [...data.jobs].reverse()) { if (active.size >= 2) return; if (j.state === 'waiting' && !active.has(j.id)) runs.set(j.id, run(j).catch(() => {})); } }
   async function run(j) {
     const stop = new AbortController(); active.set(j.id, stop); Object.assign(j, { state: 'running', error: undefined, needs: undefined }); tell(true);
     try {
@@ -265,7 +266,7 @@ export function createBackups({ dir, vault, fetch, locate, cache, downloads, lin
       const j = { id: name(), way: 'up', source: id, kind: s.kind, type: s.type, name: s.name, commit: s.commit, refs: s.refs, folder: s.folder, repo: to, tag: `backup-${Buffer.from(head.id, 'base64url').toString('hex').slice(0, 12)}`, head, state: 'waiting', step: 'check', added: Date.now(), size, data: list, files, parts: upTo(size).map((p, n) => ({ n, ...p })) };
       await hold(j, key); data.repo = to; data.jobs.unshift(j); await save(); tell(true); next(); return { id: j.id };
     }),
-    pause: guard(async (id) => { const j = job(id); if (active.has(id)) active.get(id).abort(new Error('paused')); else if (j?.state === 'waiting') { j.state = 'paused'; await save(); tell(true); } }),
+    pause: guard(async (id) => { const j = job(id); if (active.has(id)) { active.get(id).abort(new Error('paused')); await Promise.race([runs.get(id), new Promise((r) => { setTimeout(r, 3000).unref?.(); })]); } else if (j?.state === 'waiting') { j.state = 'paused'; await save(); tell(true); } }),
     /** Goes on. After a restart on a computer with no safe place for secrets, the password is needed again. */
     resume: guard(async (id, password) => {
       const j = job(id); if (!j || j.state === 'done') throw new Error('There is nothing left to do.');
