@@ -865,6 +865,41 @@
    "width": 1440,
    "height": 581,
    "look": "plain"
+  },
+  "AiPlan": {
+   "title": "AI plan",
+   "screen": "local/plan",
+   "width": 1440,
+   "height": 1360,
+   "look": "modern"
+  },
+  "AiPlanOwn": {
+   "title": "AI plan with your own numbers",
+   "screen": "local/plan",
+   "width": 1440,
+   "height": 1000,
+   "look": "modern"
+  },
+  "AiPlanLimit": {
+   "title": "AI plan at its limit",
+   "screen": "local/plan",
+   "width": 1440,
+   "height": 1240,
+   "look": "modern"
+  },
+  "AiPlanPrices": {
+   "title": "API prices and play credits",
+   "screen": "local/plan",
+   "width": 1440,
+   "height": 1430,
+   "look": "modern"
+  },
+  "PlainAiPlan": {
+   "title": "Plain mode: AI plan",
+   "screen": "local/plan",
+   "width": 1440,
+   "height": 900,
+   "look": "plain"
   }
  }
 }

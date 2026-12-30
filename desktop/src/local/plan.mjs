@@ -22,6 +22,9 @@ const limitsIn = (o, was) => { const out = structuredClone(was); for (const [spa
 /** The start of the week a moment is in, when the week begins on a day of its own. */
 export function weekFrom(now, day) { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() - day + 7) % 7)); return d.getTime(); }
 
+/** A name without its owner, packing and signs, so that two ways to write one model meet. */
+export const plainName = (name) => String(name).toLowerCase().split('/').pop().replace(/\.gguf$/, '').replace(/[-_:.](i?q\d\w*|ud-\w+|bf16|f16|gguf|instruct|it|chat|latest)(?=$|[-_:.])/g, '').replace(/[-_:.](i?q\d\w*|gguf|instruct|it|chat|latest)(?=$|[-_:.])/g, '').replace(/[^a-z0-9]/g, '');
+
 /** Prices of a list as Hugging Face publishes it: dollars for a million tokens, by model and provider. */
 export function readPrices(list) {
   const out = {};
@@ -85,7 +88,9 @@ export function createPlan({ file = join(dataDir(), 'ai-plan.json'), now = Date.
   /** The price of a model at Hugging Face's providers: its own, or the one the person compares it with. */
   function priced(name) {
     if (!name) return undefined; const family = familyOf(name), said = d.compare[family], ids = Object.keys(prices.models);
-    const id = said && prices.models[said] ? said : prices.models[name] ? name : ids.find((x) => familyOf(x) === family) ?? ids.find((x) => family.startsWith(`${familyOf(x)}-`) && /^(q\d|iq\d|f16|bf16|ud)/.test(family.slice(familyOf(x).length + 1)));
+    let id = said && prices.models[said] ? said : prices.models[name] ? name : ids.find((x) => familyOf(x) === family) ?? ids.find((x) => family.startsWith(`${familyOf(x)}-`) && /^(q\d|iq\d|f16|bf16|ud)/.test(family.slice(familyOf(x).length + 1)));
+    // Ollama writes the same model as llama3.1:8b.
+    const short = plainName(name); if (!id && short.length > 3) id = ids.find((x) => plainName(x) === short);
     if (!id) return undefined; const l = [...prices.models[id]].sort((a, b) => a.in + a.out - b.in - b.out), p = d.offer === 'dearest' ? l.at(-1) : l[0];
     return { model: id, ...p, at: prices.at, compared: id === said && familyOf(id) !== family };
   }

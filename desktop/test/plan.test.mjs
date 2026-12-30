@@ -9,7 +9,7 @@ import { createLoad } from '../src/local/load.mjs';
 import { createBridge, spent } from '../src/local/bridge-server.mjs';
 import { createStreams } from '../src/hf/streams.mjs';
 import { createServer } from 'node:http';
-import { createPlan, PLANS, readPrices, weekFrom } from '../src/local/plan.mjs';
+import { createPlan, plainName, PLANS, readPrices, weekFrom } from '../src/local/plan.mjs';
 
 const MIN = 60_000, HOUR = 60 * MIN, LIST = [{ id: 'tea/leaf-8B', providers: [{ provider: 'dear', pricing: { input: 1, output: 3 } }, { provider: 'fair', pricing: { input: 0.1, output: 0.4 } }, { provider: 'none' }] }, { id: 'tea/pot-70B', providers: [{ provider: 'fair', pricing: { input: 2, output: 2 } }] }, { id: 'tea/free', providers: [{ provider: 'gift', pricing: { input: 0, output: 0 } }] }];
 async function setup(t, more = {}) {
@@ -87,4 +87,9 @@ test('a program that trains here waits at a limit, and the commands that only mo
   const dir = await mkdtemp(join(tmpdir(), 'plan-run-')), p = asked(true), made = []; t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }));
   const { createPrograms } = await import('../src/hf/programs.mjs'), own = createPrograms({ dir, plan: p, config: { changed: () => ({}) }, env: { ...process.env, HOME: dir }, emit: (e) => made.push(e), spawn: () => { const c = new EventEmitter(); c.pid = 1; for (const k of ['stdout', 'stderr']) { c[k] = new EventEmitter(); c[k].setEncoding = () => {}; } setTimeout(() => c.emit('close', 0), 5); return c; } });
   const no = await own.run({ key: '1', kind: 'uv', args: ['run', 'train.py'] }); assert.deepEqual([no.ok, no.needs], [false, 'plan']); await own.run({ key: '2', kind: 'hf', args: ['env'], command: 'env' }); assert.equal(p.box.asks.length, 1); assert.equal(p.box.asks[0].kind, 'job');
+});
+test('the names of Ollama and of packed files meet the names of the price list, and others do not', () => {
+  const same = (a, b) => plainName(a) === plainName(b);
+  assert.ok(same('llama3.1:8b', 'meta-llama/Llama-3.1-8B-Instruct')); assert.ok(same('gpt-oss:20b', 'openai/gpt-oss-20b')); assert.ok(same('llama3.1:8b-instruct-q4_K_M', 'meta-llama/Llama-3.1-8B-Instruct')); assert.ok(same('gemma3:4b', 'google/gemma-3-4b-it'));
+  assert.ok(!same('qwen3:8b', 'Qwen/Qwen3-14B')); assert.ok(!same('deepseek-r1:8b', 'deepseek-ai/DeepSeek-R1'));
 });

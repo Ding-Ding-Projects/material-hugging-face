@@ -594,6 +594,31 @@
    "id": "PlainBackups",
    "name": "App features: Backups in plain mode",
    "canvas": 4
+  },
+  {
+   "id": "AiPlan",
+   "name": "App features: AI plan",
+   "canvas": 4
+  },
+  {
+   "id": "AiPlanOwn",
+   "name": "App features: AI plan with your own numbers",
+   "canvas": 4
+  },
+  {
+   "id": "AiPlanLimit",
+   "name": "App features: AI plan at its limit",
+   "canvas": 4
+  },
+  {
+   "id": "AiPlanPrices",
+   "name": "App features: API prices and play credits",
+   "canvas": 4
+  },
+  {
+   "id": "PlainAiPlan",
+   "name": "App features: AI plan in plain mode",
+   "canvas": 4
   }
  ],
  "boards": {
@@ -1766,6 +1791,56 @@
    "page": "PlainBackups",
    "expand": "fill",
    "is_interactive": true
+  },
+  "AiPlan.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1360,
+   "title": "AI plan",
+   "page": "AiPlan",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AiPlanOwn.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "AI plan with your own numbers",
+   "page": "AiPlanOwn",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AiPlanLimit.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "AI plan at its limit",
+   "page": "AiPlanLimit",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AiPlanPrices.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1430,
+   "title": "API prices and play credits",
+   "page": "AiPlanPrices",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainAiPlan.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Plain mode: AI plan",
+   "page": "PlainAiPlan",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -1885,7 +1960,12 @@
   "BackupBack.dc.html",
   "Curious.dc.html",
   "OnlineInstaller.dc.html",
-  "PlainBackups.dc.html"
+  "PlainBackups.dc.html",
+  "AiPlan.dc.html",
+  "AiPlanOwn.dc.html",
+  "AiPlanLimit.dc.html",
+  "AiPlanPrices.dc.html",
+  "PlainAiPlan.dc.html"
  ],
  "notes": {
   "nHome": {
@@ -2938,6 +3018,51 @@
    "w": 320,
    "text": "The same backups with nothing fancy. Every button of the modern page is here.",
    "page": "PlainBackups",
+   "fill": "green",
+   "size": "l"
+  },
+  "nAiPlan": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A pretend subscription so that the Windows Brain and the GPU get a rest. A 5-hour meter and a weekly one for each of them, five plans, and what counts. Nothing is sold and no account is needed.",
+   "page": "AiPlan",
+   "fill": "green",
+   "size": "l"
+  },
+  "nAiPlanOwn": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The fifth plan takes a number for each part and each meter. The meters follow at once.",
+   "page": "AiPlanOwn",
+   "fill": "green",
+   "size": "l"
+  },
+  "nAiPlanLimit": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "When a meter is full it says which one and when it resets. In the chat the question is kept: it can go out by itself later, or a model at Hugging Face can answer now. An answer that was being written is finished first.",
+   "page": "AiPlanLimit",
+   "fill": "green",
+   "size": "l"
+  },
+  "nAiPlanPrices": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "What the same tokens would have cost at a paid API, for these 5 hours, this week and overall, with the source and the date of the prices. Play credits are pretend money that you gives to themselves. Example numbers.",
+   "page": "AiPlanPrices",
+   "fill": "green",
+   "size": "l"
+  },
+  "nPlainAiPlan": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The same AI plan with nothing fancy. Both meters, every plan, the prices and the play credits are here.",
+   "page": "PlainAiPlan",
    "fill": "green",
    "size": "l"
   }

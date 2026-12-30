@@ -245,6 +245,7 @@ ul.h-repos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .p-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 28px; } .p-two.wide { gap: 16px; align-items: start; }
 .p-meter header { margin-bottom: 10px; } .p-meter h3 { margin: 0; } .p-meter header p { margin: 2px 0 0; }
 .p-line { display: flex; gap: 14px; align-items: center; padding: 8px 0; } .p-line > div { flex: 1; min-width: 0; } .p-line .h-bar { margin: 6px 0 4px; } .p-line strong { font-variant-numeric: tabular-nums; }
+.p-line.full .h-bar i { background: var(--md-sys-color-error); } .p-line.full strong { font-weight: 700; }
 .p-held { margin: 10px 0 14px; padding: 14px 18px; border-radius: 20px; background: var(--s1); color: var(--on); --on2: var(--on); } .p-held p { margin: 0 0 6px; } .p-held .row { margin-top: 8px; }
 .p-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); gap: 10px; margin: 12px 0 16px; }
 .p-plans button { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: start; padding: 16px; border: 0; border-radius: 20px; background: var(--s2); color: var(--on); font: inherit; cursor: pointer; }
