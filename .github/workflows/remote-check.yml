@@ -4,7 +4,7 @@ name: Web control check
 # the whole thing in a real container.
 on:
   push:
-    branches: [main]
+    branches: [main, remote-check]
     paths: ['remote/**', 'desktop/src/remote/**', 'ui/src/remote/**', 'scripts/remote-check*', '.github/workflows/remote-check.yml']
   workflow_dispatch:
 
@@ -129,3 +129,76 @@ jobs:
           name: pictures-app-${{ matrix.browser }}
           path: ${{ runner.temp }}/pictures
           retention-days: 7
+
+  # Two copies of the app join a page over the network of a Windows computer, and keep their key there.
+  join:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            browser-extension
+            design
+            desktop
+            docs
+            remote
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node desktop/scripts/copy-ui.mjs
+      - name: Join, leave the window, come back
+        shell: bash
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw
+          SHOTS: ${{ runner.temp }}/pictures
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.66.1
+          cd "$GITHUB_WORKSPACE" && node scripts/remote-join-check.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-join-windows
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
+
+  # The page on another computer: this one, reached over SSH like any other.
+  far:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            browser-extension
+            design
+            desktop
+            docs
+            remote
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build
+      - run: node desktop/scripts/copy-ui.mjs
+      - name: Put up, joined, renewed, stopped, taken away
+        run: |
+          at=$(hostname -I | awk '{print $1}')
+          mkdir -p ~/.ssh /tmp/sshd && sudo mkdir -p /run/sshd
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+          ssh-keygen -q -t ed25519 -N '' -f /tmp/sshd/host
+          cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys && chmod go-w ~
+          sudo chown root /tmp/sshd/host
+          sudo /usr/sbin/sshd -p 2222 -h /tmp/sshd/host -o "ListenAddress=$at"
+          echo "[$at]:2222 $(cut -d' ' -f1,2 /tmp/sshd/host.pub)" >> ~/.ssh/known_hosts
+          MHF_TEST_DOCKER_HOST="$(whoami)@$at:2222" node scripts/remote-far-check.mjs
