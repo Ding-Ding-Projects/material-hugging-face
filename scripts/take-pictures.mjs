@@ -28,6 +28,10 @@ mkdirSync(agent, { recursive: true });
 const line = (type, minute, content) => JSON.stringify({ type, timestamp: `2026-12-26T10:0${minute}:00Z`, message: { role: type, ...(type === 'assistant' ? { model: 'demo-model' } : {}), content } });
 writeFileSync(join(agent, 'one.jsonl'), [line('user', 2, 'The caption script skips every fourth picture. Find out why.'), line('assistant', 2, [{ type: 'thinking', thinking: 'The batch size is 4 and the last item may be dropped.' }, { type: 'tool_use', id: '1', name: 'Read', input: { file_path: 'captions/caption.py' } }]), line('user', 3, [{ type: 'tool_result', tool_use_id: '1', content: 'for i in range(0, len(rows), 4):\n    batch = rows[i:i + 3]' }]), line('assistant', 3, [{ type: 'tool_use', id: '2', name: 'Edit', input: { old: 'i + 3', new: 'i + 4' } }]), line('user', 4, [{ type: 'tool_result', tool_use_id: '2', content: 'Done' }]), line('assistant', 5, [{ type: 'text', text: 'Each slice ended one row early. It is **fixed**, and 12 tests pass.' }])].join('\n'));
 writeFileSync(join(agent, 'two.jsonl'), [line('user', 1, 'Trim the training data'), line('assistant', 2, [{ type: 'text', text: 'Done.' }])].join('\n'));
+// Made-up use of the last days for the AI plan.
+mkdirSync(join(work, 'profile'), { recursive: true });
+{ const now = Date.now(), H = 3_600_000, use = Array.from({ length: 9 }, (_, i) => ({ at: now - i * 0.25 * H, ms: 40_000, kind: i % 4 === 3 ? 'app' : 'chat', name: 'tiny/chat-7b', model: 'tiny/chat-7b', in: 21_000 + i * 900, out: 4200 + i * 310, cpu: 150, gpu: 0 }));
+  writeFileSync(join(join(work, 'profile'), 'ai-plan.json'), JSON.stringify({ v: 1, plan: 'steady', five: { at: now - 2.4 * H, cpu: 3100, gpu: 0 }, week: { at: now - 50 * H, cpu: 21_000, gpu: 0 }, list: use })); }
 // Two made-up servers that were never started: nothing of the game is fetched and no licence is accepted.
 for (const more of [{ name: 'Tea house', version: '1.21.4' }, { name: 'Building club', version: '1.21.4', where: 'docker', port: 25570 }]) await createManager({ dir: join(work, 'mc'), fetcher: async () => { throw new Error('no network'); } }).action({ op: 'mc-create', ...more });
 const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_IMAGE_REGISTRY: registry.base, MHF_IMAGE_HUB: registry.base, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
@@ -103,6 +107,8 @@ try {
     await press('Back up'); await wait(700); await press('Sign in and pick a password'); await form('user', `document.getElementById('user').value='${registry.user}';document.getElementById('token').value='${registry.token}';document.getElementById('form').requestSubmit()`);
     await wait(1500); await form('help', `document.getElementById('help').click();document.getElementById('form').requestSubmit()`); await wait(9000); await js('document.activeElement?.blur()'); await picture('backups');
   }
+  // The meters of the AI plan, partly used by made-up chats.
+  if (need('ai-plan')) { await js(`(async () => { const run = (op, more = {}) => materialHuggingFace.bridge.run({ op, ...more }); await run('plan-set', { set: { plan: 'steady' } }); await run('plan-top', { usd: 20 }); })()`); await go('local/plan', 2500); await js('document.activeElement?.blur()'); await picture('ai-plan'); }
   if (need('web-builder')) { await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
     await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder'); }
   // The questions and lists that open over a page.

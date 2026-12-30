@@ -28,6 +28,14 @@ The reason is written beside the button or shown when you hold the pointer over 
 In the same cache folder the other Hugging Face tools on this computer use, so nothing is downloaded twice. You can choose a normal folder instead when you start a download.
 [Open Local](#/local)
 
+## Can the app keep models from working my computer all day? {#ai-plan}
+Yes. Open AI plan under Local and choose a limit for 5 hours and for a week. At the limit new work waits until the meter resets, and the app says when that is. It looks like a subscription, but nothing is sold: it is your own limit, and you can change it or switch it off.
+[Open AI plan](#/local/plan)
+
+## Do play credits cost anything? {#play-credits}
+No. They are pretend money that you give to yourself. The amounts come from the prices Hugging Face publishes for its services, so you see what the same answers would have cost there. Nobody is charged, and your real credits are not touched.
+[Open AI plan](#/local/plan)
+
 ## Can I keep a copy of a model somewhere else? {#backup}
 Yes. Open Backups under Local and press Back up. The model is locked on this computer with a password you pick and then goes to a public repository of yours at Docker Hub. Others can see that something is there, when it was made and about how large it is, but not which model it is.
 [Open Backups](#/local/backups)

@@ -1,10 +1,11 @@
 {
  "about": "Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.",
- "commit": "1e53edb8b0c947c4888083e36b8badcf8f594efb",
- "changedSince": false,
+ "commit": "298d2bb8abd8a351ebb4496c0d5130cbc2c1f8a7",
+ "changedSince": true,
  "pictures": {
   "actions.webp": "7054d2cb0d749b0f19200c185d6040d2317b3196109039e8a4ec7bda46a42cb3",
   "agents.webp": "75a873cb16f683b5cde694e52a19f8205096d18c9c1580d4aecbb98a7232c140",
+  "ai-plan.webp": "6238136633b90ca743e0abbe9599a65aea4c7a9849a388026a19673e7b704db7",
   "backups.webp": "987adbc7fcb7040f00dbbe1c92d68708959e170cee954b1db8dfd5f899e88db5",
   "cantonese.webp": "b3bf76689e6a73ecb08b2b6b72bce0631027e44813bd07f5613e2ef01b396e7e",
   "chat.webp": "3c981db743af458f91ab9eb71c7a98eb08e45b005b52fe402371b1db957cfe35",

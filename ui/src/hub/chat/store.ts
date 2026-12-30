@@ -1,11 +1,12 @@
 // Conversations, kept in this app's own database on this computer. A conversation is a tree of
 // messages: writing a message again or asking for another answer adds a branch and loses nothing.
 export interface Picture { name: string; type: string; url: string }
+import type { Held } from '../plan-state';
 export interface ToolCall { id: string; name: string; arguments: string; state?: 'asking' | 'running' | 'done' | 'failed' | 'declined'; result?: string; ms?: number }
 export interface Message {
   id: string; parent: string | null; role: 'user' | 'assistant'; at: number; text: string; pictures?: Picture[]; files?: { name: string; text: string }[];
   thought?: string; thoughtMs?: number; tools?: ToolCall[]; before?: { text: string; tools: ToolCall[] }[];
-  model?: string; provider?: string; /** How much of a model of this computer was on the graphics card, from 0 to 1. */ card?: number; tokens?: { in: number; out: number }; ms?: number; first?: number; error?: string; needs?: string; step?: { text: string; share?: number; held?: string }; stopped?: boolean; finish?: string; liked?: boolean;
+  model?: string; provider?: string; /** How much of a model of this computer was on the graphics card, from 0 to 1. */ card?: number; tokens?: { in: number; out: number }; ms?: number; first?: number; error?: string; needs?: string; /** What held it back, when that was the person's own AI plan. */ held?: Held; step?: { text: string; share?: number; held?: string }; stopped?: boolean; finish?: string; liked?: boolean;
 }
 export interface Params { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number; seed?: number; stop?: string[]; reasoning_effort?: string; response_format?: any; tool_choice?: string; logprobs?: boolean; top_logprobs?: number }
 export interface Chat {

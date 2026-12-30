@@ -79,7 +79,11 @@ export function chatBody(request) {
   return body;
 }
 
-export function createStreams({ client, config, token, emit, keyFor }) {
+/** A server on this computer, whose work wears this computer. */
+const onThisOne = (server) => { try { return /^(127(\.\d+){3}|localhost|\[::1\])$/.test(new URL(server).hostname); } catch { return false; } };
+
+/** `plan` holds back work of this computer when the person's own limit is reached, and counts it otherwise. */
+export function createStreams({ client, config, token, emit, keyFor, plan }) {
   const open = new Map();
   let next = 1;
 
@@ -90,8 +94,8 @@ export function createStreams({ client, config, token, emit, keyFor }) {
     const say = (e) => emit({ id, ...e });
     // The caller learns the id before the first event can arrive.
     setTimeout(async () => {
-      try { await work(say, stop.signal); }
-      catch (e) { say({ type: 'end', ok: false, ...(stop.signal.aborted ? { error: 'Stopped.', stopped: true } : failure(e)) }); }
+      try { await work(say, stop.signal, () => stop.abort(new Error('the limit of the plan'))); }
+      catch (e) { say({ type: 'end', ok: false, ...(stop.signal.aborted ? { error: 'Stopped.', stopped: true, ...(stop.signal.reason?.message === 'the limit of the plan' ? { held: { why: 'limit' } } : {}) } : failure(e)) }); }
       finally { open.delete(id); }
     }, 0);
     return { ok: true, id };
@@ -108,16 +112,19 @@ export function createStreams({ client, config, token, emit, keyFor }) {
       let target, body;
       try { target = chatTarget(request, config); body = chatBody(request); } catch (e) { return { ok: false, error: e.message }; }
       if (!request.server && !token()) return { ok: false, error: 'Chat through Hugging Face needs an account. Add your token on the Account page.', needs: 'token' };
-      return start(async (say, signal) => {
+      return start(async (say, signal, cut) => {
         const sent = Date.now();
         let first = 0;
+        const pass = plan && request.server && onThisOne(request.server) ? await plan.enter({ kind: 'chat', name: request.model, model: request.repo ?? request.model, stop: cut }) : undefined;
+        if (pass && !pass.ok) { say({ type: 'end', ok: false, error: pass.error, needs: 'plan', held: pass.held }); return; }
+        let reply; try {
         const headers = { 'content-type': 'application/json', accept: 'text/event-stream', ...target.headers };
         if (target.token && token()) headers.authorization = `Bearer ${token()}`;
         const key = request.server && keyFor?.(request.server); // a server this app started with a key of its own
         if (key) headers.authorization = `Bearer ${key}`;
         const res = await client.raw(target.url, { method: 'POST', body: JSON.stringify(body), headers, signal, auth: false, ms: 120_000 });
         if (!res.ok) { say(await refused(res)); return; }
-        const reply = createReply();
+        reply = createReply();
         const provider = res.headers.get('x-inference-provider') ?? undefined;
         if (provider) reply.message.provider = provider;
         if (/application\/json/.test(res.headers.get('content-type') ?? '')) {
@@ -134,6 +141,7 @@ export function createStreams({ client, config, token, emit, keyFor }) {
           }
         }
         say({ type: 'end', ok: true, message: reply.message, first: first ? first - sent : undefined, ms: Date.now() - sent });
+        } finally { if (pass) { const m = reply?.message, u = m?.usage; void pass.done({ in: u?.prompt_tokens ?? u?.in, out: u?.completion_tokens ?? u?.out ?? Math.ceil(((m?.content ?? '') + (m?.reasoning ?? '')).length / 4) }); } }
       });
     },
     /** kind: job-logs, job-metrics, space-run or space-build. */

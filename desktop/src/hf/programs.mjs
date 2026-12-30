@@ -57,7 +57,7 @@ export function judge(kind, args, command = '') {
 /** How the line looks to a person. */
 export const asLine = (parts) => parts.map((a) => (/^[\w./:=@%+,-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`)).join(' ');
 
-export function createPrograms({ dir, fetch: send = fetch, token = () => undefined, config, emit = () => {}, env = process.env, platform = process.platform, arch = process.arch, spawn = start, pins = PINS, host = HOST }) {
+export function createPrograms({ dir, fetch: send = fetch, token = () => undefined, config, emit = () => {}, env = process.env, platform = process.platform, arch = process.arch, spawn = start, pins = PINS, host = HOST, plan }) {
   const win = platform === 'win32', name = win ? 'uv.exe' : 'uv', own = join(dir, 'programs', `uv-${UV}`, name);
   const running = new Map();
   let fetching;
@@ -104,6 +104,9 @@ export function createPrograms({ dir, fetch: send = fetch, token = () => undefin
     if (cwd && !(await stat(folder).then((s) => s.isDirectory(), () => false))) return { ok: false, error: 'That folder is not there.' };
     const line = asLine([kind, ...args]);
     if ((verdict.asks || cwd) && !(await allow({ line, folder, fetches: !uv() }))) return { ok: false, cancelled: true };
+    // Training and benchmarks work this computer hard. The commands of hf only move files and settings.
+    const pass = kind === 'uv' && plan ? await plan.enter({ kind: 'job', name: line.slice(0, 120), stop: () => running.get(key)?.stop() }) : undefined;
+    if (pass && !pass.ok) return { ok: false, error: pass.error, needs: 'plan', held: pass.held };
     const t = token(), clean = (s) => (t ? s.replaceAll(t, '[token]') : s), one = { stop: () => { one.stopped = true; } };
     running.set(key, one);
     void (async () => {
@@ -131,7 +134,7 @@ export function createPrograms({ dir, fetch: send = fetch, token = () => undefin
           child.on('error', no); child.on('close', done);
         });
       } catch (e) { error = clean(e.message); }
-      running.delete(key);
+      running.delete(key); void pass?.done();
       emit({ key, type: 'end', code, error: one.stopped ? undefined : error, stopped: !!one.stopped });
     })();
     return { ok: true };

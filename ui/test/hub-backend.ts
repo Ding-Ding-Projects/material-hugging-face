@@ -25,10 +25,10 @@ const local = async (url: string | URL, o: any = {}): Promise<any> => {
   });
 };
 
-export async function backend(signedIn = true): Promise<{ hub: any; fake: any; close: () => void }> {
+export async function backend(signedIn = true, more: object = {}): Promise<{ hub: any; fake: any; close: () => void }> {
   const fake = createFakeHub(), base = await fake.listen(), dir = mkdtempSync(join(tmpdir(), 'mhf-ui-'));
   const listeners: [string, (v: unknown) => void][] = [];
-  const hub = await createHub({ dir, home: dir, fetch: local, env: { HF_TEST_HOST: base, HF_HOME: join(dir, 'hf') }, emit: (channel: string, value: unknown) => { for (const [n, fn] of listeners) if (channel === n || channel === `hub:${n}`) fn(value); },
+  const hub = await createHub({ ...more, dir, home: dir, fetch: local, env: { HF_TEST_HOST: base, HF_HOME: join(dir, 'hf') }, emit: (channel: string, value: unknown) => { for (const [n, fn] of listeners) if (channel === n || channel === `hub:${n}`) fn(value); },
     safeStorage: { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'gnome_libsecret', encryptString: (s: string) => Buffer.from(s).reverse(), decryptString: (b: Buffer) => Buffer.from(b).reverse().toString() } });
   if (signedIn) { const r = await hub.add({ token: fake.TOKEN }); if (!r.ok) throw new Error(r.error); }
   const d = hub.downloads;

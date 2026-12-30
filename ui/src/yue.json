@@ -2261,5 +2261,6 @@
   "A file is in use by another program, or may not be written.": "有個檔案俾其他程式用緊，或者唔准寫。",
   "A file could not be read or written on this computer.": "呢部電腦讀唔到或者寫唔到個檔案。",
   "The file could not be saved.": "儲存唔到個檔案。",
-  "Please wait.": "請等等。"
+  "Please wait.": "請等等。",
+  "Give an amount from 0 to 1,000,000.": "請寫 0 至 1,000,000 之間嘅數目。"
 }

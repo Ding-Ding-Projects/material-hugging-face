@@ -92,7 +92,7 @@ async function start() {
   local.startGameSchedules();
   const need = local.startBringing((list) => { const w = main(); if (w && !w.isDestroyed()) w.webContents.send('hub:helper', list); });
   const hub = await createHub({
-    need, own: local.ownServers, dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
+    need, own: local.ownServers, plan: local.aiPlan(), dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
     emit: (channel, value) => { if (channel === 'downloads') handoff?.changed(value.list); const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
   });
   const backups = createBackups({
@@ -104,7 +104,7 @@ async function start() {
   let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) return;
-    hub.close(); backups.stopAll(); local.ownServers.stopAll(); void local.stopLinks();
+    hub.close(); void local.aiPlan().stop(); backups.stopAll(); local.ownServers.stopAll(); void local.stopLinks();
     if (!local.gameServersRunning()) return;
     event.preventDefault();
     local.stopGameServers().finally(() => { stopped = true; app.quit(); });

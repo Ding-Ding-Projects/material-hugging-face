@@ -156,7 +156,7 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
       .finally(() => { nextPull(); void keep(); });
   }
 
-  function chat(model, messages) {
+  function chat(model, messages, done) {
     needModel(model);
     const clean = (Array.isArray(messages) ? messages : []).slice(-60).filter((m) => ['user', 'assistant', 'system'].includes(m?.role) && typeof m.content === 'string').map((m) => ({ role: m.role, content: m.content }));
     if (!clean.length) throw new Error('Write a message first.');
@@ -169,11 +169,11 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
       .then((res) => lines(res, (l) => {
         if (l.error) throw new Error(l.error);
         c.text += l.message?.content ?? '';
-        if (l.done) { c.tokens = l.eval_count ?? 0; c.ms = Math.round((l.eval_duration ?? 0) / 1e6); }
+        if (l.done) { c.read = l.prompt_eval_count ?? 0; c.tokens = l.eval_count ?? 0; c.ms = Math.round((l.eval_duration ?? 0) / 1e6); }
         if (c.text.length > TEXT_LIMIT) c.stop.abort();
       }))
       .catch((e) => { if (!c.stop.signal.aborted) c.error = e.message; })
-      .finally(() => { c.done = true; });
+      .finally(() => { c.done = true; if (typeof done === 'function') done({ in: c.read, out: c.tokens }); });
     return { id };
   }
 
@@ -212,7 +212,7 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
         case 'ollama-clear': if (!['running', 'waiting'].includes(downloads.get(op.name)?.state)) { downloads.delete(op.name); void keep(); } return ok();
         case 'ollama-delete': await call('/api/delete', { model: needModel(op.name) }, 'DELETE'); return ok();
         case 'ollama-unload': await call('/api/generate', { model: needModel(op.name), keep_alive: 0 }); return ok();
-        case 'ollama-chat': return ok(chat(op.model, op.messages));
+        case 'ollama-chat': return ok(chat(op.model, op.messages, op.done));
         case 'ollama-chat-poll': {
           const c = chats.get(op.id);
           if (!c) return { ok: false, output: '', error: 'That answer is no longer kept.' };

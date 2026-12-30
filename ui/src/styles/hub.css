@@ -239,3 +239,16 @@ ul.h-repos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .h-see-all { display: grid; gap: 4px; padding: 16px 20px; border-radius: 20px; background: var(--md-sys-color-surface-container-high); } .h-see-all h3 { display: flex; gap: 8px; align-items: center; margin: 6px 0 0; font-size: 15px; } .h-see-all p { margin: 0; }
 .curious { margin-top: 6px; font-size: 13px; } .curious summary { gap: 6px; min-height: 40px; font-size: 13px; font-weight: 500; color: var(--md-sys-color-on-surface-variant); } .curious summary md-icon { font-size: 18px; width: 18px; height: 18px; } .curious ul { list-style: none; margin: 0; padding: 0; } .curious li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding: 2px 0; } .curious li > span { flex: 1 1 180px; } .curious p { margin: 0 0 4px; }
 .h-making { display: grid; gap: 12px; } .h-making > .row h2 { min-width: 0; overflow-wrap: anywhere; } .h-making > p { margin: 0; } .h-making > .h-upload { background: var(--s2); }
+
+/* The page of the AI plan */
+.p-lead { max-width: 72ch; margin: 0; }
+.p-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 28px; } .p-two.wide { gap: 16px; align-items: start; }
+.p-meter header { margin-bottom: 10px; } .p-meter h3 { margin: 0; } .p-meter header p { margin: 2px 0 0; }
+.p-line { display: flex; gap: 14px; align-items: center; padding: 8px 0; } .p-line > div { flex: 1; min-width: 0; } .p-line .h-bar { margin: 6px 0 4px; } .p-line strong { font-variant-numeric: tabular-nums; }
+.p-held { margin: 10px 0 14px; padding: 14px 18px; border-radius: 20px; background: var(--s1); color: var(--on); --on2: var(--on); } .p-held p { margin: 0 0 6px; } .p-held .row { margin-top: 8px; }
+.p-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); gap: 10px; margin: 12px 0 16px; }
+.p-plans button { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: start; padding: 16px; border: 0; border-radius: 20px; background: var(--s2); color: var(--on); font: inherit; cursor: pointer; }
+.p-plans button:hover { background: var(--s3); } .p-plans button.on { background: var(--sc); color: var(--onsc); border-radius: 28px; } .p-plans strong { display: flex; gap: 6px; align-items: center; font-size: 1.08rem; } .p-plans small { margin-top: 6px; opacity: .9; }
+.p-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 10px 0; } .p-sums > div { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 18px; background: var(--s2); } .p-sums strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.p-set :is(md-outlined-text-field, md-filled-text-field) { min-width: 190px; } .p-bare p { margin: 0 0 6px; } .p-set { align-items: end; }
+.status-line .held { font-weight: 700; }

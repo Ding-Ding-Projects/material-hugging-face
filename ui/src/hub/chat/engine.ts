@@ -7,6 +7,7 @@ import { onStream } from '../state';
 import { redraw } from '../../load';
 import { provide } from '../../workbar';
 import { notifications } from '../../notifications';
+import { heldWords } from '../plan-state';
 import { newChat, add, Chat, chats, Message, Params, Picture, ROOT, thread, ToolCall } from './store';
 import { specs, TOOLS } from './tools';
 import { serverTool, wake } from './servers';
@@ -78,7 +79,7 @@ async function finish(l: Live, e: any): Promise<void> {
   if (l.thinking && !m.thoughtMs) m.thoughtMs = Date.now() - l.thinking;
   m.first ??= e.first;
   m.ms = Date.now() - l.started;
-  if (e.stopped || l.stopped) m.stopped = true; else if (!e.ok) { m.error = e.error; m.needs = e.needs; }
+  if (e.stopped || l.stopped) { m.stopped = true; m.held = e.held; } else if (!e.ok) { m.error = e.needs === 'plan' ? heldWords(e.held) : e.error; m.needs = e.needs; m.held = e.held; }
   const calls: ToolCall[] = (r?.tools ?? []).filter((t: any) => t?.name);
   if (e.ok && !l.stopped && calls.length) { m.tools = calls.map((t, i) => ({ ...t, id: t.id || `call-${i}-${m.id}` })); await runTools(l); return; }
   end(l);

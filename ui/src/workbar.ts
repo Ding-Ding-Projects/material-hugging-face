@@ -57,10 +57,14 @@ export function workBar(narrow: boolean): TemplateResult | typeof nothing {
 }
 
 const build = () => { const b = theBuild(); return b ? tp(`Version ${b.version}${b.changed ? `, updated ${formatTime(Date.parse(b.changed), { seconds: true })}` : ''}`, `版本 ${b.version}${b.changed ? `，${formatTime(Date.parse(b.changed), { seconds: true })} 更新` : ''}`) : tp('Version', '版本'); };
+let more: () => unknown = () => nothing;
+/** Another part of the app may put one thing of its own on the line. */
+export const alsoOnLine = (f: typeof more): void => { more = f; };
 /** The thin line under everything: who is signed in, what goes on, and which version this is. */
 export function statusLine(): TemplateResult {
   const who = me(), downs = allWork().filter((w) => w.icon === 'download').length;
   return html`<footer class="status-line"><span class=${who ? 'on' : ''}>${who ? tp(`Connected as ${who.name}`, `用緊 ${who.name}`) : tp('No account yet', '未有戶口')}</span>
     ${downs ? html`<a href="#/local/downloads">${tp(downs === 1 ? '1 download' : `${downs} downloads`, `${downs} 個下載`)}</a>` : nothing}
+    ${more()}
     <i></i>${state.free === undefined ? nothing : html`<span>${tp(`${bytes(state.free)} free`, `仲有 ${bytes(state.free)}`)}</span>`}<a href="#/updates">${build()}</a></footer>`;
 }

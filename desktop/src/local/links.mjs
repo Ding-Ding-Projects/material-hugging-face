@@ -31,11 +31,11 @@ export function named(app, list) {
   });
 }
 
-export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = () => ({ base: 'https://router.huggingface.co', headers: {} }), ollama = runOllama, keyFor = (u) => llama().keyFor(u), setup, apps, bridge, fetcher = fetch, port } = {}) {
+export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = () => ({ base: 'https://router.huggingface.co', headers: {} }), ollama = runOllama, keyFor = (u) => llama().keyFor(u), plan, setup, apps, bridge, fetcher = fetch, port } = {}) {
   apps ??= createOtherApps({ dir: dir() }); setup ??= createAppSetup({ dir: join(dir(), 'setup'), fetcher });
   let saved = {}, trouble = ''; const trying = new Map(), jobs = new Map();
   const links = () => [...trying.values(), ...Object.entries(saved).map(([app, c]) => ({ app, key: c.key, models: c.models }))];
-  bridge ??= createBridge({ links, hub, keyFor, fetcher, ...(port !== undefined ? { port } : {}) });
+  bridge ??= createBridge({ links, hub, keyFor, fetcher, ...(plan ? { plan } : {}), ...(port !== undefined ? { port } : {}) });
   const ready = apps.list().then((s) => { saved = s; });
 
   /** Brings the connection up. When its old place is taken it moves, and the other app is told too. */

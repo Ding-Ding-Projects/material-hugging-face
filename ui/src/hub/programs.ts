@@ -5,13 +5,14 @@ import { nothing, TemplateResult } from 'lit';
 import { html, say } from '../words';
 import { btn, progress } from '../c';
 import { redraw } from '../load';
-import { copy } from '../ui';
+import { copy, toast } from '../ui';
 import { jobs } from '../jobs';
 import { provide } from '../workbar';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { hub, WHY_NO_HUB } from './api';
 import { fail } from './form';
 import { bytes, duration } from './format';
+import { waitForPlan } from './plan-state';
 
 export interface Run { key: string; title: string; line: string; text: string; state: 'starting' | 'running' | 'done' | 'failed' | 'stopped'; code?: number | null; error?: string; got?: number; all?: number; began: number; ended?: number; job: number; place: string }
 const runs: Run[] = [];
@@ -53,7 +54,7 @@ export async function startProgram(o: { kind: 'hf' | 'uv'; args: string[]; comma
   const key = `p${Date.now()}-${++n}`, run: Run = { key, title: o.title, line: [o.kind, ...o.args].join(' '), text: '', state: 'starting', began: Date.now(), job: 0, place: o.place };
   runs.unshift(run); if (runs.length > 30) runs.splice(runs.findIndex((r, i) => i > 20 && !!r.ended), 1);
   const r = await h.runProgram({ key, kind: o.kind, args: o.args, command: o.command, cwd: o.cwd });
-  if (!r.ok) { runs.splice(runs.indexOf(run), 1); if (!r.cancelled) fail(new Error(r.error)); redraw(); return undefined; }
+  if (!r.ok) { runs.splice(runs.indexOf(run), 1); if (r.needs === 'plan') { waitForPlan({ id: key, title: o.title, href: location.hash || '#/', run: () => startProgram(o) }); toast(tp(`${o.title} waits for your AI plan and starts by itself.`, `${o.title} 等緊你嘅 AI 計劃，到時會自己開始。`)); } else if (!r.cancelled) fail(new Error(r.error)); redraw(); return undefined; }
   run.job = jobs.start('Program', o.title, ['Asked this computer to start it'], { listed: true, icon: 'terminal', again: () => startProgram(o) }); redraw();
   return run;
 }

@@ -19,17 +19,17 @@ import * as cache from './cache.mjs';
 
 const prefix = { model: '', dataset: 'datasets/', space: 'spaces/', kernel: 'kernels/' };
 
-export async function createHub({ dir, home, safeStorage, fetch: send = fetch, version = '0', emit = () => {}, env = process.env, own, need }) {
+export async function createHub({ dir, home, safeStorage, fetch: send = fetch, version = '0', emit = () => {}, env = process.env, own, need, plan }) {
   const config = await createConfig({ file: join(dir, 'configuration.json'), home, env });
   const accounts = await createAccounts({ file: join(dir, 'accounts.json'), safeStorage, home, env });
   const token = () => accounts.token();
   const client = createClient({ hosts: config.hosts, token, fetch: send, agent: `material-hugging-face/${version}`, timeout: config.timeout, offline: config.offline });
   const downloads = createDownloads({ file: join(dir, 'downloads.json'), client, config, emit: (e) => emit('downloads', e), onDone: (d) => emit('downloaded', d) });
-  const streams = createStreams({ client, config, token, keyFor: own?.keyFor, emit: (e) => emit('stream', e) });
+  const streams = createStreams({ client, config, token, keyFor: own?.keyFor, plan, emit: (e) => emit('stream', e) });
   const infer = createInfer({ token, config, fetch: send });
   const live = createLive({ client, config, file: join(dir, 'openapi.json') });
   const mcp = await createMcp({ file: join(dir, 'tool-servers.json'), fetch: send, token, hub: () => config.hosts().hub, safeStorage, version, env, need });
-  const programs = createPrograms({ dir, fetch: send, token, config, env, emit: (e) => emit('program', e) });
+  const programs = createPrograms({ dir, fetch: send, token, config, env, plan, emit: (e) => emit('program', e) });
   accounts.watch(() => client.forgetLimits());
   accounts.watch(() => emit('account', accounts.current()));
   const uploads = new Map();

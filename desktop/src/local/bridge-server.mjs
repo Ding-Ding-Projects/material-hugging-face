@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { Transform } from 'node:stream';
 
 const LIMIT = 64 * 1024 * 1024, HOP = /^(connection|keep-alive|transfer-encoding|content-length|content-encoding|te|trailer|upgrade|proxy-.*|set-cookie)$/i;
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
@@ -23,6 +24,8 @@ export function plainer(kind, body) {
   }
   return b;
 }
+/** The tokens a reply says it used, in either language, whole or in pieces. The last figure is the final one. */
+export const spent = (text) => { const last = (k) => { let n = 0; for (const m of text.matchAll(new RegExp(`"${k}"\\s*:\\s*(\\d+)`, 'g'))) n = Number(m[1]); return n; }; return { in: last('input_tokens'), out: last('output_tokens') }; };
 /** A guess at the length: four letters are about one token. Used only where the server cannot count. */
 export const guess = (b) => Math.max(1, Math.ceil(JSON.stringify([b.system ?? '', b.messages ?? [], b.tools ?? []]).length / 4));
 
@@ -30,12 +33,12 @@ export const guess = (b) => Math.max(1, Math.ceil(JSON.stringify([b.system ?? ''
  * links() gives the apps that may ask: { app, key, models: [{ id, label, source, model, url }] }.
  * hub() gives { base, token, headers } for models at Hugging Face; keyFor(url) the key of an own server.
  */
-export function createBridge({ links, hub, keyFor = () => undefined, fetcher = fetch, port = 47_811, heard = () => {} }) {
+export function createBridge({ links, hub, keyFor = () => undefined, fetcher = fetch, port = 47_811, heard = () => {}, plan = () => undefined }) {
   let server, at = 0;
   const seen = new Map(); // app -> { count, last, error, model }
   const say = (res, status, kind, message) => {
     if (res.headersSent) { res.destroy(); return; }
-    const type = { 400: 'invalid_request_error', 401: 'authentication_error', 404: 'not_found_error', 413: 'request_too_large' }[status] ?? 'api_error';
+    const type = { 400: 'invalid_request_error', 401: 'authentication_error', 404: 'not_found_error', 413: 'request_too_large', 429: 'rate_limit_error' }[status] ?? 'api_error';
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(kind === 'messages' || kind === 'count' ? { type: 'error', error: { type, message } } : { error: { type, message, code: null, param: null } }));
   };
@@ -74,6 +77,7 @@ export function createBridge({ links, hub, keyFor = () => undefined, fetcher = f
     if (req.method !== 'POST') return say(res, 405, kind, 'Only POST works here.');
     const note = seen.get(link.app) ?? { count: 0 }; seen.set(link.app, note);
     const stop = new AbortController(); res.once('close', () => { if (!res.writableEnded) stop.abort(); });
+    let pass, tail = '', most = 0;
     try {
       const body = await read(req);
       // Both apps ask small side questions of models by names of their own; those go to the first one.
@@ -84,6 +88,7 @@ export function createBridge({ links, hub, keyFor = () => undefined, fetcher = f
         method: 'POST', signal: stop.signal, body: JSON.stringify({ ...b, model: m.model }),
         headers: { 'content-type': 'application/json', accept: String(req.headers.accept ?? '*/*'), ...(kind === 'messages' ? { 'anthropic-version': String(req.headers['anthropic-version'] ?? '2023-06-01') } : {}), ...to.headers },
       });
+      if (m.source !== 'hub') { pass = await plan()?.enter({ kind: 'server', name: m.label, model: m.model }); if (pass && !pass.ok) throw Object.assign(new Error(pass.error), { status: 429 }); }
       note.count++; note.last = Date.now(); note.model = m.label; note.error = '';
       let r;
       try {
@@ -93,11 +98,11 @@ export function createBridge({ links, hub, keyFor = () => undefined, fetcher = f
       if (!r.ok) throw Object.assign(new Error(await refused(r)), { status: r.status });
       const headers = {}; r.headers.forEach((v, k) => { if (!HOP.test(k)) headers[k] = v; });
       res.writeHead(r.status, headers); res.flushHeaders();
-      if (r.body) await pipeline(Readable.fromWeb(r.body), res, { signal: stop.signal }); else res.end();
+      if (r.body) await pipeline(Readable.fromWeb(r.body), ...(pass ? [new Transform({ transform(c, _e, go) { tail = (tail + c.toString('latin1')).slice(-20_000); most = Math.max(most, spent(tail).in); go(null, c); } })] : []), res, { signal: stop.signal }); else res.end();
     } catch (e) {
       if (stop.signal.aborted) return;
       note.error = e.message; say(res, e.status ?? 500, kind, e.message);
-    } finally { heard(link.app); }
+    } finally { if (pass?.ok) { const n = spent(tail); void pass.done({ in: Math.max(most, n.in), out: n.out }); } heard(link.app); }
   }
   return {
     port: () => at, address: () => `http://127.0.0.1:${at}`, seen: (app) => seen.get(app) ?? { count: 0 },

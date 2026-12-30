@@ -9,12 +9,13 @@ import { openModal } from '../modal';
 import { confirm, toast } from '../ui';
 import { exportData } from '../exports';
 import { jobs } from '../jobs';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { runWithLimit } from '../regex/runner';
 import { card, empty, when } from '../views/parts';
 import { get, hub } from './api';
 import { fail } from './form';
 import { duration, repoHref } from './format';
+import { leaveLine, waitForPlan } from './plan-state';
 import { me, onStream } from './state';
 import { readTable, shown } from './rows';
 import { byChance, margin } from './scores';
@@ -45,18 +46,28 @@ function hear(): void {
   if (hearing) return; hearing = true;
   onStream((e) => { const w = waiting.get(e.id); if (w) w(e); else { const l = early.get(e.id) ?? []; l.push(e); early.set(e.id, l); if (early.size > 40) early.delete(early.keys().next().value!); } });
 }
-export async function askOnce(x: Taker, messages: object[], params: object, stop: Set<() => void>): Promise<{ text: string; ms: number; error?: string }> {
+async function askNow(x: Taker, messages: object[], params: object, stop: Set<() => void>): Promise<{ text: string; ms: number; error?: string; needs?: string }> {
   hear();
   const began = Date.now(), r = await hub()!.chat({ ...(x.server ? { server: x.server } : {}), model: x.server || x.model.includes(':') ? x.model : `${x.model}:fastest`, messages, params });
   if (!r.ok) return { text: '', ms: 0, error: r.error };
   return new Promise((done) => {
     let text = '';
-    const end = (o: { error?: string } = {}) => { waiting.delete(r.id); early.delete(r.id); stop.delete(halt); done({ text, ms: Date.now() - began, ...o }); };
+    const end = (o: { error?: string; needs?: string } = {}) => { waiting.delete(r.id); early.delete(r.id); stop.delete(halt); done({ text, ms: Date.now() - began, ...o }); };
     const halt = () => { void hub()!.stopStream(r.id); end({ error: say('Stopped') }); };
-    const take = (e: any) => { if (e.type === 'delta') text += e.text ?? ''; else if (e.type === 'end') { if (!text && e.message?.content) text = e.message.content; end(e.ok ? {} : { error: e.error }); } };
+    const take = (e: any) => { if (e.type === 'delta') text += e.text ?? ''; else if (e.type === 'end') { if (!text && e.message?.content) text = e.message.content; end(e.ok ? {} : { error: e.error, needs: e.needs }); } };
     stop.add(halt); waiting.set(r.id, take);
     for (const e of early.get(r.id) ?? []) take(e);
   });
+}
+
+let nth = 0;
+/** Asks once. A question that the person's own AI plan holds back waits in line and goes on by itself. */
+export async function askOnce(x: Taker, messages: object[], params: object, stop: Set<() => void>): Promise<{ text: string; ms: number; error?: string }> {
+  for (;;) {
+    const r = await askNow(x, messages, params, stop); if (r.needs !== 'plan') return r;
+    const id = `test-${++nth}`, go = await new Promise<boolean>((done) => { const halt = () => { leaveLine(id); done(false); }; stop.add(halt); waitForPlan({ id, title: tp('Your own test', '你自己嘅測試'), href: '#/evaluate/own', run: () => { stop.delete(halt); done(true); } , off: () => { stop.delete(halt); done(false); } }); });
+    if (!go) return { text: '', ms: 0, error: say('Stopped') };
+  }
 }
 
 // Marking

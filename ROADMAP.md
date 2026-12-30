@@ -9,6 +9,10 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Downloads that stay in sight when paused or when the app was closed, and a choice of size and version; pressed through in the published app
 - [x] Backups of downloaded models to a public Docker Hub repository, locked with a password first, and brought back with every file compared; tested against a stand-in and against the registry program itself
 - [ ] The same with a real Docker Hub account
+- [x] An AI plan: a limit of your own for models on this computer, with a 5-hour and a weekly meter for the processor and the graphics card, what a paid API would have charged at published prices, and play credits; tested on a made-up clock and pressed through with a made-up model
+- [ ] The meter of the graphics card on a real card, and the real price list
+- [x] The llama.cpp build made for NVIDIA cards comes by itself where the card and its driver can use it, and the one before stays when it does not start
+- [ ] Its speed on a real NVIDIA card
 - [x] Accounts, downloads, uploads, the shared cache and the configuration, tested against a made-up Hub
 - [ ] The same with a real account
 - [x] Chat with streaming, versions, tools, a waiting line and side-by-side comparison, tested against a made-up Hub
