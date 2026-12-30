@@ -81,7 +81,9 @@ export function createDownloads({ file, client, config, emit = () => {}, onDone 
     const want = p.files.map((f) => f.path).sort().join('\n'), same = list.find((d) => d.type === type && d.repo === repo && d.commit === p.commit && (d.dir || '') === (dir || '') && d.state !== 'done' && d.files.map((f) => f.path).sort().join('\n') === want);
     if (same) { if (['paused', 'failed'].includes(same.state)) await resume(same.id); return { ok: true, id: same.id, path: same.path, already: true }; }
     const room = await free(dir || config.cache());
-    if (room !== null && room < p.total) return { ok: false, error: `There is not enough space: ${size(p.total)} is needed and ${size(room)} is free.` };
+    // What is here already, from any Hugging Face tool, takes no more space.
+    const blobs = join(config.cache(), folderName(type, repo), 'blobs'), got = dir ? 0 : (await Promise.all(p.files.map(async (f) => Math.min(f.size ?? 0, (await stat(join(blobs, f.oid)).catch(() => stat(join(blobs, `${f.oid}.incomplete`))).catch(() => ({ size: 0 }))).size)))).reduce((n, x) => n + x, 0), more = p.total - got;
+    if (room !== null && room < more) return { ok: false, error: `There is not enough space: ${size(more)} is needed and ${size(room)} is free.` };
     const d = { id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type, repo, revision, commit: p.commit, dir: dir || '', state: 'waiting', added: Date.now(), total: p.total, files: p.files.map((f) => ({ ...f, state: 'waiting', got: 0 })) };
     d.path = dir || join(config.cache(), folderName(type, repo), 'snapshots', p.commit);
     list.unshift(d);

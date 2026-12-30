@@ -60,8 +60,9 @@ export async function findModels(folders, limit = 400) {
   const list = [...all.values()], part = (m) => later.exec(m.file);
   return list.filter((m) => !/mmproj/i.test(m.file) && (!part(m) || part(m)[1] === '00001')).map((m) => {
     const p = part(m), same = p ? list.filter((x) => dirname(x.path) === dirname(m.path) && x.file.replace(later, '') === m.file.replace(later, '')) : [m];
+    if (p && same.length < Number(p[2])) return undefined; // a part is still missing
     return { ...m, size: same.reduce((n, x) => n + x.size, 0), near: list.find((x) => dirname(x.path) === dirname(m.path) && /mmproj/i.test(x.file))?.path };
-  }).sort((a, b) => a.file.localeCompare(b.file)).slice(0, limit);
+  }).filter(Boolean).sort((a, b) => a.file.localeCompare(b.file)).slice(0, limit);
 }
 const freePort = (from) => new Promise((ok) => { const s = createServer(); s.once('error', () => ok(from < 65_000 ? freePort(from + 1) : 0)); s.listen(from, '127.0.0.1', () => s.close(() => ok(from))); });
 

@@ -7,7 +7,7 @@ import { bytes } from '../format';
 import type { Chat } from './store';
 
 export type Here = { kind: 'ollama'; model: string } | { kind: 'file'; path: string; near?: string; repo?: string } | { kind: 'repo'; repo: string; file?: string } | { kind: 'server'; url: string; model: string };
-export interface Local { what: Here; name: string; size?: number; from: string; repo?: string; running: boolean }
+export interface Local { what: Here; name: string; size?: number; from: string; repo?: string; running: boolean; group?: 'well' | 'push' | 'no'; original?: boolean }
 export interface Job { key: string; what: Here; name: string; state: 'running' | 'done' | 'failed' | 'stopped'; step: string; done: number; total: number; held?: boolean; error: string; needs?: string; repo?: string; file?: string; size?: number; from?: string; answer?: { url: string; model: string; name?: string; what?: Here } }
 const OLLAMA = /^http:\/\/(127\.0\.0\.1|localhost):11434\/?(v1\/?)?$/;
 
@@ -17,8 +17,10 @@ export async function here<T>(op: `here-${string}`, more: object = {}): Promise<
   return JSON.parse(r.output) as T;
 }
 export const locals = (): Promise<Local[]> => (canAct() ? here<Local[]>('here-list') : Promise.resolve([]));
-export interface Machine { memory: number; free: number; threads: number; disk?: number; room: number; cards: { name: string; memory: number; shared?: boolean }[] }
+export interface Machine { memory: number; free: number; threads: number; disk?: number; slow?: boolean; room: number; cards: { name: string; memory: number; free?: number; shared?: boolean }[] }
 export const machine = (): Promise<Machine> => here<Machine>('here-computer');
+/** The one here to talk to when nobody chose: one that runs, or the largest that runs well. Not one that would fetch something first. */
+export const handy = (l: Local[]): Local | undefined => { const can = l.filter((x) => !x.original && x.group !== 'no'), size = (x: Local) => x.size ?? 0; return can.find((x) => x.running) ?? can.filter((x) => x.group !== 'push').sort((a, b) => size(b) - size(a))[0] ?? can.sort((a, b) => size(a) - size(b))[0]; };
 /** What a chat needs on this computer before it can be asked anything. Nothing for one at Hugging Face. */
 export const hereOf = (c: Chat): Here | undefined => c.here ?? (c.server && c.model && OLLAMA.test(c.server) ? { kind: 'ollama', model: c.model } : undefined);
 export const sameHere = (a?: Here, b?: Here): boolean => !!a && !!b && a.kind === b.kind && (a.kind === 'ollama' ? a.model === (b as any).model : a.kind === 'file' ? a.path === (b as any).path : a.kind === 'repo' ? a.repo === (b as any).repo && a.file === (b as any).file : a.url === (b as any).url && a.model === (b as any).model);

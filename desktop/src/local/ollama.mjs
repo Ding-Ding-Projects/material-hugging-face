@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { dataDir } from './where.mjs';
 import { cards } from './graphics.mjs';
 import { bring } from './bring.mjs';
-import { createOwn } from './ollama-get.mjs';
+import { createOwn, findTheirs } from './ollama-get.mjs';
 import { createCoders, handOver, pastSettings, readLibrary, readSettings, readTags, recipe, saveSettings, serverEnv } from './ollama-more.mjs';
 
 const MODEL = /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9][a-z0-9._-]*){0,3}(:[a-z0-9._-]+)?$/i;
@@ -99,7 +99,7 @@ export function createOllama({ url = process.env.OLLAMA_URL ?? 'http://127.0.0.1
     if (rest.trim()) each(JSON.parse(rest));
   }
 
-  const installed = () => new Promise((ok) => execFile('ollama', ['--version'], { timeout: 5000, windowsHide: true }, (e) => ok(!e)));
+  const installed = async () => !!(await findTheirs()) || new Promise((ok) => execFile('ollama', ['--version'], { timeout: 5000, windowsHide: true }, (e) => ok(!e)));
   const computer = async () => ({ memory: os.totalmem(), free: os.freemem(), cards: await cards(), threads: os.cpus().length, disk: await statfs(process.env.OLLAMA_MODELS || os.homedir()).then((d) => d.bavail * d.bsize, () => undefined) });
   /** What would be downloaded, added up from the published list of parts. */
   async function sizeOf(name) {

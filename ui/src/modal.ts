@@ -10,6 +10,9 @@ export interface Modal { redraw(): void; close(): void }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), md-filled-button, md-filled-tonal-button, md-outlined-button, md-text-button, md-icon-button, md-outlined-text-field, md-outlined-select, mr-select, iframe, md-switch, md-filter-chip';
 let openCount = 0;
+const shown = new Set<Modal>();
+/** Draws every open dialog again, for something that has just been loaded. */
+export const redrawModals = (): void => { for (const m of [...shown]) m.redraw(); };
 
 export function openModal(view: (m: Modal) => TemplateResult, o: { label: string; className?: string; alert?: boolean; onClose?: () => void; leave?: () => Promise<boolean> }): Modal {
   const before = document.activeElement as HTMLElement | null;
@@ -30,7 +33,7 @@ export function openModal(view: (m: Modal) => TemplateResult, o: { label: string
     },
     close() {
       if (!open) return;
-      open = false; down();
+      open = false; down(); shown.delete(modal);
       shrinkTo(host.querySelector<HTMLElement>('.scrim > div'), 'dialogs', from);
       host.remove();
       if (--openCount === 0) behind?.removeAttribute('inert');
@@ -48,6 +51,7 @@ export function openModal(view: (m: Modal) => TemplateResult, o: { label: string
     else if (!e.shiftKey && i === list.length - 1) { e.preventDefault(); list[0].focus(); }
   };
   const down = onTop(host, () => void leave());
+  shown.add(modal);
   modal.redraw();
   growFrom(host.querySelector<HTMLElement>('.scrim > div'), typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches ? 'sheets' : 'dialogs', from);
   (host.querySelector<HTMLElement>('[autofocus]') ?? host.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]'))?.focus();

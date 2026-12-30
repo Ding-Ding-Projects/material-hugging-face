@@ -28,12 +28,13 @@ if (part === 'search') {
   const models = gather([...all.values()]), { variants } = await import('../desktop/src/hf/variants.mjs'); let off = 0;
   for (const m of models.slice(0, 60)) { const t = await hub.call('repo.tree', { repo_type: 'model', repo_id: m.id, recursive: true }); if (t.ok) { m.versions = variants(t.data.filter((f) => f.type === 'file')).filter((v) => v.kind === 'gguf'); if (!m.versions.length) off++; } }
   check(off < 10, `the real files of ${60 - off} of 60 were read`); check(models.length > 100, `${models.length} chat models among the ${all.size} most used packed ones`);
-  for (const [name, pc] of [['16 GB, no card', { memory: 17e9, cards: [], disk: 2e11 }], ['32 GB, card of 8 GB', { memory: 34e9, cards: [{ memory: 8.6e9 }], disk: 5e11 }], ['64 GB, card of 24 GB', { memory: 68e9, cards: [{ memory: 25.7e9 }], disk: 9e11 }]]) { const s = sorted(models, pc), t = (l) => l.slice(0, 14).map((m) => `${m.name} ${m.quant} ${GB(m.size)}`).join(' | '); check(s.well.length > 10 && s.push.length > 3, `${name}: ${s.well.length} well, ${s.push.length} push, ${s.no.length} too large\n    well: ${t(s.well)}\n    push: ${t(s.push)}`); }
+  for (const [name, pc] of [['16 GB, no card', { memory: 17e9, cards: [], disk: 2e11 }], ['32 GB, card of 8 GB', { memory: 34e9, cards: [{ memory: 8.6e9 }], disk: 5e11 }], ['80 GB, card of 8 GB', { memory: 80e9, free: 38e9, cards: [{ memory: 8.59e9, free: 7e9 }], disk: 3.4e11 }], ['64 GB, card of 24 GB', { memory: 68e9, cards: [{ memory: 25.7e9 }], disk: 9e11 }]]) { const s = sorted(models, pc), t = (l) => l.slice(0, 14).map((m) => `${m.name} ${m.quant} ${GB(m.size)} ${m.why}`).join(' | '); if (/80 GB/.test(name)) for (const m of [...s.well, ...s.push].filter((x) => x.why !== 'card').slice(0, 120)) console.log(`    ${m.group} ${m.why.padEnd(9)} ${m.id} [${m.kind}] ${GB(m.total)} ${m.quant} ${GB(m.size)} ${m.words?.toFixed(1)} words a second`); check(s.well.length > 10 && s.push.length > 3, `${name}: ${s.well.length} well, ${s.push.length} push, ${s.no.length} too large\n    well: ${t(s.well)}\n    push: ${t(s.push)}`); }
 } else {
   const { createReady } = await import('../desktop/src/local/ready.mjs'), { llama } = await import('../desktop/src/local/llama.mjs'), { runOllama } = await import('../desktop/src/local/ollama.mjs');
   const { readFile } = await import('node:fs/promises');
   const ready = createReady({ ollama: runOllama, llama, hub: () => hub }), run = async (op, more = {}) => { const r = await ready.run({ op, ...more }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
   console.log('computer', JSON.stringify(await run('here-computer')));
+  { const c = await run('here-computer'); check(c.disk > 1e9 && typeof c.slow === 'boolean', `the disk for downloads: ${GB(c.disk)} free, ${c.slow ? 'slow' : 'not slow'}`); }
   // Every model the app suggests has to be there, in the size it says.
   const list = [...(await readFile(new URL('../ui/src/hub/chat/who.ts', import.meta.url), 'utf8')).matchAll(/repo: '([^']+)', name: '[^']+', size: ([\d.e]+)/g)];
   for (const [, repo, size] of list) { const f = await run('here-find', { repo }).catch((e) => ({ error: e.message })); check(!f.error, `${repo}: ${f.error ?? `${f.file}, ${GB(f.size)}, ${f.of} versions; the app says ${GB(Number(size))}`}`); }
@@ -52,6 +53,7 @@ if (part === 'search') {
   if (j.state === 'done') {
     const e = await say('What is the capital of France? Answer in one short sentence.'); check(e.ok && /paris/i.test(e.message.content), `it says: ${JSON.stringify(e.message?.content ?? e.error)} in ${e.ms} ms`);
     const l = await run('here-list'); check(l.some((x) => x.repo === 'Qwen/Qwen3-0.6B-GGUF' && x.running), `on this computer: ${JSON.stringify(l.map((x) => [x.name, x.from, x.running]))}`);
+    const have = await run('here-find', { repo: 'Qwen/Qwen3-0.6B' }); check(have.here === true && have.repo === 'Qwen/Qwen3-0.6B-GGUF', `the model it was made from leads to the file that is here: ${JSON.stringify(have)}`);
     llama().stopAll(); await new Promise((r) => setTimeout(r, 1500)); const again = await go(j.answer.what); check(again.state === 'done', `started again after a stop: ${again.error || again.answer.url}`);
   }
   llama().stopAll();

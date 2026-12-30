@@ -3,6 +3,7 @@ import { mender } from './mend';
 import { TemplateResult } from 'lit';
 import { progress, btn } from './c';
 import { t } from './i18n';
+import { redrawModals } from './modal';
 import { carriedTitle } from './motion/screens';
 import { ApiError } from './api';
 import { html, say } from './words';
@@ -10,6 +11,8 @@ import { html, say } from './words';
 type Entry<T> = { state: 'loading' } | { state: 'ok'; value: T; stale?: boolean } | { state: 'error'; error: Error };
 const cache = new Map<string, Entry<unknown>>();
 let rerender: () => void = () => {};
+/** What was loaded can be on the page or in a dialog on top of it. */
+const arrived = () => { rerender(); redrawModals(); };
 
 export function setRerender(fn: () => void): void { rerender = fn; }
 /** Draws the page again without dropping what was loaded. */
@@ -21,7 +24,7 @@ export function refresh(prefix = '', keep = false): void {
     if (keep && e.state === 'ok') cache.set(k, { ...e, stale: true });
     else cache.delete(k);
   }
-  rerender();
+  arrived();
 }
 
 export function load<T>(key: string, fetcher: () => Promise<T>, view: (v: T) => TemplateResult, loadingView?: () => TemplateResult): TemplateResult {
@@ -31,12 +34,12 @@ export function load<T>(key: string, fetcher: () => Promise<T>, view: (v: T) => 
     cache.set(key, e);
     // Start after this render: a fetcher may announce a job, and a render inside a render breaks lit.
     Promise.resolve().then(fetcher).then(
-      (value) => { cache.set(key, { state: 'ok', value }); rerender(); },
-      (error) => { cache.set(key, { state: 'error', error }); rerender(); },
+      (value) => { cache.set(key, { state: 'ok', value }); arrived(); },
+      (error) => { cache.set(key, { state: 'error', error }); arrived(); },
     );
   }
   if (e.state === 'loading') return loadingView ? loadingView() : html`<div class="loading" aria-busy="true" data-loading>${carriedTitle() ? html`<h2 class="carried" data-hero data-user-text>${carriedTitle()}</h2>` : ''}${progress()}<p>${t('loading')}…</p><div class="outlines" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
-  if (e.state === 'error') return errorView(e.error, () => { cache.delete(key); rerender(); });
+  if (e.state === 'error') return errorView(e.error, () => { cache.delete(key); arrived(); });
   return view(e.value);
 }
 

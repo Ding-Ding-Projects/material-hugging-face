@@ -27,7 +27,7 @@ import { requestCode } from './request-code';
 import { serverTool, toolServers } from './servers';
 import { editAgent, fromChat, helperFor } from './agents';
 import { choosePrompt, libraryView } from './library';
-import { hereOf, locals, machine, sameHere } from './here';
+import { handy, hereOf, locals, machine, sameHere } from './here';
 import { canAnswer, openWho, suggested, use } from './who';
 import { askBridge, canAct } from '../../bridge';
 
@@ -361,7 +361,7 @@ function settingsSide(c: Chat): TemplateResult {
   const providers = m?.providers ?? [];
   const price = (x: any) => (x.is_free ? say('Free') : x.pricing ? say`$${x.pricing.input} in, $${x.pricing.output} out per million` : '');
   return html`<aside class="c-side" aria-label=${say('Model settings')}><div class="row sb"><h2>${say('Model settings')}</h2>${iconBtn('close', say('Hide settings'), () => { sideOpen = false; localStorage.setItem('mhf.chat.side', 'no'); redraw(); })}</div>
-    ${select(say('Runs at'), c.server || c.here ? 'local' : 'hub', [['hub', say('Hugging Face')], ['local', say('This computer or my own server')]], (v) => { if (v === 'hub') { c.here = undefined; c.server = undefined; c.model = known[0]?.id ?? ''; } else { c.server = 'http://127.0.0.1:11434'; c.model = ''; void locals().then((l) => { const x = l.find((k) => k.running) ?? l[0]; if (x && !c.model) { use(c, { here: x.what, name: x.name }); save(c); } }); } save(c); }, 'chat-where')}
+    ${select(say('Runs at'), c.server || c.here ? 'local' : 'hub', [['hub', say('Hugging Face')], ['local', say('This computer or my own server')]], (v) => { if (v === 'hub') { c.here = undefined; c.server = undefined; c.model = known[0]?.id ?? ''; } else { c.server = 'http://127.0.0.1:11434'; c.model = ''; void locals().then((l) => { const x = handy(l); if (x && !c.model) { use(c, { here: x.what, name: x.name }); save(c); } }); } save(c); }, 'chat-where')}
     ${c.server || c.here ? html`${canAct() ? load('here-list', locals, (l) => { const now = l.findIndex((x) => sameHere(x.what, hereOf(c))); return html`${l.length ? select(say('Model'), now < 0 ? '' : String(now), [...(now < 0 ? [['', c.model || say('Choose')] as [string, string]] : []), ...l.map((x, i): [string, string] => [String(i), `${x.name} (${x.from})`])], (v) => { const x = l[Number(v)]; if (v !== '' && x) { use(c, { here: x.what, name: x.name }); save(c); } }, 'chat-here') : html`<p class="muted">${tp('No model is on this computer yet.', '呢部電腦未有模型。')}</p>`}`; }) : nothing}
         <div class="row wrap">${btn(tp('Get another model', '攞第個模型'), () => whoFor(c), { kind: 'tonal', icon: 'download' })}</div>
         <details ?open=${!c.here && !!c.server && !/:11434\/?$/.test(c.server)}><summary>${tp('A server of my own', '我自己嘅伺服器')}</summary>${load('servers', () => hub()!.servers(), (l) => (l.length ? html`<div class="row wrap h-chips">${l.map((s) => chip(s.name, c.server === s.url && !c.here, () => { c.here = undefined; c.server = s.url; c.model = s.models[0] ?? ''; save(c); }))}</div>` : html`<p class="muted">${say('No model server answers on this computer right now.')} <button class="h-link" @click=${() => refresh('servers')}>${say('Look again')}</button></p>`))}
@@ -384,12 +384,12 @@ function nobody(c: Chat): TemplateResult {
   if (!hub()) return html`<p>${WHY_NO_HUB}</p>`;
   const more = html`<div class="row wrap center">${btn(tp('Choose another', '揀第個'), () => whoFor(c), { kind: 'tonal', icon: 'list' })}${me() ? nothing : btn(say('Add your account'), () => void addAccount(), { kind: 'text', icon: 'person_add' })}</div>`;
   if (!canAct()) return more;
-  return html`${load('here-list', locals, (l) => { const x = l.find((k) => k.running) ?? l[0];
+  return html`${load('here-list', locals, (l) => { const x = handy(l);
     if (x) return html`<p>${tp('This one is on this computer and needs no account.', '呢個喺呢部電腦，唔使戶口。')}</p>${btn(tp(`Chat with ${x.name}`, `同 ${x.name} 傾偈`), () => { use(c, { here: x.what, name: x.name }); save(c); }, { icon: 'forum', important: true })}`;
     return load('here-computer', machine, (pc) => { const s = suggested(pc); return html`<p>${tp('A model on this computer needs no account, and nothing you write leaves it.', '喺呢部電腦行嘅模型唔使戶口，你寫嘅嘢亦唔會離開。')}</p>${btn(tp(`Get ${s.name} and chat, ${bytes(s.size)}`, `攞 ${s.name} 傾偈，${bytes(s.size)}`), () => { use(c, { here: { kind: 'repo', repo: s.repo }, name: s.name }); save(c); void send(put(c), tp('Hello! Who are you, and what can you help me with?', '你好！你係邊個，可以幫我做啲咩？')); if (!location.hash.includes(c.id)) openChat(c.id); }, { icon: 'download', important: true })}`; }, () => progress()); }, () => progress())}${more}`;
 }
 /** What pressing Send will bring first, for a model that is not here yet. */
-const repoNote = (repo: string, file?: string): TemplateResult => load(`here-find:${repo}:${file ?? ''}`, async () => { const r = await askBridge({ op: 'here-find', repo, file }); return r.ok ? { ...JSON.parse(r.output), error: '' } : { error: r.error ?? '' }; }, (f: any) => (f.error ? html`<p class="h-error" role="alert">${zh(f.error)}</p>` : html`<p>${f.from ? tp(`Runs here as ${f.repo}, made from it.`, `會用 ${f.repo} 喺呢度行，由佢整成。`) : ''} ${tp(`Your first message fetches it: ${bytes(f.size)}${f.quant ? `, packed as ${f.quant}` : ''}.`, `第一個訊息會先攞佢：${bytes(f.size)}${f.quant ? `，壓縮成 ${f.quant}` : ''}。`)}</p>`), () => html`<p class="muted" role="status">${tp('Looking for the version that fits this computer', '搵緊啱呢部電腦嘅版本')}</p>`);
+const repoNote = (repo: string, file?: string): TemplateResult => load(`here-find:${repo}:${file ?? ''}`, async () => { const r = await askBridge({ op: 'here-find', repo, file }); return r.ok ? { ...JSON.parse(r.output), error: '' } : { error: r.error ?? '' }; }, (f: any) => (f.error ? html`<p class="h-error" role="alert">${zh(f.error)}</p>` : html`<p>${f.from ? tp(`Runs here as ${f.repo}, made from it.`, `會用 ${f.repo} 喺呢度行，由佢整成。`) : ''} ${f.here ? tp(`It is on this computer already, ${bytes(f.size)}. Your first message starts it.`, `呢部電腦已經有，${bytes(f.size)}。第一個訊息就會開佢。`) : tp(`Your first message fetches it: ${bytes(f.size)}${f.quant ? `, packed as ${f.quant}` : ''}.`, `第一個訊息會先攞佢：${bytes(f.size)}${f.quant ? `，壓縮成 ${f.quant}` : ''}。`)}</p>`), () => html`<p class="muted" role="status">${tp('Looking for the version that fits this computer', '搵緊啱呢部電腦嘅版本')}</p>`);
 /** Keeps a new chat once something is said in it. */
 const put = (c: Chat): Chat => { if (!chats.get(c.id)) { chats.put(c); if (blank === c) blank = undefined; } return c; };
 

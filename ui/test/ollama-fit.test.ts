@@ -10,5 +10,9 @@ describe('what a model is likely to do here', () => {
   it('an unknown size or computer is never guessed', () => { expect(verdict(0, pc).is).toBe('unknown'); expect(verdict(5 * GB, undefined).is).toBe('unknown'); });
   it('shared memory counts once', () => expect(verdict(20 * GB, { ...pc, memory: 24 * GB, cards: [{ name: 'Apple', memory: 16 * GB, shared: true }] }).is).toBe('unlikely'));
   it('a longer context needs more', () => expect(verdict(9 * GB, { ...pc, cards: [{ name: 'RTX', memory: 12 * GB }] }, { context: 131072 }).is).not.toBe('well'));
+  it('knows a model made of experts by its name, and says when memory is in use', () => {
+    const big = { ...pc, memory: 80 * GB, free: 38 * GB, cards: [{ name: 'RTX', memory: 8.6 * GB }] }; expect(verdict(19 * GB, big, { name: 'qwen3:30b-a3b' }).is).toBe('well'); expect(verdict(19 * GB, big, { name: 'gemma3:27b' }).is).toBe('limits');
+    expect(verdict(19 * GB, big).why).toMatch(/Perhaps 2 words a second/); expect(verdict(48 * GB, big, { name: 'x-80b-a3b' }).why).toContain('Only 38 GB of memory is free right now');
+  });
   it('says what it rests on', () => { expect(computerLine(pc)).toContain('no graphics card found'); expect(computerLine({ ...pc, cards: [{ name: 'RTX 4070', memory: 12 * GB }] })).toContain('RTX 4070 12 GB'); });
 });

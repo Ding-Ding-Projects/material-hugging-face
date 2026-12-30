@@ -48,6 +48,19 @@ describe('chatting for the first time', () => {
     location.hash = '#/chat/new'; draw(); await until(() => /Chat with mine-Q4/.test(box.textContent!), 'the offer'); press(/Chat with mine-Q4/, box); say('Hi'); press(/^\s*(send)?\s*Send\s*$/, box);
     await until(() => chats.all()[0] && thread(chats.all()[0])[1]?.text, 'the answer'); expect(thread(chats.all()[0])[1].text).toBe('Hello from here');
   });
+  it('with a graphics card, suggests what fits on it whole, and never talks to the largest one unasked', async () => {
+    const { suggested } = await import('../src/hub/chat/who'), { handy } = await import('../src/hub/chat/here'), pc = { memory: 80e9, free: 38e9, threads: 32, disk: 3.4e11, room: 39e9, cards: [{ name: 'card', memory: 8.59e9, free: 7e9 }] };
+    expect(suggested(pc).name).toBe('Qwen3 8B'); expect(suggested({ ...pc, cards: [{ name: 'card', memory: 25.7e9 }] }).name).toBe('Qwen3 30B'); expect(suggested({ ...pc, cards: [] }).name).toBe('Qwen3 4B'); expect(suggested({ ...pc, disk: 3e9 }).name).toBe('Qwen3 4B');
+    const l = (name: string, size: number, more = {}) => ({ what: { kind: 'file' as const, path: name }, name, size, from: 'llama.cpp', running: false, ...more });
+    const all = [l('original', 5e10, { original: true }), l('huge', 2e11, { group: 'no' }), l('slow', 2e10, { group: 'push' }), l('small', 2e9, { group: 'well' }), l('good', 5e9, { group: 'well' })];
+    expect(handy(all)!.name).toBe('good'); expect(handy(all.slice(0, 3))!.name).toBe('slow'); expect(handy(all.slice(0, 2))).toBeUndefined(); expect(handy([...all, l('on', 1e9, { running: true })])!.name).toBe('on');
+  });
+  it('a cached model for other programs is shown for what it is, and leads to the version that runs', async () => {
+    here = [{ what: { kind: 'repo', repo: 'some/model-7b' }, name: 'model-7b', repo: 'some/model-7b', size: 5e10, from: 'Hugging Face', running: false, original: true }]; const { refresh } = await import('../src/load'); refresh('here-');
+    location.hash = '#/chat/new'; draw(); await until(() => /Get Qwen3 4B and chat/.test(box.textContent!), 'the offer'); say('Hi'); press(/^\s*(send)?\s*Send\s*$/, box);
+    await until(() => /in the form for other programs/.test(document.querySelector('.c-who')?.textContent ?? ''), 'the line'); const row = document.querySelector('.c-who li')!; expect(row.textContent).toContain('50 GB here'); press(/Get it and chat/, row);
+    await until(() => chats.all()[0] && thread(chats.all()[0])[1]?.text, 'the answer'); expect(went[0]).toEqual({ kind: 'repo', repo: 'some/model-7b' }); here = [{ what: { kind: 'file', path: '/m/a.gguf' }, name: 'mine-Q4', size: 2e9, from: 'llama.cpp', running: false }]; refresh('here-');
+  });
   it('runs a model from a listing here when there is no account', async () => {
     location.hash = '#/chat/new/some%2Fmodel-7b'; draw(); await until(() => /first message fetches it: 2.5 GB/.test(box.textContent!), 'what will come'); say('Hi'); press(/^\s*(send)?\s*Send\s*$/, box);
     await until(() => chats.all()[0] && thread(chats.all()[0])[1]?.text, 'the answer'); expect(went[0]).toEqual({ kind: 'repo', repo: 'some/model-7b' });

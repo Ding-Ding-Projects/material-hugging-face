@@ -4,7 +4,9 @@
 import { stat, readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
-import { pick, variants } from '../hf/variants.mjs';
+import { place, room, share } from '../hf/fits.mjs';
+import { pick, quantOf, variants } from '../hf/variants.mjs';
+import { diskOf } from './disks.mjs';
 import { cards } from './graphics.mjs';
 import { findModels } from './llama.mjs';
 
@@ -26,18 +28,39 @@ export async function ollamaShelf(root = process.env.OLLAMA_MODELS || join(os.ho
   return out;
 }
 
-/** How large a file may be to run with ease: what the graphics card takes, or what the processor manages. */
-export function room({ memory, cards: list = [] }) {
-  const own = list.filter((c) => !c.shared), card = Math.max(0, ...own.map((c) => c.memory)), shared = list.some((c) => c.shared);
-  return Math.max(card * 0.82 - 5e8, shared ? memory * 0.55 : Math.min(memory * 0.4, 9e9));
+/** Models of the shared cache as their makers published them. Other programs run those, llama.cpp does not. */
+export async function originals(cache) {
+  const out = [], names = (d) => readdir(d).catch(() => []);
+  for (const e of await names(cache)) {
+    const m = /^models--(.+?)--(.+)$/.exec(e); if (!m) continue;
+    const root = join(cache, e), all = await Promise.all((await names(join(root, 'snapshots'))).map(async (c) => ({ dir: join(root, 'snapshots', c), at: (await stat(join(root, 'snapshots', c)).catch(() => undefined))?.mtimeMs ?? 0 }))), last = all.sort((a, b) => b.at - a.at)[0];
+    if (!last) continue;
+    const files = await names(last.dir), weights = files.filter((f) => /\.(safetensors|bin)$/i.test(f)); if (!weights.length && !files.some((f) => /\.safetensors\.index\.json$/i.test(f))) continue;
+    if (!files.some((f) => /^chat_template\./.test(f)) && !/"chat_template"/.test(await readFile(join(last.dir, 'tokenizer_config.json'), 'utf8').catch(() => ''))) continue;
+    const size = (await Promise.all(weights.map((f) => stat(join(last.dir, f)).then((x) => x.size, () => 0)))).reduce((n, x) => n + x, 0);
+    out.push({ repo: `${m[1]}/${m[2]}`, size });
+  }
+  return out;
 }
 
-export function createReady({ ollama, llama, hub = () => undefined, computer = async () => ({ memory: os.totalmem(), free: os.freemem(), cards: await cards(), threads: os.cpus().length }), shelf = ollamaShelf, every = 400 } = {}) {
+export function createReady({ ollama, llama, hub = () => undefined, computer = async () => ({ memory: os.totalmem(), free: os.freemem(), cards: await cards(), threads: os.cpus().length }), shelf = ollamaShelf, disk = diskOf, every = 400 } = {}) {
   const jobs = new Map();
   const og = async (op, o = {}) => { const r = await ollama({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
   const ll = async (op, o = {}) => { const r = await llama().run({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
   const step = (job, id, more = {}) => Object.assign(job, { step: id, done: 0, total: 0, ...more });
 
+  /** The model files of this computer, from the shared cache and from what was downloaded to a folder. */
+  async function files() {
+    const h = hub(), folders = h ? [h.config.cache(), ...(await h.downloads.list()).filter((d) => d.state === 'done' && d.path && d.type === 'model').map((d) => d.path)] : [];
+    return (await findModels([...new Set(folders)])).filter((f, i, l) => l.findIndex((x) => x.path === f.path) === i && !/imatrix/i.test(f.file));
+  }
+  /** One of a repository that is here already, also from another program: the best that runs, or the one asked for. */
+  async function here(repo, file) {
+    const pc = await computer(), l = (await files()).filter((f) => f.repo === repo);
+    if (file) return l.find((f) => f.path.replaceAll('\\', '/').endsWith(`/${file}`));
+    const at = (f) => ['well', 'push'].indexOf(place(f.size, pc, { works: share(repo) }).group), can = l.filter((f) => at(f) >= 0);
+    return can.sort((a, b) => at(a) - at(b) || (at(a) ? a.size - b.size : b.size - a.size))[0];
+  }
   /** Looks up which file of a repository fits here. A model published in another form is sought in its GGUF versions. */
   async function choose(repo, file) {
     const h = hub(); if (!h) throw new Error('Hugging Face cannot be reached from here.');
@@ -84,7 +107,11 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
     },
     async repo(job, w, signal) {
       if (!REPO.test(w.repo ?? '')) throw new Error('That is not the name of a model.');
-      step(job, 'look'); const h = hub(), found = await choose(w.repo, w.file), files = found.v.files.concat(found.v.near.slice(0, 1).map((f) => f.path));
+      step(job, 'look');
+      const run = async (f) => { Object.assign(job, { repo: f.repo, file: f.file, size: f.size }); await program(job, signal); return { ...(await serve(job, f.path, f.near, signal)), what: { kind: 'file', path: f.path, near: f.near, repo: f.repo } }; };
+      const own = await here(w.repo, w.file); if (own) return run(own);
+      const h = hub(), found = await choose(w.repo, w.file), other = !w.file && found.repo !== w.repo && (await here(found.repo)); if (other) return run(other);
+      const files = found.v.files.concat(found.v.near.slice(0, 1).map((f) => f.path));
       Object.assign(job, { repo: found.repo, file: found.v.first, size: found.v.size, from: found.from });
       await program(job, signal);
       step(job, 'model', { total: found.v.size });
@@ -137,19 +164,22 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
     'here-go': async (o) => shown(go(o.what)),
     'here-state': async () => [...jobs.values()].map(shown),
     'here-stop': async (o) => { jobs.get(o.key)?.stop.abort(); return {}; },
-    'here-find': async (o) => { if (!REPO.test(o.repo ?? '')) throw new Error('That is not the name of a model.'); const f = await choose(o.repo, o.file); return { repo: f.repo, file: f.v.first, quant: f.v.quant, size: f.v.size, of: f.of, from: f.from }; },
-    'here-computer': async () => { const c = await computer(); return { ...c, room: room(c) }; },
+    'here-find': async (o) => { if (!REPO.test(o.repo ?? '')) throw new Error('That is not the name of a model.'); const have = (f) => ({ repo: f.repo, file: f.file, quant: quantOf(f.file), size: f.size, of: 1, here: true }), own = await here(o.repo, o.file); if (own) return have(own);
+      const f = await choose(o.repo, o.file), other = !o.file && f.repo !== o.repo && (await here(f.repo)); if (other) return { ...have(other), from: f.from };
+      return { repo: f.repo, file: f.v.first, quant: f.v.quant, size: f.v.size, of: f.of, from: f.from }; },
+    'here-computer': async () => { const h = hub(), [c, left, kind] = await Promise.all([computer(), h?.downloads.free(), h && disk(h.config.cache()).catch(() => undefined)]); return { ...c, disk: left ?? c.disk, slow: !!kind?.slow, room: room(c) }; },
     /** Every model that can answer without the internet: the ones that run, and the ones that only need a start. */
     async 'here-list'() {
       const h = hub(), s = await og('ollama-status').catch(() => ({ running: false, models: [] })), run = (await ll('llama-state').catch(() => ({ list: [] }))).list.filter((r) => r.state === 'running');
-      const folders = h ? [h.config.cache(), ...(await h.downloads.list()).filter((d) => d.state === 'done' && d.path && d.type === 'model').map((d) => d.path)] : [];
-      const files = (await findModels([...new Set(folders)])).filter((f, i, l) => l.findIndex((x) => x.path === f.path) === i && !/imatrix/i.test(f.file));
+      const pc = await computer(), group = (size, name) => (size ? place(size, pc, { works: share(name) }).group : undefined);
+      const mine = await files(), whole = h ? (await originals(h.config.cache())).filter((o) => !mine.some((f) => f.repo === o.repo)) : [];
       const kept = s.running ? s.models.map((m) => ({ name: m.name, size: m.size })) : await shelf().catch(() => []);
       const theirs = h ? (await h.servers()).filter((x) => x.url !== OLLAMA && !run.some((r) => r.url === x.url)) : [];
       return [
-        ...files.map((f) => ({ what: { kind: 'file', path: f.path, near: f.near, repo: f.repo }, name: basename(f.file).replace(/\.gguf$/i, '').replace(/-00001-of-\d{5}$/, ''), size: f.size, from: 'llama.cpp', repo: f.repo, running: run.some((r) => r.path === f.path) })),
-        ...kept.map((m) => ({ what: { kind: 'ollama', model: m.name }, name: m.name, size: m.size, from: 'Ollama', running: s.running })),
+        ...mine.map((f) => ({ what: { kind: 'file', path: f.path, near: f.near, repo: f.repo }, name: basename(f.file).replace(/\.gguf$/i, '').replace(/-00001-of-\d{5}$/, ''), size: f.size, group: group(f.size, f.repo ?? f.file), from: 'llama.cpp', repo: f.repo, running: run.some((r) => r.path === f.path) })),
+        ...kept.map((m) => ({ what: { kind: 'ollama', model: m.name }, name: m.name, size: m.size, group: group(m.size, m.name), from: 'Ollama', running: s.running })),
         ...theirs.flatMap((x) => x.models.map((m) => ({ what: { kind: 'server', url: x.url, model: m }, name: m, from: x.name, running: true }))),
+        ...whole.map((o) => ({ what: { kind: 'repo', repo: o.repo }, name: o.repo.split('/').pop(), size: o.size, from: 'Hugging Face', repo: o.repo, running: false, original: true })),
       ];
     },
   };

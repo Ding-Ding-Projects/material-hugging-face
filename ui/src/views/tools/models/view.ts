@@ -49,7 +49,7 @@ async function refresh(): Promise<void> {
 onPulls((finished) => { downloads = pulls(); if (location.hash.startsWith('#/tools/models')) draw(); if (finished) void refresh(); });
 const watchDownloads = watchPulls;
 
-const fit = (m: Model, here = false) => fitPill(m.size, status?.computer, { here });
+const fit = (m: Model, here = false) => fitPill(m.size, status?.computer, { here, name: m.name });
 
 async function remove(name: string): Promise<void> {
   if (!(await confirm(tf('models.remove.title', { name }), t('models.remove.body'), t('api.delete')))) return;

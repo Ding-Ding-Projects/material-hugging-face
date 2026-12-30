@@ -17,6 +17,12 @@ export async function findOwn(root, platform = process.platform) {
   return undefined;
 }
 
+/** Where Ollama's own installer puts it. A program that was open before does not find it by its name alone. */
+export async function findTheirs({ platform = process.platform, env = process.env } = {}) {
+  const p = platform === 'win32' ? env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe') : platform === 'darwin' ? '/Applications/Ollama.app/Contents/Resources/ollama' : '/usr/local/bin/ollama';
+  return p && (await stat(p).then((s) => s.isFile(), () => false)) ? p : undefined;
+}
+
 /** What would be fetched: the version, the size and the published sum. */
 export async function plan({ fetcher = fetch, platform = process.platform, arch = process.arch } = {}) {
   const names = NAMES[platform]?.[arch];
@@ -48,7 +54,7 @@ export function createOwn({ root, fetcher, answers }) {
     cancel() { job?.stop?.abort(); },
     async start(command, env = {}) {
       if (child || await answers()) return;
-      const c = (child = spawn(command ?? (await findOwn(root())) ?? 'ollama', ['serve'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...env } }));
+      const c = (child = spawn(command ?? (await findOwn(root())) ?? (await findTheirs()) ?? 'ollama', ['serve'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ...env } }));
       let said = '', failed;
       c.stderr.on('data', (d) => { said = (said + d).slice(-2000); hear(String(d)); });
       c.once('error', (e) => { failed = e; }); c.once('exit', () => { failed ??= new Error('ended'); if (child === c) child = undefined; });
