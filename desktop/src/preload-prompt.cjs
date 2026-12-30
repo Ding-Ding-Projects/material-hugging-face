@@ -6,3 +6,6 @@ contextBridge.exposeInMainWorld('tokenPrompt', {
   cancel: () => ipcRenderer.send('prompt:cancel'),
   page: () => ipcRenderer.send('prompt:page'),
 });
+
+// The right-click menu of a text field, drawn by the window itself.
+contextBridge.exposeInMainWorld('smallMenu', { on: (fn) => { ipcRenderer.on('menu:open', (_e, p) => fn(p)); }, do: (what, word) => ipcRenderer.invoke('menu:do', what, word) });

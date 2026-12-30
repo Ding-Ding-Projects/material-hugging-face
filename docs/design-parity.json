@@ -942,6 +942,87 @@
    "width": 1440,
    "height": 860,
    "look": "plain"
+  },
+  "Coding": {
+   "title": "Coding session at work",
+   "screen": "code",
+   "width": 1440,
+   "height": 1390,
+   "look": "modern"
+  },
+  "CodingStart": {
+   "title": "A new coding session",
+   "screen": "code",
+   "width": 1440,
+   "height": 1150,
+   "look": "modern"
+  },
+  "CodingAsk": {
+   "title": "The agent asks before it acts",
+   "screen": "code",
+   "width": 1440,
+   "height": 1190,
+   "look": "modern"
+  },
+  "CodingYolo": {
+   "title": "Turning on full yolo",
+   "screen": "code",
+   "width": 1440,
+   "height": 1140,
+   "look": "modern"
+  },
+  "CodingYoloOn": {
+   "title": "A session in full yolo",
+   "screen": "code",
+   "width": 1440,
+   "height": 1160,
+   "look": "modern"
+  },
+  "CodingChanges": {
+   "title": "Changes, and taking them back",
+   "screen": "code",
+   "width": 1440,
+   "height": 1070,
+   "look": "modern"
+  },
+  "CodingSettings": {
+   "title": "Every setting of both as a form",
+   "screen": "code",
+   "width": 1440,
+   "height": 1280,
+   "look": "modern",
+   "differs": "Not built yet. It comes with the next releases."
+  },
+  "CodingTools": {
+   "title": "Tool servers, skills, helpers and own commands",
+   "screen": "code",
+   "width": 1440,
+   "height": 1360,
+   "look": "modern",
+   "differs": "Not built yet. It comes with the next releases."
+  },
+  "CodingCommands": {
+   "title": "Every command as a form",
+   "screen": "code",
+   "width": 1440,
+   "height": 1300,
+   "look": "modern",
+   "differs": "Not built yet. It comes with the next releases."
+  },
+  "CodingAccounts": {
+   "title": "Accounts, versions and licences",
+   "screen": "code",
+   "width": 1440,
+   "height": 1160,
+   "look": "modern",
+   "differs": "Not built yet. It comes with the next releases."
+  },
+  "PlainCoding": {
+   "title": "Plain mode: coding session",
+   "screen": "code",
+   "width": 1440,
+   "height": 720,
+   "look": "plain"
   }
  }
 }

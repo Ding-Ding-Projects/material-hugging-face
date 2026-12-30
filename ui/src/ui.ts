@@ -193,15 +193,17 @@ export function contextMenu(x: number, y: number, items: MenuItem[]): void {
   };
   const draw = () => {
     const found = filterBy(state, items, (i) => i.label, draw);
-    render(html`${searchBox({ label: t('menu.filter'), state, onChange: draw })}
+    render(html`${searchBox({ label: t('menu.filter'), state, onChange: draw, small: true })}
       <p class="sr-only" role="status">${tf('menu.count', { count: found.items.length })}</p>
       <div role="menu">${found.items.map((i) => html`<button role="menuitem" ?disabled=${!!i.disabled} title=${i.disabled ?? nothing} aria-keyshortcuts=${i.shortcut ? i.shortcut.replace('Ctrl', 'Control') : nothing} @click=${() => { close(); i.run(); }}>${i.icon && !plain() ? icon(i.icon) : nothing}<span>${i.label}</span>${i.shortcut ? html`<kbd>${i.shortcut}</kbd>` : nothing}</button>`)}</div>
-      ${found.items.length || found.pending ? nothing : html`<p class="help">${t('menu.noMatch')}</p>`}`, host);
+      ${found.items.length || found.pending || found.error ? nothing : html`<p class="help">${t('menu.noMatch')}</p>`}`, host);
   };
   // Escape empties the filter first, then closes.
-  const escape = () => { if (state.text) { state.text = ''; draw(); } else close(); };
+  const escape = () => { if (state.text) { state.text = ''; draw(); host.querySelector<HTMLElement>('input')?.focus(); } else close(); };
   draw();
   document.body.append(host);
+  // An open dropdown lies above the whole page, so a menu of its search field has to go up there too.
+  if (before?.shadowRoot && document.querySelector('mr-select[open]')) { host.popover = 'manual'; host.showPopover?.(); }
   const down = (menuOff = onTop(host, escape));
   const box = host.getBoundingClientRect();
   host.style.left = `${Math.max(8, Math.min(x, innerWidth - box.width - 8))}px`;
@@ -220,7 +222,9 @@ export function contextMenu(x: number, y: number, items: MenuItem[]): void {
     const i = btns.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'Escape') { e.preventDefault(); escape(); }
     if (e.key === 'ArrowDown') { btns[(i + 1) % btns.length]?.focus(); e.preventDefault(); }
-    if (e.key === 'ArrowUp') { btns[i <= 0 ? btns.length - 1 : i - 1]?.focus(); e.preventDefault(); }
+    // Up from the first entry leads back to the search.
+    if (e.key === 'ArrowUp') { (i === 0 ? host.querySelector<HTMLElement>('.search-row input') : btns[i < 0 ? btns.length - 1 : i - 1])?.focus(); e.preventDefault(); }
+    if (e.key === 'Enter' && (e.target as HTMLElement).matches('.search-row input') && state.text) { btns[0]?.click(); e.preventDefault(); }
   });
 }
 

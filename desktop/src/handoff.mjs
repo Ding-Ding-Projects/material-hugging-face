@@ -1,6 +1,7 @@
 // Downloads handed over by the browser extension. A link opens a small window that stays on top:
 // first the question, then the real download with its controls, then what came of it.
 import { join } from 'node:path';
+import { giveMenus } from './menus.mjs';
 
 export const SCHEME = 'material-hugging-face';
 const REPO = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,95})?$/;
@@ -63,6 +64,7 @@ export function createHandoff({ BrowserWindow, ipcMain, hub, reveal, here, words
       });
       const key = win.webContents.id;
       windows.set(key, { win, ask });
+      giveMenus(win);
       win.webContents.on('will-navigate', (e) => e.preventDefault());
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       win.once('ready-to-show', () => win.show());

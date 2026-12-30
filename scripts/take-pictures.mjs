@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFakeHub } from '../desktop/test/fake-hub.mjs';
 import { startRegistry } from '../desktop/test/fake-registry.mjs';
+import { writeSessions } from '../desktop/test/fake-coding.mjs';
 import { createManager } from '../desktop/src/local/minecraft/manager.mjs';
 
 /** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
@@ -32,6 +33,7 @@ writeFileSync(join(agent, 'two.jsonl'), [line('user', 1, 'Trim the training data
 mkdirSync(join(work, 'profile'), { recursive: true });
 { const now = Date.now(), H = 3_600_000, use = Array.from({ length: 9 }, (_, i) => ({ at: now - i * 0.25 * H, ms: 40_000, kind: i % 4 === 3 ? 'app' : 'chat', name: 'tiny/chat-7b', model: 'tiny/chat-7b', in: 21_000 + i * 900, out: 4200 + i * 310, cpu: 150, gpu: 0 }));
   writeFileSync(join(join(work, 'profile'), 'ai-plan.json'), JSON.stringify({ v: 1, plan: 'steady', five: { at: now - 2.4 * H, cpu: 3100, gpu: 0 }, week: { at: now - 50 * H, cpu: 21_000, gpu: 0 }, list: use })); }
+writeSessions(join(work, 'profile', 'coding'));
 // Two made-up servers that were never started: nothing of the game is fetched and no licence is accepted.
 for (const more of [{ name: 'Tea house', version: '1.21.4' }, { name: 'Building club', version: '1.21.4', where: 'docker', port: 25570 }]) await createManager({ dir: join(work, 'mc'), fetcher: async () => { throw new Error('no network'); } }).action({ op: 'mc-create', ...more });
 const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_IMAGE_REGISTRY: registry.base, MHF_IMAGE_HUB: registry.base, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
@@ -109,6 +111,7 @@ try {
   }
   // The meters of the AI plan, partly used by made-up chats.
   if (need('ai-plan')) { await js(`(async () => { const run = (op, more = {}) => materialHuggingFace.bridge.run({ op, ...more }); await run('plan-set', { set: { plan: 'steady' } }); await run('plan-top', { usd: 20 }); })()`); await go('local/plan', 2500); await js('document.activeElement?.blur()'); await picture('ai-plan'); }
+  if (need('coding')) { await go('code/s-0000000000a1', 2200); await js(`document.querySelector('.cd-page').scrollIntoView()`); await wait(500); await picture('coding'); }
   if (need('codex-resets')) { await set({ resets: { read: true, notify: false, kinds: ['reset', 'banked'], showFive: true, showWeek: true, five: Date.now() + 1.9 * 3.6e6, fiveSet: Date.now(), week: Date.now() + 61 * 3.6e6, weekSet: Date.now() } }); await go('resets', 2500); await picture('codex-resets'); }
   if (need('web-builder')) { await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
     await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder'); }

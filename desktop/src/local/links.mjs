@@ -33,8 +33,8 @@ export function named(app, list) {
 
 export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = () => ({ base: 'https://router.huggingface.co', headers: {} }), ollama = runOllama, keyFor = (u) => llama().keyFor(u), plan, setup, apps, bridge, fetcher = fetch, port } = {}) {
   apps ??= createOtherApps({ dir: dir() }); setup ??= createAppSetup({ dir: join(dir(), 'setup'), fetcher });
-  let saved = {}, trouble = ''; const trying = new Map(), jobs = new Map();
-  const links = () => [...trying.values(), ...Object.entries(saved).map(([app, c]) => ({ app, key: c.key, models: c.models }))];
+  let saved = {}, trouble = ''; const trying = new Map(), lent = new Map(), jobs = new Map();
+  const links = () => [...trying.values(), ...lent.values(), ...Object.entries(saved).map(([app, c]) => ({ app, key: c.key, models: c.models }))];
   bridge ??= createBridge({ links, hub, keyFor, fetcher, ...(plan ? { plan } : {}), ...(port !== undefined ? { port } : {}) });
   const ready = apps.list().then((s) => { saved = s; });
 
@@ -43,6 +43,7 @@ export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = 
     await ready; const ports = Object.values(saved).map((c) => c.port); await bridge.start(ports[0]); trouble = '';
     for (const [app, c] of Object.entries(saved)) if (app !== except && c.port !== bridge.port()) { await apps.connect(app, { address: bridge.address(), key: c.key, models: c.models }); saved = await apps.list(); }
   }
+  const quiet = () => { if (!Object.keys(saved).length && !trying.size && !lent.size) void bridge.stop(); };
   const og = async (op, o = {}) => { const r = await ollama({ op, ...o }); if (!r.ok) throw new Error(r.error); return JSON.parse(r.output); };
 
   async function runner(step, signal, context) {
@@ -97,7 +98,7 @@ export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = 
       await step('settings', async () => { await apps.connect(app, { address: bridge.address(), key, models: list, ...(saved[app]?.profile ? { profile: saved[app].profile } : {}) }); saved = await apps.list(); });
       await step('open', async () => { const l = await setup.look(app, true); if (!l.here || (l.open && !restart)) return 'left'; await setup.open(app, restart); return undefined; });
       job.state = 'done';
-    })().catch((e) => { job.state = stop.signal.aborted ? 'stopped' : 'failed'; job.error = job.state === 'failed' ? e.message : ''; }).finally(() => { trying.delete(app); if (!Object.keys(saved).length && !trying.size) void bridge.stop(); });
+    })().catch((e) => { job.state = stop.signal.aborted ? 'stopped' : 'failed'; job.error = job.state === 'failed' ? e.message : ''; }).finally(() => { trying.delete(app); quiet(); });
   }
 
   const ops = {
@@ -112,7 +113,7 @@ export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = 
     async 'link-go'(o) { await ready; go(o); return {}; },
     async 'link-stop'(o) { jobs.get(o.app)?.stop.abort(); return {}; },
     async 'link-try'(o) { await ready; const c = saved[o.app]; if (!c) throw new Error('It is not connected.'); await up(); return { said: await ask(o.app, c.key, c.models[0], new AbortController().signal) }; },
-    async 'link-undo'(o) { await ready; if (jobs.get(o.app)?.state === 'running') throw new Error('Stop the connecting first.'); const r = await apps.undo(o.app); saved = await apps.list(); jobs.delete(o.app); if (!Object.keys(saved).length) await bridge.stop(); return r; },
+    async 'link-undo'(o) { await ready; if (jobs.get(o.app)?.state === 'running') throw new Error('Stop the connecting first.'); const r = await apps.undo(o.app); saved = await apps.list(); jobs.delete(o.app); quiet(); return r; },
     async 'link-open'(o) { await setup.open(o.app, o.restart === true); return {}; },
   };
   return {
@@ -124,6 +125,9 @@ export function createLinks({ dir = () => join(dataDir(), 'connections'), hub = 
       if (Object.values(saved).some((c) => c.models.some((m) => m.source === 'ollama'))) { const s = await og('ollama-status'); if (!s.running && s.installed) await og('ollama-start'); }
     } catch (e) { trouble = e.message; } },
     connected: () => Object.keys(saved).length > 0,
+    /** Models for one coding session of this app: an address and a key that end with it. */
+    async lend(id, models) { const list = named('codex', models), key = randomBytes(24).toString('hex'); if (list.some((m) => m.source === 'hub') && !hub().token) throw Object.assign(new Error('Add your Hugging Face account first. This model runs there.'), { needs: 'account' }); lent.set(id, { app: `coding ${id}`, key, models: list }); try { await up(); } catch (e) { lent.delete(id); throw e; } return { address: bridge.address(), key, models: list, seen: () => bridge.seen(`coding ${id}`) }; },
+    unlend(id) { if (lent.delete(id)) quiet(); },
     stop: () => bridge.stop(),
   };
 }

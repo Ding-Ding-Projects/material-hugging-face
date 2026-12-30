@@ -14,6 +14,7 @@ import { createReady } from './ready.mjs';
 import { resets } from './resets.mjs';
 import { bring } from './bring.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
+import { createCoding } from '../coding/index.mjs';
 
 let token, hugging;
 /** The Hugging Face side: the models on this computer come from its downloads. */
@@ -28,6 +29,14 @@ export const startBringing = (changed) => { bring().ready(); bring().watch(chang
 export const startLinks = (hub) => { void links({ hub, plan: aiPlan }).resume(); };
 export const linksConnected = () => links().connected();
 export const stopLinks = () => links().stop();
+
+/** The coding agents: their sessions use the models here and at Hugging Face through the same bridge as the connected apps. */
+let coders;
+export function startCoding({ dir, version }) {
+  coders ??= createCoding({ dir, version, act: runAction, links, plan: aiPlan, hubModels: async () => { const r = await hugging.client.call('router.models'); if (!r.ok) throw new Error(r.error); return (r.data?.data ?? r.data ?? []).filter((m) => m.providers?.some((p) => p.supports_tools)).map((m) => ({ id: m.id, context: Math.max(0, ...m.providers.map((p) => p.context_length ?? 0)) || undefined })); } });
+  return coders;
+}
+export const coding = () => coders;
 
 /** The person's own pretend subscription: it counts the work of models here and holds it back at a limit. */
 let mine;
@@ -67,6 +76,7 @@ export async function runAction(op) {
   if (kind === 'site') return runSites(op, { token });
   if (kind === 'aws') return amazon({ token: () => token?.() }).run(op);
   if (kind === 'link') return links().run(op);
+  if (kind === 'code') return coders ? coders.run(op) : { ok: false, output: '', error: 'The coding part is not ready yet.' };
   if (kind === 'mc') return hostMinecraft().action(op);
   return { ok: false, output: '', error: 'That action is not allowed.' };
 }

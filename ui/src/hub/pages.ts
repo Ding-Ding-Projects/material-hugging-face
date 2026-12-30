@@ -17,8 +17,9 @@ import { trainView } from './train';
 import { evaluateView } from './evaluate';
 import { orgView } from './org';
 import { commandsView } from './commands';
+import { codingView } from '../coding/view';
 
 const VIEWS: Record<string, (params: string[]) => TemplateResult> = {
-  agents: agentsView, org: orgView, commands: commandsView, train: trainView, evaluate: evaluateView, home: homeView, hub: browseView, repo: repoView, paper: paperView, collection: collectionView, user: userView, chat: chatView, inference: playgroundView, compute: computeView, local: localView, publish: publishView, actions: actionsView, config: configView, account: accountView,
+  code: codingView, agents: agentsView, org: orgView, commands: commandsView, train: trainView, evaluate: evaluateView, home: homeView, hub: browseView, repo: repoView, paper: paperView, collection: collectionView, user: userView, chat: chatView, inference: playgroundView, compute: computeView, local: localView, publish: publishView, actions: actionsView, config: configView, account: accountView,
 };
 export const hubPage = (name: string, params: string[]): TemplateResult | undefined => VIEWS[name]?.(params);
