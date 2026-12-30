@@ -17,7 +17,7 @@ export function list(lang, page = []) {
     out.push({ id: 'app/' + file.replace('.dc.html', ''), file, gid: g, file2: slug(p.name), g: lang === 'yue' ? GROUPS_YUE[g] || g : g, t: n[0].toUpperCase() + n.slice(1), w: b.w, h: b.h });
   }
   for (const b of page) out.push({ id: 'page/' + b.id, gid: 'This page', file2: slug('Landing page: ' + b.name.en), g: lang === 'yue' ? GROUPS_YUE['This page'] : 'This page', t: b.name[lang], w: b.w, h: b.h });
-  for (const d of out) d.icon = ICON[d.gid];
+  for (const d of out) if (!(d.icon = ICON[d.gid])) throw new Error(`The group "${d.gid}" of the designs has no icon here.`);
   for (const d of out) d.search = `${d.t} ${d.g} ${d.gid} ${d.id.split('/')[1]}`;
   const groups = [];
   for (const d of out) { const g = groups.find((x) => x.id === d.gid); if (g) g.n++; else groups.push({ id: d.gid, t: d.g, n: 1 }); }

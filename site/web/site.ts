@@ -2,7 +2,7 @@
 import { load } from '@app/load';
 import type { TemplateResult } from 'lit';
 export interface FileOf { name: string; size: number; url: string }
-export interface Version { v: string; date: string; files: Partial<Record<'setup' | 'portable' | 'ext' | 'sumsWin' | 'deb' | 'appimage' | 'tar' | 'sumsLinux', FileOf>> }
+export interface Version { v: string; date: string; files: Partial<Record<'online' | 'setup' | 'portable' | 'ext' | 'sumsWin' | 'deb' | 'appimage' | 'tar' | 'sumsLinux', FileOf>> }
 export interface Design { id: string; t: string; tYue: string; g: string; gYue: string; w: number; h: number; file: string }
 export interface Site { releases: Version[]; designs: Design[]; built: string; zip: number }
 let site: Promise<Site> | undefined;

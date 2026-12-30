@@ -1,6 +1,6 @@
 @echo off
 rem =====================================================================
-rem  build-installer.bat - build the Squirrel.Windows installer and the portable exe
+rem  build-installer.bat - build the offline installer, the online one and the portable exe
 rem
 rem    build-installer.bat             normal run, asks before anything optional
 rem    build-installer.bat /s          silent: no prompts, no pause (also --silent, or set SILENT=1)

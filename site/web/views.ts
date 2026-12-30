@@ -31,7 +31,8 @@ const tile = (href: string, ic: string, name: string, about: string, tone: numbe
 /* Downloads */
 type Kind = keyof Version['files'];
 const KINDS: [Kind, string, () => string, () => string][] = [
-  ['setup', 'install_desktop', () => tp('Windows setup', 'Windows 安裝版'), () => tp('Installs it and keeps it up to date', '安裝好，之後自動更新')],
+  ['online', 'cloud_download', () => tp('Windows online installer', 'Windows 網上安裝'), () => tp('One small file that fetches the newest version', '一個細檔案，自己攞最新版本')],
+  ['setup', 'install_desktop', () => tp('Windows offline installer', 'Windows 離線安裝'), () => tp('Works without the internet and keeps itself up to date', '冇網絡都裝到，之後自動更新')],
   ['portable', 'usb', () => tp('Windows portable', 'Windows 便攜版'), () => tp('One file, nothing to install', '一個檔，唔使安裝')],
   ['deb', 'terminal', () => tp('Linux package', 'Linux 套件'), () => 'Debian, Ubuntu'],
   ['appimage', 'apps', () => 'AppImage', () => tp('Any Linux, one file', '任何 Linux，一個檔')],

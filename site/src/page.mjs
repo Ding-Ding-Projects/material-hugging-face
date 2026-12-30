@@ -6,7 +6,7 @@ export const REPO = 'https://github.com/Ding-Ding-Projects/material-hugging-face
 const RAW = 'https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/main/';
 export const COMMANDS = { win: `irm ${RAW}setup.ps1 | iex`, linux: `curl -fsSL ${RAW}setup.sh | bash` };
 export const FILES = [
-  ['setup', 'win', 'cookie', 'var(--pc)', 'var(--onpc)'], ['portable', 'win', 'flower', 'var(--pc)', 'var(--onpc)'],
+  ['online', 'win', 'burst', 'var(--pc)', 'var(--onpc)'], ['setup', 'win', 'cookie', 'var(--pc)', 'var(--onpc)'], ['portable', 'win', 'flower', 'var(--pc)', 'var(--onpc)'],
   ['deb', 'linux', 'clover', 'var(--gr)', 'var(--ongr)'], ['appimage', 'linux', 'sunny', 'var(--gr)', 'var(--ongr)'], ['tar', 'linux', 'puffy', 'var(--gr)', 'var(--ongr)'],
   ['ext', 'win', 'gem', 'var(--pk)', 'var(--onpk)'],
 ];

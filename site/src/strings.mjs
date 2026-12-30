@@ -52,7 +52,8 @@ const en = {
   getP: 'The app is free. Every file here comes from the project’s releases on GitHub.',
   version: 'Version', newest: 'Newest', findVersion: 'Find a version',
   files: {
-    setup: { t: 'Windows, installed', d: 'Keeps itself up to date.', icon: 'down' },
+    online: { t: 'Windows, online installer', d: 'One small file, one click. It fetches the newest version, so it needs the internet.', icon: 'down' },
+    setup: { t: 'Windows, offline installer', d: 'Everything in one file. It works without the internet and keeps itself up to date.', icon: 'down' },
     portable: { t: 'Windows, portable', d: 'One file that installs nothing.', icon: 'box' },
     deb: { t: 'Debian and Ubuntu', d: 'A .deb package.', icon: 'cube' },
     appimage: { t: 'Any Linux', d: 'An AppImage. Mark it as executable, then open it.', icon: 'rocket' },
@@ -138,7 +139,8 @@ const yue = {
   getP: '程式係免費嘅。呢度每個檔案都嚟自 GitHub 上面嘅發佈。',
   version: '版本', newest: '最新', findVersion: '搵版本',
   files: {
-    setup: { t: 'Windows 安裝版', d: '會自己更新。' },
+    online: { t: 'Windows 網上安裝', d: '一個細檔案，撳一下。會自己攞最新版本，所以要有網絡。' },
+    setup: { t: 'Windows 離線安裝', d: '一個檔案齊晒，冇網絡都裝到，之後會自己更新。' },
     portable: { t: 'Windows 免安裝版', d: '一個檔案，唔使安裝。' },
     deb: { t: 'Debian 同 Ubuntu', d: '.deb 套件。' },
     appimage: { t: '任何 Linux', d: 'AppImage。設定做可執行，再打開。' },

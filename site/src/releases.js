@@ -1,5 +1,5 @@
 // Turns the answer of GitHub into one entry for each version, newest first.
-const KINDS = [['setup', /-Setup\.exe$/], ['portable', /-portable\.exe$/], ['ext', /browser-extension\.zip$/], ['sumsWin', /^SHA256SUMS\.txt$/], ['deb', /\.deb$/], ['appimage', /\.AppImage$/], ['tar', /-portable\.tar\.gz$/], ['sumsLinux', /^SHA256SUMS-linux\.txt$/]];
+const KINDS = [['setup', /-Setup\.exe$/], ['online', /-Online-Installer\.exe$/], ['portable', /-portable\.exe$/], ['ext', /browser-extension\.zip$/], ['sumsWin', /^SHA256SUMS\.txt$/], ['deb', /\.deb$/], ['appimage', /\.AppImage$/], ['tar', /-portable\.tar\.gz$/], ['sumsLinux', /^SHA256SUMS-linux\.txt$/]];
 const HOME = 'https://github.com/Ding-Ding-Projects/material-hugging-face/releases/download/';
 export function pick(list) {
   const by = new Map();

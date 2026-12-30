@@ -104,11 +104,11 @@ export function createBackups({ dir, vault, fetch, locate, cache, downloads, lin
   /** Tries again by itself while the trouble is one that passes. */
   async function often(j, p, run, signal) {
     for (let turn = 0; ; turn++) {
-      const was = p.sent ?? p.piece ?? 0;
+      const was = p.sent ?? p.piece ?? 0, pieces = !j.whole; // another part may find out meanwhile that pieces are not taken
       try { return await run(); } catch (e) {
         if (signal.aborted) throw e;
         if ((p.sent ?? p.piece ?? 0) > was) turn = 0;
-        if ([400, 404, 405, 416].includes(e.status) && j.way === 'up' && (p.sent ?? 0) > 0 && !j.whole) { p.odd = (p.odd ?? 0) + 1; p.at = undefined; if (p.odd > 1) j.whole = true; continue; } // no pieces here: whole parts then
+        if ([400, 404, 405, 416].includes(e.status) && j.way === 'up' && pieces) { p.odd = (p.odd ?? 0) + 1; p.at = undefined; if (p.odd > 1) j.whole = true; continue; } // no pieces here: whole parts then
         if (!(e.again || ['ECONNRESET', 'EPIPE', 'ETIMEDOUT'].includes(e.code)) || turn >= 5) throw e;
         await wait(e.wait || Math.min(60_000, 1000 * 2 ** turn), signal);
       }

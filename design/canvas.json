@@ -557,42 +557,42 @@
   },
   {
    "id": "LittleGlass",
-   "name": "New: Google’s look, with a little glass and with none",
+   "name": "App features: Google’s look, with a little glass and with none",
    "canvas": 4
   },
   {
    "id": "Backups",
-   "name": "New: Backups",
+   "name": "App features: Backups",
    "canvas": 4
   },
   {
    "id": "BackupStart",
-   "name": "New: Before a backup",
+   "name": "App features: Before a backup",
    "canvas": 4
   },
   {
    "id": "BackupPassword",
-   "name": "New: Sign-in and password windows",
+   "name": "App features: Sign-in and password windows",
    "canvas": 4
   },
   {
    "id": "BackupBack",
-   "name": "New: Bring a backup back",
+   "name": "App features: Bring a backup back",
    "canvas": 4
   },
   {
    "id": "Curious",
-   "name": "New: For the curious, under running work",
+   "name": "App features: For the curious, under running work",
    "canvas": 4
   },
   {
    "id": "OnlineInstaller",
-   "name": "New: Online installer",
+   "name": "App features: Online installer",
    "canvas": 4
   },
   {
    "id": "PlainBackups",
-   "name": "New: Backups in plain mode",
+   "name": "App features: Backups in plain mode",
    "canvas": 4
   }
  ],

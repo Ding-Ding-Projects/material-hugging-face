@@ -1,4 +1,4 @@
-# Builds the Squirrel.Windows installer (Setup.exe, RELEASES, .nupkg) and the
+# Builds the Squirrel.Windows installer (Setup.exe, RELEASES, .nupkg), the small online installer and the
 # portable .exe, prints each file with its SHA-256, and then, unless -NoPublish, makes a GitHub release with gh.
 param([switch]$Silent, [switch]$Run, [switch]$NoPublish)
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -13,11 +13,15 @@ try {
   Invoke-Checked 'electron-builder' { npx electron-builder --win squirrel portable --publish never }
 } finally { Pop-Location }
 
+& (Join-Path $PSScriptRoot 'build-online.ps1')
+if ($LASTEXITCODE -ne 0) { Fail 'the online installer was not built' }
+
 $out = Join-Path $Root 'desktop\release'
 $files = @(Get-ChildItem -Path (Join-Path $out 'squirrel-windows') -File -ErrorAction SilentlyContinue)
 $files += @(Get-ChildItem -Path $out -Filter '*portable.exe' -File -ErrorAction SilentlyContinue)
-foreach ($pattern in '*Setup*.exe', 'RELEASES', '*-full.nupkg', '*portable.exe') {
-  if (-not ($files | Where-Object { $_.Name -like $pattern })) { Fail "Missing $pattern. Setup.exe, RELEASES, the full .nupkg and the portable .exe are all required." }
+$files += @(Get-ChildItem -Path $out -Filter '*Online-Installer.exe' -File -ErrorAction SilentlyContinue)
+foreach ($pattern in '*Setup*.exe', 'RELEASES', '*-full.nupkg', '*Online-Installer.exe', '*portable.exe') {
+  if (-not ($files | Where-Object { $_.Name -like $pattern })) { Fail "Missing $pattern. Setup.exe, RELEASES, the full .nupkg, the online installer and the portable .exe are all required." }
 }
 
 Write-Phase 'Built files (unsigned)'
@@ -44,7 +48,7 @@ try {
   $tag = "desktop-v$version-local-$($head.Substring(0, 12))"
   gh release view $tag *> $null
   if ($LASTEXITCODE -eq 0) { Fail "Release $tag already exists." }
-  $notes = "Material Hugging Face $version, built locally with build-installer.bat from $head.`n`nThe installer and the portable app are unsigned, so Windows may show an unknown publisher or SmartScreen warning."
+  $notes = "Material Hugging Face $version, built locally with build-installer.bat from $head.`n`nThe installers and the portable app are unsigned, so Windows may show an unknown publisher or SmartScreen warning."
   Invoke-Checked 'gh release create' { gh release create $tag --target $head --title "Desktop $version (local build)" --notes $notes @($files.FullName) $sumFile }
   gh release view $tag --json assets --jq '.assets[].name'
   if ($LASTEXITCODE -ne 0) { Fail 'The release could not be read back.' }

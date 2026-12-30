@@ -56,19 +56,21 @@ jobs:
           $tag = "desktop-v$version-${{ github.run_number }}-$($sha.Substring(0, 12))"
           $helper = 'desktop/release/Material-Hugging-Face-browser-extension.zip'
           Compress-Archive browser-extension/* $helper -Force
-          $files = @(Get-Item $helper) + @(Get-ChildItem desktop/release/squirrel-windows -File) + @(Get-ChildItem desktop/release -Filter '*portable.exe' -File) + @(Get-Item desktop/release/SHA256SUMS.txt)
+          $files = @(Get-Item $helper) + @(Get-ChildItem desktop/release/squirrel-windows -File) + @(Get-ChildItem desktop/release -Filter '*portable.exe' -File) + @(Get-ChildItem desktop/release -Filter '*Online-Installer.exe' -File) + @(Get-Item desktop/release/SHA256SUMS.txt)
           $took = [DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($env:STARTED)
           $sums = Get-Content desktop/release/SHA256SUMS.txt -Raw
           $dish = (Get-Content desktop/app-ui/build.json -Raw -Encoding utf8 | ConvertFrom-Json).name
           $name = if ($dish) { "- **Code name:** [$($dish.en) · $($dish.zh)]($($dish.photo))" } else { '- No code name: the dish catalogue could not be used for this build.' }
+          function Size($pattern) { $f = $files | Where-Object Name -like $pattern | Select-Object -First 1; if (-not $f) { throw "Missing $pattern" }; if ($f.Length -gt 1MB) { "$([Math]::Round($f.Length / 1e6)) MB" } else { "$([Math]::Round($f.Length / 1e3)) KB" } }
           $notes = @"
           ## Material Hugging Face $version
 
           $name
-          - **Installer:** run ``Material-Hugging-Face-$version-Setup.exe``. Later versions install themselves from ``RELEASES`` and the ``.nupkg``.
-          - **Portable:** run ``Material-Hugging-Face-$version-portable.exe`` from anywhere. It installs nothing.
+          - **Online installer** ($(Size '*Online-Installer.exe')): run ``Material-Hugging-Face-$version-Online-Installer.exe``. One click: it fetches the newest version, checks it and installs it. It needs the internet.
+          - **Offline installer** ($(Size '*Setup.exe')): run ``Material-Hugging-Face-$version-Setup.exe``. It works without the internet. Later versions install themselves from ``RELEASES`` and the ``.nupkg``.
+          - **Portable** ($(Size '*portable.exe')): run ``Material-Hugging-Face-$version-portable.exe`` from anywhere. It installs nothing.
           - **Browser extension** (optional): unpack ``Material-Hugging-Face-browser-extension.zip`` and load it in Chrome or Edge to hand over downloads.
-          - The installer and the portable app are **unsigned**, so Windows may show an unknown publisher or SmartScreen warning.
+          - The installers and the portable app are **unsigned**, so Windows may show an unknown publisher or SmartScreen warning.
           - The Linux downloads are in the release named ``desktop-linux-v...`` of the same build.
 
           Source: $sha · build started $($env:STARTED), took $([int][Math]::Floor($took.TotalMinutes)) min $($took.Seconds) s
@@ -79,7 +81,8 @@ jobs:
           "@
           gh release create $tag --target $sha --title "Desktop $version (build ${{ github.run_number }})" --notes $notes @($files.FullName)
           if ($LASTEXITCODE -ne 0) { throw 'The release was not made.' }
-          gh release view $tag --json assets --jq '.assets[].name'
+          $there = @(gh release view $tag --json assets --jq '.assets[].name'); $there
+          foreach ($pattern in '*-Setup.exe', '*-Online-Installer.exe', 'RELEASES', '*-full.nupkg', '*-portable.exe', 'SHA256SUMS.txt') { if (-not ($there -like $pattern)) { throw "The release has no $pattern." } }
 
   linux:
     runs-on: ubuntu-24.04

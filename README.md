@@ -36,8 +36,9 @@ Running it again keeps your answers. Without questions, add `-Yes` on Windows or
 
 Or take the newest release from the [Releases page](https://github.com/Ding-Ding-Projects/material-hugging-face/releases) yourself:
 
-- **Installer for Windows:** the file whose name ends in `Setup.exe`.
-- **Portable for Windows:** the file whose name ends in `portable.exe`. It installs nothing.
+- **Online installer for Windows** (about 0.1 MB): the file whose name ends in `Online-Installer.exe`. One click: it fetches the newest version, checks it and installs it. It needs the internet.
+- **Offline installer for Windows** (about 175 MB): the file whose name ends in `Setup.exe`. It works without the internet.
+- **Portable for Windows** (about 125 MB): the file whose name ends in `portable.exe`. It installs nothing.
 - **Linux:** a `.deb`, an `.AppImage` or a portable `.tar.gz`.
 
 Nothing is signed, so Windows may show an unknown publisher.

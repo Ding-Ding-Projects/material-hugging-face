@@ -26,6 +26,20 @@ jobs:
         shell: pwsh
         run: node scripts/installed-check.mjs
 
+  online:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: One click on the online installer, compared with the offline one
+        shell: pwsh
+        run: node scripts/online-check.mjs
+
   setup:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     strategy:
