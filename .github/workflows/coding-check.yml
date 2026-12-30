@@ -1,0 +1,59 @@
+# Codex and OpenCode, driven by this app on computers that are thrown away afterwards: with a
+# stand-in model that does exactly what it is told, and with a small real one.
+name: Coding check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, coding-check]
+    paths: ['desktop/src/coding/**', 'desktop/test/fake-coder.mjs', 'scripts/coding-check.mjs', 'scripts/coding-real.mjs', '.github/workflows/coding-check.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coding-check
+  cancel-in-progress: true
+
+jobs:
+  stand-in:
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [codex, opencode]
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop
+            scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts --prefix desktop smol-toml@1.9.1
+      - run: node scripts/coding-check.mjs ${{ matrix.tool }}
+
+  real:
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [codex, opencode]
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node scripts/coding-real.mjs ${{ matrix.tool }} qwen3:4b
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
