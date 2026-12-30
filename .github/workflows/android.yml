@@ -202,9 +202,16 @@ jobs:
       # On the working branch the pictures also go into the log, small and as text, for whoever cannot fetch artifacts.
       - if: always() && github.ref == 'refs/heads/android-app'
         run: |
-          sudo apt-get install -y -q imagemagick > /dev/null 2>&1 || true
-          cd pictures; mkdir small
-          for f in *.png; do convert "$f" -resize 460x1000 -quality 60 "small/${f%.png}.webp"; echo "PICTURE ${f%.png} $(base64 -w0 < "small/${f%.png}.webp")"; done
+          python3 -m pip install -q --break-system-packages pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('pictures/*.png')):
+              try: p = Image.open(f).convert('RGB')
+              except Exception: continue
+              p.thumbnail((1000, 1000)); b = io.BytesIO(); p.save(b, 'WEBP', quality=60)
+              print('PICTURE', f[9:-4], base64.b64encode(b.getvalue()).decode())
+          PY
       - if: always()
         uses: actions/upload-artifact@v4
         with:
