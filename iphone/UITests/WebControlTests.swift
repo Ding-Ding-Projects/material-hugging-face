@@ -128,6 +128,6 @@ final class WebControlTests: XCTestCase {
         see(app.buttons["Lock after"]); app.buttons["Lock after"].tap(); picture("33-lock-choices")
         start(fresh: false); see(app.descendants(matching: .any)["locked"]); picture("34-locked")
         Thread.sleep(forTimeInterval: 2); door("look")
-        XCTAssertTrue(app.descendants(matching: .any)["locked"].waitForNonExistence(withTimeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["locked"].waitForNonExistence(timeout: 10))
     }
 }
