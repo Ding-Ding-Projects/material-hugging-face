@@ -7,9 +7,10 @@ import { list, faq } from './src/data.mjs';
 import { tokenCss, light, dark } from './src/tokens.mjs';
 import { sheet, listbox, viewer, context, snack, shape, icon, badge, esc, match, mb } from './src/ui.js';
 import { shopBoards } from './shop-boards.mjs';
+import { resetBoards } from './reset-boards.mjs';
 const here = new URL('./', import.meta.url), read = (p) => readFileSync(new URL(p, here), 'utf8');
 const releases = JSON.parse(read('releases.json'));
-const css = tokenCss + read('src/site.css'), plain = read('src/plain.css');
+const css = tokenCss + read('src/site.css') + read('src/meter.css'), plain = read('src/plain.css');
 
 // A design of the app, drawn inside a board: its own markup, at its own size, scaled down.
 const cache = {};
@@ -26,7 +27,7 @@ const live = (u, id, box, o = {}) => { const d = u.add(id), w = o.w || d.w, k = 
 
 function base(lang, x = {}) {
   const t = T[lang], tag = LANGS.find((l) => l.id === lang).tag;
-  const o = { tag: lang === 'en' ? 'en' : tag, releases, designs: '#', faq: faq(lang), openQ: 1, ...list(lang, boards.map((b) => ({ id: b.id, name: b.name, w: b.w, h: b.h }))), ...x };
+  const o = { tag: lang === 'en' ? 'en' : tag, releases, designs: '#', faq: faq(lang), openQ: 1, reset: { now: 187.8e6, last: 1, p24: 26, p48: 44 }, ...list(lang, boards.map((b) => ({ id: b.id, name: b.name, w: b.w, h: b.h }))), ...x };
   o.versionBox = P.versionBox(t, o); o.groupBox = P.groupBox(t, o);
   return [t, o];
 }
@@ -41,17 +42,18 @@ function whole(lang, th, phone) {
 const panel = (title, inner, w = '') => `<section style="${w}"><h2 class="h-h3" style="margin:0 0 20px">${esc(title)}</h2>${inner}</section>`;
 
 const boards = [
-  { id: 'Page', w: 1440, h: 10119, name: { en: 'The page, light', yue: '成版，淺色' }, draw: () => whole('en', 'light') },
-  { id: 'PageDark', w: 1440, h: 10119, name: { en: 'The page, dark', yue: '成版，深色' }, draw: () => whole('en', 'dark') },
-  { id: 'Phone', w: 390, h: 15638, name: { en: 'The page on a phone', yue: '手機版' }, draw: () => whole('en', 'light', true) },
-  { id: 'Cantonese', w: 1440, h: 9901, name: { en: 'The page in Cantonese', yue: '廣東話版' }, draw: () => whole('yue', 'light') },
-  { id: 'Plain', w: 1440, h: 8659, name: { en: 'The plain look', yue: '樸素外觀' }, draw: () => { const [t, o] = base('en', { show: 200, noMore: true, zip: 28e6 }); return { html: wrap('light plain', P.body(t, o)), css: plain }; } },
+  { id: 'Page', w: 1440, h: 10920, name: { en: 'The page, light', yue: '成版，淺色' }, draw: () => whole('en', 'light') },
+  { id: 'PageDark', w: 1440, h: 10920, name: { en: 'The page, dark', yue: '成版，深色' }, draw: () => whole('en', 'dark') },
+  { id: 'Phone', w: 390, h: 16999, name: { en: 'The page on a phone', yue: '手機版' }, draw: () => whole('en', 'light', true) },
+  { id: 'Cantonese', w: 1440, h: 10659, name: { en: 'The page in Cantonese', yue: '廣東話版' }, draw: () => whole('yue', 'light') },
+  { id: 'Plain', w: 1440, h: 9582, name: { en: 'The plain look', yue: '樸素外觀' }, draw: () => { const [t, o] = base('en', { show: 200, noMore: true, zip: 28e6 }); return { html: wrap('light plain', P.body(t, o)), css: plain }; } },
   { id: 'Lists', w: 1440, h: 1320, name: { en: 'List boxes with search', yue: '有搜尋嘅清單' }, draw: lists },
   { id: 'Menus', w: 1440, h: 860, name: { en: 'Page options and right-click menu', yue: '版面選項同右鍵選單' }, draw: menus },
   { id: 'Viewer', w: 1440, h: 900, name: { en: 'A design, opened', yue: '打開咗嘅設計圖' }, draw: () => { const [t] = base('en'), u = new Used(); const d = live(u, 'Main', 1408); return { html: `<div class="h light" style="position:relative;height:900px"><div class="h-body" style="height:100%"><div class="h-view on" style="position:absolute">${viewer(t, { t: 'Chat window', g: 'Chat', w: 'wide', inside: d })}</div></div></div>`, css: css + u.css() }; } },
   { id: 'Moments', w: 1440, h: 1070, name: { en: 'Moments of movement', yue: '動起上嚟嘅一刻' }, draw: moments },
   { id: 'Parts', w: 1440, h: 1100, name: { en: 'Colours, type and shapes', yue: '顏色、字體同形狀' }, draw: parts },
   ...shopBoards,
+  ...resetBoards,
 ];
 function lists() {
   const [t, o] = base('en'), V = P.versions(t, o), G = P.groups(t, o);
@@ -104,7 +106,7 @@ const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?fa
 export function draw(b, title) {
   const { html, css } = b.draw();
   if (/\{\{/.test(html + css)) throw new Error(b.id + ' holds a double brace');
-  return `<!doctype html>\n<html lang="${b.id === 'Cantonese' ? 'yue-Hant-HK' : 'en'}">\n<head>\n<meta charset="utf-8">\n<title>${esc(title)}</title>\n<script src="./support.js"></script>\n</head>\n<body>\n<x-dc>\n<helmet>\n${b.id === 'Plain' ? '' : FONTS + '\n'}<style>\nbody{margin:0}\n${css}\n</style>\n</helmet>\n${html}\n</x-dc>\n<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${b.w},"height":${b.h}}}'>\nclass Component extends DCLogic {\nrenderVals() { return {}; }\n}\n</script>\n</body>\n</html>\n`;
+  return `<!doctype html>\n<html lang="${b.id === 'Cantonese' ? 'yue-Hant-HK' : 'en'}">\n<head>\n<meta charset="utf-8">\n<title>${esc(title)}</title>\n<script src="./support.js"></script>\n</head>\n<body>\n<x-dc>\n<helmet>\n${/Plain$/.test(b.id) ? '' : FONTS + '\n'}<style>\nbody{margin:0}\n${css}\n</style>\n</helmet>\n${html}\n</x-dc>\n<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${b.w},"height":${b.h}}}'>\nclass Component extends DCLogic {\nrenderVals() { return {}; }\n}\n</script>\n</body>\n</html>\n`;
 }
 export { boards };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
