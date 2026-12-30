@@ -121,6 +121,7 @@ struct LookingView: View {
                 }.frame(maxWidth: .infinity).padding(.top, 48)
             case .network: Moment(icon: "nowifi", tone: .warm, blob: .puffy, title: "iPhone keeps the app off your network", text: "Open Settings and switch on Local Network for HF Control. Then come back, it goes on by itself.")
             case .notOurs: Moment(icon: "linkoff", tone: .soft, blob: .clover, title: "This is not your web app", text: "Something answers at this address, but it is not Web control. Copy the link again in the desktop app.")
+            case .closed: Moment(icon: "devices", tone: .soft, blob: .clover, title: "One step is left on the computer", text: "Web control has no account yet. Register on the computer that hosts it, then try again here.")
             default:
                 Moment(icon: "nowifi", tone: .warm, blob: .puffy, title: "Nothing answers there", text: nil)
                 Rows {
@@ -151,7 +152,7 @@ struct LookingView: View {
                 return
             } catch let f as Probe.Fault {
                 if f == .stopped || Task.isCancelled { return }
-                if round == 0, f != .notOurs { try? await Task.sleep(for: .seconds(1.5)); continue }
+                if round == 0, f != .notOurs, f != .closed { try? await Task.sleep(for: .seconds(1.5)); continue }
                 fault = f; return
             } catch { fault = .noAnswer; return }
         }

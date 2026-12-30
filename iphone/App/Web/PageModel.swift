@@ -38,7 +38,7 @@ final class PageModel: NSObject, ObservableObject {
         // page remembers goes to one protected file of ours.
         setup.websiteDataStore = .nonPersistent()
         setup.allowsInlineMediaPlayback = true
-        setup.applicationNameForUserAgent = "WebControl/\(Versions.mine)"
+        setup.applicationNameForUserAgent = "MaterialHuggingFacePhone/\(Versions.mine) (iPhone)"
         setup.userContentController.addUserScript(WKUserScript(source: Bridge.script(origin: server.url, kept: (try? Data(contentsOf: saved)).flatMap { Keychain.unseal($0, for: server.id) }), injectionTime: .atDocumentStart, forMainFrameOnly: true))
         setup.userContentController.add(Weak(self), name: "hf")
         web = WKWebView(frame: .zero, configuration: setup)

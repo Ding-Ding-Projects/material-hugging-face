@@ -3,7 +3,7 @@ import Foundation
 /// The first visit: who answers at this address, and with which certificate. Nothing about the person is sent.
 final class Probe: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
     struct Answer: Equatable { let certificate: Certificate }
-    enum Fault: Error, Equatable { case noAnswer, network, notOurs, stopped }
+    enum Fault: Error, Equatable { case noAnswer, network, notOurs, closed, stopped }
     private struct App: Decodable { let app: String }
 
     private var seen: Certificate?
@@ -18,6 +18,8 @@ final class Probe: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
         do {
             let (data, answer) = try await session.data(from: address.appending(path: "app.json"))
             guard let seen else { throw Fault.noAnswer }
+            // Until somebody registered on the hosting computer, the door to the network says so and nothing else.
+            if (answer as? HTTPURLResponse)?.statusCode == 503, String(decoding: data.prefix(200), as: UTF8.self).contains("no owner yet") { throw Fault.closed }
             guard (answer as? HTTPURLResponse)?.statusCode == 200, data.count < 10_000, let app = try? JSONDecoder().decode(App.self, from: data), app.app == "material-hugging-face-web-control" else { throw Fault.notOurs }
             return Answer(certificate: seen)
         } catch let fault as Fault { throw fault } catch {

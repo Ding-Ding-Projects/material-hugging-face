@@ -208,6 +208,8 @@ let cantonese: [String: String] = [
     "This iPhone forgets its link, its certificate and your session. The web app itself stays as it is.": "呢部 iPhone 會忘記佢條連結、證書同你嘅登入。網頁程式本身唔會變。",
     "This iPhone has no code set, so nothing can be locked.": "呢部 iPhone 冇設密碼，所以鎖唔到。",
     "This is a test": "呢個係測試",
+    "One step is left on the computer": "電腦嗰邊仲爭一步",
+    "Web control has no account yet. Register on the computer that hosts it, then try again here.": "網頁控制仲未有戶口。喺裝住佢嗰部電腦度登記，然後返嚟呢度再試。",
     "This is not your web app": "呢個唔係你個網頁程式",
     "This link is not encrypted": "呢條連結冇加密",
     "This pattern is not complete yet.": "呢個式樣未完整。",
