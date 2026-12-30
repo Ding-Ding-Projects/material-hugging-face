@@ -1019,6 +1019,61 @@
    "width": 1440,
    "height": 720,
    "look": "plain"
+  },
+  "CodingCredits": {
+   "title": "Yes credits for the next actions",
+   "screen": "code",
+   "width": 1440,
+   "height": 1700,
+   "look": "modern"
+  },
+  "MovieMap": {
+   "title": "The film: walking through the folder",
+   "screen": "code",
+   "width": 1440,
+   "height": 900,
+   "look": "modern",
+   "differs": "Drawn first; the live film is being built"
+  },
+  "MovieCode": {
+   "title": "The film: code being written",
+   "screen": "code",
+   "width": 1440,
+   "height": 900,
+   "look": "modern",
+   "differs": "Drawn first; the live film is being built"
+  },
+  "MovieRun": {
+   "title": "The film: a command and its tests",
+   "screen": "code",
+   "width": 1440,
+   "height": 900,
+   "look": "modern",
+   "differs": "Drawn first; the live film is being built"
+  },
+  "MovieAsk": {
+   "title": "The film stops and asks",
+   "screen": "code",
+   "width": 1440,
+   "height": 900,
+   "look": "modern",
+   "differs": "Drawn first; the live film is being built"
+  },
+  "MovieEnd": {
+   "title": "The film played again, and its end",
+   "screen": "code",
+   "width": 1440,
+   "height": 900,
+   "look": "modern",
+   "differs": "Drawn first; the live film is being built"
+  },
+  "PlainMovie": {
+   "title": "Plain mode: the film as still pictures",
+   "screen": "code",
+   "width": 1440,
+   "height": 900,
+   "look": "plain",
+   "differs": "Drawn first; the live film is being built"
   }
  }
 }
