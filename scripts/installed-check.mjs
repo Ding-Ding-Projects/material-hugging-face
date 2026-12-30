@@ -58,6 +58,14 @@ async function firstUse() {
   await press(/Get it and chat: Qwen3 0.6B/);
   const said = await sees("(() => { const m = [...document.querySelectorAll('.c-msg:not(.me)')].at(-1), done = m?.getAttribute('aria-busy') === 'false'; return done ? { text: m.querySelector('.c-bub:not(.bad)')?.innerText ?? '', bad: m.querySelector('.bad')?.innerText ?? '' } : null; })()", 420);
   say(/paris/i.test(said?.text ?? ''), 'the model is fetched, started and answers', JSON.stringify(said ?? 'nothing in seven minutes'));
+  // The AI plan: the answer was counted, an empty purse holds the next one back, and it goes out by itself later.
+  const plan = (op, more = {}) => ask(`materialHuggingFace.bridge.run(${JSON.stringify({ op, ...more })}).then((r) => (r.ok ? JSON.parse(r.output) : { error: r.error }))`);
+  const used = await until(async () => { const p = await plan('plan-now'); return p?.list?.[0]?.out > 0 ? p : undefined; }, 30), u = used?.list[0]; say(u?.in > 0 && used.five.cpu > 0, 'the AI plan counted the answer', JSON.stringify(u && { in: u.in, out: u.out, cpu: u.cpu, price: u.price?.model }));
+  say(used?.prices.count > 20, 'and read the published prices', `${used?.prices.count} models`);
+  await plan('plan-top', { to: 0 }); await type('#chat-message', 'And of Italy?'); await wait(500); await press(/^\s*(send)?\s*Send\b/, "document.querySelector('.c-box')");
+  say(!!(await sees("/Your AI plan is resting/.test(document.querySelector('.c-thread, .c-page, main')?.innerText ?? document.body.innerText)", 40)), 'without play credits the next question waits'); await press(/Ask by itself then/);
+  say(!!(await sees('/This answer waits for your AI plan/.test(document.body.innerText)', 15)), 'it can wait in line'); await plan('plan-top', { usd: 5 });
+  const later = await sees("(() => { const m = [...document.querySelectorAll('.c-msg:not(.me)')].at(-1), t = m?.querySelector('.c-bub:not(.rest)')?.innerText; return m?.getAttribute('aria-busy') === 'false' && t && !/AI plan/.test(t) ? t : null; })()", 240); say(!!later, 'and goes out by itself once there are credits', String(later).slice(0, 120)); await plan('plan-set', { set: { credits: { on: false } } });
   await ask("location.hash = '#/hub/models'; true"); await sees("document.querySelectorAll('.h-repo').length > 5", 60);
   for (const [words, want] of [['quen 3 8b', 'Qwen/Qwen3-8B'], ['https://huggingface.co/openai/gpt-oss-20b', 'openai/gpt-oss-20b']]) { await type('#hub-search', words); say(!!(await sees(`document.querySelector('.h-repo')?.dataset.key === ${JSON.stringify(`model/${want}`)}`, 30)), `searching for ${words} finds ${want} first`, await ask("document.querySelector('.h-repo')?.dataset.key")); }
   await type('#hub-search', 'Qwen/Qwen3-4B-GGUF'); await sees("document.querySelector('.h-repo')?.dataset.key === 'model/Qwen/Qwen3-4B-GGUF'", 30); await press(/Quick download: Qwen\/Qwen3-4B-GGUF/);
