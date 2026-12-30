@@ -210,6 +210,8 @@ let cantonese: [String: String] = [
     "This is a test": "呢個係測試",
     "One step is left on the computer": "電腦嗰邊仲爭一步",
     "Web control has no account yet. Register on the computer that hosts it, then try again here.": "網頁控制仲未有戶口。喺裝住佢嗰部電腦度登記，然後返嚟呢度再試。",
+    "This is version %@.": "呢個係 %@ 版。",
+    "GitHub did not answer, so nobody knows if there is a newer one.": "GitHub 冇回應，所以唔知有冇新版。",
     "This is not your web app": "呢個唔係你個網頁程式",
     "This link is not encrypted": "呢條連結冇加密",
     "This pattern is not complete yet.": "呢個式樣未完整。",

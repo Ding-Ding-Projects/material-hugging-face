@@ -110,7 +110,9 @@ jobs:
           set -o pipefail
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[67]"))] | last | .udid')
           xcrun simctl list devices | grep "$id"
-          xcrun simctl boot "$id" || true
+          xcrun simctl bootstatus "$id" -b | tail -1
+          # The first web page in a new simulator takes long. Safari gets that behind us.
+          xcrun simctl openurl "$id" http://127.0.0.1:8790/; sleep 25; xcrun simctl terminate "$id" com.apple.mobilesafari || true
           xcodebuild -project WebControl.xcodeproj -scheme WebControl -destination "id=$id" -derivedDataPath build/sim -resultBundlePath build/result.xcresult test 2>&1 | tee test.log | grep -E "error:|Test Case|TEST|not there|Failing" | head -80
       - name: Pictures
         if: always()

@@ -12,8 +12,7 @@ struct ConnectView: View {
 
     var body: some View {
         let c = look.colors
-        ZStack(alignment: .topTrailing) {
-            if !look.plain { BlobShape(blob: .cookie).fill(c.primaryContainer).frame(width: 430, height: 430).offset(x: 150, y: -190).ignoresSafeArea().accessibilityHidden(true) }
+        Group {
             VStack(alignment: .leading, spacing: 0) {
                 if first { Color.clear.frame(height: 20) } else { BackBar() }
                 ScrollView {
@@ -37,7 +36,8 @@ struct ConnectView: View {
                     Btn("Where do I find the link?", .tonal) { app.path.append(.demo) }
                 }.padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
-        }.background(c.surface.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
+        }.background(alignment: .topTrailing) { if !look.plain { BlobShape(blob: .cookie).fill(c.primaryContainer).frame(width: 430, height: 430).offset(x: 150, y: -190).ignoresSafeArea().accessibilityHidden(true) } }
+            .background(c.surface.ignoresSafeArea()).toolbar(.hidden, for: .navigationBar)
             .onAppear { if link.isEmpty, let changing, let s = app.server(changing) { link = s.url.absoluteString } }
     }
 

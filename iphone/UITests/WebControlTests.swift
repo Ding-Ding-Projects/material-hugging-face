@@ -30,7 +30,7 @@ final class WebControlTests: XCTestCase {
     }
     private func compare(_ code: String) {
         if app.buttons["Go on"].waitForExistence(timeout: 5) { app.buttons["Go on"].tap() }
-        see(app.descendants(matching: .any)["code " + code])
+        see(app.descendants(matching: .any)["code " + code], 45)
     }
     private func signIn() {
         let web = app.webViews.firstMatch

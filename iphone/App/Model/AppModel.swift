@@ -28,6 +28,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var signedOut: Set<UUID> = []
     @Published private(set) var newest: Versions.Version?
     @Published private(set) var checked: Date?
+    /// The last look for a new version got no answer, so nobody knows whether there is one.
+    @Published private(set) var unsure = false
+    private var asked: Date?
     @Published var locked = false
     @Published var covered = false
     @Published var snack: String?
@@ -213,7 +216,7 @@ final class AppModel: ObservableObject {
             if settings.lock, let left, settings.lockAfter >= 0, Date.now.timeIntervalSince(left) >= Double(settings.lockAfter), !servers.isEmpty { locked = true }
             left = nil; paused = []
             listen(); remind()
-            if checked == nil || Date.now.timeIntervalSince(checked!) > 86_400 { Task { await look() } }
+            if asked == nil || Date.now.timeIntervalSince(asked!) > (unsure ? 3_600 : 86_400) { Task { await look() } }
         case .inactive:
             covered = settings.hide && !servers.isEmpty
         case .background:
@@ -252,7 +255,8 @@ final class AppModel: ObservableObject {
     }
 
     func look() async {
-        do { newest = try await Versions.newest(); checked = .now; note(newer == nil ? word("No newer version") : word("%@ is here", newest!.version)) } catch { checked = checked ?? .now.addingTimeInterval(-80_000) }
+        asked = .now
+        do { newest = try await Versions.newest(); checked = .now; unsure = false; note(newer == nil ? word("No newer version") : word("%@ is here", newest!.version)) } catch { unsure = true }
     }
     var newer: Versions.Version? { newest.flatMap { Versions.isNewer($0.version) ? $0 : nil } }
 }

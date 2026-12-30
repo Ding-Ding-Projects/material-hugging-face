@@ -226,7 +226,7 @@ struct UpdateView: View {
                 HStack(spacing: 14) { Badge(icon: "rocket", tone: .strong, size: 56, blob: .burst); VStack(alignment: .leading) { Say("%@ is here", v.version).type(21, .medium); if let size = v.size { Text(Int64(size).formatted(.byteCount(style: .file))).type(14) } } }
                     .foregroundStyle(look.colors.onPrimaryContainer).padding(20).frame(maxWidth: .infinity, alignment: .leading).background(look.colors.primaryContainer, in: RoundedRectangle(cornerRadius: look.plain ? 0 : 20))
                 if let text = v.localizedDescription { Label3("What is new"); Card { Text(text.prefix(1500)).type(15) } }
-            } else { Card { Say("You have the newest version, %@.", Versions.mine).type(17, .medium); if let at = app.checked { Say("Checked %@", at.formatted(date: .abbreviated, time: .shortened)).type(14).foregroundStyle(look.colors.onVariant) } } }
+            } else { Card { Say(app.unsure || app.checked == nil ? "This is version %@." : "You have the newest version, %@.", Versions.mine).type(17, .medium); if app.unsure { Say("GitHub did not answer, so nobody knows if there is a newer one.").type(14).foregroundStyle(look.colors.onVariant) }; if let at = app.checked { Say("Checked %@", at.formatted(date: .abbreviated, time: .shortened)).type(14).foregroundStyle(look.colors.onVariant) } } }
             Rows {
                 Row(icon: "store", title: "AltStore installs new versions", sub: "An iPhone app cannot replace itself")
                 Row(icon: "link", title: "First time only", sub: "Copy the source and add it in AltStore, under Sources") { IconButton(icon: "copy", label: "Copy the source") { UIPasteboard.general.url = Versions.source; app.snack = word("Copied") } }
