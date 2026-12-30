@@ -649,6 +649,61 @@
    "id": "PlainResets",
    "name": "App features: Codex reset meter in plain mode",
    "canvas": 4
+  },
+  {
+   "id": "Coding",
+   "name": "App features: Coding session at work",
+   "canvas": 4
+  },
+  {
+   "id": "CodingStart",
+   "name": "App features: A new coding session",
+   "canvas": 4
+  },
+  {
+   "id": "CodingAsk",
+   "name": "App features: The agent asks before it acts",
+   "canvas": 4
+  },
+  {
+   "id": "CodingYolo",
+   "name": "App features: Turning on full yolo",
+   "canvas": 4
+  },
+  {
+   "id": "CodingYoloOn",
+   "name": "App features: A session in full yolo",
+   "canvas": 4
+  },
+  {
+   "id": "CodingChanges",
+   "name": "App features: Changes, and taking them back",
+   "canvas": 4
+  },
+  {
+   "id": "CodingSettings",
+   "name": "App features: Every setting of both as a form",
+   "canvas": 4
+  },
+  {
+   "id": "CodingTools",
+   "name": "App features: Tool servers, skills, helpers and own commands",
+   "canvas": 4
+  },
+  {
+   "id": "CodingCommands",
+   "name": "App features: Every command as a form",
+   "canvas": 4
+  },
+  {
+   "id": "CodingAccounts",
+   "name": "App features: Accounts, versions and licences",
+   "canvas": 4
+  },
+  {
+   "id": "PlainCoding",
+   "name": "App features: Coding session",
+   "canvas": 4
   }
  ],
  "boards": {
@@ -1931,6 +1986,116 @@
    "page": "PlainResets",
    "expand": "fill",
    "is_interactive": true
+  },
+  "Coding.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1390,
+   "title": "Coding session at work",
+   "page": "Coding",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingStart.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1150,
+   "title": "A new coding session",
+   "page": "CodingStart",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingAsk.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1190,
+   "title": "The agent asks before it acts",
+   "page": "CodingAsk",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingYolo.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1140,
+   "title": "Turning on full yolo",
+   "page": "CodingYolo",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingYoloOn.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1160,
+   "title": "A session in full yolo",
+   "page": "CodingYoloOn",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingChanges.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1070,
+   "title": "Changes, and taking them back",
+   "page": "CodingChanges",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingSettings.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1280,
+   "title": "Every setting of both as a form",
+   "page": "CodingSettings",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingTools.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1360,
+   "title": "Tool servers, skills, helpers and own commands",
+   "page": "CodingTools",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingCommands.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1300,
+   "title": "Every command as a form",
+   "page": "CodingCommands",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "CodingAccounts.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1160,
+   "title": "Accounts, versions and licences",
+   "page": "CodingAccounts",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainCoding.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 720,
+   "title": "Plain mode: coding session",
+   "page": "PlainCoding",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -2061,7 +2226,18 @@
   "ResetsAway.dc.html",
   "ResetsFirst.dc.html",
   "ResetsSmall.dc.html",
-  "PlainResets.dc.html"
+  "PlainResets.dc.html",
+  "Coding.dc.html",
+  "CodingStart.dc.html",
+  "CodingAsk.dc.html",
+  "CodingYolo.dc.html",
+  "CodingYoloOn.dc.html",
+  "CodingChanges.dc.html",
+  "CodingSettings.dc.html",
+  "CodingTools.dc.html",
+  "CodingCommands.dc.html",
+  "CodingAccounts.dc.html",
+  "PlainCoding.dc.html"
  ],
  "notes": {
   "nHome": {
@@ -3213,6 +3389,105 @@
    "w": 320,
    "text": "The same meter with nothing fancy: plain bars with text, every reading, the list, the filter and the source.",
    "page": "PlainResets",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCoding": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A coding agent as a chat. Every command, its output and every changed file is a card of its own. On the left all sessions, on the right the plan, the changes and what it uses. Several can work at once while the rest of the app stays free.",
+   "page": "Coding",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingStart": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Four choices and one press. What is missing is fetched by itself: the agent from its maker, the model, and the program that runs it. Asking first is the start setting.",
+   "page": "CodingStart",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingAsk": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A question in the chat says what would run, where, and why it is asked. Yes once, yes for this session, no, or no with words. Nothing runs while it waits, and other sessions go on.",
+   "page": "CodingAsk",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingYolo": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "One clear screen, one yes, and then no more asking. It says what can happen and how long it holds. A copy of the folder is kept first.",
+   "page": "CodingYolo",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingYoloOn": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The sign stays on every screen of this session. Stop everything ends the agent and all it started. The list of all that ran stays, and the first copy of the folder can be brought back.",
+   "page": "CodingYoloOn",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingChanges": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Every turn has its copy of the folder. One file, one turn or everything can go back, and taking back can itself be taken back. Works the same for both agents, also in full yolo.",
+   "page": "CodingChanges",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingSettings": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Made from the list of settings that each maker gives with the version that is here, so a new setting shows up by itself. Nobody has to open a file. The old file is kept before each change.",
+   "page": "CodingSettings",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingTools": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "What each agent can use besides the model. Each kind has a form to add one, so no file is written by hand.",
+   "page": "CodingTools",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingCommands": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "All commands of both, read from the version that is here. Each option is a field with the maker’s own explanation. A command that changes or deletes something asks first.",
+   "page": "CodingCommands",
+   "fill": "green",
+   "size": "l"
+  },
+  "nCodingAccounts": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A sign-in is always the one of the tool itself, in the person’s own browser. The app never reads or keeps it. A Codex or OpenCode that is here already is left alone, and can be used instead.",
+   "page": "CodingAccounts",
+   "fill": "green",
+   "size": "l"
+  },
+  "nPlainCoding": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The same session with nothing fancy: every step, the question, the changes and the stop button.",
+   "page": "PlainCoding",
    "fill": "green",
    "size": "l"
   }

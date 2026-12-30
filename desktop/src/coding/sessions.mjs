@@ -54,7 +54,7 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
   /** What an open agent says, taken into the session. */
   const hear = (s, live) => (e) => {
     if (s.live !== live && !live.opening) return; s.seen = now();
-    if (e.item) { if (e.item.kind === 'you') { const mine = [...s.items.values()].findLast((i) => i.kind === 'you' && i.mine && i.text === e.item.text && !i.met); if (mine) { mine.met = true; return; } } put(s, e.item); }
+    if (e.item) { if (e.item.kind === 'you') { if ([...s.items.values()].some((i) => i.echo === e.item.id)) return; const mine = [...s.items.values()].findLast((i) => i.kind === 'you' && i.mine && i.text === e.item.text && !i.met); if (mine) { mine.met = true; mine.echo = e.item.id; return; } } put(s, e.item); }
     if (e.more) { const i = s.items.get(e.more.item); if (!i) return; i[e.more.field] = ((i[e.more.field] ?? '') + e.more.text).slice(-4 * LONG); i.seq = ++s.seq; emit({ id: s.id, seq: s.seq, more: e.more }); keep(s, 3000); }
     if (e.ask) { if (s.rights === 'yolo' && e.ask.what !== 'question') { live.agent?.answer(e.ask.id, 'once'); return; } put(s, { kind: 'ask', open: true, ...e.ask, id: e.ask.id, about: e.ask.item }); if (!spend(s, live, e.ask.id)) change(s, { state: 'asking' }); }
     if (e.closed) { const i = s.items.get(e.closed); if (i?.open) put(s, { ...i, open: false, answer: i.answer ?? 'gone' }); if (s.state === 'asking' && ![...s.items.values()].some((x) => x.open)) change(s, { state: 'working' }); }

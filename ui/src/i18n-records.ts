@@ -120,7 +120,7 @@ export const RECORDS_COPY: Record<string, [string, string]> = {
   'rendered.empty': ['No notes were provided.', '冇提供任何說明。'],
   'rendered.removed': ['Some parts were removed because they could run code or change the page.', '有啲部分可以執行程式或者改版面，所以拎走咗。'],
   'rendered.release': ['Release notes', '版本說明'],
-  'nav.activity': ['Right now', '而家'], 'nav.updates': ['Updates', '更新'], 'nav.resets': ['Codex reset meter', 'Codex 重設錶'], 'nav.questions': ['Questions', '常見問題'], 'nav.problems': ['Problem log', '問題紀錄'], 'nav.data': ['Data folders', '資料夾'],
+  'nav.activity': ['Right now', '而家'], 'nav.updates': ['Updates', '更新'], 'nav.code': ['Coding', '寫程式'], 'nav.resets': ['Codex reset meter', 'Codex 重設錶'], 'nav.questions': ['Questions', '常見問題'], 'nav.problems': ['Problem log', '問題紀錄'], 'nav.data': ['Data folders', '資料夾'],
   'help.about': ['Every article is inside the app, so this works with no network.', '所有文章都喺程式入面，冇網絡都睇到。'],
   'help.setup': ['Run setup again', '再行一次設定'],
   'help.articles': ['Articles', '文章'],

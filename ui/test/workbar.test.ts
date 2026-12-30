@@ -47,7 +47,7 @@ describe('small reckonings', () => {
     expect(fitOf(m(8e9), undefined)).toBeUndefined(); expect(fitOf({}, 16 * gb)).toBeUndefined();
   });
   it('reads how far a program is from its own progress line', () => { expect(lastPercent('Loading\n 41%|████      | 410/1000')).toBe(0.41); expect(lastPercent('100% sure')).toBeUndefined(); expect(lastPercent('')).toBeUndefined(); });
-  it('shows as many places in the rail as fit', () => { expect(railFor(1000)).toHaveLength(10); const low = railFor(620); expect(low.length).toBeLessThan(8); expect(low.slice(0, 3)).toEqual(['home', 'chat', 'hub']); });
+  it('shows as many places in the rail as fit', () => { expect(railFor(1000)).toHaveLength(11); const low = railFor(620); expect(low.length).toBeLessThan(8); expect(low.slice(0, 3)).toEqual(['home', 'chat', 'code']); });
 });
 describe('the page of what goes on now', () => {
   it('reads this computer once every two seconds however often the page is drawn', async () => {

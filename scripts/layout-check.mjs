@@ -9,13 +9,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFakeHub } from '../desktop/test/fake-hub.mjs';
+import { writeSessions } from '../desktop/test/fake-coding.mjs';
 
 /** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
 const clear = async (dir) => { for (let i = 0; i < 20; i++) { try { return rmSync(dir, { recursive: true, force: true }); } catch { await wait(300); } } console.log(`${dir} could not be cleared.`); };
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SETTINGS = 'material-hugging-face.settings.v1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const list = /const ADDRESSES = \[([\s\S]*?)\];/.exec(readFileSync(join(root, 'ui/test/hub-pages.test.ts'), 'utf8'))[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
-const more = ['settings', 'settings/voice', 'help/faq', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/connect', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/machines/disks', 'tools/machines/vms', 'tools/servers'];
+const more = ['code/new', 'code/s-0000000000a1', 'code/s-0000000000a1/changes', 'settings', 'settings/voice', 'help/faq', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/connect', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/machines/disks', 'tools/machines/vms', 'tools/servers'];
 const only = process.argv[3], pages = [...new Set([...list, ...more])].filter((a) => !only || a.includes(only));
 const LOOKS = [['English', { language: 'en', look: 'modern' }], ['Cantonese', { language: 'yue', look: 'modern' }], ['plain', { language: 'en', look: 'plain' }]];
 const WIDTHS = [1500, 960, 560];
@@ -47,6 +48,7 @@ const LOOK = `(() => {
 const found = {}; let count = 0;
 async function walk([look, o], at) {
   const work = mkdtempSync(join(tmpdir(), 'mhf-layout-')), hub = createFakeHub(), base = await hub.listen(), port = 9800 + at * 50 + Math.floor(Math.random() * 45);
+  writeSessions(join(work, 'profile', 'coding'));
   const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_ENDPOINT: base, HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: '', NO_PROXY: '127.0.0.1,localhost' } });
   try {
     let page;

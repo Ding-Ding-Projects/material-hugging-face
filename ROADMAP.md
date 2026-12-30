@@ -12,6 +12,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] An AI plan: a limit of your own for models on this computer, with a 5-hour and a weekly meter for the processor and the graphics card, what a paid API would have charged at published prices, and play credits; tested on a made-up clock and pressed through with a made-up model
 - [x] A Codex reset meter: the last reset for everyone, your own two reset times, a community estimate and updates in colour, tested against a made-up source
 - [ ] The meter of the graphics card on a real card
+- [x] Coding: Codex and OpenCode work in a folder as a chat, with every step and changed line, yes or no, yes credits, full yolo, and copies to take changes back; both real programs driven with a stand-in model on Linux
+- [ ] The same with both on Windows and a real model, every setting and command of both as forms, and a live movie of a session
 - [x] The llama.cpp build made for NVIDIA cards comes by itself where the card and its driver can use it, and the one before stays when it does not start
 - [ ] Its speed on a real NVIDIA card
 - [x] Accounts, downloads, uploads, the shared cache and the configuration, tested against a made-up Hub
