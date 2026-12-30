@@ -5,8 +5,8 @@ name: iPhone app
 on:
   workflow_dispatch:
   push:
-    branches: [main, iphone]
-    paths: ['iphone/**', '.github/workflows/iphone.yml']
+    branches: [main, iphone-next]
+    paths: ['iphone/**', 'remote/server/**', 'remote/web/phone.ts', '.github/workflows/iphone.yml']
 
 permissions:
   contents: read
@@ -38,78 +38,69 @@ jobs:
 
   app:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: iphone }
-      - run: xcodebuild -version && xcrun simctl list runtimes && openssl version
+        with:
+          sparse-checkout: |
+            iphone
+            remote
+            ui
+            desktop/src
+            desktop/package.json
+            design
+            scripts
+      - run: xcodebuild -version && openssl version && python3 -I iphone/scripts/check-words.py
       - name: Build for an iPhone, unsigned
         working-directory: iphone
         run: |
           set -o pipefail
           xcodebuild -project WebControl.xcodeproj -scheme WebControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tail -40
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log | grep -E "error|warning: (var|val|unre|capt|call)|BUILD" | sort -u | head -80
           mkdir -p build/ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/WebControl.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../WebControl-unsigned.ipa Payload)
-          file build/ipa/Payload/WebControl.app/WebControl
-          shasum -a 256 build/WebControl-unsigned.ipa
+          ls -l build/WebControl-unsigned.ipa; ls build/ipa/Payload/WebControl.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-app
+          path: iphone/build/WebControl-unsigned.ipa
+          retention-days: 14
       - name: Try the signing steps with a certificate made here
         run: |
           export PATH="$(brew --prefix openssl@3)/bin:$PATH"
           cp -R iphone/build/ipa/Payload/WebControl.app "$RUNNER_TEMP/WebControl.app"
           iphone/signing/trial.sh "$RUNNER_TEMP/WebControl.app"
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/setup-node@v4
         with:
-          name: iphone-app
-          path: iphone/build/WebControl-unsigned.ipa
-          retention-days: 14
-
-  simulator:
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: iphone }
-      - name: Open it in an iPhone simulator
+          node-version: 24
+      - name: Start the real web app with made-up computers
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node node_modules/vite/bin/vite.js build -c remote/web/vite.config.ts | tail -3
+          nohup node iphone/test/serve.mjs > serve.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8790/code && break; sleep 1; done
+      - name: Use it in an iPhone simulator
         working-directory: iphone
         run: |
           set -o pipefail
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[67]"))] | last | .udid')
           xcrun simctl list devices | grep "$id"
-          xcodebuild -project WebControl.xcodeproj -scheme WebControl -destination "id=$id" -derivedDataPath build/sim -resultBundlePath build/result.xcresult test | tail -60
-      - name: Take the pictures out of the test result
+          xcrun simctl boot "$id" || true
+          xcodebuild -project WebControl.xcodeproj -scheme WebControl -destination "id=$id" -derivedDataPath build/sim -resultBundlePath build/result.xcresult test 2>&1 | tee test.log | grep -E "error:|Test Case|TEST|not there|Failing" | head -80
+      - name: Pictures
         if: always()
         working-directory: iphone
-        run: xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/pictures || true
+        run: |
+          cat ../serve.log || true
+          xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/pictures || exit 0
+          cd build/pictures
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' manifest.json | while IFS=$'\t' read -r f n; do
+            case "$f" in *.png) sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out "$n.jpg" >/dev/null 2>&1 && echo "PIC $n $(base64 -i "$n.jpg" | tr -d '\n')";; esac
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: iphone-pictures
           path: iphone/build/pictures
           retention-days: 14
-
-  # The trial file, for anyone who wants to try the way onto an iPhone before the real app is there.
-  # A pre-release, so the desktop app and the landing page never take it for the newest version.
-  trial-release:
-    needs: [key-on-windows, app, simulator]
-    if: github.ref == 'refs/heads/iphone'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: iphone }
-      - uses: actions/download-artifact@v4
-        with: { name: iphone-app, path: out }
-      - run: |
-          set -euo pipefail
-          mv out/WebControl-unsigned.ipa out/iPhone-trial.ipa
-          (cd out && sha256sum iPhone-trial.ipa | tee SHA256SUMS-iphone.txt)
-          gh release create "iphone-trial-${{ github.run_number }}" out/iPhone-trial.ipa out/SHA256SUMS-iphone.txt --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "iPhone trial ${{ github.run_number }}" --notes-file iphone/TRIAL.md

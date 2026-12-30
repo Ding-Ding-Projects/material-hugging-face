@@ -3,13 +3,44 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Web Control</string>
+	<string>HF Control</string>
+	<key>CFBundleLocalizations</key>
+	<array><string>en</string><string>zh-Hant-HK</string></array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
+	</dict>
+	<key>UIAppFonts</key>
+	<array><string>google-sans-flex.ttf</string><string>google-sans-code.ttf</string></array>
+	<key>UIBackgroundModes</key>
+	<array><string>fetch</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>io.github.ding-ding-projects.webcontrol.glance</string></array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array><string>altstore</string></array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To reach the web app on your own computer. Nothing else on your network is looked at.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>To open the app only for you, if you switch the lock on.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To record your voice when you press the microphone on the page.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To take a picture when you add one to a chat.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>To put a saved picture into your photos when you share it there.</string>
+	<!-- iOS would refuse a certificate that no authority vouches for before the app could compare it. The app is stricter
+	     by itself: only https, and only the compared key or a certificate that iOS trusts. See Net/Certificate.swift. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
 	</dict>
 </dict>
 </plist>
