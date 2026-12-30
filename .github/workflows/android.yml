@@ -39,7 +39,7 @@ jobs:
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - name: Plain tests
         working-directory: android
-        run: ./gradlew --no-daemon -q testReleaseUnitTest
+        run: ./gradlew --no-daemon -q testDebugUnitTest
       - name: Build the release and four numbers for the tests
         working-directory: android
         env:
@@ -84,6 +84,33 @@ jobs:
           name: unsigned
           path: ${{ runner.temp }}/unsigned/${{ github.event.workflow_run.run_number }}.apk
           retention-days: 3
+
+  # The script that a person runs once to keep one key, on a real Windows with a made-up gh in place of the real one.
+  key-script:
+    if: github.event_name != 'workflow_run'
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: android
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          mkdir fake | Out-Null
+          Set-Content fake/gh.js 'const a = process.argv.slice(2), fs = require("fs"); if (a[1] === "set") fs.writeFileSync(process.env.TOOK + "/" + a[2], fs.readFileSync(0)); if (a[0] === "auth") { console.error("signed in"); }'
+          Set-Content fake/gh.cmd "@node `"%~dp0gh.js`" %*"
+          mkdir took | Out-Null; $env:TOOK = "$PWD/took"; $env:PATH = "$PWD/fake;$env:PATH"
+          ./android/scripts/keep-one-key.ps1 -Folder "$PWD/kept"
+          $key = (Get-Content took/ANDROID_KEY -Raw).Trim(); $word = (Get-Content took/ANDROID_KEY_PASSWORD -Raw).Trim()
+          if ($word.Length -ne 40) { throw 'The password has the wrong length.' }
+          [IO.File]::WriteAllBytes("$PWD/back.p12", [Convert]::FromBase64String($key))
+          $env:KEY_PASSWORD = $word
+          & "$env:JAVA_HOME_21_X64/bin/keytool" -list -keystore back.p12 -storepass:env KEY_PASSWORD | Select-String 'PrivateKeyEntry'
+          if ($LASTEXITCODE -ne 0) { throw 'Java cannot read the key.' }
+          if ((Get-FileHash back.p12).Hash -ne (Get-FileHash kept/key.p12).Hash) { throw 'The backup is another key.' }
+          try { ./android/scripts/keep-one-key.ps1 -Folder "$PWD/kept"; $again = $true } catch { $again = $false }
+          if ($again) { throw 'A second run changed the key.' }
 
   phone:
     needs: build
