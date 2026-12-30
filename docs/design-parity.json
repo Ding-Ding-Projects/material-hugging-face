@@ -990,32 +990,28 @@
    "screen": "code",
    "width": 1440,
    "height": 1280,
-   "look": "modern",
-   "differs": "Not built yet. It comes with the next releases."
+   "look": "modern"
   },
   "CodingTools": {
    "title": "Tool servers, skills, helpers and own commands",
    "screen": "code",
    "width": 1440,
    "height": 1360,
-   "look": "modern",
-   "differs": "Not built yet. It comes with the next releases."
+   "look": "modern"
   },
   "CodingCommands": {
    "title": "Every command as a form",
    "screen": "code",
    "width": 1440,
    "height": 1300,
-   "look": "modern",
-   "differs": "Not built yet. It comes with the next releases."
+   "look": "modern"
   },
   "CodingAccounts": {
    "title": "Accounts, versions and licences",
    "screen": "code",
    "width": 1440,
    "height": 1160,
-   "look": "modern",
-   "differs": "Not built yet. It comes with the next releases."
+   "look": "modern"
   },
   "PlainCoding": {
    "title": "Plain mode: coding session",

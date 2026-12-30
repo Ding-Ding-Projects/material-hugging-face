@@ -16,7 +16,7 @@ const clear = async (dir) => { for (let i = 0; i < 20; i++) { try { return rmSyn
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SETTINGS = 'material-hugging-face.settings.v1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const list = /const ADDRESSES = \[([\s\S]*?)\];/.exec(readFileSync(join(root, 'ui/test/hub-pages.test.ts'), 'utf8'))[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
-const more = ['code/new', 'code/s-0000000000a1', 'code/s-0000000000a1/changes', 'settings', 'settings/voice', 'help/faq', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/connect', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/machines/disks', 'tools/machines/vms', 'tools/servers'];
+const more = ['code/new', 'code/s-0000000000a1', 'code/s-0000000000a1/changes', 'code/settings', 'code/tools', 'code/commands', 'code/accounts', 'settings', 'settings/voice', 'help/faq', 'help', 'updates', 'history', 'tickets', 'draw', 'extensions', 'appearance', 'authenticator', 'tools', 'tools/converter', 'tools/base64', 'tools/types', 'tools/json', 'tools/api', 'tools/models', 'tools/models/get', 'tools/models/code', 'tools/connect', 'tools/writer', 'tools/regex', 'tools/colour', 'tools/machines', 'tools/machines/disks', 'tools/machines/vms', 'tools/servers'];
 const only = process.argv[3], pages = [...new Set([...list, ...more])].filter((a) => !only || a.includes(only));
 const LOOKS = [['English', { language: 'en', look: 'modern' }], ['Cantonese', { language: 'yue', look: 'modern' }], ['plain', { language: 'en', look: 'plain' }]];
 const WIDTHS = [1500, 960, 560];
@@ -49,7 +49,7 @@ const found = {}; let count = 0;
 async function walk([look, o], at) {
   const work = mkdtempSync(join(tmpdir(), 'mhf-layout-')), hub = createFakeHub(), base = await hub.listen(), port = 9800 + at * 50 + Math.floor(Math.random() * 45);
   writeSessions(join(work, 'profile', 'coding'));
-  const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_PROFILE: join(work, 'profile'), HF_ENDPOINT: base, HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: '', NO_PROXY: '127.0.0.1,localhost' } });
+  const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, CODEX_HOME: join(work, 'codex'), XDG_CONFIG_HOME: join(work, 'config'), MHF_PROFILE: join(work, 'profile'), HF_ENDPOINT: base, HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: '', NO_PROXY: '127.0.0.1,localhost' } });
   try {
     let page;
     for (let i = 0; i < 120 && !page; i++) { page = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((l) => l.find((x) => x.type === 'page' && x.url.startsWith('app://ui')), () => undefined); if (!page) await wait(250); }

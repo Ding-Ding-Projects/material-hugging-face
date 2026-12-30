@@ -4,12 +4,18 @@ import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createAgents } from './get.mjs';
 import { createSessions } from './sessions.mjs';
+import { createSettings } from './settings.mjs';
+import { createNotes } from './notes.mjs';
+import { createCommands } from './commands.mjs';
+import { createAccounts } from './accounts.mjs';
 
+/** What a person pressed for, so the agent it needs is fetched on the way. A page that only looks never fetches. */
+const PRESSED = new Set(['code-conf-set', 'code-cmd-run', 'code-sign-in', 'code-server-in', 'code-plugin-set']);
 const pause = (ms, signal) => new Promise((ok, no) => { const stop = () => { clearTimeout(t); no(new Error('Stopped.')); }, t = setTimeout(() => { signal?.removeEventListener('abort', stop); ok(); }, ms); if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true }); });
 const text = (r) => { if (!r.ok) throw Object.assign(new Error(r.error || 'It did not work.'), { needs: r.needs }); return JSON.parse(r.output); };
 
 /** act runs an action of this app's tools; links lends models; hubModels names the ones at Hugging Face. */
-export function createCoding({ dir, act, links, plan, hubModels = async () => [], version = '0', env = process.env, agents = createAgents({ root: join(dir, 'agents'), env }), open, every = 400 }) {
+export function createCoding({ dir, act, links, plan, hubModels = async () => [], version = '0', env = process.env, agents = createAgents({ root: join(dir, 'agents'), env }), open, every = 400, home, browse, askKey = async () => { throw new Error('A key cannot be typed here.'); } }) {
   const op = async (name, o = {}) => text(await act({ op: name, ...o }));
   /** A model is made ready the way the chat does it: fetched, and started with room for a long text. */
   async function prepare(m, { signal, tell }) {
@@ -25,7 +31,10 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
   const sessions = createSessions({ dir, agents, prepare, version, env, lend: (id, list) => links().lend(id, list), unlend: (id) => links().unlend(id), held: async () => plan?.().held(), ...(open ? { open } : {}) });
   const listeners = new Set(), say = (e) => { for (const l of listeners) { try { l(e); } catch { /* a listener's own trouble */ } } };
   sessions.on(say); agents.watch((id, job) => say({ agent: id, job }));
-  let newest = {}, asked = 0;
+  let newest = {}, asked = 0; const place = home ? { home } : {};
+  const settings = createSettings({ dir, agents, env, version, ...place }), notes = createNotes({ settings, dir, env, ...place }), commands = createCommands({ agents, env, ...place }), accounts = createAccounts({ agents, env, version, browse, askKey, tell: (id) => say({ account: id }), ...place }); commands.on(say);
+  /** The helpers read the settings when they start, so after a change they start anew. */
+  const after = (f) => async (o) => { const r = await f(o); await accounts.quit(o.id ?? o.name?.split('-')[0]); return r; };
 
   const ops = {
     'code-agents': async (o) => { if (o.newest || Date.now() - asked > 6 * 3600_000) { asked = Date.now(); void Promise.all(['codex', 'opencode'].map((id) => agents.latest(id).then((v) => { newest[id] = v; say({ agent: id }); }, () => {}))); } return (await agents.list()).map((a) => ({ ...a, newest: newest[a.id] })); },
@@ -34,9 +43,14 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
     'code-list': async () => ({ list: await sessions.list(), prefs: sessions.prefs(), folders: sessions.folders() }), 'code-read': (o) => sessions.read(o.id, Number(o.after) || 0),
     'code-start': (o) => sessions.start(o), 'code-say': (o) => sessions.say(o.id, o.text, o), 'code-again': (o) => sessions.again(o.id, o), 'code-answer': (o) => sessions.answer(o.id, o.item, o.choice, o.answers, o.next), 'code-yes': (o) => sessions.yes(o.id, o), 'code-stop': (o) => sessions.stop(o.id, { all: o.all === true }), 'code-stop-all': () => sessions.stopAll().then(() => ({})),
     'code-rights': (o) => sessions.rights(o.id, o.rights, o), 'code-prefs': (o) => sessions.setPrefs(o), 'code-changes': (o) => sessions.changes(o.id), 'code-diff': (o) => sessions.diff(o.id, o.turn, o.path), 'code-patch': async (o) => ({ text: await sessions.patch(o.id, o.turn) }), 'code-back': (o) => sessions.takeBack(o.id, o.turn, o.path),
+    'code-conf': settings.look, 'code-conf-set': after(settings.set), 'code-conf-broken': settings.broken, 'code-conf-mend': after(settings.mend), 'code-conf-olds': settings.olds, 'code-conf-back': after(settings.putBack),
+    'code-notes': notes.list, 'code-note-set': after(notes.set), 'code-note-drop': after(notes.drop),
+    'code-cmds': commands.list, 'code-cmd-run': commands.run, 'code-cmd-runs': commands.runs, 'code-cmd-read': commands.read, 'code-cmd-stop': commands.stop,
+    'code-account': accounts.look, 'code-sign-in': accounts.signIn, 'code-sign-code': accounts.code, 'code-sign-stop': accounts.stop, 'code-sign-out': accounts.signOut,
+    'code-servers': accounts.servers, 'code-server-in': accounts.serverIn, 'code-plugins': accounts.plugins, 'code-plugin-set': accounts.pluginSet, 'code-hooks': accounts.hooks, 'code-sandbox': accounts.sandbox,
     'code-rename': (o) => sessions.rename(o.id, o.title), 'code-copy': (o) => sessions.copy(o.id), 'code-set': (o) => sessions.set(o.id, o), 'code-act': (o) => sessions.act(o.id, o.what, o.value), 'code-archive': (o) => sessions.archive(o.id, o.on !== false), 'code-remove': (o) => sessions.remove(o.id), 'code-export': async (o) => ({ text: await sessions.export(o.id, o.as) }), 'code-size': async () => ({ size: await sessions.size() }),
   };
-  async function run(o) { try { const f = Object.hasOwn(ops, o?.op ?? '') ? ops[o.op] : undefined; if (!f) throw new Error('That action is not allowed.'); return { ok: true, output: JSON.stringify((await f(o)) ?? {}) }; } catch (e) { return { ok: false, output: '', error: e.message, needs: e.needs, held: e.held }; } }
+  async function run(o) { try { const f = Object.hasOwn(ops, o?.op ?? '') ? ops[o.op] : undefined; if (!f) throw new Error('That action is not allowed.'); const go = async () => ({ ok: true, output: JSON.stringify((await f(o)) ?? {}) }); try { return await go(); } catch (e) { if (e.needs !== 'agent' || !PRESSED.has(o.op)) throw e; await agents.install(e.tool); return await go(); } } catch (e) { return { ok: false, output: '', error: e.message, needs: e.needs, held: e.held }; } }
 
   // What may be done from outside the window. Nothing here widens what an agent may do.
   const safe = (f) => async (...a) => { try { return { ok: true, ...(await f(...a)) }; } catch (e) { return { ok: false, error: e.message, needs: e.needs }; } };
@@ -67,5 +81,5 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
     changes: safe((id) => sessions.changes(id)), diff: safe((id, turn, path) => sessions.diff(id, turn, path)), takeBack: safe((id, turn, path) => { if (!(Number(turn) > 0)) throw new Error('Taking everything back is only done in the app itself.'); return sessions.takeBack(id, turn, path); }),
     on: (f) => sessions.on(f),
   };
-  return { run, outside, sessions, agents, on: (f) => { listeners.add(f); return () => listeners.delete(f); }, busy: () => sessions.working(), live: () => sessions.live(), close: () => sessions.close() };
+  return { run, outside, sessions, agents, on: (f) => { listeners.add(f); return () => listeners.delete(f); }, busy: () => sessions.working() || commands.busy(), live: () => sessions.live() || commands.busy(), close: () => Promise.all([sessions.close(), commands.close(), accounts.close()]) };
 }

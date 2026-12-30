@@ -1,0 +1,63 @@
+// Draws a control for whatever kind of setting the makers of the agents describe. What they add
+// later gets one too, and what nobody describes can still be changed as text.
+import { nothing, TemplateResult } from 'lit';
+import { btn, icon, iconBtn, plain } from '../c';
+import { tp } from '../i18n';
+import { redraw } from '../load';
+import { promptText } from '../ui';
+import { html } from '../words';
+
+export interface Node { t: 'b' | 's' | 'n' | 'i' | 'c' | 'l' | 'm' | 'g' | 'o' | 'a' | 'r'; n?: string; d?: string; v?: any; c?: [string, string?][]; i?: Node; x?: Node; f?: Record<string, Node>; o?: Node[]; lo?: number; hi?: number; must?: 1; old?: 1; p?: string }
+export type Defs = Record<string, Node>;
+export const HIDDEN = '\u2022\u2022\u2022\u2022 kept secret';
+export const real = (n: Node | undefined, defs: Defs): Node => { let k = n ?? { t: 'a' as const }; for (let i = 0; k.t === 'r' && i < 9; i++) k = { ...(defs[k.n!] ?? { t: 'a' as const }), ...(k.d ? { d: k.d } : {}), ...(k.must ? { must: 1 as const } : {}) }; return k; };
+const SMALL: Record<string, string> = { chatgpt: 'ChatGPT', openai: 'OpenAI', codex: 'Codex', ascii: 'ASCII', tcp: 'TCP', cors: 'CORS', mdns: 'mDNS', ide: 'IDE', npm: 'npm', api: 'API', url: 'address', urls: 'addresses', mcp: 'tool server', id: 'ID', ids: 'IDs', oauth: 'OAuth', tui: 'terminal', http: 'HTTP', env: 'environment', otel: 'telemetry', lsp: 'language server', ms: '(ms)', sec: '(seconds)', secs: '(seconds)', cwd: 'folder', ui: 'UI', toml: 'TOML', json: 'JSON' };
+/** A key such as "max_width" or "logLevel" as words. */
+export const nice = (k: string): string => { const w = k.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase().trim().split(' ').map((x) => SMALL[x] ?? x).join(' '); return w.charAt(0).toUpperCase() + w.slice(1); };
+/** The maker's words, without what is only meant for those who build the program. */
+export const says = (n: Node): string => (n.d ?? '').replace(/A path that is guaranteed to be absolute[\s\S]*/, 'A full path.').replace(/\s*IMPORTANT: When deserializing[\s\S]*/, '').replace(/\s*Fields that are accepted only[\s\S]*/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/`/g, '').replace(/\n{2,}/g, '\n');
+export const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const show = (v: any): string => (v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v));
+
+/** Whether a value could belong to this kind, to find the right one of several. */
+function fits(n: Node, v: any, defs: Defs): boolean {
+  const k = real(n, defs); if (v === undefined) return false; if (k.t === 'a') return true; if (k.t === 'o') return k.o!.some((x) => fits(x, v, defs));
+  if (k.t === 'b') return typeof v === 'boolean'; if (k.t === 's') return typeof v === 'string'; if (k.t === 'n' || k.t === 'i') return typeof v === 'number'; if (k.t === 'c') return k.c!.some(([x]) => x === v); if (k.t === 'l') return Array.isArray(v);
+  if (typeof v !== 'object' || !v || Array.isArray(v)) return false; if (k.t === 'm') return true; return !!k.x || Object.keys(v).every((x) => x in k.f!) && Object.entries(k.f!).every(([x, f]) => !f.must || x in v);
+}
+const empty = (n: Node, defs: Defs): any => { const k = real(n, defs); return k.v !== undefined ? k.v : k.t === 'b' ? false : k.t === 'l' ? [] : k.t === 'm' || k.t === 'g' ? Object.fromEntries(Object.entries(k.f ?? {}).filter(([, f]) => f.must).map(([x, f]) => [x, empty(f, defs)])) : k.t === 'n' || k.t === 'i' ? k.lo ?? 0 : k.t === 'c' ? k.c![0][0] : k.t === 'o' ? empty(k.o![0], defs) : ''; };
+const kindName = (n: Node, defs: Defs): string => { const k = real(n, defs); return k.t === 'b' ? tp('On or off', '開定熄') : k.t === 'c' ? tp('One of a list', '清單揀一個') : k.t === 's' ? tp('A text', '文字') : k.t === 'n' || k.t === 'i' ? tp('A number', '數字') : k.t === 'l' ? tp('A list', '清單') : k.t === 'm' ? tp('Settings by name', '逐個名設定') : k.t === 'g' ? (k.f?.type?.c?.length === 1 ? nice(k.f.type.c[0][0]) : tp(`With ${Object.keys(k.f ?? {}).slice(0, 2).map((x) => nice(x).toLowerCase()).join(', ')}`, `有 ${Object.keys(k.f ?? {}).slice(0, 2).join('、')}`)) : tp('Anything', '乜都得'); };
+
+/** The name stands beside the control already, so here it is only for those who hear the page. */
+const select = (label: string, value: string, options: [string, string][], change: (v: string) => void): TemplateResult => html`<mr-select name=${label} ?plain=${plain()} .options=${options} .value=${value} @change=${(e: Event) => change((e.target as any).value)}></mr-select>`;
+const textField = (label: string, value: string, input: (v: string) => void, o: { type?: string; placeholder?: string; supporting?: string; multiline?: boolean } = {}): TemplateResult => { const on = (e: Event) => input((e.target as HTMLInputElement).value);
+  if (plain()) return html`<label class="plain-field">${o.multiline ? html`<textarea rows="4" aria-label=${label} placeholder=${o.placeholder ?? nothing} .value=${value} @input=${on}></textarea>` : html`<input type=${o.type ?? 'text'} aria-label=${label} placeholder=${o.placeholder ?? nothing} .value=${value} @input=${on}>`}${o.supporting ? html`<small>${o.supporting}</small>` : nothing}</label>`;
+  return html`<md-outlined-text-field type=${o.multiline ? 'textarea' : o.type ?? 'text'} rows=${o.multiline ? 4 : nothing} aria-label=${label} placeholder=${o.placeholder ?? nothing} supporting-text=${o.supporting ?? nothing} .value=${value} @input=${on}></md-outlined-text-field>`; };
+const texts = new WeakMap<object, Map<string, string>>(), keep = {};
+const wrong = (key: string) => texts.get(keep)?.get(key), note = (key: string, v?: string) => { const m = texts.get(keep) ?? new Map<string, string>(); texts.set(keep, m); if (v === undefined) m.delete(key); else m.set(key, v); };
+export interface Way { defs: Defs; label: string; key: string; deep?: number; choices?: (v: string) => string | undefined }
+/** The control for one value. set(undefined) takes the setting out of the file. */
+export function field(node: Node, value: any, set: (v: any) => void, w: Way): TemplateResult {
+  const k = real(node, w.defs), deep = w.deep ?? 0, sub = (n: Node, v: any, s: (v: any) => void, label: string, more: string) => field(n, v, s, { ...w, label, key: `${w.key}.${more}`, deep: deep + 1 });
+  switch (k.t) {
+    case 'b': { const now = value ?? k.v; if (now === undefined) return select(w.label, '', [['', tp('Not set', '未設定')], ['yes', tp('On', '開')], ['no', tp('Off', '熄')]], (v) => set(v === '' ? undefined : v === 'yes')); return plain() ? html`<label class="cd-check"><input type="checkbox" aria-label=${w.label} .checked=${!!now} @change=${(e: Event) => set((e.target as HTMLInputElement).checked)}></label>` : html`<md-switch aria-label=${w.label} ?selected=${!!now} @change=${(e: Event) => set((e.target as any).selected)}></md-switch>`; }
+    case 'c': return select(w.label, value ?? '', [['', k.v !== undefined ? tp(`As usual: ${w.choices?.(k.v) ?? nice(k.v)}`, `跟平時：${w.choices?.(k.v) ?? nice(k.v)}`) : tp('Not set', '未設定')], ...k.c!.map(([v]) => [v, w.choices?.(v) ?? nice(v)] as [string, string]), ...(value !== undefined && !k.c!.some(([v]) => v === value) ? [[String(value), String(value)] as [string, string]] : [])], (v) => set(v === '' ? undefined : v));
+    case 'n': case 'i': return textField(w.label, value === undefined ? '' : String(value), (v) => { const n = Number(v); if (v.trim() === '') { note(w.key); set(undefined); } else if (!Number.isFinite(n) || (k.t === 'i' && !Number.isInteger(n)) || (k.lo !== undefined && n < k.lo) || (k.hi !== undefined && n > k.hi)) { note(w.key, tp(`Type a ${k.t === 'i' ? 'whole ' : ''}number${k.lo !== undefined ? ` from ${k.lo}` : ''}${k.hi !== undefined ? ` to ${k.hi}` : ''}.`, `打${k.t === 'i' ? '整' : ''}數${k.lo !== undefined ? `，由 ${k.lo} 起` : ''}${k.hi !== undefined ? `，到 ${k.hi}` : ''}。`)); redraw(); } else { note(w.key); set(n); } }, { type: 'number', placeholder: k.v !== undefined ? String(k.v) : undefined, supporting: wrong(w.key) });
+    case 's': return textField(w.label, value ?? '', (v) => set(v === '' ? undefined : v), { placeholder: k.v || undefined, multiline: /(prompt|instructions|template|developer_message)$/i.test(w.key), supporting: value === HIDDEN ? tp('Kept in the file. Type a new one to change it.', '存喺檔案入面。打個新嘅就會改。') : undefined });
+    case 'l': { const l: any[] = Array.isArray(value) ? value : []; const put = (i: number, v: any) => set(l.map((x, n) => (n === i ? v ?? '' : x))); return html`<div class="cd-list-field" role="group" aria-label=${w.label}>${l.map((v, i) => html`<div>${sub(k.i!, v, (x) => put(i, x), `${w.label} ${i + 1}`, String(i))}${iconBtn('close', tp(`Remove ${i + 1}`, `拎走 ${i + 1}`), () => { const next = l.filter((_x, n) => n !== i); set(next.length ? next : undefined); })}</div>`)}${btn(tp('Add', '加'), () => set([...l, empty(k.i!, w.defs)]), { icon: 'add', kind: 'text' })}</div>`; }
+    case 'm': case 'g': {
+      const o: Record<string, any> = value && typeof value === 'object' && !Array.isArray(value) ? value : {}, put = (name: string, v: any) => { const next = { ...o }; if (v === undefined) delete next[name]; else next[name] = v; set(Object.keys(next).length ? next : undefined); }, known = Object.entries(k.f ?? {}), own = Object.keys(o).filter((x) => !(k.f && x in k.f));
+      const rows = html`${known.map(([name, f]) => row(f, o[name], (v) => put(name, v), { ...w, label: nice(name), key: `${w.key}.${name}`, deep: deep + 1 }, name))}${own.map((name) => html`<div class="cd-own"><div class="row sb"><code>${name}</code>${iconBtn('delete', tp(`Remove ${name}`, `刪除 ${name}`), () => put(name, undefined))}</div>${sub(k.x ?? { t: 'a' }, o[name], (v) => put(name, v ?? empty(k.x ?? { t: 'a' }, w.defs)), name, name)}</div>`)}
+        ${k.x ? btn(tp('Add one by name', '用個名加一個'), async () => { const n = (await promptText(tp('Its name', '佢個名')))?.trim(); if (n && !(n in o)) put(n, empty(k.x!, w.defs)); }, { icon: 'add', kind: 'text' }) : nothing}`;
+      const filled = Object.keys(o).length; return deep > 0 && known.length + own.length > 3 ? html`<details class="cd-deep" ?open=${filled > 0 && deep < 3}><summary>${plain() ? nothing : icon('keyboard_arrow_down')}${w.label}${filled ? html` <span class="muted">${filled}</span>` : nothing}</summary><div>${rows}</div></details>` : html`<div class="cd-group-field">${rows}</div>`;
+    }
+    case 'o': { const l = k.o!, at = value === undefined ? -1 : l.findIndex((x) => fits(x, value, w.defs)), some = at < 0 && value !== undefined ? 0 : at, simple = l.length === 2 && real(l[0], w.defs).t === 'c' ? 0 : -1; const kind = select(tp(`${w.label}: kind`, `${w.label}：種類`), String(some), [['-1', tp('Not set', '未設定')], ...l.map((x, i) => [String(i), kindName(x, w.defs)] as [string, string])], (v) => set(v === '-1' ? undefined : empty(l[Number(v)], w.defs)));
+      return html`<div class="cd-kind">${some < 0 && simple === 0 ? html`${sub(l[0], undefined, set, w.label, 'k')}<div>${btn(tp('Finer than that', '再仔細啲'), () => set(empty(l[1], w.defs)), { kind: 'text' })}</div>` : html`${kind}${some >= 0 && !(real(l[some], w.defs).t === 'g' && !Object.keys(real(l[some], w.defs).f ?? {}).length) ? sub(l[some], value, set, w.label, `k${some}`) : nothing}`}</div>`; }
+    default: { const text = show(value); return textField(w.label, text, (v) => { if (v.trim() === '') return set(undefined); try { set(JSON.parse(v)); } catch { set(v); } }, { multiline: text.length > 60, supporting: typeof value === 'object' ? tp('Written as JSON', '用 JSON 寫') : undefined }); }
+  }
+}
+/** A setting with its name, what it does and its control. */
+export function row(node: Node, value: any, set: (v: any) => void, w: Way, code: string, more: { about?: string; mark?: boolean } = {}): TemplateResult {
+  const k = real(node, w.defs), wide = ['l', 'm', 'g', 'o', 'a'].includes(k.t) && !(k.t === 'o' && real(k.o![0], w.defs).t === 'c' && typeof value !== 'object'), about = more.about ?? says(k);
+  return html`<div class="cd-set ${wide ? 'wide' : ''} ${more.mark ? 'new' : ''}"><div><strong>${w.label}${k.must ? html` <span class="muted">${tp('needed', '必填')}</span>` : nothing}${k.old ? html` <span class="muted">${tp('no longer advised', '唔再建議用')}</span>` : nothing}</strong>${about ? html`<span class="about" lang=${more.about ? nothing : 'en'}>${about}</span>` : nothing}<code>${code}</code></div><div class="ctl">${field(node, value, set, w)}${value !== undefined && k.t !== 'c' && !k.must ? iconBtn('undo', tp(`Back to usual: ${w.label}`, `變返平時咁：${w.label}`), () => { note(w.key); set(undefined); }) : nothing}</div></div>`;
+}
