@@ -23,7 +23,8 @@ const compile = (out, files, more = []) => {
 };
 /** Stands in for Squirrel: does what it is told in the folder it is told, and writes down how it was called. */
 const STAND_IN = `using System; using System.IO; static class P { static int Main(string[] a) {
-  var root = Environment.GetEnvironmentVariable("STAND_ROOT"); Directory.CreateDirectory(root); File.AppendAllText(Path.Combine(root, "calls.txt"), a[0] + "\\n");
+  // As the real one does: the app goes beside the folder this program runs from, or is the folder it already runs from.
+  var own = Path.GetDirectoryName(System.Reflection.Assembly.GetEntryAssembly().Location); var root = a[0] == "--install" ? Path.Combine(Path.GetDirectoryName(own), "MaterialHuggingFace") : own; Directory.CreateDirectory(root); File.AppendAllText(Path.Combine(root, "calls.txt"), a[0] + "\\n");
   if (a[0] == "--processStart") return 0; if (Environment.GetEnvironmentVariable("STAND_FAILS") == "1") return 1;
   var v = File.ReadAllText(Path.Combine(a[1], "RELEASES")).Split(' ')[1].Replace("MaterialHuggingFace-", "").Replace("-full.nupkg", "");
   if (a[0] == "--install") File.Copy(System.Reflection.Assembly.GetEntryAssembly().Location, Path.Combine(root, "Update.exe"), true);
@@ -57,9 +58,9 @@ after(async () => { server?.closeAllConnections(); server?.close(); if (dir) awa
 
 /** One start of the installer, on a computer of its own unless one is given. */
 async function run(more, { root, env = {}, stopAt, address = base } = {}) {
-  site = { asked: [], cuts: 0, ...more }; const own = await mkdtemp(join(dir, 'pc-')), home = root ?? join(own, 'home'), work = join(own, 'work');
+  site = { asked: [], cuts: 0, ...more }; const own = await mkdtemp(join(dir, 'pc-')), home = root ?? join(own, 'MaterialHuggingFace'), work = `${home}-online`;
   const args = [address, work, home, ...(stopAt ? [String(stopAt)] : [])];
-  const c = windows ? spawn(exe, args, { env: { ...process.env, STAND_ROOT: home, ...env } }) : spawn('mono', [exe, ...args], { env: { ...process.env, ONLINE_RUN_WITH: 'mono', STAND_ROOT: home, ...env } });
+  const c = windows ? spawn(exe, args, { env: { ...process.env, ...env } }) : spawn('mono', [exe, ...args], { env: { ...process.env, ONLINE_RUN_WITH: 'mono', ...env } });
   let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); const code = await new Promise((r) => { c.on('close', r); });
   const lines = out.trim().split(/\r?\n/); return { code, out, end: lines.at(-1), home, work, calls: await readFile(join(home, 'calls.txt'), 'utf8').then((t) => t.trim().split('\n'), () => []), left: await readdir(work).catch(() => []) };
 }

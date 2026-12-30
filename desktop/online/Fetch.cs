@@ -215,6 +215,8 @@ namespace MaterialHuggingFace.Online {
     /// </summary>
     public void Install(string package, Version version) {
       var from = Path.GetDirectoryName(package); var was = Installed(); int code;
+      // Squirrel puts the app beside the folder its own program runs from, so that folder has to be a neighbour of the app's.
+      if (Path.GetDirectoryName(Path.GetFullPath(from)) != Path.GetDirectoryName(Path.GetFullPath(root))) throw new Trouble("install", "The download is in the wrong place.");
       if (was != null && was < version) code = Run(Updater, "--update \"" + from + "\"");
       else {
         var own = Path.Combine(from, "Update.exe");
