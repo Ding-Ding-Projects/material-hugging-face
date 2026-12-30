@@ -36,6 +36,7 @@
       "src/**",
       "app-ui/**",
       "app-editor/**",
+      "app-remote/**",
       "package.json"
     ],
     "protocols": [

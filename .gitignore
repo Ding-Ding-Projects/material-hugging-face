@@ -7,4 +7,5 @@ release/
 .DS_Store
 desktop/app-ui/
 desktop/app-editor/
+desktop/app-remote/
 desktop/src/vendor/

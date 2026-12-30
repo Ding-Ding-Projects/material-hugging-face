@@ -6,7 +6,7 @@ import tls from 'node:tls';
 import { connect } from 'node:net';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { X509Certificate } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { atHome, authority, certificate, newKey } from '../server/certificate.mjs';
@@ -17,11 +17,13 @@ import { groups } from '../shared/code.mjs';
 import { refuse, strength } from '../shared/rules.mjs';
 import { createLink, join as joinPage, lookAt, readAddress } from '../../desktop/src/remote/link.mjs';
 
+// A socket that belongs to one folder: a file, or a named pipe on Windows.
+const socketIn = (dir) => (process.platform === 'win32' ? `\\\\.\\pipe\\${basename(dir)}` : join(dir, 'desk'));
 const WORD = 'warm-dumplings-at-noon', wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const until = async (what, f, ms = 5000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await f(); if (v) return v; await wait(15); } assert.fail(`Waited too long: ${what}`); };
 async function make(t, o = {}) {
   const dir = o.dir ?? await mkdtemp(join(tmpdir(), 'mhf-remote-')), web = join(dir, 'web'); await mkdir(join(web, 'assets'), { recursive: true }); await writeFile(join(web, 'index.html'), '<p>page</p>'); await writeFile(join(web, 'assets/a.js'), '1');
-  const logs = [], time = { at: 0 }, r = await createRemote({ dir: join(dir, 'data'), web, socket: join(dir, 'desk'), version: '1', log: (l) => logs.push(l), now: () => Date.now() + time.at, pace: o.pace });
+  const logs = [], time = { at: 0 }, r = await createRemote({ dir: join(dir, 'data'), web, socket: socketIn(dir), version: '1', log: (l) => logs.push(l), now: () => Date.now() + time.at, pace: o.pace });
   const p = await r.listen({ here: 0, far: 0, host: '127.0.0.1' }); let shut; const close = () => (shut ??= r.close());
   if (o.dir) o.before.also.push(close); const also = []; t.after(async () => { await close(); for (const c of also) await c(); if (!o.dir) await rm(dir, { recursive: true, force: true }); });
   return { also, r, dir, logs, time, close, here: `http://localhost:${p.here}`, far: `https://127.0.0.1:${p.far}`, port: p };
@@ -112,7 +114,7 @@ test('devices are listed, thrown out, and out at once', async (t) => {
 });
 
 test('the app that hosts it can make the owner first, and only through its own socket', async (t) => {
-  const h = await make(t), desk = (o) => new Promise((ok) => { const s = connect(join(h.dir, 'desk')); let x = ''; s.on('data', (c) => { x += c; }); s.on('close', () => ok(JSON.parse(x))); s.end(JSON.stringify(o)); });
+  const h = await make(t), desk = (o) => new Promise((ok) => { const s = connect(socketIn(h.dir)); let x = ''; s.on('data', (c) => { x += c; }); s.on('close', () => ok(JSON.parse(x))); s.end(JSON.stringify(o)); });
   assert.equal((await desk({ do: 'state' })).owner, null); assert.equal((await desk({ do: 'owner', username: 'Owner', word: WORD })).ok, false, 'a plain password is not taken');
   assert.equal((await desk({ do: 'owner', username: 'Owner', word: await scramble(WORD) })).ok, true); assert.equal((await desk({ do: 'owner', username: 'Other', word: await scramble(WORD) })).code, 'closed');
   assert.equal((await browser(h.here).ask('/api/register', { username: 'Guest', password: WORD })).code, 'closed'); const b = browser(h.here); assert.equal((await b.ask('/api/sign-in', { username: 'owner', password: WORD })).status, 200);

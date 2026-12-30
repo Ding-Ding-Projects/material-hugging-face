@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
   // Backups at Docker Hub. No password and no token passes through the page.
   backup: group('backup', { now: 'now', models: 'models', signIn: 'sign-in', signOut: 'sign-out', begin: 'begin', resume: 'resume', pause: 'pause', remove: 'remove', forget: 'forget', find: 'find', unlock: 'unlock', restore: 'restore', open: 'open' }),
   bridge: { run: invoke('bridge:run') },
+  // The page this computer hosts or belongs to. A username and a password go in, and none comes out.
+  remote: { run: invoke('remote:run'), on: (fn) => { const hear = (_event, value) => fn(value); ipcRenderer.on('remote:say', hear); return () => ipcRenderer.removeListener('remote:say', hear); } },
   // Machine tools: virtual disks and virtual machines on this computer.
   machines: { run: invoke('machines:run') },
   notice: { show: invoke('notice:show') },

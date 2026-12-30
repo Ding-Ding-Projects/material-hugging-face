@@ -88,6 +88,7 @@ export const chats = {
   ready: false,
   error: '',
   async load(): Promise<void> {
+    if (this.ready && !this.error) return; // read again, an answer that is being written would lose its chat
     if (has()) {
       try {
         const db = await open();
