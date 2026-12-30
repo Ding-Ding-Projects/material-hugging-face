@@ -7,6 +7,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] A form for each of the 170 documented actions, and for the ones the site lists about itself
 - [x] Search that understands pasted addresses, misspelt names and plain words, tried with 17 searches on the real site
 - [x] Downloads that stay in sight when paused or when the app was closed, and a choice of size and version; pressed through in the published app
+- [x] Backups of downloaded models to a public Docker Hub repository, locked with a password first, and brought back with every file compared; tested against a stand-in and against the registry program itself
+- [ ] The same with a real Docker Hub account
 - [x] Accounts, downloads, uploads, the shared cache and the configuration, tested against a made-up Hub
 - [ ] The same with a real account
 - [x] Chat with streaming, versions, tools, a waiting line and side-by-side comparison, tested against a made-up Hub

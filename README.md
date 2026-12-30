@@ -174,6 +174,18 @@ In the same cache folder the other Hugging Face tools on this computer use, so n
 
 </details>
 
+<details><summary>Can I keep a copy of a model somewhere else?</summary>
+
+Yes. Open Backups under Local and press Back up. The model is locked on this computer with a password you pick and then goes to a public repository of yours at Docker Hub. Others can see that something is there, when it was made and about how large it is, but not which model it is.
+
+</details>
+
+<details><summary>I forgot the password of a backup. What now?</summary>
+
+Then that backup is lost. Nobody can open it, the app included, because the password is kept nowhere. Make a new backup with a password you write down.
+
+</details>
+
 <details><summary>A download stopped halfway. Is it lost?</summary>
 
 No. Press Resume and it continues from the last piece it has. Large files are checked against the checksum Hugging Face publishes.
@@ -189,6 +201,12 @@ Yes. Downloads, answers, uploads and tests of models carry on while you use othe
 <details><summary>Who can see my chats?</summary>
 
 Chats are kept on this computer. What you write goes to the provider that runs the model you chose, or nowhere when the model is on this computer.
+
+</details>
+
+<details><summary>Which file do I download, online, offline or portable?</summary>
+
+The online installer is tiny and fetches the newest version with one click. Take the offline one when the computer has a slow connection or none. The portable one runs without being installed. All three hold the same app.
 
 </details>
 

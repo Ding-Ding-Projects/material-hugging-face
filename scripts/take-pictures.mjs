@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFakeHub } from '../desktop/test/fake-hub.mjs';
+import { startRegistry } from '../desktop/test/fake-registry.mjs';
 import { createManager } from '../desktop/src/local/minecraft/manager.mjs';
 
 /** The browser's own helpers go on writing for a moment after it ended, so its throwaway folder is tried again. */
@@ -20,7 +21,7 @@ const work = mkdtempSync(join(tmpdir(), 'mhf-pictures-'));
 const need = (...names) => !only.length || names.some((n) => only.includes(n));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SETTINGS = 'material-hugging-face.settings.v1';
-const hub = createFakeHub(), base = await hub.listen(), port = 9300 + Math.floor(Math.random() * 500);
+const registry = await startRegistry(), hub = createFakeHub(), base = await hub.listen(), port = 9300 + Math.floor(Math.random() * 500);
 // A made-up session of a coding agent, where the app looks for them.
 const home = join(work, 'home'), agent = join(home, '.claude', 'projects', 'menu');
 mkdirSync(agent, { recursive: true });
@@ -29,7 +30,7 @@ writeFileSync(join(agent, 'one.jsonl'), [line('user', 2, 'The caption script ski
 writeFileSync(join(agent, 'two.jsonl'), [line('user', 1, 'Trim the training data'), line('assistant', 2, [{ type: 'text', text: 'Done.' }])].join('\n'));
 // Two made-up servers that were never started: nothing of the game is fetched and no licence is accepted.
 for (const more of [{ name: 'Tea house', version: '1.21.4' }, { name: 'Building club', version: '1.21.4', where: 'docker', port: 25570 }]) await createManager({ dir: join(work, 'mc'), fetcher: async () => { throw new Error('no network'); } }).action({ op: 'mc-create', ...more });
-const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
+const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_IMAGE_REGISTRY: registry.base, MHF_IMAGE_HUB: registry.base, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
 
 async function connect(address) {
   for (let i = 0; i < 80; i++) {
@@ -82,7 +83,7 @@ try {
   mkdirSync(out, { recursive: true });
   ({ send, js } = await connect('app://ui')); await wait(1500);
   await shape(1280, 820);
-  await set({ onboarded: true, tourDone: true, theme: 'light', look: 'modern', glass: 'full', language: 'en' });
+  await set({ onboarded: true, tourDone: true, theme: 'light', look: 'modern', glass: 'little', language: 'en' });
   // The made-up account of the tests, given the way a person gives theirs: in the app's own window for it.
   await js('void materialHuggingFace.hub.addAccount(); 1');
   await (await connect('app://prompt')).js(`setTimeout(()=>{const i=document.querySelector('input');i.value='${hub.TOKEN}';document.querySelector('form').requestSubmit()},300); 1`);
@@ -95,6 +96,13 @@ try {
   // A download that is under way is worth more than an empty list.
   if (need('downloads')) { await js(`materialHuggingFace.hub.download({ repo: 'tiny/chat-7b' }); 1`).catch(() => {}); await go('local/downloads', 2600); await picture('downloads'); }
   if (need('right-now')) { hub.state.slow = 700; await js(`materialHuggingFace.hub.download({ repo: 'tiny/painter' }); 1`).catch(() => {}); await go('activity', 7500); await picture('right-now'); hub.state.slow = 0; }
+  // A backup that is done, made with a password nobody needs again, to a stand-in for Docker Hub.
+  if (need('backups')) {
+    const form = async (id, fill) => { for (let i = 0; i < 40; i++) { const w = await connect('app://prompt').catch(() => undefined); if (w && await w.js(`!!document.getElementById('${id}')`).catch(() => false)) { await w.js(fill).catch(() => {}); return; } await wait(250); } };
+    await js(`(async () => { const h = materialHuggingFace.hub; for (const repo of ['tiny/chat-7b', 'tiny/painter']) await h.download({ repo }); })()`); await wait(6000); await go('local/backups', 2000);
+    await press('Back up'); await wait(700); await press('Sign in and pick a password'); await form('user', `document.getElementById('user').value='${registry.user}';document.getElementById('token').value='${registry.token}';document.getElementById('form').requestSubmit()`);
+    await wait(1500); await form('help', `document.getElementById('help').click();document.getElementById('form').requestSubmit()`); await wait(9000); await js('document.activeElement?.blur()'); await picture('backups');
+  }
   if (need('web-builder')) { await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
     await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder'); }
   // The questions and lists that open over a page.
@@ -115,5 +123,5 @@ try {
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   writeFileSync(file, `${JSON.stringify({ about: 'Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.', commit, changedSince: execFileSync('git', ['status', '--porcelain', 'ui', 'desktop'], { cwd: root, encoding: 'utf8' }).trim() !== '', pictures: Object.fromEntries(readdirSync(out).filter((f) => f.endsWith('.webp')).sort().map((f) => [f, sum(f)])) }, null, 1)}\n`);
   console.log(`${taken.length} pictures: ${taken.join(', ')}`);
-} finally { app.kill(); await wait(500); await clear(work); }
+} finally { app.kill(); registry.close(); await wait(500); await clear(work); }
 process.exit(0);

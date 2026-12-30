@@ -28,6 +28,14 @@ The reason is written beside the button or shown when you hold the pointer over 
 In the same cache folder the other Hugging Face tools on this computer use, so nothing is downloaded twice. You can choose a normal folder instead when you start a download.
 [Open Local](#/local)
 
+## Can I keep a copy of a model somewhere else? {#backup}
+Yes. Open Backups under Local and press Back up. The model is locked on this computer with a password you pick and then goes to a public repository of yours at Docker Hub. Others can see that something is there, when it was made and about how large it is, but not which model it is.
+[Open Backups](#/local/backups)
+
+## I forgot the password of a backup. What now? {#backup-password}
+Then that backup is lost. Nobody can open it, the app included, because the password is kept nowhere. Make a new backup with a password you write down.
+[Open Backups](#/local/backups)
+
 ## A download stopped halfway. Is it lost? {#resume}
 No. Press Resume and it continues from the last piece it has. Large files are checked against the checksum Hugging Face publishes.
 [Open Local](#/local)
@@ -39,6 +47,10 @@ Yes. Downloads, answers, uploads and tests of models carry on while you use othe
 ## Who can see my chats? {#privacy}
 Chats are kept on this computer. What you write goes to the provider that runs the model you chose, or nowhere when the model is on this computer.
 [Open Configuration](#/config)
+
+## Which file do I download, online, offline or portable? {#which-file}
+The online installer is tiny and fetches the newest version with one click. Take the offline one when the computer has a slow connection or none. The portable one runs without being installed. All three hold the same app.
+[Open Updates](#/updates)
 
 ## Is this made by Hugging Face? {#independent}
 No. It is an independent client that uses the public interfaces of Hugging Face.

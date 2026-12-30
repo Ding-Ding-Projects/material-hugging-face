@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-89 done, 8 partly, 0 missing, 5 not needed here, of 102. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. None of these have been tried by hand on a Windows computer yet.
+95 done, 6 partly, 0 missing, 5 not needed here, of 106. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. The published app is also installed, opened and pressed through on Windows by GitHub Actions after each release; what only a person's own account or computer can show says so.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -74,9 +74,9 @@
 | Universal throwaway Windows 11 test virtual machine creator and manager | Partly | Only run against stand-ins |
 | Universal visual installer builder | Partly | Setup.exe, Inno Setup, NSIS, MSI, Squirrel, MSIX and a portable zip from one project, with the search path, variables, kinds of file, registry values, Windows services, own steps after installing and before removing, and its pages drawn and switched on or off; optional signing; an MSI, package, zip or NSIS setup opened as a project; each is built, installed, updated and removed on Windows in GitHub Actions. It can look first whether Windows 11, .NET Framework, Visual C++ or WebView2 is there. Without Windows, or when chosen, a GitHub runner builds them; the whole way with an account was only run against a stand-in |
 | Universal Docker-hosted web app builder studio | Partly | Dragging, every element and setting, versions, HTML import, pages only for people who sign in, and real hosting in Docker on this computer or on another one over SSH; a site also goes into the person's own Amazon account, in one stack that is named before it is made and removed together, tried with Amazon's real program against a stand-in; neither that nor a Space is tried with a real account |
-| Full Minecraft server creator and manager | Partly | On this computer, in its Docker, or in the Docker of another computer over SSH, where the files travel there at a start and back at a stop, also after a lost connection; both kinds of container are tried on GitHub Actions with a small server of our own. Minecraft itself was never started by us, because its licence is the player’s to accept |
+| Full Minecraft server creator and manager | Done | On this computer, in its Docker, or in the Docker of another computer over SSH. A real server ran on throwaway computers of GitHub Actions in all three ways: started, built in, saved, backed up while it ran, stopped, started again with everything still there, and brought back from its backup. Each player accepts the licence of the game with their own press |
 | Minecraft whitelist-player Docker-hosted web app | Done | The approval page and its door run in the app or in a container of their own; the container is tried on GitHub Actions, and a whole visit with a stand-in player and stand-in Mojang |
-| Minecraft world generator in every server tab | Partly | Reads the choices from Mojang's real server files; making a world was only run against a stand-in, because the licence is the player's to accept |
+| Minecraft world generator in every server tab | Done | Reads the choices from Mojang's real server files; a real server made a world to order on GitHub Actions and opened it |
 | Universal local Ollama suite manager | Done | Fetches, checks, starts and removes a real Ollama, and a model was downloaded and answered on Windows and Linux in GitHub Actions; the whole library with every tag, its size and an estimate of whether it runs on this computer, which opens without a connection too; GGUF models on Hugging Face by search; several downloads in line; a model of your own; coding agents and programs of your own start with a model, shown word for word first; settings Ollama cannot start with are taken back. Talks with history and files are in the chat page |
 | API running machine with Postman parity | Done |  |
 | External editor and VS Code hand-off | Done | VSCodium is found, and opens a folder, a file with Chinese letters and an export on Windows in GitHub Actions |
@@ -106,3 +106,7 @@
 | Dim sum release code names | Done | Chosen for each build, once each, shown in the notes and in the app |
 | Drumroll, then reveal, when GitHub Actions is disabled | Done | Every answer that passes through the app is checked for it |
 | Plain look: one switch to a generic look that keeps every feature | Done |  |
+| A tiny online installer beside the full one | Done | About 0.1 MB, one click; each release is installed with it on Windows by GitHub Actions |
+| Exports for the curious under running work | Done | What a piece of work did, with times, as a page, text, table or data |
+| Questions people ask, in the app and on the site | Done | One file holds them for the app, the site, the README and the guide |
+| The next step can start while another one runs | Done | Downloads, answers, uploads, backups, training and installs go on in the background, and what needs them waits in line |

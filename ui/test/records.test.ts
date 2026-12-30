@@ -13,7 +13,7 @@ import { settings } from '../src/settings';
 import { CHANGELOG } from '../src/changelog';
 import { flatChanges, toNotes } from '../src/views/changelog';
 import { ARTICLES, inAppLink } from '../src/records/articles';
-import { QUESTIONS } from '../src/records/faq';
+import { QUESTIONS, parseFaq } from '../src/records/faq';
 import { cleanMarkdown, rendered } from '../src/records/rendered';
 import { publishedReleases, describeBuild, compareVersions } from '../src/records/releases';
 import { queue } from '../src/records/queue';
@@ -182,6 +182,17 @@ describe('help and questions', () => {
     expect(QUESTIONS.length).toBeGreaterThan(5);
     const readme = readFileSync(repo('README.md'), 'utf8');
     for (const q of QUESTIONS) { expect(q.a.length).toBeGreaterThan(20); expect(readme).toContain(`<summary>${q.q}</summary>`); }
+  });
+  it('asks the same in Cantonese, and names only pages and buttons that are there', () => {
+    const yue = parseFaq(readFileSync(repo('docs/faq.yue.md'), 'utf8')), link = /\]\(#\/([^)]+)\)/g;
+    expect(yue.map((q) => q.id)).toEqual(QUESTIONS.map((q) => q.id));
+    const all = (dir: string): string => readdirSync(dir, { withFileTypes: true }).map((d) => (d.isDirectory() ? all(`${dir}/${d.name}`) : /\.ts$/.test(d.name) ? readFileSync(`${dir}/${d.name}`, 'utf8') : '')).join('\n'), code = all(repo('ui/src'));
+    QUESTIONS.forEach((q, i) => {
+      expect([...yue[i].a.matchAll(link)].map((m) => m[1])).toEqual([...q.a.matchAll(link)].map((m) => m[1])); expect(yue[i].a.length, q.id).toBeGreaterThan(10);
+      for (const [, page] of q.a.matchAll(link)) expect(PAGES.some((p) => p.id === page.split('/')[0]), page).toBe(true);
+      for (const [, word] of q.a.matchAll(/"([^"]+)"/g)) expect(code.includes(word), word).toBe(true);
+      for (const [, word] of q.a.matchAll(/press ((?:[A-Z]\w+)(?: \w+)?)\./g)) expect(code.includes(word), word).toBe(true);
+    });
   });
 });
 

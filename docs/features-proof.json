@@ -95,5 +95,9 @@
  "Dim sum release code names": "scripts/build-facts.mjs#CATALOG",
  "Drumroll, then reveal, when GitHub Actions is disabled": "ui/src/personal/drumroll.ts#export",
  "Plain look: one switch to a generic look that keeps every feature": "ui/public/plain.css#.h-read",
- "Quick pack on a public GitHub Actions runner": "desktop/src/machines/runner-pack.mjs#createRunnerPack"
+ "Quick pack on a public GitHub Actions runner": "desktop/src/machines/runner-pack.mjs#createRunnerPack",
+ "A tiny online installer beside the full one": "desktop/online/Fetch.cs#SHA256SUMS",
+ "Exports for the curious under running work": "ui/src/curious.ts#export",
+ "Questions people ask, in the app and on the site": "ui/src/views/questions.ts#questionsView",
+ "The next step can start while another one runs": "ui/src/hub/making.ts#startMaking"
 }
