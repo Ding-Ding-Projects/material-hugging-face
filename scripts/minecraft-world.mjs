@@ -17,7 +17,7 @@ const way = process.argv[2] ?? 'here', PORT = 25577, root = await mkdtemp(join(t
 const ask = async (op, more) => { const r = await m.action({ op, ...more }); if (!r.ok) throw new Error(`${op}: ${r.error}`); return JSON.parse(r.output || 'null'); };
 const must = (ok, why) => { if (!ok) throw new Error(why); }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
-async function step(name, fn) { const t = Date.now(); try { const more = await fn(); console.log(`ok   ${name}${more ? ` (${more})` : ''}, ${Math.round((Date.now() - t) / 1000)} s`); return true; } catch (e) { bad++; console.log(`FAIL ${name}: ${e.message}`); return false; } }
+async function step(name, fn) { const t = Date.now(); try { const more = await fn(); console.log(`ok   ${name}${more ? ` (${more})` : ''}, ${Math.round((Date.now() - t) / 1000)} s`); return true; } catch (e) { bad++; console.log(`FAIL ${name}: ${e.message}\n${await log().then((t) => t.split('\n').slice(-14).map((l) => `     ${l}`).join('\n'), () => '')}`); return false; } }
 async function until(fn, seconds, why) { for (let i = 0; i < seconds * 2; i++) { const v = await fn(); if (v) return v; await wait(500); } throw new Error(typeof why === 'function' ? await why() : why); }
 
 /** Asks the server the way the game's own list of servers does. */

@@ -52,7 +52,8 @@ test('no batch is larger than the server takes, and together they are the area',
   assert.equal(all.reduce((n, b) => n + b.width * b.depth, 0), 10_000);
 });
 
-test('a world is made from the choices, brought to a folder, a ZIP or the server, and can be stopped', async () => {
+for (const age of ['', ', as version 26 says it']) test(`a world is made from the choices, brought to a folder, a ZIP or the server, and can be stopped${age}`, async (t) => {
+  if (age) { process.env.FAKE_JAVA_NEW = '1'; t.after(() => { delete process.env.FAKE_JAVA_NEW; }); }
   const dir = await mkdtemp(join(tmpdir(), 'mc-gen-'));
   process.env.FAKE_JAVA_HEARD = join(dir, 'heard.txt');
   const m = createManager({ dir: join(dir, 'servers'), fetcher, java, look: 10 });

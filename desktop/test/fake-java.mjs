@@ -13,8 +13,11 @@ if (process.argv.includes('-DbundlerMainClass=net.minecraft.data.Main')) {
   process.exit(0);
 }
 writeFileSync('started-with.json', JSON.stringify(process.argv.slice(2)));
-const say = (text) => console.log(`[12:00:00] [Server thread/INFO]: ${text}`);
+// Newer versions put two more words before each answer to a command.
+let more = '';
+const say = (text) => console.log(`[12:00:00] [Server thread/INFO]: ${more}${text}`);
 say('Done (1.0s)! For help, type "help"');
+if (process.env.FAKE_JAVA_NEW) more = 'System chat: ';
 const loaded = new Set();
 const chunk = (n) => Math.floor(Number(n) / 16);
 createInterface({ input: process.stdin }).on('line', (line) => {

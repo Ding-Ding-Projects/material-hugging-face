@@ -28,7 +28,8 @@ const PLAYER_ACTIONS = { allow: 'whitelist add', disallow: 'whitelist remove', o
 const LOG_LINES = 500;
 export const MAX_PIECE = 16 * 1024 * 1024;
 // The start of a line the server itself wrote. Player chat comes after this, so it cannot copy it.
-const OWN = String.raw`^\[[^\]]*\] \[[^\]]*/INFO\](?: \[[^\]]*\])?: `;
+// Since version 26 the answer to a command starts with "System chat: ", which players cannot write either.
+const OWN = String.raw`^\[[^\]]*\] \[[^\]]*/INFO\](?: \[[^\]]*\])?: (?:System chat: )?`;
 const READY = new RegExp(`${OWN}Done \\(`);
 const SAVED = new RegExp(`${OWN}Saved the game$`);
 const CAME_OR_WENT = new RegExp(`${OWN}([A-Za-z0-9_]{3,16}) (joined|left) the game$`);

@@ -138,3 +138,12 @@ test('sign-in: a wrong token is told, names are checked, and without a safe plac
   assert.equal((await b.signOut()).ok, true); assert.equal((await b.begin({ id: m.id, repo: 'mei/backups' }, PASSWORD)).needs, 'signin');
   assert.equal((await make({ dir: join(cache, '..', 'third'), vault: vaultOf() }).find('mei/model-backups')).found.length, 1, 'a public backup is found without an account');
 });
+
+test('the whole way against the registry program that Docker Hub is made from', { skip: process.env.MHF_TEST_REGISTRY ? false : 'no registry given' }, async (t) => {
+  const { hub, cache, make, vault } = await setup(t), own = { env: { MHF_IMAGE_REGISTRY: process.env.MHF_TEST_REGISTRY, MHF_IMAGE_HUB: hub.base }, dir: join(cache, '..', 'real'), vault }, repo = 'mei/model-backups';
+  const m = await model(cache), a = make(own); assert.equal((await a.signIn({ user: hub.user, token: hub.token })).error, undefined);
+  const id = await start(a); await until(async () => { const x = await jobOf(a, id); return x?.state !== 'running' || (x.step === 'send' && x.done > 700_000); }); await a.pause(id); const at = await jobOf(a, id); assert.equal(at.state, 'paused', at.error); assert.ok(at.done < at.total); await new Promise((ok) => setTimeout(ok, 150)); a.stopAll();
+  const b = make(own); await b.ready(); assert.equal((await b.resume(id)).error, undefined); const j = await ended(b, id); assert.equal(j.state, 'done', j.error);
+  await rm(m.root, { recursive: true }); const f = await b.find(repo); assert.ok(f.found.some((x) => x.tag === j.tag), JSON.stringify(f)); assert.match((await b.unlock([j.tag], 'not the password 1')).error, /does not open/); assert.equal((await b.unlock([j.tag], PASSWORD)).error, undefined);
+  const k = await ended(b, (await b.restore({ repo, tag: j.tag })).id); assert.equal(k.state, 'done', k.error); for (const [p, bytes] of Object.entries(m.files)) assert.deepEqual(await readFile(join(m.root, 'snapshots', m.commit, p)), bytes, p); b.stopAll();
+});

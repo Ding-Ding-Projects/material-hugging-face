@@ -44,7 +44,8 @@ test('a file that fails the publisher checksum is not kept, and no other address
   }
 });
 
-test('create, download, accept, run, players, backup, stop and restore', async () => {
+for (const age of ['', ', as version 26 says it']) test(`create, download, accept, run, players, backup, stop and restore${age}`, async (t) => {
+  if (age) { process.env.FAKE_JAVA_NEW = '1'; t.after(() => { delete process.env.FAKE_JAVA_NEW; }); }
   const { dir, m, ask } = await setup();
   try {
     const { id } = await ask('mc-create', { name: 'Garden', version: '1.21.4' });

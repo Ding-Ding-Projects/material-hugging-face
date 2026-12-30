@@ -18,7 +18,7 @@ const SIDE = 16; // forceload takes 256 chunks at most
 export const MOST = 1000; // chunks along one side
 const short = (id) => String(id).replace(/^minecraft:/, '');
 const full = (id) => (String(id).includes(':') ? id : `minecraft:${id}`);
-const OWN = String.raw`^\[[^\]]*\] \[[^\]]*\]:? ?(?:\[[^\]]*\])?:? ?`;
+const OWN = String.raw`^\[[^\]]*\] \[[^\]]*\]:? ?(?:\[[^\]]*\])?:? ?(?:System chat: )?`;
 const READY = new RegExp(`${OWN}Done \\(`), SAVED = new RegExp(`${OWN}Saved the game$`);
 const MISSING = new RegExp(`${OWN}That position is not loaded`);
 const THERE = new RegExp(`${OWN}(?:The target block is not a block entity|That position is out of this world|-?\\d+, -?\\d+, -?\\d+ has the following block data)`);
