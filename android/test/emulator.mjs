@@ -1,7 +1,7 @@
 // Presses through the built APK on a running emulator, from the outside, as a person would, against the stand-in.
 // node test/emulator.mjs <folder with the APKs> <folder for pictures> [quick]
 import { spawn } from 'node:child_process';
-import { adb, APP, back, control, does, empty, end, enter, gone, hide, install, is, mode, must, notes, picture, press, ready, screen, scrollTo, sh, sleep, start, type, until, wait } from './hands.mjs';
+import { adb, APP, back, box, control, does, empty, end, enter, gone, hide, install, is, mode, must, notes, picture, press, ready, screen, scrollTo, sh, sleep, start, type, until, wait } from './hands.mjs';
 
 const LINK = 'https://10.0.2.2:8443';
 const server = spawn(process.execPath, [new URL('../stand-in/server.mjs', import.meta.url).pathname], { stdio: 'inherit' });
@@ -24,7 +24,7 @@ await does('shows the code of the certificate, the same as the web app', async (
   return `${code.join(' ')}, and nothing was sent before`;
 });
 await does('goes back when the code is different', async () => { await press('It is different'); await wait('Good that you looked'); picture('different'); await press('Try the link again'); await wait('Connect'); must((await control('/seen')).requests === 0, 'something was sent'); });
-await does('connects after the code was compared', async () => { await enter(LINK); await wait('Same code?'); await press('It is the same'); await wait('Welcome back', 40); picture('sign-in'); });
+await does('connects after the code was compared', async () => { await enter(LINK); await wait('Same code?'); await press('It is the same'); await until('no page', async () => screen().some(is('Welcome back')) || (screen().some(is('Go on anyway')) && (picture('old-web-view'), await press('Go on anyway'), true)), 40); await wait('Welcome back', 40); picture('sign-in'); });
 await does('signs in on the page', async () => {
   const fields = await until('no fields', () => { const f = screen().filter((n) => /EditText/.test(n.cls)); return f.length >= 2 && f; });
   sh(`input tap ${fields[0].x} ${fields[0].y}`); await sleep(500); await type('sam');
@@ -34,7 +34,7 @@ await does('signs in on the page', async () => {
   await wait('Studio PC'); picture('signed-in');
   must((await control('/seen')).sessions.length === 1, 'no session');
 });
-await does('chats', async () => { const f = await scrollTo('Message'); sh(`input tap ${f.x} ${f.y}`); await sleep(500); await type('What is har gow'); await sleep(300); picture('keyboard'); await hide(); const s = await scrollTo('Send'); sh(`input tap ${s.x} ${s.y}`); await wait(/Har gow is a steamed dumpling/); picture('chat'); });
+await does('chats', async () => { const f = await box('Message'); sh(`input tap ${f.x} ${f.y}`); await sleep(500); await type('What is har gow'); await sleep(300); picture('keyboard'); await hide(); const s = await scrollTo('Send'); sh(`input tap ${s.x} ${s.y}`); await wait(/Har gow is a steamed dumpling/); picture('chat'); });
 await does('blocks every address but its own', async () => { const { paths } = await control('/seen'); must(paths.includes('POST /api/chat'), 'no chat'); return 'the outside picture stays empty'; });
 await does('menu with search and regex', async () => {
   await press('Menu'); await wait('Search this menu'); picture('menu');

@@ -10,6 +10,8 @@ const api = ready();
 const LINK = 'https://10.0.2.2:8788';
 const tap = (n) => sh(`input tap ${n.x} ${n.y}`);
 const fields = (n) => until(`fewer than ${n} fields`, () => { const f = screen().filter((x) => /EditText/.test(x.cls)); return f.length >= n && f; });
+// The bar at the bottom and the button under its heading: of several with this name, the lowest one.
+const low = async (what) => { await wait(what, 40); tap(screen().filter(is(what)).sort((a, b) => b.y - a.y)[0]); await sleep(700); };
 const job = async (title) => (await control('/seen')).jobs.find((j) => j.title === title);
 const shade = () => notes().split('mArchive')[0];
 
@@ -24,12 +26,12 @@ await does('opens the real page', async () => { await press('It is the same'); a
 await does('signs in with the username and password', async () => {
   tap((await fields(2))[0]); await sleep(600); await type('Owner');
   tap((await fields(2))[1]); await sleep(600); await type('warm-dumplings-at-noon'); picture('keyboard'); await hide();
-  tap(await scrollTo(/^Sign in$/)); await wait('Your computers', 40); await sleep(1500); picture('computers');
+  await low(/^Sign in$/); await wait('Your computers', 40); await sleep(1500); picture('computers');
   return `known there as "${(await control('/seen')).devices.at(-1)}"`;
 });
 await does('the page offers the menu of the phone', async () => { await press(/Your account/); await press(/This phone/); await wait('Search this menu'); picture('phone-menu'); await back(); });
 await does('a chat with the computer', async () => {
-  await press(/Chat$/); await wait('Dim sum menu in French'); picture('chats'); await press(/New chat/); await sleep(1500);
+  await low(/Chat$/); await wait('Dim sum menu in French'); picture('chats'); await press(/New chat/); await sleep(1500);
   tap((await fields(1)).at(-1)); await sleep(700); await type('hello from the phone'); picture('chat-keyboard'); await sleep(300);
   await press(/^Send$/); await hide();
   await wait(/You said: hello from the phone/, 40); await sleep(2500); picture('chat');
@@ -57,7 +59,7 @@ await does('a new question arrives while the app is closed', async () => {
 });
 await does('no reaches it too', async () => { tap(await scrollTo(/^No$/)); await until('no answer', async () => (await job('Tidy the steamers')).choice === 'no'); });
 await does('stops a job', async () => { tap(await wait(/^Stop$/)); await sleep(1500); if (screen().some(is(/^Stop it$/))) await press(/^Stop it$/); await until('it goes on', async () => (await job('Tidy the steamers')).state === 'idle'); picture('stopped'); });
-await does('models and settings', async () => { await press(/Models$/); await wait(/gemma-3-4b/); picture('models'); await press(/Settings$/); await wait(/Signed in/); picture('settings'); });
+await does('models and settings', async () => { await low(/Models$/); await wait(/gemma-3-4b/); picture('models'); await low(/Settings$/); await wait(/Signed in/); picture('settings'); });
 await does('the app\'s look reaches the page', async () => {
   await press(/Your account/); await press(/This phone/); await press('Look'); tap(await scrollTo('Plain mode')); await sleep(800); await back(); await sleep(1500); picture('plain');
 });

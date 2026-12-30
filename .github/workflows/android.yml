@@ -269,12 +269,12 @@ jobs:
           desktop='${{ github.event.workflow_run.run_number }}'
           if [ "$KEY" = made ]; then key="Signed with a key that was made for this release alone. It installs, but Android takes no update over it: **remove the version before first**, then connect and compare the code again."
           else key="Signed with the project's one key, so it goes over the version before and keeps your settings."; fi
-          case "$PHONE" in success) went="passed on Android 10 and Android 16 emulators";; *) went="**did not all pass** (see the workflow run)";; esac
+          case "$PHONE" in success) went="passed on emulators with Android 10, 14 and 16";; *) went="**did not all pass** (see the workflow run)";; esac
           {
             echo; echo "### Android"; echo
             echo "- **APK** ($(( $(stat -c %s done/*.apk) / 1000 )) KB, Android 10 and newer): open \`Material-Hugging-Face-0.1.$N.apk\` on the phone. It needs the web app that the desktop app hosts under Web control."
             echo "- $key"
-            echo "- Installing, connecting, comparing the code, signing in, chat, alerts and updates, tried against a made-up web app: $went. Not tried on a real phone."
+            echo "- Installing, connecting, comparing the code, signing in, chat, a coding agent's question, alerts and updates, tried against the real web app with made-up computers and against a made-up web app: $went. Not tried on a real phone."
             echo; echo '```'; cat done/SHA256SUMS-android.txt; echo '```'
           } > android.md
           if [ -n "$desktop" ]; then

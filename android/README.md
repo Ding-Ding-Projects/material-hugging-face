@@ -27,6 +27,6 @@ The key is never in the repository, a log, an artifact, a release or the Actions
 
 ## Build and test
 
-`./gradlew assembleRelease` with an Android SDK, or let the workflow "Android app" do it. It builds the app, runs the plain tests, and presses through the finished APK on emulators with Android 10 and 16 against `stand-in/`, a made-up web app: `test/emulator.mjs`.
+`./gradlew assembleRelease` with an Android SDK, or let the workflow "Android app" do it. It builds the app, runs the plain tests, and presses through the finished APK on emulators with Android 10 and 16 against `stand-in/`, a made-up web app that can also do what a real one never should (`test/emulator.mjs`), and on Android 14 against the real one of `../remote/` with made-up computers behind it (`test/real.mjs`).
 
 Fonts: Google Sans Flex and Google Sans Code, SIL Open Font License 1.1 (texts in `../site/fonts/`). Icons: Material Symbols, Apache License 2.0.

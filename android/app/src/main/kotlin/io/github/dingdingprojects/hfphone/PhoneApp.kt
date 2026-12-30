@@ -3,6 +3,7 @@ package io.github.dingdingprojects.hfphone
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
+import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,9 @@ class PhoneApp : Application() {
 
     /** The web app whose page is on the screen this very moment. */
     @Volatile var watching: String? = null
+
+    /** The version of the phone's part for web pages when it is too old for the page (it needs colour mixing, of 2023), and nobody said yet that it is fine. */
+    val oldView: Int? get() = runCatching { WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toInt() }.getOrNull()?.takeIf { it < 111 && it != store.oldView }
 
     override fun onCreate() {
         super.onCreate()

@@ -122,6 +122,7 @@ private fun Over(m: Model, screen: Screen) {
                     is Screen.Compare -> Compare(m, screen)
                     Screen.Different -> Different(m)
                     is Screen.Refused -> Refused(m, screen)
+                    is Screen.OldView -> OldView(m, screen)
                     Screen.Servers -> Servers(m)
                     is Screen.Changed -> Changed(m, screen)
                     Screen.Alerts -> Alerts(m)
@@ -209,6 +210,14 @@ private fun Refused(m: Model, s: Screen.Refused) = Sheet(null, m::back, foot = {
     Txt(s.title, style = MaterialTheme.typography.headlineMedium, align = TextAlign.Center)
     Txt(s.text, color = MaterialTheme.colorScheme.onSurfaceVariant, align = TextAlign.Center)
     Surface(Modifier.fillMaxWidth(), round(28.dp), MaterialTheme.colorScheme.surfaceContainerLow) { Text(s.link, Modifier.padding(20.dp, 18.dp), fontFamily = mono, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+@Composable
+private fun OldView(m: Model, s: Screen.OldView) = Sheet(null, m::back, foot = { Big(Say.goOnAnyway, { m.oldIsFine(s.version) }) }, center = true) {
+    Spacer(Modifier.height(40.dp))
+    Badge(Sym.bad, Tone.T, 116.dp)
+    Txt(Say.oldView(s.version), style = MaterialTheme.typography.headlineMedium, align = TextAlign.Center)
+    Txt(Say.oldViewB, color = MaterialTheme.colorScheme.onSurfaceVariant, align = TextAlign.Center)
 }
 
 @Composable

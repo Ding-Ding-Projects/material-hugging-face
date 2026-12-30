@@ -88,6 +88,10 @@ class Store(context: Context) {
         get() = file.getLong("checked", 0)
         set(value) = file.edit().putLong("checked", value).apply()
 
+    var oldView: Int
+        get() = file.getInt("old-view", 0)
+        set(value) = file.edit().putInt("old-view", value).apply()
+
     fun clear() = file.edit().clear().commit()
 
     private inline fun <reified T : Enum<T>> pick(o: JSONObject, key: String, or: T): T = enumValues<T>().firstOrNull { it.name == o.optString(key) } ?: or

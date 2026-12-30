@@ -46,7 +46,7 @@ export const wait = async (what, seconds = 25) => {
 export const gone = async (what, seconds = 15) => { const until = Date.now() + seconds * 1000; while (Date.now() < until) { if (!screen().some(is(what))) return; await sleep(300); } throw new Error(`"${what}" is still there`); };
 export const press = async (what, seconds) => { const n = await wait(what, seconds); sh(`input tap ${n.x} ${n.y}`); await sleep(500); return n; };
 export const scrollTo = async (what) => { for (let i = 0; i < 7; i++) { const n = screen().find(is(what)); if (n) return n; sh('input swipe 540 1700 540 900 300'); await sleep(500); } throw new Error(`"${what}" was not found by scrolling`); };
-export const type = async (text) => { sh(`input text '${text.replace(/ /g, '%s').replace(/([()<>|;&*~"'`$\\])/g, '\\$1')}'`); await sleep(400); };
+export const type = async (text) => { sh(`input text '${text.replace(/ /g, '%s').replace(/'/g, `'\\''`)}'`); await sleep(400); };
 export const empty = async () => { sh('input keyevent KEYCODE_MOVE_END'); sh(`input keyevent --longpress ${'KEYCODE_DEL '.repeat(60)}`); await sleep(200); };
 export const back = async () => { sh('input keyevent KEYCODE_BACK'); await sleep(600); };
 // Closes the keyboard, and does nothing when there is none, because back would then leave the screen.
@@ -61,12 +61,16 @@ export const does = async (name, run) => {
     wrong++; results.push({ name, ok: false, more: e.message });
     console.log(`FAIL  ${name}: ${e.message}`);
     picture('fault-' + name.replace(/\W+/g, '-').slice(0, 40));
+    // The next step begins with a clean screen, so that one fault does not become ten.
+    try { sh(`am force-stop ${APP}`); start(); await sleep(4000); } catch {}
   }
 };
 export const install = (file, ...more) => { try { return adb('install', ...more, join(apks, file)).trim(); } catch (e) { return `${e.stdout || ''}${e.stderr || ''}`.trim(); } };
 export const start = () => sh(`am start -W -n ${APP}/.MainActivity`);
 export const notes = () => sh('dumpsys notification --noredact');
 export const field = (what) => (n) => /EditText/.test(n.cls) && (!what || is(what)(n));
+/** A field of the page: by its name where this Android tells it, otherwise the lowest one. */
+export const box = (what) => until(`no field "${what}"`, () => { const f = screen().filter((n) => /EditText/.test(n.cls)); return f.find(is(what)) || f.sort((a, b) => b.y - a.y)[0]; });
 export const enter = async (link) => { const f = await until('no field for the link', () => screen().find(field())); sh(`input tap ${f.x} ${f.y}`); await sleep(600); await empty(); await type(link); await hide(); await press('Connect'); };
 
 /** Wakes the phone and takes the movements away, so that every picture shows a finished screen. */

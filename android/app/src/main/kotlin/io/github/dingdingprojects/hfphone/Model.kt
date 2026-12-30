@@ -19,6 +19,7 @@ sealed interface Screen {
     data class Compare(val origin: Origin, val print: String) : Screen
     data object Different : Screen
     data class Refused(val title: W, val text: W, val link: String) : Screen
+    data class OldView(val version: Int) : Screen
     data object Page : Screen
     data object Servers : Screen
     data class Changed(val server: Server, val print: String) : Screen
@@ -209,7 +210,11 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
         menu = false
         page.blank()
         tryNow()
+        app.oldView?.let { go(Screen.OldView(it)) }
     }
+
+    /** The person goes on with an old part for web pages, and is not asked again until it changes. */
+    fun oldIsFine(version: Int) { app.store.oldView = version; back() }
 
     private var tries = 0
     fun tryNow() { tries = 0; attempt() }
