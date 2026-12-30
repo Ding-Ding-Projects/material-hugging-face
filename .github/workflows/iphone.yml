@@ -1,5 +1,6 @@
 # The iPhone app: built on GitHub's Mac, opened in an iPhone simulator, and its signing steps tried
-# with a certificate made here. No Apple account takes part, and no secret is read.
+# with a certificate made here. No Apple account takes part, and no secret is read. On main, a build
+# that passes everything becomes a release of its own, and the list that AltStore reads gets it too.
 name: iPhone app
 
 on:
@@ -64,7 +65,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project WebControl.xcodeproj -scheme WebControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build 2>&1 | tee build.log | grep -E "error|warning: (var|val|unre|capt|call)|BUILD" | sort -u | head -80
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} build 2>&1 | tee build.log | grep -E "error|warning: (var|val|unre|capt|call)|BUILD" | sort -u | head -80
           mkdir -p build/ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/WebControl.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../WebControl-unsigned.ipa Payload)
@@ -127,3 +128,34 @@ jobs:
           name: iphone-pictures
           path: iphone/build/pictures
           retention-days: 14
+
+  release:
+    needs: [checks, key-on-windows, app, simulator]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
+      - uses: actions/download-artifact@v4
+        with: { name: iphone-app, path: out }
+      - name: Publish
+        run: |
+          set -euo pipefail
+          file=HF-Control-$VERSION.ipa tag=iphone-v$VERSION
+          mv out/WebControl-unsigned.ipa "out/$file"
+          (cd out && sha256sum "$file" | tee SHA256SUMS-iphone.txt)
+          # Never "latest": the desktop app and the web page look there for the desktop release.
+          gh release create "$tag" "out/$file" out/SHA256SUMS-iphone.txt --target "$GITHUB_SHA" --latest=false --title "iPhone app $VERSION" --notes-file iphone/RELEASE.md
+          git clone -q --depth 1 --branch iphone-source "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" list 2>/dev/null || git init -q -b iphone-source list
+          node iphone/scripts/source.mjs "$VERSION" "${{ github.run_number }}" "out/$file" "https://github.com/$GH_REPO/releases/download/$tag/$file" iphone/NEW.md list/altstore.json new.json
+          mv new.json list/altstore.json; cp iphone/App/Assets.xcassets/AppIcon.appiconset/icon.png list/icon.png
+          cd list; git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "iPhone app $VERSION"
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" iphone-source

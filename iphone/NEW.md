@@ -1,0 +1,1 @@
+The first real version: connect to the web control on your own computer, compare the code of its certificate, sign in and use every screen of it. Several computers, Face ID, a plain mode, English and Cantonese.
