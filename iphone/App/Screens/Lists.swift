@@ -79,7 +79,7 @@ struct FilesView: View {
                         HStack(spacing: 0) { IconButton(icon: "share", label: "Share") { share([f.url]) }; IconButton(icon: "trash", label: "Remove") { SavedFiles.remove(f); files = SavedFiles.all() } }
                     }
                 }
-            }.id(files)
+            }
         }.onAppear { files = SavedFiles.all() }.onChange(of: app.snack) { _, _ in files = SavedFiles.all() }.background(c.surface)
     }
     private struct Running: View {

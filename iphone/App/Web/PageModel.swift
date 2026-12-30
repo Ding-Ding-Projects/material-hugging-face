@@ -183,9 +183,9 @@ extension PageModel: WKHTTPCookieStoreObserver {
 }
 
 extension PageModel: WKNavigationDelegate {
-    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) { check(challenge, completionHandler) }
+    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) { check(challenge, completionHandler) }
 
-    private func check(_ challenge: URLAuthenticationChallenge, _ done: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    private func check(_ challenge: URLAuthenticationChallenge, _ done: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let space = challenge.protectionSpace
         guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust else { return done(.rejectProtectionSpace, nil) }
         // Only the web app itself is spoken to. The page has no business anywhere else.
@@ -197,7 +197,7 @@ extension PageModel: WKNavigationDelegate {
         }
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url, let owner else { return decisionHandler(.cancel) }
         if action.shouldPerformDownload { return decisionHandler(owner.owns(url) || url.scheme == "blob" || url.scheme == "data" ? .download : .cancel) }
         if owner.owns(url) || url.absoluteString == "about:blank" || (url.scheme == "blob" && action.targetFrame?.isMainFrame == false) { return decisionHandler(.allow) }
@@ -207,7 +207,7 @@ extension PageModel: WKNavigationDelegate {
 
     private func outside(_ url: URL) { if ["https", "http", "mailto", "altstore", "altstore-classic"].contains(url.scheme?.lowercased() ?? "") { UIApplication.shared.open(url) } }
 
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
         let http = response.response as? HTTPURLResponse
         if http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true || !response.canShowMIMEType { return decisionHandler(.download) }
         if response.isForMainFrame, let code = http?.statusCode, code >= 502, code <= 504 { decisionHandler(.cancel); failed(URLError(.badServerResponse)); return }
@@ -236,7 +236,7 @@ extension PageModel: WKUIDelegate {
     }
 
     /// Links get our own menu, with the search bar in it.
-    func webView(_ webView: WKWebView, contextMenuConfigurationForElement info: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement info: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void) {
         completionHandler(nil)
         if let url = info.linkURL { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); pressed = Pressed(url: url, image: false) }
     }
@@ -247,15 +247,15 @@ extension PageModel: WKUIDelegate {
         while let next = top?.presentedViewController { top = next }
         if let top { top.present(box, animated: true) }
     }
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable () -> Void) {
         guard web.window != nil else { return completionHandler() }
         box(message) { $0.addAction(UIAlertAction(title: word("Good"), style: .default) { _ in completionHandler() }) }
     }
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
         guard web.window != nil else { return completionHandler(false) }
         box(message) { $0.addAction(UIAlertAction(title: word("No"), style: .cancel) { _ in completionHandler(false) }); $0.addAction(UIAlertAction(title: word("Yes"), style: .default) { _ in completionHandler(true) }) }
     }
-    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (String?) -> Void) {
         guard web.window != nil else { return completionHandler(nil) }
         box(prompt) { b in
             b.addTextField { $0.text = defaultText }
@@ -263,18 +263,18 @@ extension PageModel: WKUIDelegate {
             b.addAction(UIAlertAction(title: word("Good"), style: .default) { [weak b] _ in completionHandler(b?.textFields?.first?.text ?? "") })
         }
     }
-    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {
         decisionHandler(origin.host.lowercased() == owner?.host.lowercased() ? .prompt : .deny)
     }
 }
 
 extension PageModel: WKDownloadDelegate {
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
         let place = SavedFiles.place(suggestedFilename), item = Loading(name: place.lastPathComponent, all: max(0, response.expectedContentLength)), key = ObjectIdentifier(download)
         downloads.append(item)
         let watch = download.progress.observe(\.completedUnitCount) { [weak self] p, _ in
             let got = p.completedUnitCount, all = p.totalUnitCount
-            Task { @MainActor in if let self, let i = self.downloads.firstIndex(where: { $0.id == item.id }) { self.downloads[i].got = got; if all > 0 { self.downloads[i].all = all } } }
+            Task { @MainActor [weak self] in if let self, let i = self.downloads.firstIndex(where: { $0.id == item.id }) { self.downloads[i].got = got; if all > 0 { self.downloads[i].all = all } } }
         }
         works[key] = (item.id, download, place, watch)
         completionHandler(place)
@@ -289,7 +289,7 @@ extension PageModel: WKDownloadDelegate {
         finish(key)
         if (error as? URLError)?.code != .cancelled { app.snack = word("The file did not arrive completely, so it was not kept.") }
     }
-    func download(_ download: WKDownload, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) { check(challenge, completionHandler) }
+    func download(_ download: WKDownload, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) { check(challenge, completionHandler) }
 }
 
 struct WebPage: UIViewRepresentable {

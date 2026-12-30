@@ -33,8 +33,7 @@ struct PageScreen: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background((page.phase == .ready ? page.paper : nil).unwrap(or: c.surface).ignoresSafeArea())
-        .preferredColorScheme(page.phase == .ready ? page.paperIsDark.map { $0 ? .dark : .light } : nil)
+        .background((page.phase == .ready && page.paperIsDark == look.dark ? page.paper : nil).unwrap(or: c.surface).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $menu) { MainMenu(server: server, page: page).dressed(look) }
         .sheet(item: $page.pressed) { LinkMenu(page: page, pressed: $0).dressed(look) }

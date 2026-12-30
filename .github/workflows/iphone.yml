@@ -36,21 +36,29 @@ jobs:
           [ "$(openssl pkey -in k.pem -pubout)" = "$(openssl req -in r.csr -noout -pubkey)" ]
           rm -f k.pem
 
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Every sentence has its Cantonese
+        run: python3 -I iphone/scripts/check-words.py
+      - name: Renewing a certificate, against a stand-in for Apple's service
+        run: node --test iphone/test/apple.test.mjs
+      - name: The Swift files read as Swift
+        run: swiftc -frontend -parse $(find iphone/App iphone/UITests -name '*.swift')
+
   app:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: |
-            iphone
-            remote
-            ui
-            desktop/src
-            desktop/package.json
-            design
-            scripts
-      - run: xcodebuild -version && openssl version && python3 -I iphone/scripts/check-words.py
+          sparse-checkout: iphone
+      - run: xcodebuild -version && openssl version
       - name: Build for an iPhone, unsigned
         working-directory: iphone
         run: |
@@ -71,6 +79,21 @@ jobs:
           export PATH="$(brew --prefix openssl@3)/bin:$PATH"
           cp -R iphone/build/ipa/Payload/WebControl.app "$RUNNER_TEMP/WebControl.app"
           iphone/signing/trial.sh "$RUNNER_TEMP/WebControl.app"
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            iphone
+            remote
+            ui
+            desktop/src
+            desktop/package.json
+            design
+            scripts
       - uses: actions/setup-node@v4
         with:
           node-version: 24

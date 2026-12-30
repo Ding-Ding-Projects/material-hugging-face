@@ -39,6 +39,7 @@ final class AppModel: ObservableObject {
     private var paused: Set<UUID> = []
     private var left: Date?
     private var active = false
+    private var grace = UIBackgroundTaskIdentifier.invalid
 
     private struct Kept: Codable { var servers: [Server] = []; var settings = Settings(); var current: UUID? }
     private static let folder: URL = {
@@ -135,14 +136,14 @@ final class AppModel: ObservableObject {
         guard active else { return }
         for s in servers where s.alerts && lines[s.id] == nil && !paused.contains(s.id) {
             guard let key = Keychain.key(s.id) else { continue }
-            open(s, key)
+            startLine(s, key)
         }
         for id in lines.keys where server(id)?.alerts != true { stopLine(id) }
     }
 
-    private func open(_ s: Server, _ key: String) {
+    private func startLine(_ s: Server, _ key: String) {
         let id = s.id
-        lines[id] = AlertLine(s, key: key, say: { [weak self] event in Task { @MainActor in self?.heard(event, id) } }, end: { [weak self] end in Task { @MainActor in self?.ended(end, id) } })
+        lines[id] = AlertLine(s, key: key, say: { [weak self] event in Task { @MainActor [weak self] in self?.heard(event, id) } }, end: { [weak self] end in Task { @MainActor [weak self] in self?.ended(end, id) } })
     }
     private func stopLine(_ id: UUID) { lines[id]?.stop(); lines[id] = nil; listening[id] = nil; fails[id] = nil }
 
@@ -181,7 +182,7 @@ final class AppModel: ObservableObject {
         guard settings.glance, !ids.isEmpty else { return }
         active = true; paused = []; listen()
         try? await Task.sleep(for: .seconds(18))
-        if UIApplication.shared.applicationState != .active { active = false; ids.forEach(stopLine) }
+        if UIApplication.shared.applicationState != .active { active = false; for id in ids { stopLine(id) } }
     }
 
     /// The page asks the web app for a key that may listen for alerts and do nothing else, and hands it over.
@@ -221,17 +222,18 @@ final class AppModel: ObservableObject {
             if settings.lock, settings.lockAfter == 0, !servers.isEmpty { locked = true }
             pages.values.forEach { $0.rest() }
             // A little time is left to hear the end of what is running. Then iOS stops the app.
-            var id = UIBackgroundTaskIdentifier.invalid
-            id = UIApplication.shared.beginBackgroundTask { [weak self] in self?.sleep(); UIApplication.shared.endBackgroundTask(id) }
+            endGrace()
+            grace = UIApplication.shared.beginBackgroundTask { [weak self] in self?.sleep(); self?.endGrace() }
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(24))
                 if UIApplication.shared.applicationState == .background { self?.sleep() }
-                UIApplication.shared.endBackgroundTask(id)
+                self?.endGrace()
             }
         @unknown default: break
         }
     }
-    private func sleep() { active = false; Array(lines.keys).forEach(stopLine) }
+    private func endGrace() { if grace != .invalid { UIApplication.shared.endBackgroundTask(grace); grace = .invalid } }
+    private func sleep() { active = false; for id in Array(lines.keys) { stopLine(id) } }
 
     func screenLocked() { if settings.lock, settings.lockAfter == -1, !servers.isEmpty { locked = true } }
 
