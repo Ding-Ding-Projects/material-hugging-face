@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { familyOf, gather, judge, place, room, share, sorted } from '../src/hf/fits.mjs';
+import { experts, familyOf, gather, judge, place, room, share, sorted } from '../src/hf/fits.mjs';
 const G = 1e9, laptop = { memory: 16 * G, cards: [], disk: 200 * G }, gamer = { memory: 32 * G, cards: [{ memory: 12 * G }], disk: 500 * G }, mac = { memory: 32 * G, cards: [{ memory: 21 * G, shared: true }] };
 const m = (id, b) => ({ id, total: b * G });
 test('a model goes where this computer can carry it, with the reason', () => {
@@ -34,6 +34,8 @@ test('memory that other programs hold does not move a model to the other group, 
 test('how much of a model works for each word is read from its name, or from its kind', () => {
   for (const [id, total, want] of [['a/Q-35B-A3B-GGUF', 35 * G, 3 / 35], ['q:30b-a3b-q4', 0, 0.1], ['x/gpt-oss-20b-GGUF', 21 * G, 0.17], ['gpt-oss:20b', 0, 0.17], ['a/V-35BA3B-GGUF', 35 * G, 3 / 35], ['a/M-8x7B-Instruct', 47 * G, 0.25], ['a/DeepSeek-R1-GGUF', 671 * G, 0.055], ['a/DeepSeek-R1-Distill-L-8B', 8 * G, 1], ['a/DeepSeek-R1-0528-Q-8B', 8 * G, 1], ['a/x-8B', 8 * G, 1], ['a/x-2x7B', 14 * G, 1]]) assert.ok(Math.abs(share(id, total) - want) < 0.001, `${id}: ${share(id, total)}`);
   assert.equal(share('a/some-name', 30 * G, 'newmoe'), 0.12); assert.equal(share('a/some-name', 30 * G, 'llama'), 1); assert.equal(share('a/some-name', 30 * G, 'other', 'a/Q-30B-A3B'), 0.1);
+  const near = (c, want) => assert.ok(Math.abs(experts(c) - want) < 0.001, JSON.stringify(c)); near({ num_experts: 128, num_experts_per_tok: 8 }, 0.1025); near({ text_config: { n_routed_experts: 256, num_experts_per_tok: 8 } }, 0.07125); near({ hidden_size: 5 }, 1); near(undefined, 1);
+  assert.equal(judge({ ...m('a/plain-60B', 60), works: 0.07 }, workshop).why, 'experts');
   assert.equal(gather([{ id: 'a/Forge-30B-GGUF', gguf: { total: 30 * G, chat_template: 'x' }, tags: ['gguf', 'base_model:a/Q-30B-A3B', 'base_model:quantized:a/Q-30B-A3B'] }])[0].base, 'a/Q-30B-A3B');
 });
 test('the version offered without asking may use a fair part of the memory too', () => {

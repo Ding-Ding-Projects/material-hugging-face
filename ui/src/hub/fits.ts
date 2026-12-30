@@ -1,7 +1,7 @@
 // What this computer can run: every chat model people use that is packed for it, in two groups. One runs
 // well, the other can perhaps be pushed to run. Each says why, and one press fetches it.
 import { nothing, TemplateResult } from 'lit';
-import { type Judged, gather, type Model, sorted } from '../../../desktop/src/hf/fits.mjs';
+import { experts, type Judged, gather, type Model, share, sorted } from '../../../desktop/src/hf/fits.mjs';
 import { canAct, WHY_NO_BRIDGE } from '../bridge';
 import { variants, whole } from '../../../desktop/src/hf/variants.mjs';
 import { btn, chip, icon, iconBtn, progress, select } from '../c';
@@ -15,6 +15,7 @@ import { html } from '../words';
 import { ask, get, more } from './api';
 import { machine, type Machine } from './chat/here';
 import { quickButtons } from './download-sheet';
+import { readText } from './files';
 import { at, bytes, count, repoHref } from './format';
 
 const PAGES = 6, FIELDS = ['gguf', 'downloads', 'likes', 'pipeline_tag', 'tags', 'gated', 'lastModified'];
@@ -31,13 +32,15 @@ async function look(): Promise<void> {
   if (mine === asked) { busy = false; redraw(); }
 }
 // The real sizes of the files, asked for the lines a person sees, a few at a time, and kept until the model changes.
-const KEY = 'material-hugging-face.sizes.v1', asking = new Set<string>(); type Kept = Record<string, [string | undefined, [string, number, string][]]>; let kept: Kept | undefined;
+const KEY = 'material-hugging-face.sizes.v2', asking = new Set<string>(); type Kept = Record<string, [string | undefined, [string, number, string][], number?]>; let kept: Kept | undefined;
 const store = (): Kept => (kept ??= ((): Kept => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })());
-const known = (m: Model): Model => { const k = store()[m.id]; return k && k[0] === m.at ? { ...m, versions: k[1].map(([quant, size, first]) => ({ id: first, kind: 'gguf', quant, size, first, files: [first], near: [] })) } : m; };
+const known = (m: Model): Model => { const k = store()[m.id]; return k && k[0] === m.at ? { ...m, works: k[2], versions: k[1].map(([quant, size, first]) => ({ id: first, kind: 'gguf', quant, size, first, files: [first], near: [] })) } : m; };
 function sizes(l: Judged[]): void {
   for (const m of l) { if (asking.size >= 4) return; if (m.sure || asking.has(m.id) || store()[m.id]?.[0] === m.at) continue;
-    asking.add(m.id); void get<{ type: string; path: string; size: number }[]>('repo.tree', { repo_type: 'model', repo_id: m.id, recursive: true }).then((f) => variants(f.filter((x) => x.type === 'file')).filter((v) => v.kind === 'gguf' && v.quant && whole(v)), () => []).then((v) => {
-      store()[m.id] = [m.at, v.map((x) => [x.quant, x.size, x.first.replace(/-\d{5}-of-\d{5}(?=\.gguf$)/i, '')])]; const all = Object.entries(store()); if (all.length > 600) kept = Object.fromEntries(all.slice(-500)) as Kept; try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* full: they are asked again next time */ }
+    asking.add(m.id); void get<{ type: string; path: string; size: number }[]>('repo.tree', { repo_type: 'model', repo_id: m.id, recursive: true }).then((f) => variants(f.filter((x) => x.type === 'file')).filter((v) => v.kind === 'gguf' && v.quant && whole(v)), () => []).then(async (v) => {
+      // A large one whose name does not tell is looked up at the model it was made from.
+      const works = m.total > 1.2e10 && share(m.id, m.total, m.kind, m.base) === 1 ? await readText('model', m.base ?? m.id, 'main', 'config.json').then((f) => experts(JSON.parse(f.text)), () => undefined) : undefined;
+      store()[m.id] = [m.at, v.map((x) => [x.quant, x.size, x.first.replace(/-\d{5}-of-\d{5}(?=\.gguf$)/i, '')]), works && works < 1 ? works : undefined]; const all = Object.entries(store()); if (all.length > 600) kept = Object.fromEntries(all.slice(-500)) as Kept; try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* full: they are asked again next time */ }
       asking.delete(m.id); redraw(); }); }
 }
 const WHERE = (m: Judged, c: Machine): string => because(m, c, m.quant);

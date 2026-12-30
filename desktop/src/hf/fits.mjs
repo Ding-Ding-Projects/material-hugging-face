@@ -12,7 +12,13 @@ const EXPERTS = [[/gpt-?oss[-_:]?20b/i, 0.17], [/gpt-?oss[-_:]?120b/i, 0.044], [
 /** How much of a model works for each word: 1 for most, a small part for one made of experts. `base` is the model it was made from. */
 export function share(id, total, kind = '', base = '') {
   const own = told(id, total); if (own < 1) return own; const from = base ? told(base, total) : 1; if (from < 1) return from;
-  return /moe|gpt-?oss|llama4|minimax/i.test(kind) ? 0.12 : 1;
+  return /moe|gpt-?oss|llama4|minimax|qwen4exp|deepseek\d|next/i.test(kind) ? 0.12 : 1;
+}
+/** The same from the settings its maker published, for a model whose name says nothing. */
+export function experts(config) {
+  const c = config?.text_config ?? config?.llm_config ?? config ?? {}, first = (...l) => l.map((k) => Number(c[k])).find((n) => n > 0);
+  const all = first('num_experts', 'num_local_experts', 'n_routed_experts', 'moe_num_experts'), used = first('num_experts_per_tok', 'num_selected_experts', 'moe_k', 'experts_per_token') ?? 8;
+  return all > 1 ? Math.min(1, used / all + 0.04) : 1; // the parts around the experts always work
 }
 function told(id, total) {
   const name = id.split('/').pop(), m = /[-_B]A(\d+(?:\.\d+)?)B(?=$|[-_.:])/i.exec(name), all = total || Number(/(\d+(?:\.\d+)?)B-?A\d/i.exec(name)?.[1] ?? 0) * 1e9;
@@ -45,7 +51,7 @@ export const room = (pc) => ((pc.cards ?? []).some((c) => c.shared) ? pc.memory 
 
 /** { group: 'well' | 'push' | 'no', quant, size, need, where, why, words, busy } */
 export function judge(model, pc) {
-  const { total, id } = model, works = share(id, total, model.kind, model.base), disk = pc.disk === undefined ? Infinity : pc.disk, put = (v) => ({ ...v, ...place(v.size, pc, { works }) });
+  const { total, id } = model, works = model.works ?? share(id, total, model.kind, model.base), disk = pc.disk === undefined ? Infinity : pc.disk, put = (v) => ({ ...v, ...place(v.size, pc, { works }) });
   // The sizes of its real files count where they are known. Until then they are reckoned from the parameters.
   const real = (model.versions ?? []).filter((v) => v.quant && whole(v)), of = (v) => ({ quant: v.quant, size: v.size, sure: true });
   const at = (quant) => { if (real.length) { const lead = quant.slice(0, 2), v = real.filter((x) => x.quant.replace(/^(UD-|I)/, '').startsWith(lead)).at(-1) ?? (quant === 'Q2_K' ? real[0] : undefined); return v ? of(v) : { quant, size: Infinity }; } return { quant, size: sizeAt(total, quant) }; };
