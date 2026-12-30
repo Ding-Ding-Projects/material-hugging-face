@@ -4,6 +4,7 @@ import { askBridge, canAct } from '../bridge';
 import { tp } from '../i18n';
 import { redraw } from '../load';
 import { toast } from '../ui';
+import type { Facts } from '../curious';
 import { provide, type Work } from '../workbar';
 import { hub } from './api';
 import { bytes } from './format';
@@ -40,17 +41,19 @@ async function tell(op: 'ollama-pull' | 'ollama-cancel' | 'ollama-clear', name: 
 const act = (p: Promise<{ ok: boolean; error?: string }> | undefined) => void p?.then((r) => { if (!r.ok) toast(r.error ?? '', { tone: 'error' }); redraw(); }, redraw);
 const far = (d: { done: number; total: number }) => (d.total ? `${bytes(d.done)} / ${bytes(d.total)}` : '');
 const word = (s: string) => (s === 'failed' ? tp('Stopped by a problem', '出咗問題停咗') : tp('Paused', '暫停咗'));
+export const downloadFacts = (id: string): Facts | undefined => { const d = state.downloads.find((x) => x.id === id); return d && { work: 'download', state: d.state, stage: d.state === 'running' ? 'fetching files' : d.state, reference: d.commit, counts: [{ name: 'bytes', done: d.done, total: d.total, unit: 'bytes' }, { name: 'files', done: d.finished, total: d.count, unit: 'files' }] } as Facts; };
+export const pullFacts = (name: string): Facts | undefined => { const d = list.find((x) => x.name === name); return d && { work: 'Ollama model', state: d.state === 'stopped' ? 'paused' : d.state, stage: d.state === 'running' ? 'fetching files' : d.state, counts: [{ name: 'bytes', done: d.done, total: d.total, unit: 'bytes' }] }; };
 provide('downloads', () => [
   ...state.downloads.filter((d) => d.state !== 'done').map((d): Work => {
     const held = d.state === 'paused' || d.state === 'failed';
     return { id: `d:${d.id}`, icon: 'download', title: d.repo, waiting: d.state === 'waiting', held, share: d.total ? d.done / d.total : undefined, href: '#/local/downloads',
       detail: d.state === 'waiting' ? undefined : [held ? word(d.state) : '', far(d), d.speed && !held ? `${bytes(d.speed)}/s` : ''].filter(Boolean).join(', '),
-      ...(held ? { resume: () => act(hub()?.resumeDownload(d.id)) } : { pause: () => act(hub()?.pauseDownload(d.id)) }) };
+      facts: () => downloadFacts(d.id), ...(held ? { resume: () => act(hub()?.resumeDownload(d.id)) } : { pause: () => act(hub()?.pauseDownload(d.id)) }) };
   }),
   ...list.filter((d) => d.state !== 'done').map((d): Work => {
     const held = d.state === 'stopped' || d.state === 'failed';
     return { id: `o:${d.name}`, icon: 'download', title: d.name, waiting: d.state === 'waiting', held, share: d.total ? d.done / d.total : undefined, href: '#/local/downloads',
       detail: [held ? word(d.state) : '', far(d)].filter(Boolean).join(', ') || undefined,
-      ...(held ? { resume: () => void pull(d.name) } : { pause: () => void pausePull(d.name) }) };
+      facts: () => pullFacts(d.name), ...(held ? { resume: () => void pull(d.name) } : { pause: () => void pausePull(d.name) }) };
   }),
 ]);

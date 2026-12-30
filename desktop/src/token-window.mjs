@@ -1,14 +1,16 @@
-// The window where a token is pasted. It holds nothing else, and what is typed goes straight to
-// the main process: the app's own page never sees a token.
+// The window where a token or a password is typed. It holds nothing else, and what is typed goes
+// straight to the main process: the app's own page never sees it.
 import { BrowserWindow, ipcMain, shell } from 'electron';
 
 let open = null; // its message channels can serve only one window
 
-export function askToken({ parent, preload, config, submit, tokensPage }) {
+export const askToken = (o) => askSecret({ page: 'index.html', title: 'Add a Hugging Face account', ...o });
+
+export function askSecret({ parent, preload, config, submit, tokensPage, page, title, height = 560 }) {
   if (open) { open.focus(); return Promise.resolve({ ok: false, error: 'The window for a token is already open.' }); }
   return new Promise((done) => {
     const win = (open = new BrowserWindow({
-      parent, modal: true, width: 520, height: 560, minWidth: 380, minHeight: 460, show: false, title: 'Add a Hugging Face account', autoHideMenuBar: true, minimizable: false, maximizable: false,
+      parent, modal: true, width: 520, height, minWidth: 380, minHeight: 460, show: false, title, autoHideMenuBar: true, minimizable: false, maximizable: false,
       webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
     }));
     const contents = win.webContents;
@@ -25,7 +27,7 @@ export function askToken({ parent, preload, config, submit, tokensPage }) {
       return r;
     };
     const onCancel = (e) => { if (own(e)) win.close(); };
-    const onPage = (e) => { if (own(e)) void shell.openExternal(tokensPage); };
+    const onPage = (e) => { if (own(e) && tokensPage) void shell.openExternal(tokensPage); };
     ipcMain.handle('prompt:config', onConfig);
     ipcMain.handle('prompt:submit', onSubmit);
     ipcMain.on('prompt:cancel', onCancel);
@@ -41,6 +43,6 @@ export function askToken({ parent, preload, config, submit, tokensPage }) {
       ipcMain.removeListener('prompt:page', onPage);
       done(outcome);
     });
-    void win.loadURL('app://prompt/index.html');
+    void win.loadURL(`app://prompt/${page}`);
   });
 }

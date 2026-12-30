@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const group = (prefix, names) => Object.fromEntries(Object.entries(names).map(([name, channel]) => [name, invoke(`${prefix}:${channel}`)]));
-const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program', 'helper'];
+const EVENTS = ['go', 'downloads', 'downloaded', 'stream', 'account', 'upload', 'program', 'helper', 'backup'];
 
 contextBridge.exposeInMainWorld('materialHuggingFace', {
   window: {
@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('materialHuggingFace', {
       return () => ipcRenderer.removeListener(`hub:${name}`, listener);
     },
   },
+  // Backups at Docker Hub. No password and no token passes through the page.
+  backup: group('backup', { now: 'now', models: 'models', signIn: 'sign-in', signOut: 'sign-out', begin: 'begin', resume: 'resume', pause: 'pause', remove: 'remove', forget: 'forget', find: 'find', unlock: 'unlock', restore: 'restore', open: 'open' }),
   bridge: { run: invoke('bridge:run') },
   // Machine tools: virtual disks and virtual machines on this computer.
   machines: { run: invoke('machines:run') },

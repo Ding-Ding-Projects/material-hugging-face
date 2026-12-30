@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backup</title>
+  <link rel="stylesheet" href="./prompt.css">
+</head>
+<body>
+  <main>
+    <span class="mark" aria-hidden="true"></span>
+    <h1 id="title"></h1>
+    <p id="about"></p>
+    <p id="warning" role="note" hidden></p>
+    <form id="form">
+      <div id="fields"></div>
+      <p class="hint" id="hint" aria-live="polite"></p>
+      <p id="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="help" class="text"></button>
+        <span class="gap"></span>
+        <button type="button" id="cancel" class="text"></button>
+        <button type="submit" id="submit" class="primary"></button>
+      </div>
+    </form>
+  </main>
+  <script src="./backup.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 import { nothing, TemplateResult } from 'lit';
 import { html } from './words';
 import { icon, iconBtn, plain } from './c';
+import { curious, type Facts } from './curious';
 import { tp } from './i18n';
 import { redraw } from './load';
 import { workChanged } from './work-news';
@@ -13,12 +14,17 @@ import { bytes } from './hub/format';
 import { theBuild } from './build';
 import { formatTime } from './ui';
 
-export interface Work { id: string; icon: string; title: string; detail?: string; share?: number; waiting?: boolean; held?: boolean; href?: string; pause?: () => void; resume?: () => void; stop?: () => void }
+export interface Work { id: string; icon: string; title: string; detail?: string; share?: number; waiting?: boolean; held?: boolean; href?: string; pause?: () => void; resume?: () => void; stop?: () => void; facts?: () => Facts | undefined }
 type Source = () => Work[];
 const sources = new Map<string, Source>();
 /** A part of the app says here what it has going. It is asked on every redraw. */
 export const provide = (name: string, source: Source): void => { sources.set(name, source); };
 export const allWork = (): Work[] => [...sources.values()].flatMap((s) => s());
+/** What a record may say about any piece of work: which kind it is and how far, never what it is about. */
+export function factsOf(id: string): Facts | undefined {
+  for (const [kind, s] of sources) for (const w of s()) if (w.id === id) return w.facts?.() ?? { work: kind, state: w.waiting ? 'waiting' : w.held ? 'paused' : 'running', stage: w.waiting ? 'waiting' : w.held ? 'paused' : 'working', counts: w.share === undefined ? [] : [{ name: 'progress', done: w.share * 100, total: 100, unit: 'percent' }] };
+  return undefined;
+}
 
 const STEPS: Record<string, string> = { Starting: '開始緊', Downloading: '下載緊', Unpacking: '解壓緊', Installing: '安裝緊', 'Waiting for Docker. Accept its terms in its own window if it asks.': '等緊 Docker。如果佢問，喺佢個視窗接受條款。' };
 provide('helpers', () => bringing().map((h): Work => ({ id: `b:${h.id}`, icon: 'download', title: h.name, share: h.total ? h.done / h.total : undefined, detail: [tp(h.step, STEPS[h.step] ?? h.step), h.total ? `${bytes(h.done)} / ${bytes(h.total)}` : ''].filter(Boolean).join(', ') })));
@@ -35,7 +41,7 @@ export const meter = (w: Work): TemplateResult => html`<span class="work-meter $
 export const percent = (w: Work) => (w.share === undefined ? '' : `${Math.round(w.share * 100)}%`);
 const buttons = (w: Work): TemplateResult => html`${w.pause ? iconBtn('pause', `${tp('Pause', '暫停')}: ${w.title}`, w.pause) : nothing}${w.resume ? iconBtn('play_arrow', `${tp('Go on', '繼續')}: ${w.title}`, w.resume) : nothing}${w.stop ? iconBtn('stop', `${tp('Stop', '停')}: ${w.title}`, w.stop) : nothing}`;
 const name = (w: Work): TemplateResult => (w.href ? html`<a href=${w.href} data-user-text>${w.title}</a>` : html`<span data-user-text>${w.title}</span>`);
-const row = (w: Work): TemplateResult => html`<li data-key=${w.id}>${plain() ? nothing : icon(w.icon)}<div class="work-text">${name(w)}<small>${w.waiting ? tp('Waits for its turn', '等緊輪到佢') : w.detail ?? tp('Working', '做緊')}</small>${w.waiting ? nothing : meter(w)}</div><b>${percent(w)}</b>${buttons(w)}</li>`;
+const row = (w: Work): TemplateResult => html`<li data-key=${w.id}>${plain() ? nothing : icon(w.icon)}<div class="work-text">${name(w)}<small>${w.waiting ? tp('Waits for its turn', '等緊輪到佢') : w.detail ?? tp('Working', '做緊')}</small>${w.waiting ? nothing : meter(w)}${curious(w.id, () => factsOf(w.id))}</div><b>${percent(w)}</b>${buttons(w)}</li>`;
 
 export function workBar(narrow: boolean): TemplateResult | typeof nothing {
   const all = allWork(), on = all.filter((w) => !w.waiting && !w.held), held = all.filter((w) => w.held), next = all.filter((w) => w.waiting);

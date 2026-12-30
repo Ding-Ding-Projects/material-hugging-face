@@ -18,7 +18,7 @@ export interface Download { id: string; type: RepoType; repo: string; revision: 
 export interface CacheRevision { commit: string; refs: string[]; files: { path: string; size: number; missing: boolean }[]; size: number; modified: number }
 export interface CacheRepo { type: RepoType; repo: string; folder: string; path: string; revisions: CacheRevision[]; size: number; partial: number; files: number; used: number }
 export interface Cache { path: string; repos: CacheRepo[]; problems: { folder: string; error: string }[]; size: number }
-type Result<T = {}> = { ok: boolean; error?: string; cancelled?: boolean; needs?: string } & T;
+export type Result<T = {}> = { ok: boolean; error?: string; cancelled?: boolean; needs?: string } & T;
 
 export interface ToolServer { name: string; kind: 'http' | 'program'; url?: string; account?: boolean; command?: string; args?: string[]; names: string[]; trusted: boolean; running: boolean; problem: string; kept: boolean }
 export interface ServerTool { name: string; title: string; description: string; parameters: any; reads: boolean }
@@ -75,7 +75,7 @@ export interface HubBridge {
   programs(): Promise<{ uv: string; own: boolean; hf: string; can: boolean; uvVersion: string; hfVersion: string; running: string[] }>;
   runProgram(r: { key: string; kind: 'hf' | 'uv'; args: string[]; command?: string; cwd?: string }): Promise<Result>;
   stopProgram(key: string): Promise<Result>;
-  on(name: 'go' | 'program' | 'helper' | 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload', fn: (value: any) => void): () => void;
+  on(name: 'go' | 'program' | 'helper' | 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload' | 'backup', fn: (value: any) => void): () => void;
 }
 
 export const WHY_NO_HUB = 'This works in the desktop app. A browser page cannot reach Hugging Face with your account.';

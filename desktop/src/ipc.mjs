@@ -6,10 +6,10 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerVault } from './vault.mjs';
 import { scheduleFetch } from './schedule-fetch.mjs';
-import { askToken } from './token-window.mjs';
+import { askSecret, askToken } from './token-window.mjs';
 import { folderName } from './hf/cache.mjs';
 
-export function registerHandlers({ hub, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload, need }) {
+export function registerHandlers({ hub, backups, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload, need }) {
   // Without any editor here, a free one is brought along.
   const editor = async () => { if (!editors.list().editors.length && need) await need('codium').catch(() => {}); };
   const shown = new Set(); // kept here, or a message could be cleared away before it is pressed
@@ -103,6 +103,25 @@ export function registerHandlers({ hub, first, workspace, localRun, editors, pat
     const r = await dialog.showSaveDialog(windowOf(event), { defaultPath: join(app.getPath('downloads'), String(name).replace(/[\\/:*?"<>|]/g, '_')) });
     return r.canceled || !r.filePath ? { ok: false, cancelled: true } : hub.writeText(r.filePath, typeof data === 'string' ? data : Buffer.from(data));
   });
+
+  // Backups at Docker Hub. The sign-in and the password are typed in a window of their own, never in the page.
+  const secret = (event, mode, o, submit) => askSecret({ parent: windowOf(event), preload: promptPreload, page: 'backup.html', title: mode === 'signin' ? 'Docker Hub' : 'Backup', height: mode === 'new' ? 740 : mode === 'signin' ? 680 : 520, tokensPage: 'https://app.docker.com/settings/personal-access-tokens', submit, config: { mode, canSave: backups.canSave(), yue: o?.yue === true, words: Object.fromEntries(Object.entries(o?.words ?? {}).slice(0, 40).map(([k, v]) => [k, String(v)])), name: String(o?.name ?? '').slice(0, 200), user: '' } });
+  handle('backup:now', () => backups.now());
+  handle('backup:models', () => backups.models());
+  handle('backup:sign-in', (event, o) => secret(event, 'signin', o, (v) => backups.signIn(v)));
+  handle('backup:sign-out', () => backups.signOut());
+  handle('backup:begin', (event, request, o) => secret(event, 'new', o, (v) => backups.begin({ id: String(request?.id), repo: String(request?.repo) }, String(v.password ?? ''))));
+  handle('backup:resume', async (event, id, o) => { const r = await backups.resume(String(id)); return r.needs === 'password' ? secret(event, 'open', o, (v) => backups.resume(String(id), String(v.password ?? ''))) : r; });
+  for (const what of ['pause', 'remove']) handle(`backup:${what}`, (_e, id) => backups[what](String(id)));
+  handle('backup:forget', (_e, repo, tag) => backups.forget(String(repo), String(tag)));
+  handle('backup:find', (_e, repo) => backups.find(String(repo)));
+  handle('backup:unlock', (event, tags, o) => secret(event, 'open', o, (v) => backups.unlock(Array.isArray(tags) ? tags.map(String) : [], String(v.password ?? ''))));
+  handle('backup:restore', async (event, request) => {
+    let folder;
+    if (request?.into === 'folder') { const p = await dialog.showOpenDialog(windowOf(event), { title: 'Where should the files go?', properties: ['openDirectory', 'createDirectory'] }); if (p.canceled) return { ok: false, cancelled: true }; folder = p.filePaths[0]; }
+    return backups.restore({ repo: String(request?.repo), tag: String(request?.tag), into: folder ? 'folder' : 'same', folder });
+  });
+  handle('backup:open', async (_e, id) => { await backups.now(); return reveal(backups.path(String(id)) ?? ''); });
 
   // The app's own tools and this computer
   handle('bridge:run', (_e, op) => localRun(op));

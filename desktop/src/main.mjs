@@ -12,6 +12,7 @@ import { retryCommand } from './on-path.mjs';
 import { registerHandlers } from './ipc.mjs';
 import { createEditors } from './editors.mjs';
 import { pathInfo } from './paths.mjs';
+import { createBackups } from './backup/backups.mjs';
 import { createVault } from './vault.mjs';
 import { createMachines } from './machines/index.mjs';
 import { createRunnerPack } from './machines/runner-pack.mjs';
@@ -31,6 +32,14 @@ const folders = step ? null : setUpDataFolders();
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 const isInside = (root, path, same = false) => { const r = resolve(root), p = resolve(path); return p === r ? same : p.startsWith(r + sep); };
+
+/** Where an address sends a request on to. Electron's own fetch would take the sign-in along to the next address. */
+const locate = (url, headers, signal) => new Promise((ok, no) => {
+  const r = net.request({ url, redirect: 'manual' }), stop = () => { r.abort(); no(new Error('stopped')); };
+  for (const [k, v] of Object.entries(headers)) r.setHeader(k, v);
+  signal?.addEventListener('abort', stop, { once: true });
+  r.on('redirect', (_status, _method, to) => { ok(to); r.abort(); }); r.on('response', () => { ok(null); r.abort(); }); r.on('error', no); r.end();
+});
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -86,11 +95,16 @@ async function start() {
     need, own: local.ownServers, dir: profile, home: homedir(), safeStorage, version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o),
     emit: (channel, value) => { if (channel === 'downloads') handoff?.changed(value.list); const w = main(); if (w && !w.isDestroyed()) w.webContents.send(`hub:${channel}`, value); },
   });
+  const backups = createBackups({
+    dir: profile, vault: createVault({ file: join(profile, 'backup-keys.json'), safeStorage }), version: app.getVersion(), fetch: (url, o) => net.fetch(String(url), o), locate,
+    cache: () => hub.config.cache(), links: () => hub.config.symlinks(), downloads: () => hub.downloads.list(), emit: (value) => { const w = main(); if (w && !w.isDestroyed()) w.webContents.send('hub:backup', value); },
+  });
+  void backups.ready();
   const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
   let stopped = false;
   app.on('before-quit', (event) => {
     if (stopped) return;
-    hub.close(); local.ownServers.stopAll(); void local.stopLinks();
+    hub.close(); backups.stopAll(); local.ownServers.stopAll(); void local.stopLinks();
     if (!local.gameServersRunning()) return;
     event.preventDefault();
     local.stopGameServers().finally(() => { stopped = true; app.quit(); });
@@ -105,7 +119,7 @@ async function start() {
   const seeds = createVault({ file: join(profile, 'runner-pack.json'), safeStorage });
   const runnerPack = createRunnerPack({ need: () => need('gh'), dir: join(profile, 'runner-pack'), gh: (args, input, ms) => run('gh', args, input, ms), spawnGh: (args) => spawn('gh', args, { windowsHide: true, env: { ...process.env, NO_COLOR: '1' } }), secret: { get: () => seeds.get('seed'), put: (v) => seeds.put('seed', v) } });
   registerHandlers({
-    hub, workspace, first, need,
+    hub, backups, workspace, first, need,
     machines: createMachines({ runnerPack, appData: app.getPath('appData'), documents: app.getPath('documents'), tools: join(profile, 'installer-tools') }),
     editors: createEditors({ file: join(profile, 'editors.json'), exportDir: join(profile, 'exports'), workspace, isInside }),
     pathInfo: (path) => pathInfo(path, { workspace, isInside }),

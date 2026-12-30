@@ -1,4 +1,5 @@
 // Local models with Ollama: what is there, getting more, and a chat that is not saved.
+import { backupButton } from '../../../hub/backup';
 import { zh } from '../../../cantonese';
 import { nothing, TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
@@ -96,7 +97,7 @@ function runtime(s: Status): TemplateResult {
     ${s.running ? html`<section class="card"><h2>${icon('deployed_code')}${t('models.here')}</h2>
       ${s.models.length ? html`${s.models.length > 6 ? searchBox({ label: t('models.pick'), state: search, onChange: draw, id: 'ollama-search' }) : nothing}<ul class="model-list">${filterBy(search, s.models, (x) => x.name, draw).items.map((x) => html`<li>
           <span class="model-name" data-user-text><strong>${x.name}</strong> <small>${x.params}</small></span><span>${size(x.size)}</span>${awake.has(x.name) ? html`<span class="status-pill ok">${tp('Loaded', '載入咗')}</span>` : fit(x, true)}
-          <span class="row">${iconBtn('chat', tf('models.chat', { name: x.name }), () => { chatModel = x.name; turns = []; go('tools', 'models', 'chat'); })}${iconBtn('delete', tf('models.remove', { name: x.name }), () => void remove(x.name))}</span></li>`)}</ul>`
+          <span class="row">${iconBtn('chat', tf('models.chat', { name: x.name }), () => { chatModel = x.name; turns = []; go('tools', 'models', 'chat'); })}${backupButton({ kind: 'ollama', name: x.name })}${iconBtn('delete', tf('models.remove', { name: x.name }), () => void remove(x.name))}</span></li>`)}</ul>`
         : empty(t('models.none'), 'download', btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal' }))}
       <div class="row wrap">${s.models.length ? btn(tp('Update all', '全部更新'), () => void updateAll(s), { kind: 'tonal', icon: 'refresh' }) : nothing}${btn(t('models.tab.get'), () => go('tools', 'models', 'get'), { kind: 'tonal', icon: 'download' })}</div></section>
     <section class="card"><h2>${icon('memory')}${t('models.loaded')}</h2>${s.loaded.length ? html`<ul class="plain-list">${s.loaded.map((x) => html`<li><span data-user-text>${x.name}</span><span>${size(x.size)}<small class="muted">${x.graphics ? tp(`, ${Math.round((x.graphics / x.size) * 100)}% on the graphics card`, `，${Math.round((x.graphics / x.size) * 100)}% 喺顯示卡`) : ''}${until(x) ? `, ${until(x)}` : ''}</small></span>${btn(t('models.free'), () => void ask({ op: 'ollama-unload', name: x.name }).then(refresh), { kind: 'text' })}</li>`)}</ul>` : html`<p class="muted">${t('models.loaded.none')}</p>`}
