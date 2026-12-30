@@ -47,7 +47,7 @@ export const gone = async (what, seconds = 15) => { const until = Date.now() + s
 export const press = async (what, seconds) => { const n = await wait(what, seconds); sh(`input tap ${n.x} ${n.y}`); await sleep(500); return n; };
 export const scrollTo = async (what) => { for (let i = 0; i < 7; i++) { const n = screen().find(is(what)); if (n) return n; sh('input swipe 540 1700 540 900 300'); await sleep(500); } throw new Error(`"${what}" was not found by scrolling`); };
 export const type = async (text) => { sh(`input text '${text.replace(/ /g, '%s').replace(/'/g, `'\\''`)}'`); await sleep(400); };
-export const empty = async () => { sh('input keyevent KEYCODE_MOVE_END'); sh(`input keyevent --longpress ${'KEYCODE_DEL '.repeat(60)}`); await sleep(200); };
+export const empty = async () => { sh('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A >/dev/null 2>&1 && input keyevent KEYCODE_DEL || true'); if (Number(sh('getprop ro.build.version.sdk')) < 31) { sh('input keyevent KEYCODE_MOVE_END'); sh(`input keyevent ${'KEYCODE_DEL '.repeat(60)}`); } await sleep(200); };
 export const back = async () => { sh('input keyevent KEYCODE_BACK'); await sleep(600); };
 // Closes the keyboard, and does nothing when there is none, because back would then leave the screen.
 export const hide = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown || true'))) await back(); };
