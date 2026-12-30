@@ -13,6 +13,9 @@ const MB = 1024 ** 2, MOST_FILES = 60_000;
 const text = (b) => { if (b.includes(0)) return undefined; const s = b.toString('utf8'); return s.includes('\uFFFD') && !b.includes(Buffer.from('\uFFFD')) ? undefined : s; };
 const slash = (p) => p.split(sep).join('/');
 
+/** On Windows a file that was just written may be held for a moment, by the program that wrote it or by a virus scanner. */
+export async function patient(f, tries = 6) { for (let n = 1; ; n++) try { return await f(); } catch (e) { if (n >= tries || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code) || (process.platform !== 'win32' && e.code !== 'EBUSY')) throw e; await new Promise((r) => setTimeout(r, 60 * n)); } }
+
 export function createCopies({ root, biggest = 200 * MB, whole = 4 * 1024 * MB }) {
   const blob = (sum) => join(root, 'files', sum.slice(0, 2), sum), about = (id) => join(root, 'sets', `${id}.json`), sets = new Map();
   let line = Promise.resolve(); const serial = (f) => { const p = line.then(f, f); line = p.catch(() => {}); return p; };
@@ -51,7 +54,7 @@ export function createCopies({ root, biggest = 200 * MB, whole = 4 * 1024 * MB }
       const o = was[e.path]; size += s.size;
       if (o && !o.link && o.size === s.size && o.time === s.mtimeMs && o.node === s.ino && o.change === s.ctimeMs) { files[e.path] = o; return; }
       if ((fresh += s.size) > whole || fresh > room) throw new Error('This folder is too large to keep a copy of. Leave out some of its parts, or choose a smaller folder.');
-      try { files[e.path] = { ...(await put(e.at, s.size)), time: s.mtimeMs, change: s.ctimeMs, node: s.ino, mode: s.mode & 0o777 }; } catch (x) { if (x.code === 'ENOENT') return; if (['EACCES', 'EPERM', 'EBUSY'].includes(x.code)) { left.push({ path: e.path, why: 'closed' }); return; } throw x; }
+      try { files[e.path] = { ...(await patient(() => put(e.at, s.size))), time: s.mtimeMs, change: s.ctimeMs, node: s.ino, mode: s.mode & 0o777 }; } catch (x) { if (x.code === 'ENOENT') return; if (['EACCES', 'EPERM', 'EBUSY'].includes(x.code)) { left.push({ path: e.path, why: 'closed' }); return; } throw x; }
     });
     const id = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`, set = { v: 1, id, at: Date.now(), folder: top, files, dirs, left, size };
     await mkdir(join(root, 'sets'), { recursive: true }); await writeFile(`${about(id)}.new`, JSON.stringify(set)); await rename(`${about(id)}.new`, about(id)); sets.set(id, set); if (sets.size > 6) sets.delete(sets.keys().next().value);

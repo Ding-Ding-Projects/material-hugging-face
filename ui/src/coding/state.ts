@@ -58,7 +58,10 @@ function tell(was: Session | undefined, s: Session): void {
 }
 /** The pages beside the sessions hear of their commands and sign-ins here. */
 export const also: { command?: (id: string) => void; account?: (id: Tool) => void } = {};
+/** Others in this window that follow a session step by step, such as its film. */
+export const followers = new Set<(e: any) => void>();
 export function hear(e: any): void {
+  for (const f of followers) f(e);
   if (e.command) { also.command?.(e.command); return; } if (e.account) { also.account?.(e.account); return; }
   if (e.agent) { const a = know.agents.find((x) => x.id === e.agent); if (a) { a.job = e.job; if (!e.job) void run<Agent[]>('agents').then((l) => { know.agents = l; redraw(); }, () => {}); } soon(); return; }
   if (e.gone) { know.sessions.delete(e.id); know.items.delete(e.id); workChanged(); redraw(); return; }
