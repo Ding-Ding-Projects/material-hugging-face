@@ -1,7 +1,7 @@
 // The versions one repository holds: the same model packed smaller or larger, or for other programs.
 // Read from the names and sizes of its files, so a person can pick one and leave the rest.
 const PART = /-(\d{5})-of-(\d{5})(?=\.[a-z]+$)/i;
-const QUANT = /(?:^|[-_. /])(UD-)?((?:IQ|Q|TQ)\d+(?:_[A-Z0-9]+)*|BF16|F16|F32|FP16)(?=$|[-_. /])/gi;
+const QUANT = /(?:^|[-_. /])(UD-)?((?:IQ|Q|TQ)\d+(?:_[A-Z0-9]+)*|BF16|F16|F32|FP16|MXFP4)(?=$|[-_. /])/gi;
 /** The packing a GGUF file name tells, such as Q4_K_M. */
 export function quantOf(path) {
   const name = path.replace(PART, '').replace(/\.gguf$/i, ''), all = [...name.matchAll(QUANT)];
@@ -9,7 +9,7 @@ export function quantOf(path) {
   return m ? `${m[1] ?? ''}${m[2]}`.toUpperCase() : '';
 }
 /** Bits for each number of the model, roughly, for the packings people meet. */
-export const BITS = { Q2: 3.0, IQ1: 2, IQ2: 2.7, Q3: 3.9, IQ3: 3.6, Q4: 4.8, IQ4: 4.5, Q5: 5.6, Q6: 6.6, Q8: 8.5, F16: 16, BF16: 16, FP16: 16, F32: 32 };
+export const BITS = { Q2: 3.0, IQ1: 2, IQ2: 2.7, Q3: 3.9, IQ3: 3.6, Q4: 4.8, IQ4: 4.5, Q5: 5.6, Q6: 6.6, Q8: 8.5, F16: 16, BF16: 16, FP16: 16, F32: 32, MXFP4: 4.5 };
 export const bitsOf = (quant) => BITS[quant.replace(/^UD-/, '')] ?? BITS[/^I?Q\d+/.exec(quant.replace(/^UD-/, ''))?.[0]] ?? 0;
 const near = (path) => /(^|[-_/])mmproj/i.test(path);
 const isGguf = (path) => /\.gguf$/i.test(path);
@@ -41,7 +41,7 @@ export const whole = (v) => { const m = PART.exec(v.first); return !m || v.files
 
 // Four bits lose little and half the size, so that is what most people want when it fits; a small model is
 // better kept nearer to how it was made.
-const ORDER = ['Q4_K_M', 'UD-Q4_K_XL', 'UD-Q4_K_M', 'Q4_K_S', 'Q4_K_L', 'UD-Q4_K_S', 'Q4_K_XL', 'Q4_0', 'IQ4_XS', 'IQ4_NL', 'Q5_K_M', 'Q5_K_S', 'Q6_K', 'Q8_0', 'UD-Q3_K_XL', 'Q3_K_M', 'Q3_K_L', 'Q3_K_S', 'IQ3_M', 'IQ3_XS', 'Q2_K', 'UD-Q2_K_XL', 'IQ2_M'];
+const ORDER = ['Q4_K_M', 'UD-Q4_K_XL', 'UD-Q4_K_M', 'Q4_K_S', 'Q4_K_L', 'UD-Q4_K_S', 'Q4_K_XL', 'Q4_0', 'IQ4_XS', 'IQ4_NL', 'MXFP4', 'Q5_K_M', 'Q5_K_S', 'Q6_K', 'Q8_0', 'UD-Q3_K_XL', 'Q3_K_M', 'Q3_K_L', 'Q3_K_S', 'IQ3_M', 'IQ3_XS', 'Q2_K', 'UD-Q2_K_XL', 'IQ2_M'];
 /** The version to offer first: the best that takes no more than `room` bytes, or the smallest there is. */
 export function pick(list, room = Infinity) {
   const all = list.filter((v) => v.kind === 'gguf' && whole(v));

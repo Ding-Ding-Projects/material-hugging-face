@@ -82,9 +82,10 @@ test('a stop is a stop, and a refusal says why', async (t) => {
 async function cached(w, repo, files) { const dir = join(w.hub.config.cache(), `models--${repo.replace('/', '--')}`, 'snapshots', 'c'.repeat(40)); await mkdir(dir, { recursive: true }); for (const [n, v] of Object.entries(files)) await writeFile(join(dir, n), v); return dir; }
 test('a model another program put into the shared cache answers without fetching it again', async (t) => {
   const w = await setup(t), dir = await cached(w, 'tiny/chat-7b-GGUF', { 'chat-7b-Q5_K_M.gguf': 'GGUF, large', 'mmproj-F16.gguf': 'GGUF' }), hits = () => w.hub.downloads.list();
-  const j = await w.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF' }); assert.equal(j.state, 'done', j.error); assert.equal(j.answer.what.path, join(dir, 'chat-7b-Q5_K_M.gguf')); assert.equal((await hits()).length, 0); assert.ok(!j.steps.includes('model')); const f = await w.run('here-find', { repo: 'tiny/chat-7b' }); assert.deepEqual([f.here, f.quant, f.from], [true, 'Q5_K_M', 'tiny/chat-7b']);
+  const j = await w.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF' }); assert.equal(j.state, 'done', j.error); assert.equal(j.answer.what.path, join(dir, 'chat-7b-Q5_K_M.gguf')); assert.equal((await hits()).length, 0); assert.ok(!j.steps.includes('model')); const f = await w.run('here-find', { repo: 'tiny/chat-7b' }); assert.deepEqual([f.here, f.quant], [true, 'Q5_K_M']);
   // The model it was made from leads to the same file. Another version asked for by name is still fetched.
   assert.equal((await w.wait({ kind: 'repo', repo: 'tiny/chat-7b' })).answer.what.path, join(dir, 'chat-7b-Q5_K_M.gguf')); assert.equal((await hits()).length, 0);
+  assert.equal((await w.run('here-find', { repo: 'maker/chat-7b' })).here, true, 'somebody\'s packing of it counts');
   assert.equal((await w.wait({ kind: 'repo', repo: 'tiny/chat-7b-GGUF', file: 'chat-7b-Q4_K_M.gguf' })).state, 'done'); assert.equal((await hits()).length, 1);
 });
 test('a cached model in the form for other programs is listed as such, and half of one is not used', async (t) => {

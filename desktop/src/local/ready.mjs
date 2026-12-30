@@ -4,7 +4,7 @@
 import { stat, readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
-import { place, room, share } from '../hf/fits.mjs';
+import { familyOf, place, room, share } from '../hf/fits.mjs';
 import { pick, quantOf, variants } from '../hf/variants.mjs';
 import { diskOf } from './disks.mjs';
 import { cards } from './graphics.mjs';
@@ -56,7 +56,9 @@ export function createReady({ ollama, llama, hub = () => undefined, computer = a
   }
   /** One of a repository that is here already, also from another program: the best that runs, or the one asked for. */
   async function here(repo, file) {
-    const pc = await computer(), l = (await files()).filter((f) => f.repo === repo);
+    const pc = await computer(), all = await files(), exact = all.filter((f) => f.repo === repo);
+    // A model as its maker published it is also here when somebody's packing of it is.
+    const l = exact.length || file || /gguf/i.test(repo) ? exact : all.filter((f) => f.repo && familyOf(f.repo) === familyOf(repo));
     if (file) return l.find((f) => f.path.replaceAll('\\', '/').endsWith(`/${file}`));
     const at = (f) => ['well', 'push'].indexOf(place(f.size, pc, { works: share(repo) }).group), can = l.filter((f) => at(f) >= 0);
     return can.sort((a, b) => at(a) - at(b) || (at(a) ? a.size - b.size : b.size - a.size))[0];

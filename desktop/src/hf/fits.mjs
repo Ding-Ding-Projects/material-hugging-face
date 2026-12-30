@@ -9,13 +9,17 @@ export const need = (size, context = 4096) => size + Math.min(size * 0.1, 1.9e9)
 // Models made of experts: only a part of one works for each word, so it answers far quicker than its size
 // lets expect. Many say so in their name (35B-A3B), these do not.
 const EXPERTS = [[/gpt-?oss[-_:]?20b/i, 0.17], [/gpt-?oss[-_:]?120b/i, 0.044], [/deepseek[-_]?(v3|r1)(?!.*distill)/i, 0.055, 3e11], [/deepseek.*lite/i, 0.15], [/glm-4\.\d+-air/i, 0.11], [/glm-4\.\d+-flash/i, 0.1], [/glm-4\.[5-9]/i, 0.09, 2e11], [/minimax-m\d/i, 0.044], [/kimi-k\d/i, 0.032, 5e11], [/qwen3-(coder-)?next/i, 0.038], [/llama-?4-(scout|maverick)/i, 0.15], [/granite-4.*h-tiny/i, 0.15], [/granite-4.*h-small/i, 0.28], [/^qwen3(-coder)?:(30b|235b|480b)/i, 0.1]];
-/** How much of a model works for each word: 1 for most, a small part for one made of experts. */
-export function share(id, total, kind = '') {
-  const name = id.split('/').pop(), m = /-A(\d+(?:\.\d+)?)B(?=$|[-_.:])/i.exec(name), all = total || Number(/(\d+(?:\.\d+)?)B-A\d/i.exec(name)?.[1] ?? 0) * 1e9;
+/** How much of a model works for each word: 1 for most, a small part for one made of experts. `base` is the model it was made from. */
+export function share(id, total, kind = '', base = '') {
+  const own = told(id, total); if (own < 1) return own; const from = base ? told(base, total) : 1; if (from < 1) return from;
+  return /moe|gpt-?oss|llama4|minimax/i.test(kind) ? 0.12 : 1;
+}
+function told(id, total) {
+  const name = id.split('/').pop(), m = /[-_B]A(\d+(?:\.\d+)?)B(?=$|[-_.:])/i.exec(name), all = total || Number(/(\d+(?:\.\d+)?)B-?A\d/i.exec(name)?.[1] ?? 0) * 1e9;
   if (m) return all ? Math.min(1, (Number(m[1]) * 1e9) / all) : 1;
   const known = EXPERTS.find(([re, , least]) => re.test(name) && !(least && total && total < least)); if (known) return known[1];
   const mixed = /(?:^|[-_])(\d+)x\d+(?:\.\d+)?B/i.exec(name); if (mixed && Number(mixed[1]) >= 4) return 2 / Number(mixed[1]);
-  return /moe|gpt-?oss|llama4|minimax/i.test(kind) ? 0.12 : 1;
+  return 1;
 }
 
 /** What a graphics card really has for a model. The screen and other programs keep some of it. */
@@ -41,7 +45,7 @@ export const room = (pc) => ((pc.cards ?? []).some((c) => c.shared) ? pc.memory 
 
 /** { group: 'well' | 'push' | 'no', quant, size, need, where, why, words, busy } */
 export function judge(model, pc) {
-  const { total, id } = model, works = share(id, total, model.kind), disk = pc.disk === undefined ? Infinity : pc.disk, put = (v) => ({ ...v, ...place(v.size, pc, { works }) });
+  const { total, id } = model, works = share(id, total, model.kind, model.base), disk = pc.disk === undefined ? Infinity : pc.disk, put = (v) => ({ ...v, ...place(v.size, pc, { works }) });
   // The sizes of its real files count where they are known. Until then they are reckoned from the parameters.
   const real = (model.versions ?? []).filter((v) => v.quant && whole(v)), of = (v) => ({ quant: v.quant, size: v.size, sure: true });
   const at = (quant) => { if (real.length) { const lead = quant.slice(0, 2), v = real.filter((x) => x.quant.replace(/^(UD-|I)/, '').startsWith(lead)).at(-1) ?? (quant === 'Q2_K' ? real[0] : undefined); return v ? of(v) : { quant, size: Infinity }; } return { quant, size: sizeAt(total, quant) }; };
@@ -63,7 +67,7 @@ export function gather(list) {
     const total = Number(m.gguf?.total); if (!(total > 5e7) || m.gated || !(m.gguf.chat_template || m.pipeline_tag === 'text-generation')) continue;
     if (/embed|rerank|bge-|(^|[-_/.])asr([-_.]|$)|clip|whisper|diffusion|flux|wan2|mmproj|draft|mtp|tts/i.test(m.id) || /clip|t5|bert|whisper|flux|sd/i.test(m.gguf.architecture ?? '')) continue;
     const key = familyOf(m.id), was = seen.get(key);
-    if (!was || (m.downloads ?? 0) > was.downloads) seen.set(key, { id: m.id, name: m.id.split('/').pop().replace(/[-_.](i1[-_.])?gguf$/i, ''), total, kind: m.gguf.architecture, downloads: m.downloads ?? 0, likes: m.likes ?? 0, context: m.gguf.context_length, sees: m.pipeline_tag === 'image-text-to-text' || (m.tags ?? []).includes('image-text-to-text'), code: /cod(e|er|ing)|devstral/i.test(m.id), thinks: /think|reason|<think>/i.test(`${m.id} ${m.gguf.chat_template ?? ''}`), at: m.lastModified });
+    if (!was || (m.downloads ?? 0) > was.downloads) seen.set(key, { id: m.id, name: m.id.split('/').pop().replace(/[-_.](i1[-_.])?gguf$/i, ''), total, kind: m.gguf.architecture, base: (m.tags ?? []).map((x) => /^base_model:(?:[a-z]+:)?([^:]+\/[^:]+)$/.exec(x)?.[1]).find(Boolean), downloads: m.downloads ?? 0, likes: m.likes ?? 0, context: m.gguf.context_length, sees: m.pipeline_tag === 'image-text-to-text' || (m.tags ?? []).includes('image-text-to-text'), code: /cod(e|er|ing)|devstral/i.test(m.id), thinks: /think|reason|<think>/i.test(`${m.id} ${m.gguf.chat_template ?? ''}`), at: m.lastModified });
   }
   return [...seen.values()];
 }

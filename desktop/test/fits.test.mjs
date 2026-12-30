@@ -32,8 +32,9 @@ test('memory that other programs hold does not move a model to the other group, 
   const nine = m('a/x-9B', 10.4), full = { ...workshop, cards: [{ memory: 8.59 * G, free: 3 * G }] }; assert.equal(judge(nine, full).busy, 'card'); assert.equal(judge(nine, full).group, 'well'); assert.equal(judge(m('a/x-1B', 1), full).busy, undefined);
 });
 test('how much of a model works for each word is read from its name, or from its kind', () => {
-  for (const [id, total, want] of [['a/Q-35B-A3B-GGUF', 35 * G, 3 / 35], ['q:30b-a3b-q4', 0, 0.1], ['x/gpt-oss-20b-GGUF', 21 * G, 0.17], ['gpt-oss:20b', 0, 0.17], ['a/M-8x7B-Instruct', 47 * G, 0.25], ['a/DeepSeek-R1-GGUF', 671 * G, 0.055], ['a/DeepSeek-R1-Distill-L-8B', 8 * G, 1], ['a/DeepSeek-R1-0528-Q-8B', 8 * G, 1], ['a/x-8B', 8 * G, 1], ['a/x-2x7B', 14 * G, 1]]) assert.ok(Math.abs(share(id, total) - want) < 0.001, `${id}: ${share(id, total)}`);
-  assert.equal(share('a/some-name', 30 * G, 'newmoe'), 0.12); assert.equal(share('a/some-name', 30 * G, 'llama'), 1);
+  for (const [id, total, want] of [['a/Q-35B-A3B-GGUF', 35 * G, 3 / 35], ['q:30b-a3b-q4', 0, 0.1], ['x/gpt-oss-20b-GGUF', 21 * G, 0.17], ['gpt-oss:20b', 0, 0.17], ['a/V-35BA3B-GGUF', 35 * G, 3 / 35], ['a/M-8x7B-Instruct', 47 * G, 0.25], ['a/DeepSeek-R1-GGUF', 671 * G, 0.055], ['a/DeepSeek-R1-Distill-L-8B', 8 * G, 1], ['a/DeepSeek-R1-0528-Q-8B', 8 * G, 1], ['a/x-8B', 8 * G, 1], ['a/x-2x7B', 14 * G, 1]]) assert.ok(Math.abs(share(id, total) - want) < 0.001, `${id}: ${share(id, total)}`);
+  assert.equal(share('a/some-name', 30 * G, 'newmoe'), 0.12); assert.equal(share('a/some-name', 30 * G, 'llama'), 1); assert.equal(share('a/some-name', 30 * G, 'other', 'a/Q-30B-A3B'), 0.1);
+  assert.equal(gather([{ id: 'a/Forge-30B-GGUF', gguf: { total: 30 * G, chat_template: 'x' }, tags: ['gguf', 'base_model:a/Q-30B-A3B', 'base_model:quantized:a/Q-30B-A3B'] }])[0].base, 'a/Q-30B-A3B');
 });
 test('the version offered without asking may use a fair part of the memory too', () => {
   assert.ok(room(workshop) > 21 * G && room(workshop) < 40 * G); assert.ok(room(laptop) < 7 * G); assert.equal(place(9 * G, workshop, { context: 131072 }).group, 'push');
