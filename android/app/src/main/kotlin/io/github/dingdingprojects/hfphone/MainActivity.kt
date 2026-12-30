@@ -132,7 +132,8 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
     override fun open(address: String) { view?.loadUrl(address) }
     override fun lookChanged() {
         val s = model.settings
-        val look = JSONObject().put("plain", s.plain).put("lang", s.lang.name.lowercase()).put("follow", s.pageColours)
+        if (!s.pageColours) return
+        val look = JSONObject().put("plain", s.plain).put("lang", s.lang.name.lowercase())
             .put("dark", when (s.light) { Light.DARK -> true; Light.LIGHT -> false; Light.PHONE -> resources.configuration.uiMode and 48 == 32 })
         if (s.colours == Colours.PHONE && Build.VERSION.SDK_INT >= 31) look.put("seed", "#%06x".format(getColor(android.R.color.system_accent1_600) and 0xffffff))
         else if (s.colours == Colours.MARIGOLD) look.put("seed", "#cc9801")

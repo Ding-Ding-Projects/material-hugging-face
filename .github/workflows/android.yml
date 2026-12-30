@@ -25,7 +25,8 @@ env:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # "[again 123]" on the working branch presses through the APKs of run 123 once more, without building.
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !(github.ref == 'refs/heads/android-app' && contains(github.event.head_commit.message, '[again '))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
@@ -131,6 +132,10 @@ jobs:
 
   phone:
     needs: build
+    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && github.ref == 'refs/heads/android-app'))
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -144,10 +149,16 @@ jobs:
         with:
           ref: ${{ env.COMMIT }}
           sparse-checkout: android
+      - id: from
+        env:
+          SAID: ${{ github.event.head_commit.message }}
+        run: echo "run=$(echo "$SAID" | sed -nE '1s/.*\[again ([0-9]+)\].*/\1/p' | grep . || echo $GITHUB_RUN_ID)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: test-builds
           path: tests
+          run-id: ${{ steps.from.outputs.run }}
+          github-token: ${{ github.token }}
       # The runner's image brings the SDK with its terms already settled by GitHub. Nothing is accepted here: with no answer
       # to give, this step fails instead of agreeing to something new.
       - name: Fetch the emulator and its system
@@ -162,8 +173,10 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Start the phone
         run: |
-          export JAVA_HOME=$JAVA_HOME_21_X64
+          export JAVA_HOME=$JAVA_HOME_21_X64 ANDROID_AVD_HOME=$RUNNER_TEMP/avd
+          mkdir -p "$ANDROID_AVD_HOME" pictures
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "system-images;android-${{ matrix.api }};default;x86_64" -d pixel_6 > /dev/null
+          emulator -accel-check; emulator -list-avds
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 -camera-back none > emulator.log 2>&1 &
           sleep 15; ls -l /dev/kvm; cat emulator.log
           timeout 90 adb wait-for-device || { adb devices; tail -40 emulator.log; exit 1; }
