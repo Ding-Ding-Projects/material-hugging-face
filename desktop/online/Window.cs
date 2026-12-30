@@ -11,14 +11,11 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Material Hugging Face online installer")]
@@ -83,8 +80,10 @@ namespace MaterialHuggingFace.Online {
       title.Margin = new Thickness(0, 18, 0, 6); body.LineHeight = 21; line.Margin = new Thickness(0, 18, 0, 6); 
       var stack = new StackPanel(); foreach (var x in new UIElement[] { top, title, body, line, more, extra }) stack.Children.Add(x);
       var grid = new Grid(); grid.Children.Add(stack); grid.Children.Add(buttons);
-      var card = new Border { CornerRadius = new CornerRadius(28), Background = Look.Page, Padding = new Thickness(28), Margin = new Thickness(20), Child = grid, Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Opacity = .28, Direction = 270 } };
-      Content = card; card.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
+      var card = new Border { CornerRadius = new CornerRadius(28), Background = Look.Page, Padding = new Thickness(28), Margin = new Thickness(20), Child = grid };
+      // The shadow is a sheet of its own behind the card, so the words on the card stay sharp.
+      var under = new Border { CornerRadius = new CornerRadius(28), Background = Look.Page, Margin = new Thickness(20), Effect = new DropShadowEffect { BlurRadius = 20, ShadowDepth = 3, Opacity = .28, Direction = 270 } };
+      var whole = new Grid(); whole.Children.Add(under); whole.Children.Add(card); Content = whole; card.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
       KeyDown += (s, e) => { if (e.Key == Key.Escape) End(); }; Loaded += (s, e) => Begin();
       Closing += (s, e) => { if (installing) e.Cancel = true; else if (stop != null) stop.Cancel(); };
     }
