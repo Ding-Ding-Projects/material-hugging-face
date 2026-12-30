@@ -176,7 +176,7 @@ struct WordsView: View {
     var body: some View {
         Page3(title: "Language") {
             Pick(label: "Words on the screen", icon: "translate", choices: [Choice(value: Words.en, title: "English"), Choice(value: .yue, title: "廣東話", sub: "Cantonese"), Choice(value: .both, title: "Both", sub: "Cantonese on top, English below")], value: $app.settings.words)
-            Card { Say("Same code?").type(20, .medium); Say("Look at Web control on your computer. It shows this code too.").type(15) }
+            Card { Say("Same code?").type(20, .medium); Say("Look in Web control on your computer, under Home network. It shows this code too.").type(15) }
         }
     }
 }

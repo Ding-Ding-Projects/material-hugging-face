@@ -58,8 +58,8 @@ struct DemoView: View {
         Page3(title: "Where the link is") {
             Rows {
                 Row(icon: "devices", title: "On the computer", sub: "Open Material Hugging Face.") { step(1) }
-                Row(icon: "dns", title: "Tools, Web control", sub: "Press Host it here. It takes one press.") { step(2) }
-                Row(icon: "wifi", title: "Home network", sub: "Switch it on, so that this iPhone can reach it.") { step(3) }
+                Row(icon: "dns", title: "Local, Web control", sub: "Press Host it. It takes one press.") { step(2) }
+                Row(icon: "wifi", title: "Reachable at home", sub: "Switch it on, so that this iPhone can reach it.") { step(3) }
                 Row(icon: "copy", title: "Copy the link", sub: "It starts with https and your computer's address.") { step(4) }
             }
             Card(tone: .soft) { Say("On the same Wi-Fi").type(17, .medium); Say("The iPhone reaches the computer straight through your router. Away from home, use a VPN of your own.").type(14) }
@@ -127,7 +127,7 @@ struct LookingView: View {
                 Rows {
                     Row(icon: "devices", title: "Is the computer on?", sub: "Web control has to be running on it")
                     Row(icon: "wifi", title: "Same Wi-Fi?", sub: "Away from home you need a VPN of your own")
-                    Row(icon: "lan", title: "Is Home network on?", sub: "It is a switch in Web control")
+                    Row(icon: "lan", title: "Is Reachable at home on?", sub: "It is a switch in Web control")
                 }
             }
         } foot: {
@@ -165,7 +165,7 @@ struct CompareView: View {
     let found: Found
     var body: some View {
         Page3(title: "Same code?") {
-            Say("Look at Web control on your computer. It shows this code too.").type(16).foregroundStyle(look.colors.onSurface)
+            Say("Look in Web control on your computer, under Home network. It shows this code too.").type(16).foregroundStyle(look.colors.onSurface)
             CodeGrid(hash: found.hash)
             Rows {
                 Row(icon: "dns", title: found.url.host() ?? "", sub: word("Port %@", "\(found.url.port ?? 443)"), raw: true)
@@ -192,7 +192,7 @@ struct WrongView: View {
     let link: String
     var body: some View {
         Page3(title: "") {
-            Moment(icon: "linkoff", tone: .soft, blob: .clover, title: "This link is not encrypted", text: "Anyone on the network could read your password. Switch on Home network in Web control and use the link that starts with https.") {
+            Moment(icon: "linkoff", tone: .soft, blob: .clover, title: "This link is not encrypted", text: "Anyone on the network could read your password. Switch on Reachable at home in Web control and use the link that starts with https.") {
                 Text(verbatim: String(link.prefix(200))).type(16, .medium, mono: true).padding(.horizontal, 20).padding(.vertical, 16).frame(maxWidth: .infinity, alignment: .leading).background(look.colors.low, in: RoundedRectangle(cornerRadius: 28))
             }
         } foot: { Btn("Change the link") { dismiss() } }
