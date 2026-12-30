@@ -3,9 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml']
+    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml']
   pull_request:
-    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml']
+    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,7 @@ jobs:
             design
             desktop
             docs
+            remote
             scripts
             site
             ui
@@ -56,6 +57,7 @@ jobs:
             browser-extension
             desktop
             docs
+            remote
             scripts
             ui
       - uses: actions/setup-node@v4
@@ -102,6 +104,7 @@ jobs:
             design
             desktop
             docs
+            remote
             scripts
             ui
       - uses: actions/setup-node@v4
@@ -127,6 +130,7 @@ jobs:
             design
             desktop
             docs
+            remote
             scripts
             ui
       - uses: actions/setup-node@v4

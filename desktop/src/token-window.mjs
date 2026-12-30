@@ -1,6 +1,7 @@
 // The window where a token or a password is typed. It holds nothing else, and what is typed goes
 // straight to the main process: the app's own page never sees it.
 import { BrowserWindow, ipcMain, shell } from 'electron';
+import { giveMenus } from './menus.mjs';
 
 let open = null; // its message channels can serve only one window
 
@@ -13,6 +14,7 @@ export function askSecret({ parent, preload, config, submit, tokensPage, page, t
       parent, modal: true, width: 520, height, minWidth: 380, minHeight: 460, show: false, title, autoHideMenuBar: true, minimizable: false, maximizable: false,
       webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
     }));
+    giveMenus(win);
     const contents = win.webContents;
     const own = (e) => e.sender === contents;
     let outcome = { ok: false, cancelled: true };

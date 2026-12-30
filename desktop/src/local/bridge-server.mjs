@@ -10,9 +10,9 @@ import { Transform } from 'node:stream';
 
 const LIMIT = 64 * 1024 * 1024, HOP = /^(connection|keep-alive|transfer-encoding|content-length|content-encoding|te|trailer|upgrade|proxy-.*|set-cookie)$/i;
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
-const PATHS = { '/v1/messages': 'messages', '/v1/responses': 'responses', '/v1/messages/count_tokens': 'count', '/v1/models': 'models' };
+const PATHS = { '/v1/messages': 'messages', '/v1/responses': 'responses', '/v1/chat/completions': 'chat', '/v1/messages/count_tokens': 'count', '/v1/models': 'models' };
 // What only the maker's own service understands. It is left out when a model server refuses it.
-const ONLY_THERE = { messages: ['context_management', 'output_config', 'thinking', 'metadata', 'service_tier', 'mcp_servers', 'container', 'speed'], responses: ['include', 'prompt_cache_key', 'service_tier', 'client_metadata', 'text', 'reasoning', 'store'] };
+const ONLY_THERE = { messages: ['context_management', 'output_config', 'thinking', 'metadata', 'service_tier', 'mcp_servers', 'container', 'speed'], responses: ['include', 'prompt_cache_key', 'service_tier', 'client_metadata', 'text', 'reasoning', 'store'], chat: ['store', 'metadata', 'service_tier', 'prompt_cache_key', 'verbosity', 'reasoning_effort', 'parallel_tool_calls', 'stream_options'] };
 
 /** The same request without what only the maker's service knows, and without the tools it runs itself. */
 export function plainer(kind, body) {
@@ -25,7 +25,7 @@ export function plainer(kind, body) {
   return b;
 }
 /** The tokens a reply says it used, in either language, whole or in pieces. The last figure is the final one. */
-export const spent = (text) => { const last = (k) => { let n = 0; for (const m of text.matchAll(new RegExp(`"${k}"\\s*:\\s*(\\d+)`, 'g'))) n = Number(m[1]); return n; }; return { in: last('input_tokens'), out: last('output_tokens') }; };
+export const spent = (text) => { const last = (k) => { let n = 0; for (const m of text.matchAll(new RegExp(`"${k}"\\s*:\\s*(\\d+)`, 'g'))) n = Number(m[1]); return n; }; return { in: last('input_tokens') || last('prompt_tokens'), out: last('output_tokens') || last('completion_tokens') }; };
 /** A guess at the length: four letters are about one token. Used only where the server cannot count. */
 export const guess = (b) => Math.max(1, Math.ceil(JSON.stringify([b.system ?? '', b.messages ?? [], b.tools ?? []]).length / 4));
 

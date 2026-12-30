@@ -32,6 +32,10 @@ In the same cache folder the other Hugging Face tools on this computer use, so n
 Codex itself shows your own times. Type them into the Codex reset meter and it counts them down, together with the last reset for everyone and a community estimate of the next one. The estimate is a guess, not OpenAI's word, and this app is not tied to OpenAI.
 [Open the Codex reset meter](#/resets)
 
+## Can Codex or OpenCode work in the app? {#coding}
+Yes. Open Coding, choose a folder and a model, and write what should be done. You see every command and every changed line, say yes or no, and can take each change back. The agent is fetched by itself from its maker. It asks before each step unless you give it more trust.
+[Open Coding](#/code)
+
 ## Can the app keep models from working my computer all day? {#ai-plan}
 Yes. Open AI plan under Local and choose a limit for 5 hours and for a week. At the limit new work waits until the meter resets, and the app says when that is. It looks like a subscription, but nothing is sold: it is your own limit, and you can change it or switch it off.
 [Open AI plan](#/local/plan)

@@ -112,7 +112,7 @@ export function createLlama({ root = () => join(dataDir(), 'llama.cpp'), fetcher
   }
   const kill = (r) => { r.wanted = false; r.child?.kill(); };
   process.once('exit', () => { for (const r of running.values()) kill(r); });
-  const shown = (r) => ({ id: r.id, name: r.name, path: r.path, port: r.port, url: `http://127.0.0.1:${r.port}`, state: r.state, error: r.error, log: r.log.slice(-6000), at: r.at, open: r.open, key: r.open ? r.key : undefined, speed: r.speed, card: r.card, kind: r.kind });
+  const shown = (r) => ({ id: r.id, name: r.name, path: r.path, port: r.port, url: `http://127.0.0.1:${r.port}`, state: r.state, error: r.error, log: r.log.slice(-6000), at: r.at, open: r.open, key: r.open ? r.key : undefined, speed: r.speed, card: r.card, kind: r.kind, context: r.context });
   async function wait(r) {
     for (let i = 0; i < 1500 && r.wanted && r.state === 'starting'; i++) {
       try { const x = await ask(`http://127.0.0.1:${r.port}/health`, { signal: AbortSignal.timeout(2000) }); if (x.ok) { r.state = 'running'; return; } } catch { /* not up yet */ }
@@ -139,7 +139,7 @@ export function createLlama({ root = () => join(dataDir(), 'llama.cpp'), fetcher
       for (const [p, what] of [[path, 'model'], [near, 'picture part'], [adapter, 'adapter']]) if (p || p === path) { if (typeof p !== 'string' || !isAbsolute(p) || !(await isGguf(p).catch(() => false))) throw new Error(`The ${what} is not a GGUF file on this computer.`); }
       if ([...running.values()].some((r) => r.wanted && r.path === path)) throw new Error('That model runs already.');
       const port = await freePort(num(settings.port, 1024, 65_000) ?? 8080), id = randomBytes(5).toString('hex'), name = basename(path).replace(/\.gguf$/i, '').replace(/-00001-of-\d{5}$/, ''), key = settings.open === true ? randomBytes(24).toString('base64url') : '';
-      const r = { id, name, path, port, state: 'starting', log: '', at: Date.now(), wanted: true, open: settings.open === true, key };
+      const r = { id, name, path, port, state: 'starting', log: '', at: Date.now(), wanted: true, open: settings.open === true, key, context: num(settings.context, 0, 2_000_000) };
       // Some NVIDIA drivers put a model into ordinary memory through one kind of card memory, although the card has room. The build for every card is told to leave that kind alone, only for those cards.
       const kind = await kindIn(join(root(), 'now')), help = kind === 'card' && process.env.GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM === undefined && (await graphics()).some((x) => x.nvidia || /nvidia/i.test(x.name)) ? { GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM: '1' } : {};
       r.kind = kind;

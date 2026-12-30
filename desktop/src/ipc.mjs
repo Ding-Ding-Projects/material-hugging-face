@@ -9,7 +9,7 @@ import { scheduleFetch } from './schedule-fetch.mjs';
 import { askSecret, askToken } from './token-window.mjs';
 import { folderName } from './hf/cache.mjs';
 
-export function registerHandlers({ hub, backups, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload, need }) {
+export function registerHandlers({ hub, backups, first, workspace, localRun, editors, pathInfo, vault, machines, promptPreload, need, remote }) {
   // Without any editor here, a free one is brought along.
   const editor = async () => { if (!editors.list().editors.length && need) await need('codium').catch(() => {}); };
   const shown = new Set(); // kept here, or a message could be cleared away before it is pressed
@@ -125,6 +125,7 @@ export function registerHandlers({ hub, backups, first, workspace, localRun, edi
 
   // The app's own tools and this computer
   handle('bridge:run', (_e, op) => localRun(op));
+  handle('remote:run', (_e, op) => remote?.run(op) ?? { ok: false, error: 'Web control could not be started.' });
   handle('machines:run', (_e, request) => machines(request));
   registerVault(handle, vault);
   handle('accessibility:screen-reader', () => app.accessibilitySupportEnabled);

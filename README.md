@@ -180,6 +180,12 @@ Codex itself shows your own times. Type them into the Codex reset meter and it c
 
 </details>
 
+<details><summary>Can Codex or OpenCode work in the app?</summary>
+
+Yes. Open Coding, choose a folder and a model, and write what should be done. You see every command and every changed line, say yes or no, and can take each change back. The agent is fetched by itself from its maker. It asks before each step unless you give it more trust.
+
+</details>
+
 <details><summary>Can the app keep models from working my computer all day?</summary>
 
 Yes. Open AI plan under Local and choose a limit for 5 hours and for a week. At the limit new work waits until the meter resets, and the app says when that is. It looks like a subscription, but nothing is sold: it is your own limit, and you can change it or switch it off.

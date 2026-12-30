@@ -37,6 +37,7 @@ jobs:
             design
             desktop
             docs
+            remote
             scripts
             site
             ui

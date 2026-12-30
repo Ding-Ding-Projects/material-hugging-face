@@ -5,7 +5,7 @@ name: Desktop release
 on:
   push:
     branches: [main]
-    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'design/boards/**', 'design/preview/**']
+    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml', 'design/boards/**', 'design/preview/**']
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,7 @@ jobs:
             design
             desktop
             docs
+            remote
             scripts
             ui
       - name: Record the start time
@@ -100,6 +101,7 @@ jobs:
             design
             desktop
             docs
+            remote
             scripts
             ui
       - name: Record the start time

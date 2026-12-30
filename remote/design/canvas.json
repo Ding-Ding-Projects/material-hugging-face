@@ -1,0 +1,166 @@
+{
+ "title": "Web control",
+ "screens": [
+  {
+   "file": "Main.dc.html",
+   "title": "First visit: make the owner account",
+   "note": "The first person who opens the page registers. Then registering is closed for good, also when two people press at the same moment.",
+   "w": 1440,
+   "h": 900
+  },
+  {
+   "file": "SignIn.dc.html",
+   "title": "Sign in",
+   "note": "Wrong tries slow down, then wait. The message never says which of the two was wrong.",
+   "w": 1440,
+   "h": 900
+  },
+  {
+   "file": "Computers.dc.html",
+   "title": "Your computers",
+   "note": "Every computer with the desktop app can join this page. Each one says for itself whether it may be controlled.",
+   "w": 1440,
+   "h": 690
+  },
+  {
+   "file": "Now.dc.html",
+   "title": "Now: what this computer does",
+   "note": "The first page of one computer: what runs, what waits for a yes, how full the meters are.",
+   "w": 1440,
+   "h": 900
+  },
+  {
+   "file": "Chat.dc.html",
+   "title": "Chat with the models of this computer",
+   "note": "The same conversations as in the desktop app on that computer. What is written here shows there too.",
+   "w": 1440,
+   "h": 860
+  },
+  {
+   "file": "Agents.dc.html",
+   "title": "Coding agents: steps, changes and approvals",
+   "note": "Codex and OpenCode without a terminal. Each command and change shows first, and the stop button is always there. Yes credits answer the next questions by themselves, at most 25 more at a time.",
+   "w": 1440,
+   "h": 960
+  },
+  {
+   "file": "AgentsYolo.dc.html",
+   "title": "A job in YOLO mode",
+   "note": "YOLO mode is switched on only in the desktop app on that computer. This page shows it loudly and can end it.",
+   "w": 1440,
+   "h": 620
+  },
+  {
+   "file": "Models.dc.html",
+   "title": "Models: find, fetch, start",
+   "note": "Search Hugging Face and fetch a model onto that computer from anywhere at home. It says what fits before the press.",
+   "w": 1440,
+   "h": 740
+  },
+  {
+   "file": "Settings.dc.html",
+   "title": "Settings: look, devices, password",
+   "note": "Who is signed in, with a way to throw each out. The look, the languages and Plain mode are here too.",
+   "w": 1440,
+   "h": 970
+  },
+  {
+   "file": "PhoneSignIn.dc.html",
+   "title": "Phone: sign in",
+   "note": "The same page on a phone.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PhoneComputers.dc.html",
+   "title": "Phone: your computers",
+   "note": "Pick the computer to work with.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PhoneNow.dc.html",
+   "title": "Phone: now",
+   "note": "What runs, and what waits for a yes.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PhoneChat.dc.html",
+   "title": "Phone: chat",
+   "note": "The same conversation as on the computer.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PhoneAgents.dc.html",
+   "title": "Phone: approve a step",
+   "note": "Approve from the sofa. The big buttons sit where the thumb is.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PhoneHome.dc.html",
+   "title": "Phone: on the Home Screen",
+   "note": "The page as an app of its own on an iPhone, with its own icon.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "AppHost.dc.html",
+   "title": "In the app: before hosting",
+   "note": "One press hosts it. The owner account can be typed here first (pre-registration), so the page starts closed to everyone else.",
+   "w": 1440,
+   "h": 1000
+  },
+  {
+   "file": "AppHosting.dc.html",
+   "title": "In the app: while it is being hosted",
+   "note": "Every step with its result. You can go on with something else meanwhile.",
+   "w": 1440,
+   "h": 940
+  },
+  {
+   "file": "AppRunning.dc.html",
+   "title": "In the app: the page runs",
+   "note": "Just the link, to copy or open. Everything about the page in one place.",
+   "w": 1440,
+   "h": 1230
+  },
+  {
+   "file": "AppJoin.dc.html",
+   "title": "In the app: join from another computer",
+   "note": "Link, username and password once. Then this computer keeps a key of its own, never the password.",
+   "w": 1440,
+   "h": 950
+  },
+  {
+   "file": "PlainRegister.dc.html",
+   "title": "Plain mode: first visit",
+   "note": "Plain mode of the first page. Every feature is still there.",
+   "w": 1000,
+   "h": 560
+  },
+  {
+   "file": "PlainNow.dc.html",
+   "title": "Plain mode: now and agents",
+   "note": "Plain mode for the everyday page: tables, plain buttons, little memory.",
+   "w": 1280,
+   "h": 560
+  },
+  {
+   "file": "PlainHost.dc.html",
+   "title": "Plain mode: hosting in the app",
+   "note": "Plain mode of the hosting page in the desktop app.",
+   "w": 1280,
+   "h": 560
+  },
+  {
+   "file": "PlainPhone.dc.html",
+   "title": "Plain mode: on a phone",
+   "note": "Plain mode on a phone.",
+   "w": 390,
+   "h": 560
+  }
+ ]
+}
