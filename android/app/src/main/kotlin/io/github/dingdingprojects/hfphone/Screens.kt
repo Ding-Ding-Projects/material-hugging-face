@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -226,7 +227,7 @@ private fun Changed(m: Model, s: Screen.Changed) = Sheet(null, m::back, foot = {
 @Composable
 private fun PageScreen(m: Model, page: @Composable (Modifier) -> Unit, shown: Boolean) {
     val server = m.current
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(if (shown) Modifier else Modifier.clearAndSetSemantics { })) {
         if (server != null && (m.bar || m.reach != Reach.OPEN)) Row(Modifier.fillMaxWidth().height(52.dp).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).clip(round(22.dp)).clickable(role = Role.Button) { m.go(Screen.Servers) }.heightIn(min = 48.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Icon(if (m.reach == Reach.GONE) Sym.wifiOff else Sym.shieldLock, null, Modifier.size(20.dp))

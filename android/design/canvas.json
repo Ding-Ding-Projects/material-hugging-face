@@ -1,0 +1,215 @@
+{
+ "title": "Android app",
+ "screens": [
+  {
+   "file": "Main.dc.html",
+   "title": "Connect",
+   "note": "First start. Paste the link that the desktop app shows. Nothing is sent anywhere else.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Demo.dc.html",
+   "title": "Where the link is",
+   "note": "Help that shows the place, not only words.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Looking.dc.html",
+   "title": "Looking for it",
+   "note": "The three things that are checked, as they happen. Cancel is always there.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Compare.dc.html",
+   "title": "Compare the code",
+   "note": "The home certificate is made by the web app itself, so the person compares one code once. After that the app takes this certificate and no other.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Different.dc.html",
+   "title": "The code was different",
+   "note": "Nothing was saved and nothing was sent.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "SignIn.dc.html",
+   "title": "Sign in",
+   "note": "The web app's own sign-in page, inside the app. The same username and password as in a browser. The app keeps the session under a key of the phone, never the password.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Page.dc.html",
+   "title": "Connected",
+   "note": "The web app's own pages fill the phone. The slim bar on top belongs to the app: which web app this is, 🐤 and the menu. It hides when the page brings its own button for it.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Menu.dc.html",
+   "title": "The menu",
+   "note": "Every menu has a search bar and a regex switch on top. Press and hold on the page opens the same kind of menu for what is under the finger.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "MenuRegex.dc.html",
+   "title": "The menu, searched with a pattern",
+   "note": "Regex on: the pattern filters as it is typed and says when it is not valid yet.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Servers.dc.html",
+   "title": "Your web apps",
+   "note": "More than one is remembered, each with its own certificate and its own session.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Gone.dc.html",
+   "title": "Not reachable",
+   "note": "Says what was tried, tries again by itself and offers the likeliest ways out.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Changed.dc.html",
+   "title": "The certificate changed",
+   "note": "A hard stop. Nothing is loaded and the session is not sent. Going on needs a new comparison, never one press.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Wrong.dc.html",
+   "title": "Not a web app of yours",
+   "note": "A link that leads elsewhere, or http to another device, is refused with the reason.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Alerts.dc.html",
+   "title": "Alerts",
+   "note": "The phone itself keeps a line open to the web app. No company sits in between, so Android shows a quiet notice while it does, and it costs some battery.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Shade.dc.html",
+   "title": "An alert",
+   "note": "The command is in the alert. A press opens that step in the app; saying yes always happens there, where the whole command can be read.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Lock.dc.html",
+   "title": "Locked",
+   "note": "Optional. Opens with the finger, face or the phone's own code. Nothing of the page is behind it, also not in the list of recent apps.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Settings.dc.html",
+   "title": "App settings",
+   "note": "What belongs to the phone. Everything else is in the web app's own settings.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "LockSet.dc.html",
+   "title": "The lock",
+   "note": "On, after how long, and what it hides.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "LockSetOpen.dc.html",
+   "title": "A list of choices, open",
+   "note": "Every list has a search bar and a regex switch.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Look.dc.html",
+   "title": "Look",
+   "note": "Google's Material 3 with the phone's own colours, or the blue of the desktop app.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Language.dc.html",
+   "title": "Language",
+   "note": "English, Cantonese or both at once, like the desktop app.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Update.dc.html",
+   "title": "A new version",
+   "note": "Fetched from the project's own release page, checked, then handed to Android, which asks once more.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "UpdateKey.dc.html",
+   "title": "A new version, signed by another key",
+   "note": "As long as each build makes a key of its own, Android takes no update over it. The app says so before anything is removed.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Files.dc.html",
+   "title": "Saved files",
+   "note": "Files from the page land in the phone's Downloads, fetched over the same checked connection.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Now.dc.html",
+   "title": "Right now",
+   "note": "What the app is doing at this moment, in plain words, with the last faults.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "Forget.dc.html",
+   "title": "Forget everything",
+   "note": "Needs a hold, so no slip of the thumb does it. The web app and the computers are not touched.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PlainConnect.dc.html",
+   "title": "Plain mode: connect",
+   "note": "Plain mode: no colours, no shapes, no motion, less memory. Every function stays.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PlainCompare.dc.html",
+   "title": "Plain mode: compare the code",
+   "note": "The same check in plain mode.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PlainMenu.dc.html",
+   "title": "Plain mode: the menu",
+   "note": "The search bar and regex stay in plain mode too.",
+   "w": 390,
+   "h": 844
+  },
+  {
+   "file": "PlainSettings.dc.html",
+   "title": "Plain mode: settings",
+   "note": "Ordinary tick boxes.",
+   "w": 390,
+   "h": 844
+  }
+ ]
+}

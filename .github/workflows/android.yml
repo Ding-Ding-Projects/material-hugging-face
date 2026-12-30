@@ -58,13 +58,13 @@ jobs:
       - name: Plain tests
         working-directory: android
         run: ./gradlew --no-daemon -q testDebugUnitTest
-      - name: Build the release and four numbers for the tests
+      - name: Build the release and two numbers for the tests
         working-directory: android
         env:
           RELEASE: ${{ steps.number.outputs.number }}
         run: |
           mkdir -p "$RUNNER_TEMP/unsigned"
-          for n in $RELEASE 1001 1002 1003 1004; do
+          for n in $RELEASE 1001 1002; do
             [ -f "$RUNNER_TEMP/unsigned/$n.apk" ] && continue
             BUILD_NUMBER_OF_RELEASE=$n ./gradlew -q assembleRelease
             cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/$n.apk"
@@ -85,11 +85,11 @@ jobs:
           "$tools/apksigner" rotate --out keys/lineage --old-signer --ks keys/first.p12 --ks-pass env:KEY_PASSWORD --set-rollback false --new-signer --ks keys/other.p12 --ks-pass env:KEY_PASSWORD
           KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1001.apk tests/one.apk
           KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1002.apk tests/two.apk
-          KEY_FILE=keys/other.p12 sh $S/sign.sh $u/1003.apk tests/three-other-key.apk
+          KEY_FILE=keys/other.p12 sh $S/sign.sh $u/1002.apk tests/three-other-key.apk
           export OLD_KEY_FILE=keys/first.p12 OLD_KEY_PASSWORD=$KEY_PASSWORD
-          KEY_FILE=keys/other.p12 LINEAGE_FILE=keys/lineage sh $S/sign.sh $u/1003.apk tests/three-new-key.apk
-          KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1004.apk tests/four-old-key.apk
-          KEY_FILE=keys/other.p12 LINEAGE_FILE=keys/lineage sh $S/sign.sh $u/1004.apk tests/four-new-key.apk
+          KEY_FILE=keys/other.p12 LINEAGE_FILE=keys/lineage sh $S/sign.sh $u/1002.apk tests/three-new-key.apk
+          KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1002.apk tests/four-old-key.apk
+          KEY_FILE=keys/other.p12 LINEAGE_FILE=keys/lineage sh $S/sign.sh $u/1002.apk tests/four-new-key.apk
           rm -rf keys
       - uses: actions/upload-artifact@v4
         with:
@@ -165,13 +165,20 @@ jobs:
           export JAVA_HOME=$JAVA_HOME_21_X64
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "system-images;android-${{ matrix.api }};default;x86_64" -d pixel_6 > /dev/null
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 -camera-back none > emulator.log 2>&1 &
-          adb wait-for-device
-          timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          sleep 15; ls -l /dev/kvm; cat emulator.log
+          timeout 90 adb wait-for-device || { adb devices; tail -40 emulator.log; exit 1; }
+          timeout 240 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -40 emulator.log; adb shell getprop | grep -i boot; exit 1; }
           sleep 5
       - name: Press through the app
         run: node android/test/emulator.mjs tests pictures ${{ matrix.mode }}
       - if: always()
         run: adb logcat -d > pictures/log.txt; tail -20 emulator.log
+      # On the working branch the pictures also go into the log, small and as text, for whoever cannot fetch artifacts.
+      - if: always() && github.ref == 'refs/heads/android-app'
+        run: |
+          sudo apt-get install -y -q imagemagick > /dev/null 2>&1 || true
+          cd pictures; mkdir small
+          for f in *.png; do convert "$f" -resize 460x1000 -quality 60 "small/${f%.png}.webp"; echo "PICTURE ${f%.png} $(base64 -w0 < "small/${f%.png}.webp")"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with:

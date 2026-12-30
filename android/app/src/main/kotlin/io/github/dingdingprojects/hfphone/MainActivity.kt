@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ValueCallback
@@ -61,7 +62,12 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
                 val style = if (if (model.screen == Screen.Page) model.pageDark ?: dark else dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
                 enableEdgeToEdge(style, style)
             }
-            Whole(model) { modifier -> AndroidView({ frame }, modifier) }
+            Whole(model) { modifier ->
+                AndroidView({ (frame.parent as? ViewGroup)?.removeView(frame); frame }, modifier, update = {
+                    // What lies under another screen is not read out either.
+                    it.importantForAccessibility = if (model.screen == Screen.Page && !model.menu) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                })
+            }
         }
         AlertService.fit(this)
         if (model.locked) askUnlock()

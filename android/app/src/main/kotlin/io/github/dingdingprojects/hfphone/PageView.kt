@@ -46,6 +46,7 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
 
     @Volatile private var server: Server? = null
     @Volatile private var away = false
+    @Volatile private var waking = false
     private class Pour(val out: PipedOutputStream) { @Volatile var broken = false }
     private val blobs = ConcurrentHashMap<String, Pour>()
 
@@ -106,7 +107,7 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
 
     /** The app left the screen. The page rests, and its sign-in goes back into the vault. */
     fun rest() { if (server == null) return; away = true; onPause(); pauseTimers(); app.session.take() }
-    fun wake() { val now = server; resumeTimers(); if (now == null) { onResume(); return }; app.session.give(now) { away = false; onResume() } }
+    fun wake() { val now = server; resumeTimers(); if (now == null) { onResume(); return }; waking = true; app.session.give(now) { away = false; waking = false; onResume() } }
 
     fun look(json: JSONObject) = evaluateJavascript("window.dispatchEvent(new CustomEvent('hf-phone',{detail:$json}))", null)
 
@@ -166,6 +167,8 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
             val scheme = request.url.scheme
             if (scheme == "data" || scheme == "blob" || scheme == "about") return null
             val ours = server?.origin?.holds(request.url.toString()) == true
+            // The sign-in is on its way back: a picked file, for example, is sent the moment the app returns. This is not the main thread.
+            for (i in 0 until 150) if (ours && away && waking) Thread.sleep(20) else break
             if (ours && !away) return null
             val (code, why) = if (ours) 503 to "Resting" else 403 to "Outside"
             return WebResourceResponse("text/plain", "utf-8", code, why, mapOf("Cache-Control" to "no-store", "Retry-After" to "5"), "".byteInputStream())
