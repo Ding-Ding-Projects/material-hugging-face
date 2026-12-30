@@ -28,6 +28,10 @@ The reason is written beside the button or shown when you hold the pointer over 
 In the same cache folder the other Hugging Face tools on this computer use, so nothing is downloaded twice. You can choose a normal folder instead when you start a download.
 [Open Local](#/local)
 
+## When do my Codex limits reset? {#codex-resets}
+Codex itself shows your own times. Type them into the Codex reset meter and it counts them down, together with the last reset for everyone and a community estimate of the next one. The estimate is a guess, not OpenAI's word, and this app is not tied to OpenAI.
+[Open the Codex reset meter](#/resets)
+
 ## Can the app keep models from working my computer all day? {#ai-plan}
 Yes. Open AI plan under Local and choose a limit for 5 hours and for a week. At the limit new work waits until the meter resets, and the app says when that is. It looks like a subscription, but nothing is sold: it is your own limit, and you can change it or switch it off.
 [Open AI plan](#/local/plan)

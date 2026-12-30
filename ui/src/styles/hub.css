@@ -253,3 +253,16 @@ ul.h-repos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .p-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 10px 0; } .p-sums > div { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 18px; background: var(--s2); } .p-sums strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .p-set :is(md-outlined-text-field, md-filled-text-field) { min-width: 190px; } .p-bare p { margin: 0 0 6px; } .p-set { align-items: end; }
 .status-line .held { font-weight: 700; }
+
+/* The Codex reset meter. Each kind of update has a colour of its own, beside its icon and name. */
+.rs-k-reset { --kc: #0f7452; --kon: #fff; } .rs-k-banked { --kc: #6a3fd1; --kon: #fff; } .rs-k-boost { --kc: #c2410c; --kon: #fff; } .rs-k-unlock { --kc: #0a54e8; --kon: #fff; } .rs-k-credits { --kc: #ffc53d; --kon: #2b1d00; } .rs-k-note { --kc: #5b6472; --kon: #fff; }
+.rs-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; align-items: stretch; } .rs-three > .card { display: flex; flex-direction: column; gap: 8px; } .rs-three p { margin: 0; } .rs-three .row:last-child { margin-top: auto; }
+:root[data-style] .card.rs-last.rs-last, .card.rs-last { background: color-mix(in srgb, var(--kc) 16%, var(--s1)); } .rs-last h2 > :first-child { color: color-mix(in srgb, var(--kc) 65%, var(--on)); }
+.rs-bar { margin: 6px 0; } .rs-bar i { animation: rs-fill calc(var(--m-progress-dur) * var(--motion-scale, 1)) cubic-bezier(.2, 1.3, .4, 1) both; transform-origin: 0 50%; } @keyframes rs-fill { from { transform: scaleX(0); } }
+.rs-check { padding: 12px 16px; border-radius: 16px; background: var(--s2); } .rs-odds strong { display: block; font-size: 2.2rem; font-variant-numeric: tabular-nums; line-height: 1.15; } .rs-end { text-align: end; margin: 0; } .rs-credit { font-size: .85rem; }
+.rs-list, .rs-legend { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 4px; } .rs-list li { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--kc) 9%, var(--s2)); } .rs-list li > div { flex: 1; min-width: 0; } .rs-list p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.rs-dot { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--kc); color: var(--kon); } .rs-legend li { display: flex; gap: 12px; align-items: center; } .rs-legend .rs-dot { width: 30px; height: 30px; border-radius: 10px; } .rs-legend .rs-dot > * { font-size: 18px; --md-icon-size: 18px; }
+.rs-new { animation: rs-in calc(var(--m-list-dur) * var(--motion-scale, 1)) cubic-bezier(.2, 1.4, .4, 1) both; box-shadow: inset 0 0 0 2px var(--kc); } @keyframes rs-in { from { opacity: 0; transform: translateX(-40px) scale(.96); } }
+reset-count { font-variant-numeric: tabular-nums; }
+:root[data-motion="reduced"] :is(.rs-bar i, .rs-new) { animation: none; } @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) :is(.rs-bar i, .rs-new) { animation: none; } }
+:root[data-m-off~="list"] .rs-new { animation: none; }

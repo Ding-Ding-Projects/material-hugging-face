@@ -72,7 +72,8 @@ export function resetItem(item: SettingItem): void {
   for (const k of item.keys ?? []) {
     if (k.startsWith('workspace.')) { patch.workspace = { ...(patch.workspace ?? s.workspace), [k.slice(10)]: (defaults.workspace as any)[k.slice(10)] }; continue; }
     if (k === 'motion.kinds.shine') { const { shine: _gone, ...kinds } = s.motion.kinds; patch.motion = { ...s.motion, kinds }; continue; }
-    if (k.startsWith('adhd.')) patch.adhd = { ...(patch.adhd ?? s.adhd), [k.slice(5)]: false };
+    if (k.startsWith('resets.')) patch.resets = { ...(patch.resets ?? s.resets), [k.slice(7)]: (defaults.resets as any)[k.slice(7)] };
+    else if (k.startsWith('adhd.')) patch.adhd = { ...(patch.adhd ?? s.adhd), [k.slice(5)]: false };
     else patch[k] = (defaults as any)[k];
   }
   set(patch as Partial<Settings>, `reset ${item.id}`);
@@ -105,6 +106,12 @@ function onOff(id: string, section: SectionId, key: BoolKey, after?: () => void)
     flip: { get: (s) => s[key], set: apply }, show: onText,
     control: (s) => sw(t(`set.${id}`), s[key], apply),
   };
+}
+
+/** The two switches of the Codex reset meter. Its page has them too, with the kinds and the person's own times. */
+function resetSwitch(name: 'read' | 'notify'): SettingItem {
+  const id = `resets-${name}`, apply = (on: boolean) => set({ resets: { ...settings.get().resets, [name]: on } }, id);
+  return { id, section: 'connection', label: `set.${id}`, help: `set.${id}.help`, keys: [`resets.${name}`], flip: { get: (s) => s.resets[name], set: apply }, show: onText, control: (s) => sw(t(`set.${id}`), s.resets[name], apply) };
 }
 
 function aid(name: keyof Settings['adhd']): SettingItem {
@@ -169,6 +176,7 @@ export const ITEMS: SettingItem[] = [
   },
   onOff('tidyQuiet', 'help', 'tidyQuiet'),
   onOff('autoUpdate', 'help', 'autoUpdate'),
+  resetSwitch('read'), resetSwitch('notify'),
   {
     id: 'tour', section: 'help', label: 'set.tour', help: 'set.tour.help',
     control: () => btn(t('tour.take'), () => startTour(0), { kind: 'tonal', icon: 'tour' }),

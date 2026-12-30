@@ -99,5 +99,6 @@
  "A tiny online installer beside the full one": "desktop/online/Fetch.cs#SHA256SUMS",
  "Exports for the curious under running work": "ui/src/curious.ts#export",
  "Questions people ask, in the app and on the site": "ui/src/views/questions.ts#questionsView",
- "The next step can start while another one runs": "ui/src/hub/making.ts#startMaking"
+ "The next step can start while another one runs": "ui/src/hub/making.ts#startMaking",
+ "Codex reset meter with an estimate and updates in colour": "ui/src/resets/view.ts#resetsView"
 }

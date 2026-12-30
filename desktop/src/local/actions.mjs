@@ -11,6 +11,7 @@ import { links } from './links.mjs';
 import { cards } from './graphics.mjs';
 import { createPlan } from './plan.mjs';
 import { createReady } from './ready.mjs';
+import { resets } from './resets.mjs';
 import { bring } from './bring.mjs';
 import { hostMinecraft } from './minecraft/manager.mjs';
 
@@ -53,6 +54,7 @@ const waits = async () => { const h = await aiPlan().held(); return h && { ok: f
 export async function runAction(op) {
   const kind = typeof op?.op === 'string' ? op.op.split('-')[0] : '';
   if (kind === 'plan') return runPlan(op);
+  if (op?.op === 'resets-now') return { ok: true, output: JSON.stringify(await resets().now({ read: op.read === true, again: op.again === true })) };
   if (op?.op === 'here-go' || op?.op === 'llama-start' || op?.op === 'ollama-code') { const w = await waits(); if (w) return w; }
   if (op?.op === 'ollama-chat') { const t = await aiPlan().enter({ kind: 'chat', name: op.model, model: op.model }); if (!t.ok) return { ok: false, output: '', error: t.error, needs: 'plan', held: t.held }; const r = await runOllama({ ...op, done: (n) => void t.done(n) }); if (!r.ok) await t.drop(); return r; }
   if (kind === 'api') return runApi(op);

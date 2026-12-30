@@ -23,6 +23,7 @@ import { settingsView } from './views/settings';
 import { accessButton, openAccess } from './a11y';
 import { confusionView } from './views/confusion';
 import { updatesView, updateBanner } from './views/updates';
+import { resetsView } from './resets/view';
 import { questionsView } from './views/questions';
 import { problemsView } from './views/problems';
 import { dataFolderView } from './views/data-folder';
@@ -73,6 +74,7 @@ export function viewFor(l: Location): TemplateResult {
     case 'authenticator': return authenticatorView(draw);
     case 'confusion': return confusionView();
     case 'updates': return updatesView();
+    case 'resets': return resetsView();
     case 'questions': return questionsView(current.params, draw);
     case 'problems': return problemsView();
     case 'data': return dataFolderView();

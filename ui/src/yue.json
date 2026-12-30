@@ -2262,5 +2262,9 @@
   "A file could not be read or written on this computer.": "呢部電腦讀唔到或者寫唔到個檔案。",
   "The file could not be saved.": "儲存唔到個檔案。",
   "Please wait.": "請等等。",
-  "Give an amount from 0 to 1,000,000.": "請寫 0 至 1,000,000 之間嘅數目。"
+  "Give an amount from 0 to 1,000,000.": "請寫 0 至 1,000,000 之間嘅數目。",
+  "The source could not be reached.": "搵唔到資料來源。",
+  "The source asks to wait a while.": "資料來源叫你等陣先。",
+  "The source sent more than expected.": "資料來源送嚟嘅嘢多過預期。",
+  "The source sent something else than expected.": "資料來源送嚟嘅嘢同預期唔同。"
 }

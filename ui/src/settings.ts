@@ -54,7 +54,11 @@ export interface Settings {
   largeTargets: boolean;
   accessButton: boolean;
   motion: MotionPrefs;
+  /** The Codex reset meter: what it reads and tells, and the person's own two times, which stay on this computer. */
+  resets: ResetPrefs;
 }
+export interface ResetPrefs { read: boolean; notify: boolean; kinds: string[]; showFive: boolean; showWeek: boolean; five: number; fiveSet: number; week: number; weekSet: number }
+export const RESET_KINDS = ['reset', 'banked', 'boost', 'unlock', 'credits', 'note'];
 
 export const RULE_KEYS = ['look', 'theme', 'language', 'density', 'seedColor', 'reducedMotion', 'fontScale', 'displayName'] as const;
 
@@ -129,6 +133,7 @@ export const defaults: Settings = {
   largeTargets: false,
   accessButton: true,
   motion: DEFAULT_MOTION,
+  resets: { read: true, notify: false, kinds: ['reset', 'banked'], showFive: true, showWeek: true, five: 0, fiveSet: 0, week: 0, weekSet: 0 },
 };
 
 type Listener = (s: Settings, changed: (keyof Settings)[]) => void;
@@ -200,7 +205,13 @@ export function sanitize(raw: unknown): Settings {
     largeTargets: bool(r.largeTargets, false),
     accessButton: bool(r.accessButton, true),
     motion: sanitizeMotion(r.motion),
+    resets: readResets(r.resets),
   };
+}
+
+function readResets(raw: any): ResetPrefs {
+  const r = raw && typeof raw === 'object' ? raw : {}, d = defaults.resets, on = (k: 'read' | 'notify' | 'showFive' | 'showWeek') => (typeof r[k] === 'boolean' ? r[k] : d[k]), at = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 4e12 ? Math.round(v) : 0);
+  return { read: on('read'), notify: on('notify'), kinds: Array.isArray(r.kinds) ? RESET_KINDS.filter((k) => r.kinds.includes(k)) : d.kinds, showFive: on('showFive'), showWeek: on('showWeek'), five: at(r.five), fiveSet: at(r.fiveSet), week: at(r.week), weekSet: at(r.weekSet) };
 }
 
 export function validZone(z: unknown): z is string {

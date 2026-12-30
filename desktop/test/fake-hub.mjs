@@ -214,6 +214,10 @@ export function createFakeHub() {
       return res.end();
     }
     if (path === '/v1/models') return json({ data: [{ id: 'local-model' }] });
+    // The source of the Codex reset meter, with made-up events of every kind.
+    if (path === '/resets/api/forecast') return state.resetsDown ? no(503, 'away') : json({ probabilities: { rounded_24h: 24, rounded_48h: 41 }, confidence: 'low', last_reset_at: new Date(Date.now() - 31 * 3.6e6).toISOString(), updated_at: new Date(Date.now() - 12 * 6e4).toISOString() });
+    if (path === '/resets/api/timeline') { const e = (id, h, group, summary, o = {}) => ({ id, announced_at: new Date(Date.now() - h * 3.6e6).toISOString(), type: group, group, announcement_state: 'announced', summary, url: `https://example.com/post/${id}`, ...o });
+      return state.resetsDown ? no(503, 'away') : json({ events: [...(state.resetsNew ? [e('n1', 0.05, 'reset', 'Limits are back to full for every plan')] : []), e('h1', 5, 'reset', 'Another one may come this week', { announcement_state: 'hinted' }), e('c1', 20, 'credits', 'Extra credits for the holidays'), e('r1', 31, 'reset', 'Reset for everyone after the slow morning'), e('b1', 52, 'reset', 'One reset to keep for later', { banked_grant: true }), e('o1', 75, 'boost', 'Double room until Sunday'), e('u1', 98, 'unlock', 'The large model is open to every plan')] }); }
 
     // Trackio, with two made-up runs
     if (path.startsWith('/api/get_')) {

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/real-check.mjs', 'ui/src/hub/find.ts', 'desktop/src/hf/variants.mjs', 'desktop/src/hf/fits.mjs', 'desktop/src/local/disks.mjs', 'desktop/src/hf/downloads.mjs', 'desktop/src/hf/streams.mjs', 'desktop/src/local/ready.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/graphics.mjs', '.github/workflows/real-check.yml']
+    paths: ['scripts/real-check.mjs', 'ui/src/hub/find.ts', 'desktop/src/hf/variants.mjs', 'desktop/src/hf/fits.mjs', 'desktop/src/local/disks.mjs', 'desktop/src/hf/downloads.mjs', 'desktop/src/hf/streams.mjs', 'desktop/src/local/ready.mjs', 'desktop/src/local/llama.mjs', 'desktop/src/local/graphics.mjs', 'desktop/src/local/resets.mjs', '.github/workflows/real-check.yml']
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [search, chat, nvidia]
+        part: [search, chat, nvidia, resets]
     runs-on: windows-2025
     timeout-minutes: 30
     steps:

@@ -19,6 +19,7 @@ import { chats } from './chat/store';
 import { liveCount } from './chat/engine';
 import { shapeAvatar } from './shape';
 import { buildLine } from '../build';
+import { resetsSmall } from '../resets/view';
 
 type Start = 'find' | 'ask' | 'make';
 let jump = '', tab = 'models', start: Start = 'find';
@@ -82,5 +83,5 @@ export function homeView(): TemplateResult {
       ${card(html`<div class="row sb"><h2>${icon('history')}${say('Where you were')}</h2>${last.length ? iconBtn('delete_sweep', say('Clear this list'), () => { recent.clear(); redraw(); }) : nothing}</div>${last.length ? html`<ul class="h-rows small">${last.map((r) => html`<li data-key=${r.href}>${icon(r.icon)}<a class="f1" href=${r.href}>${r.label}</a><small class="muted">${when(r.at)}</small></li>`)}</ul>` : html`<p class="muted">${say('What you open is listed here.')}</p>`}`)}
       ${card(html`<div class="row sb"><h2>${icon('forum')}${say('Chats')}</h2>${liveCount() ? html`<span class="badge state-running">${say`${liveCount()} writing`}</span>` : nothing}</div>${talks.length ? html`<ul class="h-rows small">${talks.map((c) => html`<li>${shapeAvatar(c.model, 32)}<a class="f1" href=${at('chat', c.id)}>${c.title || say('New chat')}</a><small class="muted">${when(c.at)}</small></li>`)}</ul>` : html`<p class="muted">${say('No chats yet.')}</p>`}`)}
       ${now.length || (!a && hub()) || a ? html`<div class="h-stack">${now.length || (!a && hub()) ? computer : nothing}${a ? card(html`<h2>${icon('payments')}${say('Credits')}</h2>${load('credits', () => get('billing.credits'), (c: any) => (c?.balanceUsd !== undefined ? html`<p class="h-big">$${Number(c.balanceUsd).toFixed(2)}</p><p><a class="h-pill" href="#/account">${tp('How they are used', '用咗喺邊')}</a></p>` : html`<p class="muted">${tp('The balance is not told to this token.', '呢個 token 睇唔到結餘。')}</p>`))}`) : nothing}</div>` : nothing}
-    </div>${buildLine()}`;
+    ${resetsSmall()}</div>${buildLine()}`;
 }

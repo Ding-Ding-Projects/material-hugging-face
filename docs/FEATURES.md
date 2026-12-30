@@ -1,6 +1,6 @@
 # Features shared by all of our apps
 
-95 done, 6 partly, 0 missing, 5 not needed here, of 106. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. The published app is also installed, opened and pressed through on Windows by GitHub Actions after each release; what only a person's own account or computer can show says so.
+96 done, 6 partly, 0 missing, 5 not needed here, of 107. Each of them names the place in the code that holds it in [features-proof.json](features-proof.json), and a test checks that. "Done" means it is in the app and its automatic tests pass. The published app is also installed, opened and pressed through on Windows by GitHub Actions after each release; what only a person's own account or computer can show says so.
 
 | Feature | State | Note |
 | --- | --- | --- |
@@ -110,3 +110,4 @@
 | Exports for the curious under running work | Done | What a piece of work did, with times, as a page, text, table or data |
 | Questions people ask, in the app and on the site | Done | One file holds them for the app, the site, the README and the guide |
 | The next step can start while another one runs | Done | Downloads, answers, uploads, backups, training and installs go on in the background, and what needs them waits in line |
+| Codex reset meter with an estimate and updates in colour | Done | The numbers come from codex-reset.com and name it; a person's own times stay on the computer |

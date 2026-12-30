@@ -109,6 +109,7 @@ try {
   }
   // The meters of the AI plan, partly used by made-up chats.
   if (need('ai-plan')) { await js(`(async () => { const run = (op, more = {}) => materialHuggingFace.bridge.run({ op, ...more }); await run('plan-set', { set: { plan: 'steady' } }); await run('plan-top', { usd: 20 }); })()`); await go('local/plan', 2500); await js('document.activeElement?.blur()'); await picture('ai-plan'); }
+  if (need('codex-resets')) { await set({ resets: { read: true, notify: false, kinds: ['reset', 'banked'], showFive: true, showWeek: true, five: Date.now() + 1.9 * 3.6e6, fiveSet: Date.now(), week: Date.now() + 61 * 3.6e6, weekSet: Date.now() } }); await go('resets', 2500); await picture('codex-resets'); }
   if (need('web-builder')) { await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
     await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder'); }
   // The questions and lists that open over a page.
