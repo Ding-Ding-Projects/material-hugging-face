@@ -1,0 +1,8 @@
+{
+  "name": "material-hugging-face-remote",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "build": "tsc -p web && vite build -c web/vite.config.ts", "test": "node --test test/*.test.mjs" }
+}
