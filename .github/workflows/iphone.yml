@@ -89,3 +89,27 @@ jobs:
           name: iphone-pictures
           path: iphone/build/pictures
           retention-days: 14
+
+  # The trial file, for anyone who wants to try the way onto an iPhone before the real app is there.
+  # A pre-release, so the desktop app and the landing page never take it for the newest version.
+  trial-release:
+    needs: [key-on-windows, app, simulator]
+    if: github.ref == 'refs/heads/iphone'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
+      - uses: actions/download-artifact@v4
+        with: { name: iphone-app, path: out }
+      - run: |
+          set -euo pipefail
+          mv out/WebControl-unsigned.ipa out/iPhone-trial.ipa
+          (cd out && sha256sum iPhone-trial.ipa | tee SHA256SUMS-iphone.txt)
+          gh release create "iphone-trial-${{ github.run_number }}" out/iPhone-trial.ipa out/SHA256SUMS-iphone.txt --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "iPhone trial ${{ github.run_number }}" --notes-file iphone/TRIAL.md
