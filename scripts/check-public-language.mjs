@@ -2,7 +2,7 @@
 // conversation. The list of forbidden words is kept outside the repository; set
 // PRIVATE_WORDS_FILE to a file with one word per line to run the full check locally. Without it,
 // this checks that no tracked file names a private vocabulary file.
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 
 // huggingface/ holds copies of upstream repositories and is not ours to reword.
@@ -13,7 +13,8 @@ const list = process.env.PRIVATE_WORDS_FILE && existsSync(process.env.PRIVATE_WO
 const always = [/PERSONAL_VOCABULARY\.json/i, /agent-global-memory/i];
 let bad = 0;
 for (const f of files) {
-  const text = readFileSync(f, 'utf8');
+  // A folder that was left out of a partial checkout is still in git.
+  const text = existsSync(f) ? readFileSync(f, 'utf8') : execFileSync('git', ['show', `:${f}`], { encoding: 'utf8', maxBuffer: 1 << 28 });
   for (const re of always) if (re.test(text) && f !== 'scripts/check-public-language.mjs') { console.error(`${f}: mentions a private file (${re})`); bad++; }
   for (const w of list) if (new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) { console.error(`${f}: contains a private word`); bad++; }
 }
