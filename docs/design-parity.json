@@ -900,6 +900,48 @@
    "width": 1440,
    "height": 900,
    "look": "plain"
+  },
+  "Resets": {
+   "title": "Codex reset meter",
+   "screen": "resets",
+   "width": 1440,
+   "height": 1970,
+   "look": "modern"
+  },
+  "ResetsNew": {
+   "title": "Codex reset meter when a reset arrives",
+   "screen": "resets",
+   "width": 1440,
+   "height": 1360,
+   "look": "modern"
+  },
+  "ResetsAway": {
+   "title": "Codex reset meter when the source is away",
+   "screen": "resets",
+   "width": 1440,
+   "height": 1000,
+   "look": "modern"
+  },
+  "ResetsFirst": {
+   "title": "Codex reset meter at first use",
+   "screen": "resets",
+   "width": 1440,
+   "height": 1000,
+   "look": "modern"
+  },
+  "ResetsSmall": {
+   "title": "Small reset meter and one update of each kind",
+   "screen": "home",
+   "width": 1440,
+   "height": 1000,
+   "look": "modern"
+  },
+  "PlainResets": {
+   "title": "Plain mode: Codex reset meter",
+   "screen": "resets",
+   "width": 1440,
+   "height": 860,
+   "look": "plain"
   }
  }
 }

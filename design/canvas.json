@@ -619,6 +619,36 @@
    "id": "PlainAiPlan",
    "name": "App features: AI plan in plain mode",
    "canvas": 4
+  },
+  {
+   "id": "Resets",
+   "name": "App features: Codex reset meter",
+   "canvas": 4
+  },
+  {
+   "id": "ResetsNew",
+   "name": "App features: Codex reset meter when a reset arrives",
+   "canvas": 4
+  },
+  {
+   "id": "ResetsAway",
+   "name": "App features: Codex reset meter when the source is away",
+   "canvas": 4
+  },
+  {
+   "id": "ResetsFirst",
+   "name": "App features: Codex reset meter at first use",
+   "canvas": 4
+  },
+  {
+   "id": "ResetsSmall",
+   "name": "App features: Small reset meter and one update of each kind",
+   "canvas": 4
+  },
+  {
+   "id": "PlainResets",
+   "name": "App features: Codex reset meter in plain mode",
+   "canvas": 4
   }
  ],
  "boards": {
@@ -1841,6 +1871,66 @@
    "page": "PlainAiPlan",
    "expand": "fill",
    "is_interactive": true
+  },
+  "Resets.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1970,
+   "title": "Codex reset meter",
+   "page": "Resets",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ResetsNew.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1360,
+   "title": "Codex reset meter when a reset arrives",
+   "page": "ResetsNew",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ResetsAway.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Codex reset meter when the source is away",
+   "page": "ResetsAway",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ResetsFirst.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Codex reset meter at first use",
+   "page": "ResetsFirst",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ResetsSmall.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Small reset meter and one update of each kind",
+   "page": "ResetsSmall",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainResets.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 860,
+   "title": "Plain mode: Codex reset meter",
+   "page": "PlainResets",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -1965,7 +2055,13 @@
   "AiPlanOwn.dc.html",
   "AiPlanLimit.dc.html",
   "AiPlanPrices.dc.html",
-  "PlainAiPlan.dc.html"
+  "PlainAiPlan.dc.html",
+  "Resets.dc.html",
+  "ResetsNew.dc.html",
+  "ResetsAway.dc.html",
+  "ResetsFirst.dc.html",
+  "ResetsSmall.dc.html",
+  "PlainResets.dc.html"
  ],
  "notes": {
   "nHome": {
@@ -3063,6 +3159,60 @@
    "w": 320,
    "text": "The same AI plan with nothing fancy. Both meters, every plan, the prices and the play credits are here.",
    "page": "PlainAiPlan",
+   "fill": "green",
+   "size": "l"
+  },
+  "nResets": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "When Codex limits reset: the last one for everyone, and the two times a person types from Codex itself. The estimate is always called a guess, and the source is named beside every number. Example numbers.",
+   "page": "Resets",
+   "fill": "green",
+   "size": "l"
+  },
+  "nResetsNew": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The moment everyone is reset: the meter starts again with a sweep, the update slides in with its colour, and a message says it once. The own weekly time is never moved by itself; it asks to be checked.",
+   "page": "ResetsNew",
+   "fill": "green",
+   "size": "l"
+  },
+  "nResetsAway": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The source cannot be reached. The last known reading keeps its time, an old estimate is gone, and the own two times go on counting.",
+   "page": "ResetsAway",
+   "fill": "green",
+   "size": "l"
+  },
+  "nResetsFirst": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Before anything is typed. One press starts the 5 hours, and a small window takes a date and time in any usual way of writing.",
+   "page": "ResetsFirst",
+   "fill": "green",
+   "size": "l"
+  },
+  "nResetsSmall": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The small meter on the home page opens the large one. Beside it one update of every kind, each with a colour, an icon and a name of its own.",
+   "page": "ResetsSmall",
+   "fill": "green",
+   "size": "l"
+  },
+  "nPlainResets": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The same meter with nothing fancy: plain bars with text, every reading, the list, the filter and the source.",
+   "page": "PlainResets",
    "fill": "green",
    "size": "l"
   }
