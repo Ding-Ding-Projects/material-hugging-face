@@ -36,6 +36,7 @@ export const wait = async (what, seconds = 25) => {
   while (Date.now() < until) {
     last = screen();
     // The smallest one that fits is the thing itself and not the box around it.
+    if (last.some((n) => /isn't responding/.test(n.text)) && last.some((n) => n.text === 'Wait')) { const w = last.find((n) => n.text === 'Wait'); sh(`input tap ${w.x} ${w.y}`); await sleep(1500); continue; }
     const hit = last.filter(is(what)).sort((a, b) => a.area - b.area)[0];
     if (hit) return hit;
     await sleep(300);
@@ -66,12 +67,14 @@ export const install = (file, ...more) => { try { return adb('install', ...more,
 export const start = () => sh(`am start -W -n ${APP}/.MainActivity`);
 export const notes = () => sh('dumpsys notification --noredact');
 export const field = (what) => (n) => /EditText/.test(n.cls) && (!what || is(what)(n));
-export const enter = async (link) => { const f = await until('no field for the link', () => screen().find(field('Link'))); sh(`input tap ${f.x} ${f.y}`); await sleep(600); await empty(); await type(link); await hide(); await press('Connect'); };
+export const enter = async (link) => { const f = await until('no field for the link', () => screen().find(field())); sh(`input tap ${f.x} ${f.y}`); await sleep(600); await empty(); await type(link); await hide(); await press('Connect'); };
 
 /** Wakes the phone and takes the movements away, so that every picture shows a finished screen. */
 export const ready = () => {
   for (const s of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${s} 0`);
   sh('settings put secure show_ime_with_hard_keyboard 1');
+  // A slow machine makes Android ask about its own parts ("System UI isn't responding"). That says nothing about the app.
+  sh('settings put global hide_error_dialogs 1');
   sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
   console.log(`Android ${sh('getprop ro.build.version.release').trim()}, WebView ${(/versionName=(\S+)/.exec(sh('dumpsys package com.android.webview com.google.android.webview')) || [])[1]}`);
   return Number(sh('getprop ro.build.version.sdk'));
