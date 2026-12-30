@@ -1,6 +1,7 @@
 // The page itself. The build makes the site from it, and site/boards.mjs makes the design boards from it.
 import { esc, icon, shape, badge, face, listbox, findbox, mb, navLinks } from './ui.js';
 import { app, areas, start } from './live.js';
+import { small } from './meter.js';
 import { fill } from './strings.mjs';
 export const REPO = 'https://github.com/Ding-Ding-Projects/material-hugging-face';
 const RAW = 'https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/main/';
@@ -59,6 +60,8 @@ export function shop(t) {
   const to = t.shop || '#';
   return `<section class="h-shop" id="workshop"><div class="h-wrap"><h2 class="h-h2">${esc(t.shopH)}</h2><p class="h-sub">${esc(t.shopP)}</p><ul class="h-doors">${DOORS.map(([k, ic, s, bg, fg]) => `<li><a href="${to}#/${PLACE[k] || 'tools/' + k}">${badge(s, `var(--${bg})`, `var(--${fg})`, ic)}<span><b>${esc(t.doors[k][0])}</b><small>${esc(t.doors[k][1])}</small></span></a></li>`).join('')}</ul><a class="h-btn h-sun h-big" href="${to}">${icon('tools')}<span>${esc(t.shopGo)}</span></a></div></section>`;
 }
+/* The small Codex reset meter. The browser fills it in; nothing live is ever written into the page. */
+export const reset = (t, o) => `<section class="h-reset" id="reset"><div class="h-wrap" id="meter">${small({ lang: o.tag === 'en' ? 'en' : 'yue', now: 0, href: (t.shop || '') + '#/reset', ...o.reset })}</div></section>`;
 export function foot(t) {
   return `<footer class="h-foot"><div class="h-wrap h-foot-in"><div><p>${esc(t.footP)}</p><p>${esc(t.privacy)}</p></div><nav aria-label="GitHub"><a href="${REPO}">${esc(t.source)}</a><a href="${REPO}/blob/main/LICENSE">${esc(t.licence)}</a><a href="${REPO}/issues">${esc(t.report)}</a></nav></div></footer>`;
 }
@@ -69,5 +72,5 @@ export const versions = (t, o) => o.releases.map((r, i) => ({ v: r.v, t: r.v + (
 export const groups = (t, o) => [{ v: '', t: t.allGroups, s: '' }, ...o.groups.map((g) => ({ v: g.id, t: g.t, s: g.n === 1 ? t.desCount1 : fill(t.desCount, { n: g.n }) }))];
 export const groupBox = (t, o, x = {}) => listbox(t, { id: 'group', label: t.desGroup, find: t.findGroup, value: '', all: groups(t, o), options: groups(t, o), ...x });
 export function body(t, o) {
-  return `<a class="h-skip" href="#try">${esc(t.skip)}</a>${bar(t, o)}<main>${hero(t, o)}${areas(t, o)}${what(t, o)}${get(t, o)}${start(t)}${shop(t)}${designs(t, o)}${questions(t, o)}</main>${foot(t)}`;
+  return `<a class="h-skip" href="#try">${esc(t.skip)}</a>${bar(t, o)}<main>${hero(t, o)}${areas(t, o)}${what(t, o)}${get(t, o)}${start(t)}${reset(t, o)}${shop(t)}${designs(t, o)}${questions(t, o)}</main>${foot(t)}`;
 }

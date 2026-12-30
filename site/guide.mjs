@@ -6,7 +6,7 @@ const need = createRequire(new URL('../ui/package.json', import.meta.url)), W = 
 const root = new URL('../', import.meta.url), read = (p) => readFileSync(new URL(p, root), 'utf8').replace(/\r\n/g, '\n');
 export function articles() {
   const out = [];
-  for (const dir of ['docs/articles', 'docs/features', 'site/web/docs/computer', 'docs']) for (const f of readdirSync(new URL(dir + '/', root)).filter((x) => x.endsWith('.md') && !/^(FEATURES|faq\.yue)/.test(x)).sort()) {
+  for (const dir of ['docs/articles', 'docs/features', 'site/web/docs/computer', 'site/web/docs', 'docs']) for (const f of readdirSync(new URL(dir + '/', root)).filter((x) => x.endsWith('.md') && !/^(FEATURES|faq\.yue)/.test(x)).sort()) {
     let md = read(`${dir}/${f}`), title; const m = /^---\n([\s\S]*?)\n---\n/.exec(md); if (m) { title = /^title: (.+)$/m.exec(m[1])[1]; md = md.slice(m[0].length); } else { title = /^# (.+)$/m.exec(md)[1]; md = md.replace(/^# .+\n/m, ''); }
     out.push({ id: `${dir.replace(/^.*docs\/?/, '').replace(/\//g, '.')}.${f.slice(0, -3)}`.replace(/^\./, '').toLowerCase(), file: f, title: title.replace(/\s*\{#.*\}/, ''), md });
   }

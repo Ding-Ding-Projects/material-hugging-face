@@ -6,6 +6,7 @@ export const PAGES: Page[] = [
   { id: 'home', key: 'nav.home', icon: 'home', group: 'work' },
   { id: 'tools', key: 'nav.tools', icon: 'handyman', group: 'work' },
   { id: 'draw', key: 'nav.draw', icon: 'draw', group: 'work' },
+  { id: 'reset', key: 'web.reset', icon: 'avg_pace', group: 'work' },
   { id: 'downloads', key: 'web.downloads', icon: 'download', group: 'hub' },
   { id: 'designs', key: 'web.designs', icon: 'dashboard_customize', group: 'hub' },
   { id: 'status', key: 'web.status', icon: 'monitoring', group: 'hub' },
@@ -26,8 +27,8 @@ export const PAGES: Page[] = [
   { id: 'settings', key: 'nav.settings', icon: 'settings', group: 'app' },
 ];
 /** The rail shows as many as fit, in the order of FIRST; the rest are in More. */
-export const RAIL = ['home', 'tools', 'draw', 'downloads', 'designs', 'help', 'status', 'appearance'];
-const FIRST = ['home', 'tools', 'downloads', 'designs', 'help', 'draw', 'appearance', 'status'];
+export const RAIL = ['home', 'tools', 'draw', 'downloads', 'designs', 'help', 'status', 'reset', 'appearance'];
+const FIRST = ['home', 'tools', 'downloads', 'reset', 'designs', 'help', 'draw', 'appearance', 'status'];
 export const railFor = (height: number): string[] => { const keep = FIRST.slice(0, Math.max(4, Math.floor((height - 56 - 3 * 64 - 60) / 62))); return RAIL.filter((id) => keep.includes(id)); };
 export const RAIL_FOOT = ['confusion', 'settings'];
 export const BOTTOM_BAR = ['home', 'tools', 'downloads', 'confusion'];

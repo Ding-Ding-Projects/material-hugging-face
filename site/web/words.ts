@@ -3,7 +3,7 @@ import { HUB_COPY as APP } from '@app/hub/i18n';
 export const HUB_COPY: Record<string, [string, string]> = {
   ...APP,
   'loading': ['Loading', '載入中'],
-  'nav.home': ['Workshop', '工作室'], 'web.downloads': ['Downloads', '下載'], 'web.designs': ['Designs', '設計'], 'web.pictures': ['Pictures', '相'], 'web.status': ['Status', '狀態'], 'web.features': ['What is here', '呢度有乜'],
+  'nav.home': ['Workshop', '工作室'], 'web.downloads': ['Downloads', '下載'], 'web.designs': ['Designs', '設計'], 'web.pictures': ['Pictures', '相'], 'web.status': ['Status', '狀態'], 'web.reset': ['Codex reset meter', 'Codex 重置計'], 'web.features': ['What is here', '呢度有乜'],
   'catalog.group.hub': ['The app', '個程式'], 'catalog.group.app': ['Help and settings', '說明同設定'],
   'confusion.title': ['Help with confusing parts', '搞唔清楚就嚟呢度'],
   'palette.placeholder': ['Search pages, tools, settings and actions', '搜尋頁面、工具、設定同動作'],

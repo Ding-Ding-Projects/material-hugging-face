@@ -20,9 +20,9 @@ let releases = JSON.parse(read('releases.json'));
 if (process.argv[2]) { const now = pick(JSON.parse(readFileSync(process.argv[2], 'utf8'))); if (now.length) releases = now.slice(0, 40); }
 
 const fonts = (up) => `@font-face{font-family:'Google Sans Flex';src:url(${up}fonts/google-sans-flex.woff2) format('woff2');font-weight:400 700;font-stretch:100% 125%;font-display:swap}\n@font-face{font-family:'Google Sans Code';src:url(${up}fonts/google-sans-code.woff2) format('woff2');font-weight:300 800;font-display:swap}\n`;
-out('assets/site.css', fonts('../') + tokenCss + read('src/site.css'));
+out('assets/site.css', fonts('../') + tokenCss + read('src/site.css') + read('src/meter.css'));
 out('assets/plain.css', read('src/plain.css'));
-for (const f of ['site.js', 'ui.js', 'icons.js', 'releases.js', 'early.js', 'design.js', 'live.js', 'try.js', 'export.js']) out('assets/' + f, read('src/' + f));
+for (const f of ['site.js', 'ui.js', 'icons.js', 'releases.js', 'early.js', 'design.js', 'live.js', 'try.js', 'export.js', 'reset.js', 'meter.js']) out('assets/' + f, read('src/' + f));
 mkdirSync(new URL('fonts/', dist));
 for (const f of ['google-sans-flex.woff2', 'google-sans-code.woff2', 'LICENSE-google-sans-flex.txt', 'LICENSE-google-sans-code.txt']) copyFileSync(new URL('fonts/' + f, here), new URL('fonts/' + f, dist));
 copyFileSync(new URL('../ui/public/icon.svg', here), new URL('icon.svg', dist));
@@ -83,7 +83,7 @@ if (!process.env.NO_WORKSHOP) {
   const shop = new URL('workshop/index.html', dist); writeFileSync(shop, readFileSync(shop, 'utf8').replace('</title>', `</title>${card}<link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="./manifest.webmanifest">`));
 }
 
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com https://codex-reset.com; frame-src 'self'; base-uri 'none'; form-action 'none'";
 for (const l of LANGS) {
   const base = l.path ? '../' : './', t = { ...T[l.id], shop: base + 'workshop/' }, L = list(l.id, page);
   const o = { tag: l.id === 'en' ? 'en' : l.tag, releases, designs: base + 'designs/', faq: faq(l.id), show: 12, zip: bundle.length, ...L };

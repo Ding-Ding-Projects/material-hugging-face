@@ -51,6 +51,8 @@ jobs:
         run: node scripts/check-public-language.mjs
       - name: The icons are the ones the page uses
         run: node site/icons.mjs && git diff --exit-code --stat -- site
+      - name: The reset meter counts the way it should
+        run: node --test site/check-reset.mjs
       - name: Ask GitHub about the releases
         env:
           GH_TOKEN: ${{ github.token }}

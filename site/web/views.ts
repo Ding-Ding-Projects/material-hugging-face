@@ -23,6 +23,7 @@ import { withSite, Version, FileOf, mb } from './site';
 import { checksChart } from './chart';
 import { picturesView } from './pictures';
 import { designsView, card as designCard } from './designs';
+import { resetView, resetSmall } from './reset';
 import LIST from './features.json';
 
 const TONES = ['a', 'b', 'c', 'd'];
@@ -94,11 +95,12 @@ const homeView = (): TemplateResult => withSite((s) => { const r = s.releases[0]
         <div class="row wrap">${btn(tp('Find anything', '搵嘢'), openPalette, { icon: 'search', important: true })}${btn(tp('Make it yours', '合你心水'), () => startOnboarding(), { kind: 'tonal', icon: 'tune' })}${btn(tp('Show me around', '帶我行一轉'), () => startTour(0), { kind: 'text', icon: 'tour' })}</div></div>
       ${plain() ? nothing : html`<div class="wd-shapes" aria-hidden="true"><i class="s1">${icon('sync_alt')}</i><i class="s2">${icon('draw')}</i><i class="s3">${icon('web')}</i><i class="s4">${icon('key')}</i></div>`}</section>
     <h2>${tp('Tools', '工具')}</h2><ul class="tool-grid">${TOOLS.map((x, i) => tile(`#/tools/${x.id}`, x.icon, t(x.titleKey), tp(...x.about), i))}${tile('#/draw', 'draw', t('nav.draw'), tp('Pens, shapes and notes on any picture', '喺任何圖上面畫同寫嘢'), 1)}${tile('#/authenticator', 'key', t('nav.authenticator'), tp('Sign-in codes for any account', '任何帳戶嘅登入碼'), 2)}</ul>
+    ${resetSmall()}
     <section class="wd-app"><div><h2>${tp('The app these tools come from', '呢啲工具嘅老家')}</h2><p>${tp(`Material Hugging Face ${r.v}: models, datasets, Spaces and chat in one window.`, `Material Hugging Face ${r.v}：模型、數據集、Space 同傾偈，一個視窗齊晒。`)}</p>
         <div class="row wrap">${f.setup ? html`<a class="wd-btn" href=${f.setup.url}>${plain() ? nothing : icon('download')}${tp(`Setup, ${mb(f.setup.size)}`, `安裝版，${mb(f.setup.size)}`)}</a>` : nothing}${f.portable ? html`<a class="wd-btn tonal" href=${f.portable.url}>${tp(`Portable, ${mb(f.portable.size)}`, `便攜版，${mb(f.portable.size)}`)}</a>` : nothing}<a href="#/downloads">${tp('Everything else', '其他')}</a></div></div>${buildLine()}</section>
     <h2>${tp('Designs to take along', '攞得走嘅設計')}</h2><div class="wd-strip">${['app/Main', 'app/Chat', 'page/Phone', 'page/Page'].map((id) => s.designs.find((d) => d.id === id)).concat(s.designs.slice(4, 8)).filter((d, i, l) => d && l.indexOf(d) === i).slice(0, 6).map((d) => designCard(d!))}</div><p><a href="#/designs">${tp(`All ${s.designs.length} designs`, `全部 ${s.designs.length} 個設計`)}</a></p>
     <h2>${tp('Also here', '仲有')}</h2><ul class="tool-grid">${tile('#/help', 'menu_book', t('nav.help'), tp('Articles about every part of the app', '程式每部分嘅文章'), 0)}${tile('../material-hugging-face-guide.pdf', 'picture_as_pdf', tp('The guide as a PDF', '教學 PDF'), tp('Every article, with pages the size of a phone', '全部文章，手機咁大一頁'), 1)}${tile('#/pictures', 'photo_library', tp('Pictures', '相'), tp('The app as it runs', '程式行緊嘅樣'), 2)}${tile('#/questions', 'quiz', t('nav.questions'), tp('Short answers', '簡短答案'), 1)}${tile('#/appearance', 'palette', t('nav.appearance'), tp('Change how anything here looks', '改呢度任何嘢嘅樣'), 2)}${tile('#/status', 'monitoring', tp('Status', '狀態'), tp('The checks of the project, live', '個項目嘅檢查，即時'), 3)}${tile('#/features', 'checklist', tp('What is here', '呢度有乜'), tp('Every feature and where to try it', '每樣功能同去邊度試'), 0)}${tile('../', 'arrow_back', tp('Start page', '首頁'), tp('Pictures and the short story', '有圖嘅簡介'), 1)}</ul>
   </div>`; });
 
-const VIEWS: Record<string, () => TemplateResult> = { home: homeView, downloads: downloadsView, designs: designsView, pictures: picturesView, changelog: changesView, status: statusView, features: featuresView };
+const VIEWS: Record<string, () => TemplateResult> = { home: homeView, downloads: downloadsView, designs: designsView, pictures: picturesView, changelog: changesView, status: statusView, features: featuresView, reset: resetView };
 export const hubPage = (name: string, _params: string[]): TemplateResult | undefined => VIEWS[name]?.();

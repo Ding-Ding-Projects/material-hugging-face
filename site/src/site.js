@@ -1,4 +1,6 @@
 // Everything that moves or answers on the page. Without it the page still reads, downloads and links.
+import * as Reset from './reset.js';
+import { small } from './meter.js';
 import * as U from './ui.js';
 import { pick } from './releases.js';
 import { setup } from './try.js';
@@ -273,4 +275,14 @@ async function copy(text, btn) {
 }
 $$('[data-copy]').forEach((b) => b.addEventListener('click', () => copy($('code', b.parentElement).textContent, b)));
 $('[data-act=share]').addEventListener('click', async () => { const url = location.origin + location.pathname; if (navigator.share) { try { await navigator.share({ title: document.title, url }); } catch { /* closed */ } } else copy(url); });
+/* The small Codex reset meter: read only while it is on screen, and shared with the workshop */
+const meter = $('#meter'), clock = new Intl.DateTimeFormat(D.lang === 'yue' ? 'zh-Hant-HK' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); let meterOn = false, meterWas = '';
+function drawMeter() {
+  const s = Reset.seen(), c = Reset.chances(s), read = Math.max(s.read ?? 0, s.listRead ?? 0), last = Reset.lastReset(s), o = { lang: D.lang, now: Date.now(), last, p24: c.p24, p48: c.p48, off: !Reset.own().read, away: s.bad > 0, href: t.shop + '#/reset', read: read ? fill(D.lang === 'yue' ? '{t} 讀取。' : 'Read {t}.', { t: clock.format(read) }) : '' };
+  const is = JSON.stringify({ ...o, now: 0 }), ago = $('[data-cm=ago]', meter);
+  if (is === meterWas && ago) { const x = Reset.span(o.now - last, D.lang); if (ago.textContent !== x) ago.textContent = x; } else if (is !== meterWas) { meterWas = is; const had = meter.contains(document.activeElement) && document.activeElement.className; meter.innerHTML = small(o); if (had) $('.' + had.split(' ')[0], meter)?.focus({ preventScroll: true }); }
+}
+const askMeter = () => { if (meterOn && !document.hidden) Reset.read().then(drawMeter); };
+new IntersectionObserver((l) => { meterOn = l.at(-1).isIntersecting; askMeter(); }, { rootMargin: '200px' }).observe(meter);
+Reset.watch(drawMeter); drawMeter(); setInterval(() => { if (meterOn && !document.hidden) drawMeter(); }, 1000); setInterval(askMeter, 15000); document.addEventListener('visibilitychange', askMeter);
 root.dataset.ready = '1';

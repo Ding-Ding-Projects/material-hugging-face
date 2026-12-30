@@ -79,5 +79,6 @@
 {"en": "A setup in short steps, and a tour", "yue": "幾步搞掂嘅設定，同埋導覽", "state": "done", "at": "#/help"},
 {"en": "A dim sum name for each version", "yue": "每個版本有個點心名", "state": "done", "at": "#/downloads"},
 {"en": "A drumroll when GitHub has switched a project off", "yue": "GitHub 熄咗個項目會打鼓", "state": "done", "at": "#/settings/sound"},
-{"en": "Help with confusing parts, behind the bird", "yue": "搞唔清楚嘅嘢，撳隻雀", "state": "done", "at": "#/confusion"}
+{"en": "Help with confusing parts, behind the bird", "yue": "搞唔清楚嘅嘢，撳隻雀", "state": "done", "at": "#/confusion"},
+{"en": "A Codex reset meter with an estimate and colourful updates", "yue": "Codex 重置計，有估計同七彩消息", "state": "done", "at": "#/reset"}
 ]

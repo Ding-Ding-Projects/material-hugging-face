@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, existsSync, statSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
+import { answerReset } from './reset-stand-in.mjs';
 const dist = new URL('dist/', import.meta.url).pathname, BASE = '/material-hugging-face/', name = process.argv[2] || 'chromium', only = process.argv[3], shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml', woff2: 'font/woff2', zip: 'application/zip', txt: 'text/plain' }, asked = new Set(), missing = new Set();
@@ -23,10 +24,11 @@ async function open(o = {}) {
   let p, close; const noise = [];
   if (electron) { p = await electron.page(o.w || 1280, o.h || 800); await p.emulateMedia({ colorScheme: o.dark ? 'dark' : 'light', reducedMotion: o.calm ? 'reduce' : 'no-preference' }); close = () => p.close(); }
   else { const c = await browser.newContext({ viewport: { width: o.w || 1280, height: o.h || 800 }, colorScheme: o.dark ? 'dark' : 'light', reducedMotion: o.calm ? 'reduce' : 'no-preference', locale: 'en-GB', ...(o.phone ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1', hasTouch: true, ...(name === 'firefox' ? {} : { isMobile: true }) } : {}) }); p = await c.newPage(); close = () => c.close(); }
-  p.on('pageerror', (e) => noise.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/api\.github\.com|Failed to load resource|ERR_FAILED|status=2152398850/.test(m.text())) noise.push(m.text()); });
+  p.on('pageerror', (e) => noise.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/api\.github\.com|codex-reset\.com|Failed to load resource|ERR_FAILED|status=2152398850/.test(m.text())) noise.push(m.text()); });
   await p.route('https://api.github.com/**', (r) => (o.offline ? r.abort() : r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) })));
-  await p.goto(home + (o.path || '')); await p.evaluate((s) => { for (const [k, v] of Object.entries({ theme: null, look: null, ...s })) v ? localStorage.setItem('mhf.' + k, v) : localStorage.removeItem('mhf.' + k); sessionStorage.clear(); }, o.set || {}); await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === '1');
-  return { p, noise, close };
+  const reset = await answerReset(p, o.reset);
+  await p.goto(home + (o.path || '')); await p.evaluate((s) => { for (const [k, v] of Object.entries({ theme: null, look: null, ...s })) v ? localStorage.setItem('mhf.' + k, v) : localStorage.removeItem('mhf.' + k); localStorage.removeItem('mhf.reset.v1'); localStorage.removeItem('mhf.reset.seen.v1'); sessionStorage.clear(); }, o.set || {}); await p.reload(); await p.waitForFunction(() => document.documentElement.dataset.ready === '1');
+  return { p, noise, close, reset };
 }
 // Nothing may stick out of the window, out of its button, or be cut off.
 const layout = () => {
@@ -62,6 +64,12 @@ const parts = {
   },
   async colours() {
     for (const look of [null, 'plain']) for (const dark of [false, true]) { const { p, close } = await open({ dark, set: { look }, calm: true }); await p.locator('#options').click(); const b = await p.evaluate(contrast); ok(!b.length, `contrast ${look || 'modern'} ${dark ? 'dark' : 'light'}`, b.slice(0, 8)); await close(); }
+  },
+  // The small Codex reset meter reads only when it comes on screen, and always names its source.
+  async meter() {
+    for (const path of ['', 'yue/']) for (const look of [null, 'plain']) { const { p, close, noise, reset } = await open({ path, set: { look }, calm: true, w: path ? 390 : 1280 }), tag = `${path || 'en/'} ${look || 'modern'}`; ok(!reset.asked.length, `${tag} nothing is read before the meter is near`, reset.asked); ok(!/\d%/.test(await p.locator('#meter').innerText()), `${tag} no number before it was read`);
+      await p.locator('#meter').scrollIntoViewIfNeeded(); await p.locator('#meter .cm-ch strong').first().waitFor({ timeout: 6000 }).catch(() => {}); const x = await p.locator('#meter').innerText(); ok(/26%/.test(x) && /44%/.test(x) && /2 (days|日) 4/.test(x), `${tag} small meter shows the readings`, x); ok(await p.locator('#meter a[href="https://codex-reset.com/"]').count() === 1 && /estimate|估計/.test(x), `${tag} small meter names its source and says estimate`); ok(reset.asked.length === 2, `${tag} read once`, reset.asked); const b = await p.evaluate(layout); ok(!b.length, `${tag} small meter fits`, b.slice(0, 4)); if (shots) await p.screenshot({ path: `${shots}/m-${path ? 'yue' : 'en'}-${look || 'modern'}.png` }); ok(!noise.length, `${tag} meter is quiet`, noise.slice(0, 3)); await close(); }
+    const { p, close } = await open({ calm: true, reset: { away: true } }); await p.locator('#meter').scrollIntoViewIfNeeded(); await p.waitForTimeout(700); const x = await p.locator('#meter').innerText(); ok(/cannot be reached/.test(x) && !/\d%/.test(x), 'without the site the small meter says so', x); await close();
   },
   async phone() {
     const { p, close, noise } = await open({ w: 390, h: 844, phone: true });

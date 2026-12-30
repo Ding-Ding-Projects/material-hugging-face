@@ -19,10 +19,16 @@
 /* The app is never this narrow, a phone is. */
 @media (max-width: 700px) { .row { flex-wrap: wrap; } }
 @media (max-width: 700px) { .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tool-card { padding: 14px 16px; min-height: 132px; } }
-/* The colours behind the page stay quiet: Google's plain surfaces lead, the glass is a hint. */
-.sky { opacity: .42; }
 /* This tab is its picture and nothing else. */
 .mr-tab[data-key='confusion'] md-icon { display: none; } .mr-tab[data-key='confusion'] .mr-tab-title { display: inline; width: auto; max-width: none; opacity: 1; font-size: 1.15rem; }
 .wd-photos { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; } .wd-photos .wd-open { width: 100%; } .wd-photos img { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 820; object-fit: cover; object-position: top; } .wd-photo { display: block; max-width: 100%; max-height: 66vh; margin: 0 auto 12px; border-radius: 18px; }
 .wd-chart { margin-bottom: 16px; }
 .wd-change { margin-bottom: 10px; } .wd-change > summary { cursor: pointer; min-height: 32px; font-size: 1.05rem; }
+/* The Codex reset meter wears the roles of the workshop. */
+.cm { --sun: var(--tc); --onsun: var(--ontc); --gr: color-mix(in oklab, var(--c2) 26%, var(--o1)); --ongr: var(--on); --pk: color-mix(in oklab, var(--c4) 24%, var(--o1)); --onpk: var(--on); --c3: var(--o4); --cm-low: var(--s1); --cm-r: 28px; }
+.cm-hero { --ink: var(--cm-onsun); } .cm-est { --ink: var(--cm-onpc); } .cm-mine { --ink: var(--on); } .cm-mine.five .cm-ring path { stroke: var(--c2); } .cm-mine.week .cm-ring path { stroke: var(--c4); }
+.cm-card md-filled-tonal-button { --md-filled-tonal-button-container-color: color-mix(in srgb, var(--ink) 12%, transparent); --md-filled-tonal-button-label-text-color: var(--ink); --md-filled-tonal-button-hover-label-text-color: var(--ink); --md-filled-tonal-button-focus-label-text-color: var(--ink); --md-filled-tonal-button-pressed-label-text-color: var(--ink); --md-filled-tonal-button-icon-color: var(--ink); --md-filled-tonal-button-hover-icon-color: var(--ink); --md-filled-tonal-button-focus-icon-color: var(--ink); --md-filled-tonal-button-pressed-icon-color: var(--ink); --md-filled-tonal-button-hover-state-layer-color: var(--ink); }
+.cm-page h2, .cm-form h2 { margin: 0; } .cm-hero a, .cm-est a { color: inherit; } .cm-big.none { font-size: 2.4rem; } .cm-updates { display: grid; gap: 12px; margin-top: 12px; } .cm-bar2 { display: flex; align-items: center; justify-content: space-between; } .cm-updates h2 { font-size: 1.5rem !important; } .cm-updates .wd-filter { margin: 0; }
+.cm-set { gap: 10px; } .cm-form { display: grid; gap: 14px; } .cm-form p { margin: 0; } .cm-form md-outlined-text-field { width: 100%; max-width: none; } .cm-go2 { justify-content: flex-end; }
+.cm-news { position: fixed; z-index: 90; inset: 76px 20px auto auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; width: min(520px, calc(100vw - 24px)); padding: 16px 20px; border-radius: 28px; background: var(--k); color: var(--onk); box-shadow: 0 12px 32px -10px rgb(0 0 0 / .45); animation: cm-in .7s cubic-bezier(.3, 1.4, .4, 1); } .cm-news b, .cm-news span, .cm-news small { display: block; } .cm-news a { color: inherit; font-weight: 600; } .cm-news .cm-shape > svg:first-child path { fill: var(--onk) !important; } .cm-news .cm-shape { color: var(--k) !important; }
+@media (max-width: 700px) { .cm-news { inset: 72px 12px auto 12px; width: auto; grid-template-columns: auto minmax(0, 1fr); } .cm-news > a { grid-column: 2; min-height: 44px; } }

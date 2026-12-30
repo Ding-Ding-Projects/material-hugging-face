@@ -308,3 +308,4 @@
 @media (prefers-reduced-motion:reduce){.h-body *,.h-body *:before,.h-body *:after,.h-qd::details-content{animation:none!important;transition:none!important}}
 @media (forced-colors:active){.h-btn,.h-ib,.h-chip,.h-lb-b,.h-opt,.h-tab,.h-pop,.h-menu,.h-seg button,.h-qd,.h-file{border:1px solid ButtonText!important}.h-opt.at,.h-tab[aria-selected=true]{outline:2px solid Highlight}}
 @media print{.h-bar,.h-frame,.h-gal,.h-tools,.h-more,.h-cookie{display:none}}
+.h-reset{padding:clamp(20px,4vw,48px) 0}.h-reset .cm-small{--cm-r:40px}
