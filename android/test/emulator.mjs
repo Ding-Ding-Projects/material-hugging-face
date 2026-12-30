@@ -1,81 +1,13 @@
-// Presses through the built APK on a running emulator, from the outside, as a person would.
+// Presses through the built APK on a running emulator, from the outside, as a person would, against the stand-in.
 // node test/emulator.mjs <folder with the APKs> <folder for pictures> [quick]
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { adb, APP, back, control, does, empty, end, enter, gone, hide, install, is, mode, must, notes, picture, press, ready, screen, scrollTo, sh, sleep, start, type, until, wait } from './hands.mjs';
 
-const [apks, out, mode] = process.argv.slice(2);
-mkdirSync(out, { recursive: true });
-const APP = 'io.github.dingdingprojects.hfphone';
 const LINK = 'https://10.0.2.2:8443';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'pipe'] });
-const sh = (line) => adb('shell', line);
-const control = async (path) => (await fetch(`http://127.0.0.1:8444${path}`)).json();
-const results = [];
-let step = '', number = 0;
-
-const picture = (name) => { try { writeFileSync(join(out, `${String(++number).padStart(2, '0')}-${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 })); } catch {} };
-const decode = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const screen = () => {
-  for (let i = 0; i < 4; i++) {
-    try {
-      if (!/dumped/.test(sh('uiautomator dump /sdcard/u.xml 2>&1'))) continue;
-      return [...sh('cat /sdcard/u.xml').matchAll(/<node ([^>]*?)\/?>/g)].map(([, a]) => {
-        const at = Object.fromEntries([...a.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, decode(v)]));
-        const [x1, y1, x2, y2] = at.bounds.match(/\d+/g).map(Number);
-        return { text: at.text, name: at['content-desc'], hint: at.hint || '', cls: at.class, on: at.checked === 'true', x: (x1 + x2) >> 1, y: (y1 + y2) >> 1, box: [x1, y1, x2, y2], area: (x2 - x1) * (y2 - y1) };
-      }).filter((n) => n.area > 0);
-    } catch {}
-  }
-  return [];
-};
-const is = (what) => (n) => what instanceof RegExp ? what.test(n.text) || what.test(n.name) || what.test(n.hint) : n.text === what || n.name === what;
-const wait = async (what, seconds = 25) => {
-  const until = Date.now() + seconds * 1000;
-  let last = [];
-  while (Date.now() < until) {
-    last = screen();
-    // The smallest one that fits is the thing itself and not the box around it.
-    const hit = last.filter(is(what)).sort((a, b) => a.area - b.area)[0];
-    if (hit) return hit;
-    await sleep(300);
-  }
-  throw new Error(`"${what}" did not show. On the screen: ${last.map((n) => n.text || n.name).filter(Boolean).slice(0, 40).join(' | ')}`);
-};
-const gone = async (what, seconds = 15) => { const until = Date.now() + seconds * 1000; while (Date.now() < until) { if (!screen().some(is(what))) return; await sleep(300); } throw new Error(`"${what}" is still there`); };
-const press = async (what, seconds) => { const n = await wait(what, seconds); sh(`input tap ${n.x} ${n.y}`); await sleep(500); return n; };
-const scrollTo = async (what) => { for (let i = 0; i < 7; i++) { const n = screen().find(is(what)); if (n) return n; sh('input swipe 540 1700 540 900 300'); await sleep(500); } throw new Error(`"${what}" was not found by scrolling`); };
-const type = async (text) => { sh(`input text '${text.replace(/ /g, '%s').replace(/([()<>|;&*~"'`$\\])/g, '\\$1')}'`); await sleep(400); };
-const empty = async () => { sh('input keyevent KEYCODE_MOVE_END'); sh(`input keyevent --longpress ${'KEYCODE_DEL '.repeat(60)}`); await sleep(200); };
-const back = async () => { sh('input keyevent KEYCODE_BACK'); await sleep(600); };
-// Closes the keyboard, and does nothing when there is none, because back would then leave the screen.
-const hide = async () => { if (/mInputShown=true/.test(sh('dumpsys input_method | grep mInputShown || true'))) await back(); };
-const must = (yes, what) => { if (!yes) throw new Error(what); };
-const until = async (what, test, seconds = 20) => { const end = Date.now() + seconds * 1000; for (;;) { const v = await test(); if (v) return v; if (Date.now() > end) throw new Error(what); await sleep(400); } };
-const does = async (name, run) => {
-  step = name;
-  const from = Date.now();
-  try { const more = await run(); results.push({ name, ok: true, more }); console.log(`ok    ${name}${more ? `: ${more}` : ''} (${((Date.now() - from) / 1000).toFixed(1)} s)`); } catch (e) {
-    results.push({ name, ok: false, more: e.message });
-    console.log(`FAIL  ${name}: ${e.message}`);
-    picture('fault-' + name.replace(/\W+/g, '-').slice(0, 40));
-  }
-};
-const install = (file, ...more) => { try { return adb('install', ...more, join(apks, file)).trim(); } catch (e) { return `${e.stdout || ''}${e.stderr || ''}`.trim(); } };
-const start = () => sh(`am start -W -n ${APP}/.MainActivity`);
-const notes = () => sh('dumpsys notification --noredact');
-const field = (what) => (n) => /EditText/.test(n.cls) && (!what || is(what)(n));
-const enter = async (link) => { const f = await until('no field for the link', () => screen().find(field('Link'))); sh(`input tap ${f.x} ${f.y}`); await sleep(600); await empty(); await type(link); await hide(); await press('Connect'); };
-
 const server = spawn(process.execPath, [new URL('../stand-in/server.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 process.on('exit', () => server.kill());
 await sleep(2000);
-const api = Number(sh('getprop ro.build.version.sdk'));
-for (const s of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) sh(`settings put global ${s} 0`);
-sh('settings put secure show_ime_with_hard_keyboard 1');
-sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
-console.log(`Android ${sh('getprop ro.build.version.release').trim()}, WebView ${(/versionName=(\S+)/.exec(sh('dumpsys package com.android.webview com.google.android.webview')) || [])[1]}`);
+const api = ready();
 
 await does('installs', () => { const r = install('one.apk'); must(/Success/.test(r), r); return r.split('\n').pop(); });
 await does('opens on the connect screen', async () => { start(); await wait('Connect'); picture('connect'); });
@@ -239,8 +171,5 @@ await does('forgets everything', async () => {
 });
 await does('never crashed', () => { const c = sh(`logcat -d -b crash`); must(!c.includes(APP), c.slice(0, 3000)); });
 
-writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 1));
-const bad = results.filter((r) => !r.ok);
-console.log(`\n${results.length - bad.length} of ${results.length} passed on Android API ${api}.`);
 server.kill();
-process.exit(bad.length ? 1 : 0);
+end(api);

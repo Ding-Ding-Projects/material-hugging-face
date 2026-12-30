@@ -144,11 +144,24 @@ jobs:
         include:
           - { api: 36, mode: full }
           - { api: 29, mode: quick }
+          - { api: 34, mode: real }
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.COMMIT }}
-          sparse-checkout: android
+          sparse-checkout: |
+            android
+            desktop
+            docs
+            remote
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: matrix.mode == 'real'
+        name: Build the real web app
+        run: npm ci --ignore-scripts --no-audit --no-fund && node node_modules/vite/bin/vite.js build -c remote/web/vite.config.ts
       - id: from
         env:
           SAID: ${{ github.event.head_commit.message }}
@@ -183,7 +196,7 @@ jobs:
           timeout 240 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { tail -40 emulator.log; adb shell getprop | grep -i boot; exit 1; }
           sleep 5
       - name: Press through the app
-        run: node android/test/emulator.mjs tests pictures ${{ matrix.mode }}
+        run: node android/test/${{ matrix.mode == 'real' && 'real' || 'emulator' }}.mjs tests pictures ${{ matrix.mode }}
       - if: always()
         run: adb logcat -d > pictures/log.txt; tail -20 emulator.log
       # On the working branch the pictures also go into the log, small and as text, for whoever cannot fetch artifacts.
