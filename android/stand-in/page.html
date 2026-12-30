@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web control stand-in</title>
+<style>
+:root { color-scheme: light dark; --p: #2155cd; --on: #fff; --s: #eceaf4; --t: #ffdb98 }
+@media (prefers-color-scheme: dark) { :root { --p: #b4c5ff; --on: #002979; --s: #292a2f; --t: #5c4200 } }
+body { margin: 0; padding: 16px; font: 16px/1.5 system-ui; display: flex; flex-direction: column; gap: 14px }
+h1 { font-size: 24px; margin: 0 } section { background: var(--s); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px }
+input, button, a.b { font: inherit; min-height: 48px; border-radius: 24px; border: 1px solid #888; padding: 0 16px; box-sizing: border-box }
+button { background: var(--p); color: var(--on); border: 0 } label { display: flex; flex-direction: column } .row { flex-direction: row; align-items: center; gap: 10px }
+.ask { background: var(--t) } [hidden] { display: none !important } a.b { display: grid; place-items: center }
+</style>
+<div id="in" hidden>
+  <h1>Welcome back</h1>
+  <form id="f" style="display: flex; flex-direction: column; gap: 12px">
+    <label>Username<input id="name" autocomplete="username" autocapitalize="off"></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password"></label>
+    <label class="row"><input id="stay" type="checkbox" checked style="min-height: 24px"> Stay signed in</label>
+    <button>Sign in</button><p id="no" role="alert"></p>
+  </form>
+</div>
+<div id="app" hidden style="display: flex; flex-direction: column; gap: 14px">
+  <h1>Studio PC</h1><p id="at"></p>
+  <div id="asks"></div>
+  <section><b>Chat</b><p id="reply"></p><input id="text" aria-label="Message"><button id="send">Send</button></section>
+  <section><b>Files</b><input id="file" type="file" aria-label="Add a file"><p id="up"></p><a class="b" href="/api/file" download>Save the menu</a><button id="blob">Save the chat</button></section>
+  <section><a class="b" href="https://huggingface.co/docs">Read the docs</a><img alt="Picture" width="40" height="40" src="https://example.org/outside.png"></section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (path, value) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
+const show = async () => {
+  const r = await fetch('/api/me').catch(() => null);
+  if (!r || r.status === 503) return setTimeout(show, 1500);
+  $('in').hidden = r.ok; $('app').hidden = !r.ok;
+  if (!r.ok) return;
+  const { asked } = await r.json();
+  $('asks').replaceChildren(...asked.map((a) => { const s = document.createElement('section'); s.className = 'ask'; const p = document.createElement('p'); p.textContent = 'Codex asks: ' + a.line; const b = document.createElement('button'); b.textContent = 'Yes, once'; b.onclick = async () => { await post('/api/answer', { id: a.id, choice: 'once' }); show(); }; s.append(p, b); return s; }));
+};
+const at = () => { $('at').textContent = location.hash ? 'Place ' + location.hash.slice(1) : 'Place start'; show(); };
+$('f').onsubmit = async (e) => { e.preventDefault(); const r = await post('/api/sign-in', { name: $('name').value, password: $('password').value, stay: $('stay').checked }); if (r.ok) { $('password').value = ''; show(); } else $('no').textContent = 'That is not right.'; };
+$('send').onclick = async () => { const r = await post('/api/chat', { text: $('text').value }); const read = r.body.getReader(), d = new TextDecoder(); $('reply').textContent = ''; for (;;) { const { done, value } = await read.read(); if (done) break; $('reply').textContent += d.decode(value, { stream: true }); } };
+$('file').onchange = async () => { const f = $('file').files[0]; const r = await fetch('/api/upload', { method: 'POST', headers: { 'x-name': encodeURIComponent(f.name) }, body: f }); $('up').textContent = 'Sent ' + (await r.json()).size + ' bytes'; };
+$('blob').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['You: hello\n'.repeat(40000)], { type: 'text/plain' })); a.download = 'chat.txt'; a.click(); };
+addEventListener('hashchange', at); at();
+if (window.hfPhone) hfPhone.look(JSON.stringify({ dark: matchMedia('(prefers-color-scheme: dark)').matches }));
+</script>
+</html>

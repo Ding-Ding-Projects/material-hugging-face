@@ -1,0 +1,136 @@
+name: Android app
+
+# Builds the Android app, presses through it on emulators, signs it and adds it to the desktop release of the same number.
+# The signing key is never in the repository, in a log, in an artifact or in the cache.
+on:
+  push:
+    branches: [main, android-app]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_run:
+    workflows: [Desktop release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+  JAVA: '21'
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          sparse-checkout: |
+            android
+            design
+      - name: Use Java 21 of the runner
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Plain tests
+        working-directory: android
+        run: ./gradlew --no-daemon -q testReleaseUnitTest
+      - name: Build the release and four numbers for the tests
+        working-directory: android
+        env:
+          RELEASE: ${{ github.event.workflow_run.run_number }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/unsigned"
+          for n in ${RELEASE:-1001} 1001 1002 1003 1004; do
+            [ -f "$RUNNER_TEMP/unsigned/$n.apk" ] && continue
+            BUILD_NUMBER_OF_RELEASE=$n ./gradlew -q assembleRelease
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/$n.apk"
+          done
+          ./gradlew --stop > /dev/null
+          ls -l "$RUNNER_TEMP/unsigned"
+      # Keys that live for these tests only.
+      - name: Sign the test builds
+        working-directory: android
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"; u=unsigned; mkdir -p tests keys
+          S=$GITHUB_WORKSPACE/android/scripts
+          export KEY_PASSWORD=$(openssl rand -hex 24)
+          for k in first other; do sh $S/make-key.sh keys/$k.p12; done
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/[0-9]* | sort -V | tail -1)
+          # The new key gets everything; the old one may only show where the app came from, not go back.
+          "$tools/apksigner" rotate --out keys/lineage --old-signer --ks keys/first.p12 --ks-pass env:KEY_PASSWORD --set-rollback false --new-signer --ks keys/other.p12 --ks-pass env:KEY_PASSWORD
+          KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1001.apk tests/one.apk
+          KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1002.apk tests/two.apk
+          KEY_FILE=keys/other.p12 sh $S/sign.sh $u/1003.apk tests/three-other-key.apk
+          export OLD_KEY_FILE=keys/first.p12 OLD_KEY_PASSWORD=$KEY_PASSWORD
+          KEY_FILE=keys/other.p12 LINEAGE_FILE=keys/lineage sh $S/sign.sh $u/1003.apk tests/three-new-key.apk
+          KEY_FILE=keys/first.p12 sh $S/sign.sh $u/1004.apk tests/four-old-key.apk
+          KEY_FILE=keys/other.p12 LINEAGE_FILE=keys/lineage sh $S/sign.sh $u/1004.apk tests/four-new-key.apk
+          rm -rf keys
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-builds
+          path: ${{ runner.temp }}/tests
+          retention-days: 3
+      - if: github.event_name == 'workflow_run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: ${{ runner.temp }}/unsigned/${{ github.event.workflow_run.run_number }}.apk
+          retention-days: 3
+
+  phone:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, mode: full }
+          - { api: 29, mode: quick }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          sparse-checkout: android
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-builds
+          path: tests
+      # The runner's image brings the SDK with its terms already settled by GitHub. Nothing is accepted here: with no answer
+      # to give, this step fails instead of agreeing to something new.
+      - name: Fetch the emulator and its system
+        run: |
+          export JAVA_HOME=$JAVA_HOME_21_X64
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "system-images;android-${{ matrix.api }};default;x86_64" < /dev/null | tail -5
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start the phone
+        run: |
+          export JAVA_HOME=$JAVA_HOME_21_X64
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "system-images;android-${{ matrix.api }};default;x86_64" -d pixel_6 > /dev/null
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 3 -camera-back none > emulator.log 2>&1 &
+          adb wait-for-device
+          timeout 300 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          sleep 5
+      - name: Press through the app
+        run: node android/test/emulator.mjs tests pictures ${{ matrix.mode }}
+      - if: always()
+        run: adb logcat -d > pictures/log.txt; tail -20 emulator.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.api }}
+          path: pictures
+          retention-days: 14

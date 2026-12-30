@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Hugging Face</string>
+    <string name="why_alerts">Keeps one direct line to the web app that the person hosts, so that a coding agent\'s question reaches the phone without a push company in between. The person switches it on, and a notice shows that it runs.</string>
+    <color name="icon_back">#2155CD</color>
+    <style name="Start" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>
