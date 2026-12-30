@@ -12,6 +12,9 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Chat with streaming, versions, tools, a waiting line and side-by-side comparison, tested against a made-up Hub
 - [x] Chat with a real model on this computer from a fresh start: with no account, one press fetches llama.cpp and a model that fits, starts it and gets an answer; pressed through in the published app on Windows
 - [x] A list of what this computer runs reliably and what it can maybe be pushed to run, from its real memory, graphics card and disk and the real sizes of the files
+- [x] That list knows models that sit partly on the graphics card and models made of experts, says how fast to expect them and when other programs hold the memory; checked against more than 300 models of the real site
+- [x] Models another Hugging Face program put into the shared cache are used, and a small helper file beside a model is never taken for the model
+- [ ] The same on a real graphics card
 - [ ] Chat with a real provider
 - [x] Inference forms, jobs, schedules, endpoints, buckets and webhooks, tested against a made-up Hub
 - [x] A form for the facts of a card, a preview and a check by the Hub; several uploads in a line
@@ -36,7 +39,7 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Claude and Codex desktop apps connected to models at Hugging Face or on the computer with one press, and put back exactly; both real apps installed, set up and opened on a real Windows machine by GitHub Actions, with a stand-in model
 - [ ] That connection used by a person, with a real account
 - [ ] A tool server of a real Space
-- [ ] The rest of the design boards, as they are finished
+- [x] The rest of the design boards
 
 ## App
 - [x] Windows installer and portable app, Linux packages, built and started once on GitHub Actions
