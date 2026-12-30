@@ -83,7 +83,7 @@ class AlertService : Service() {
             while (!ended) {
                 val next = try {
                     val answer = listen { wait = 2_000L }
-                    if (answer == 401 || answer == 403) { state(Say.signedOut); 60_000L } else if (answer == 404) { state(Say.alertsOld); 600_000L } else wait
+                    if (answer == 401 || answer == 403) { state(Say.signedOut); 300_000L } else if (answer == 429 || answer == 503) { state(Say.lost); 60_000L } else if (answer == 404) { state(Say.alertsOld); 600_000L } else wait
                 } catch (e: Exception) {
                     if (ended) break
                     state(if (otherCertificate(e) != null) Say.changed(server.name) else Say.lost)
@@ -97,8 +97,9 @@ class AlertService : Service() {
         }
 
         private fun listen(good: () -> Unit): Int {
-            val cookie = app.session.of(server) ?: return 401
-            val c = open(server, "/api/alerts", cookie, 15_000)
+            val key = app.session.alertKey(server.id) ?: return 401
+            val c = open(server, "/api/alerts", wait = 15_000)
+            c.setRequestProperty("Authorization", "Bearer $key")
             open = c
             c.setRequestProperty("Accept", "text/event-stream")
             app.store.lastAlert(server.id)?.let { c.setRequestProperty("Last-Event-ID", it) }

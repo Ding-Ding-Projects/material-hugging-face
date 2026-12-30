@@ -28,6 +28,8 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      number: ${{ steps.number.outputs.number }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,16 +39,32 @@ jobs:
             design
       - name: Use Java 21 of the runner
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      # After a desktop release the phone app has its number. A push for the phone alone gets the next small number after it.
+      - name: Number this build
+        id: number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP: ${{ github.event.workflow_run.run_number }}
+        run: |
+          n=$DESKTOP
+          if [ -z "$n" ]; then
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+            n=$(echo "$tags" | sed -nE 's/^desktop-v0\.1\.([0-9]+)-.*/\1/p' | sort -n | tail -1)
+            k=$(echo "$tags" | sed -nE "s/^android-v0\.1\.$n\.([0-9]+)\$/\1/p" | sort -n | tail -1)
+            n=$n.$(( ${k:-0} + 1 ))
+          fi
+          echo "This build is 0.1.$n"
+          echo "number=$n" >> "$GITHUB_OUTPUT"
       - name: Plain tests
         working-directory: android
         run: ./gradlew --no-daemon -q testDebugUnitTest
       - name: Build the release and four numbers for the tests
         working-directory: android
         env:
-          RELEASE: ${{ github.event.workflow_run.run_number }}
+          RELEASE: ${{ steps.number.outputs.number }}
         run: |
           mkdir -p "$RUNNER_TEMP/unsigned"
-          for n in ${RELEASE:-1001} 1001 1002 1003 1004; do
+          for n in $RELEASE 1001 1002 1003 1004; do
             [ -f "$RUNNER_TEMP/unsigned/$n.apk" ] && continue
             BUILD_NUMBER_OF_RELEASE=$n ./gradlew -q assembleRelease
             cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/$n.apk"
@@ -78,11 +96,10 @@ jobs:
           name: test-builds
           path: ${{ runner.temp }}/tests
           retention-days: 3
-      - if: github.event_name == 'workflow_run'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: unsigned
-          path: ${{ runner.temp }}/unsigned/${{ github.event.workflow_run.run_number }}.apk
+          path: ${{ runner.temp }}/unsigned/${{ steps.number.outputs.number }}.apk
           retention-days: 3
 
   # The script that a person runs once to keep one key, on a real Windows with a made-up gh in place of the real one.
@@ -161,3 +178,81 @@ jobs:
           name: pictures-${{ matrix.api }}
           path: pictures
           retention-days: 14
+
+  release:
+    needs: [build, phone]
+    # The presses on the emulators do not hold a release back; its page says how they went.
+    if: always() && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ needs.build.outputs.number }}
+      PHONE: ${{ needs.phone.result }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          sparse-checkout: android
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned
+      - name: Sign it
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_OLD_KEY: ${{ secrets.ANDROID_OLD_KEY }}
+          ANDROID_OLD_KEY_PASSWORD: ${{ secrets.ANDROID_OLD_KEY_PASSWORD }}
+          ANDROID_LINEAGE: ${{ secrets.ANDROID_LINEAGE }}
+        run: |
+          set -eu
+          export JAVA_HOME=$JAVA_HOME_21_X64 PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          umask 077
+          keys=$(mktemp -d); trap 'rm -rf "$keys"' EXIT
+          mkdir -p done
+          file=done/Material-Hugging-Face-0.1.$N.apk
+          if [ -n "$ANDROID_KEY" ]; then
+            printf '%s' "$ANDROID_KEY" | base64 -d > "$keys/key.p12"
+            export KEY_FILE=$keys/key.p12 KEY_PASSWORD=$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')
+            if [ -n "$ANDROID_LINEAGE" ]; then
+              printf '%s' "$ANDROID_LINEAGE" | base64 -d > "$keys/lineage"; printf '%s' "$ANDROID_OLD_KEY" | base64 -d > "$keys/old.p12"
+              export LINEAGE_FILE=$keys/lineage OLD_KEY_FILE=$keys/old.p12 OLD_KEY_PASSWORD=$(printf '%s' "$ANDROID_OLD_KEY_PASSWORD" | tr -d '\r\n')
+            fi
+            echo "KEY=kept" >> "$GITHUB_ENV"
+          else
+            export KEY_FILE=$keys/key.p12 KEY_PASSWORD=$(openssl rand -hex 24)
+            sh android/scripts/make-key.sh "$KEY_FILE"
+            echo "KEY=made" >> "$GITHUB_ENV"
+          fi
+          sh android/scripts/sign.sh "unsigned/$N.apk" "$file" | tee signer.txt
+          chmod 644 "$file"
+          (cd done && sha256sum *.apk > SHA256SUMS-android.txt && cat SHA256SUMS-android.txt)
+      - name: Put it into the release
+        run: |
+          set -eu
+          desktop='${{ github.event.workflow_run.run_number }}'
+          if [ "$KEY" = made ]; then key="Signed with a key that was made for this release alone. It installs, but Android takes no update over it: **remove the version before first**, then connect and compare the code again."
+          else key="Signed with the project's one key, so it goes over the version before and keeps your settings."; fi
+          case "$PHONE" in success) went="passed on Android 10 and Android 16 emulators";; *) went="**did not all pass** (see the workflow run)";; esac
+          {
+            echo; echo "### Android"; echo
+            echo "- **APK** ($(( $(stat -c %s done/*.apk) / 1000 )) KB, Android 10 and newer): open \`Material-Hugging-Face-0.1.$N.apk\` on the phone. It needs the web app that the desktop app hosts under Web control."
+            echo "- $key"
+            echo "- Installing, connecting, comparing the code, signing in, chat, alerts and updates, tried against a made-up web app: $went. Not tried on a real phone."
+            echo; echo '```'; cat done/SHA256SUMS-android.txt; echo '```'
+          } > android.md
+          if [ -n "$desktop" ]; then
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq '.[].tag_name' | grep -m1 "^desktop-v0\.1\.$desktop-")
+            gh release view "$tag" --json body --jq .body > notes.md
+            cat android.md >> notes.md
+            gh release upload "$tag" done/*
+            gh release edit "$tag" --notes-file notes.md
+          else
+            tag=android-v0.1.$N
+            { echo "## Material Hugging Face for Android 0.1.$N"; cat android.md; echo; echo "Source: $COMMIT"; } > notes.md
+            gh release create "$tag" --target "$COMMIT" --latest=false --title "Android 0.1.$N" --notes-file notes.md done/*
+          fi
+          gh release view "$tag" --json assets --jq '.assets[].name' | grep -x "Material-Hugging-Face-0.1.$N.apk"

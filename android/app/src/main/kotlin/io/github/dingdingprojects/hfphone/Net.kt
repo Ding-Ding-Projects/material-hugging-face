@@ -16,8 +16,8 @@ import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 import org.json.JSONObject
 
-/** The certificate is not the one that was compared. */
-class OtherCertificate(val print: String, val until: Long) : CertificateException("another certificate")
+/** The key behind the certificate is not the one that was compared. */
+class OtherCertificate(val print: String) : CertificateException("another certificate")
 
 private val ofPhone: X509TrustManager by lazy {
     TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).run {
@@ -26,12 +26,12 @@ private val ofPhone: X509TrustManager by lazy {
     }
 }
 
-/** Takes exactly one certificate and refuses every other one. It never takes "any". */
+/** Takes exactly one key and refuses every other one. It never takes "any". The handshake proves that the other side holds that key. */
 private class Only(private val print: String) : X509TrustManager {
     override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
         val leaf = chain.firstOrNull() ?: throw CertificateException("none")
-        val now = hex(sha256(leaf.encoded))
-        if (now != print) throw OtherCertificate(now, leaf.notAfter.time)
+        val now = printOf(leaf)
+        if (now != print) throw OtherCertificate(now)
     }
     override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = throw CertificateException("not a server")
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
@@ -54,7 +54,7 @@ sealed interface Seen {
     /** The public web vouches for it, for this very name. */
     data object Vouched : Seen
     data object NoneNeeded : Seen
-    data class OwnMade(val print: String, val until: Long) : Seen
+    data class OwnMade(val print: String) : Seen
     data class Silent(val why: String) : Seen
 }
 
@@ -70,7 +70,7 @@ fun lookAt(origin: Origin, wait: Int = 8_000): Seen {
     val look = LookOnly()
     shakes(origin, look, wait)
     val leaf = look.seen ?: return Seen.Silent("no certificate")
-    return Seen.OwnMade(hex(sha256(leaf.encoded)), leaf.notAfter.time)
+    return Seen.OwnMade(printOf(leaf))
 }
 
 private fun shakes(origin: Origin, trust: X509TrustManager, wait: Int): Boolean = try {
@@ -100,7 +100,7 @@ fun open(server: Server, path: String, cookie: String? = null, wait: Int = 15_00
     val c = URL(server.origin.url + path).openConnection() as HttpURLConnection
     if (c is HttpsURLConnection && server.print != null) {
         c.sslSocketFactory = context(Only(server.print)).socketFactory
-        // The exact certificate was compared by the person, which says more than the name in it. Addresses at home change.
+        // The exact key was compared by the person, which says more than the name in a certificate. Addresses at home change.
         c.setHostnameVerifier { _, _ -> true }
     }
     c.instanceFollowRedirects = false
@@ -112,16 +112,18 @@ fun open(server: Server, path: String, cookie: String? = null, wait: Int = 15_00
     return c
 }
 
-const val AGENT = "MaterialHuggingFace-Android/${BuildConfig.VERSION_NAME}"
+const val AGENT = "MaterialHuggingFacePhone/${BuildConfig.VERSION_NAME} (Android)"
 const val KIND = "material-hugging-face-web-control"
 
 /** The certificate problem behind an error, however deep it sits. */
 fun otherCertificate(e: Throwable): OtherCertificate? = generateSequence(e) { it.cause }.take(8).filterIsInstance<OtherCertificate>().firstOrNull()
 
 sealed interface Hello {
-    data class Ours(val version: String, val alerts: Boolean) : Hello
+    data object Ours : Hello
+    /** It is one, but nobody has registered on the computer that hosts it yet. */
+    data object Closed : Hello
     data object SomethingElse : Hello
-    data class Changed(val print: String, val until: Long) : Hello
+    data class Changed(val print: String) : Hello
     data class Silent(val why: String) : Hello
 }
 
@@ -129,14 +131,15 @@ sealed interface Hello {
 fun hello(server: Server): Hello = try {
     val c = open(server, "/app.json", wait = 8_000)
     try {
-        val text = if (c.responseCode == 200) c.inputStream.use { it.readNBytesUpTo(4096) } else ""
+        val answer = c.responseCode
+        val text = if (answer == 200) c.inputStream.use { it.readNBytesUpTo(4096) } else ""
         val o = runCatching { JSONObject(text) }.getOrNull()
-        if (o?.optString("app") == KIND) Hello.Ours(o.optString("version").take(40), o.optInt("alerts") >= 1) else Hello.SomethingElse
+        if (o?.optString("app") == KIND) Hello.Ours else if (answer == 503) Hello.Closed else Hello.SomethingElse
     } finally {
         c.disconnect()
     }
 } catch (e: Exception) {
-    otherCertificate(e)?.let { Hello.Changed(it.print, it.until) } ?: Hello.Silent(e.message ?: e.javaClass.simpleName)
+    otherCertificate(e)?.let { Hello.Changed(it.print) } ?: Hello.Silent(e.message ?: e.javaClass.simpleName)
 }
 
 fun java.io.InputStream.readNBytesUpTo(most: Int): String {

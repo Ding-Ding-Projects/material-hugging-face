@@ -16,7 +16,7 @@ sealed interface Screen {
     data object Connect : Screen
     data object Where : Screen
     data class Looking(val origin: Origin) : Screen
-    data class Compare(val origin: Origin, val print: String, val until: Long) : Screen
+    data class Compare(val origin: Origin, val print: String) : Screen
     data object Different : Screen
     data class Refused(val title: W, val text: W, val link: String) : Screen
     data object Page : Screen
@@ -154,7 +154,7 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
                         val known = servers.firstOrNull { it.origin == origin }
                         step = 2
                         when {
-                            known == null || known.print == null -> swap(Screen.Compare(origin, seen.print, seen.until))
+                            known == null || known.print == null -> swap(Screen.Compare(origin, seen.print))
                             known.print == seen.print -> { stack = listOf(Screen.Page); open(known) }
                             else -> swap(Screen.Changed(known, seen.print))
                         }
@@ -182,7 +182,7 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
             main.post {
                 if (mine != turn) return@post
                 when (hello) {
-                    is Hello.Ours -> {
+                    Hello.Ours -> {
                         keep(if (old == null) servers + server else servers.map { if (it.id == server.id) server else it })
                         // A new certificate may mean a new web app: its old sign-in is worth nothing there and must not go to it.
                         if (old != null && old.print != print) app.session.forget(server.id)
@@ -190,8 +190,9 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
                         stack = listOf(Screen.Page)
                         open(server)
                     }
+                    Hello.Closed -> swap(Screen.Refused(Say.notReady, Say.notReadyB, origin.url))
                     Hello.SomethingElse -> swap(Screen.Refused(Say.notOurs, Say.notOursB, origin.url))
-                    is Hello.Changed -> swap(Screen.Compare(origin, hello.print, hello.until))
+                    is Hello.Changed -> swap(Screen.Compare(origin, hello.print))
                     is Hello.Silent -> { stack = stack.dropLast(1); linkProblem = Say.noAnswer(origin.host) }
                 }
             }
@@ -223,13 +224,14 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
             main.post {
                 if (mine != turn) return@post
                 when (hello) {
-                    is Hello.Ours -> {
+                    Hello.Ours -> {
                         reach = Reach.OPEN
                         change(server.copy(seen = System.currentTimeMillis(), wifi = wifi() ?: server.wifi, alerts = servers.firstOrNull { it.id == server.id }?.alerts ?: false))
                         page.load(current!!, place)
                         place = null
                     }
                     is Hello.Changed -> { reach = Reach.GONE; page.blank(); go(Screen.Changed(server, hello.print)); app.note(Say.changed(server.name), "") }
+                    Hello.Closed -> gone(server, mine, Say.notReady.en)
                     Hello.SomethingElse -> gone(server, mine, "not a web app of ours")
                     is Hello.Silent -> gone(server, mine, hello.why)
                 }
@@ -306,6 +308,13 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
         change(server.copy(alerts = on))
         if (on && !app.notices.allowed()) page.askAlerts()
     }
+    /** The page hands over the key for alerts each time it starts; the newest one counts. */
+    fun alertKey(key: String) {
+        val server = current ?: return
+        if (reach != Reach.OPEN || app.session.alertKey(server.id) == key) return
+        app.session.alertKey(server.id, key)
+        AlertService.fit(app)
+    }
     fun testAlert() {
         if (!app.notices.allowed()) return page.askAlerts()
         val server = current ?: servers.firstOrNull() ?: return
@@ -335,7 +344,7 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
     fun lookForNew() {
         if (app.news is Update.State.Looking || app.news is Update.State.Loading) return
         app.news = Update.State.Looking
-        thread { val s = app.update.look(); main.post { app.news = s; if (s is Update.State.Here) app.note(Say.isHere("0.1.${s.new.number}"), "") } }
+        thread { val s = app.update.look(); main.post { app.news = s; if (s is Update.State.Here) app.note(Say.isHere(s.new.shown), "") } }
     }
     fun loadNew(new: Update.New) {
         app.news = Update.State.Loading(new, 0f)

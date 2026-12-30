@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
             "ready" -> { model.bar = !value.optBoolean("menu"); lookChanged() }
             "look" -> model.pageDark = value.optBoolean("dark")
             "open" -> when (value.optString("what")) { "menu" -> model.menu = true; "servers" -> model.go(Screen.Servers); "alerts" -> model.go(Screen.Alerts); "settings" -> model.go(Screen.Settings) }
+            "key" -> model.alertKey(value.optString("key"))
             "died" -> { view?.let { frame.removeView(it); it.destroy() }; view = null; model.current?.let { model.open(it) } }
         }
     }

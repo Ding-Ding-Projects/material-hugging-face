@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One remembered web app. `print` is the SHA-256 of the certificate the person compared; null when the public web vouches for it. */
+/** One remembered web app. `print` is the SHA-256 of the public key whose code the person compared; null when the public web vouches for it. */
 data class Server(
     val id: String,
     val name: String,

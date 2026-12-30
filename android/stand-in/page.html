@@ -37,6 +37,7 @@ const show = async () => {
   $('in').hidden = r.ok; $('app').hidden = !r.ok;
   if (!r.ok) return;
   const { asked } = await r.json();
+  if (window.hfPhone && !show.told) { show.told = true; hfPhone.key((await (await fetch('/api/alert-key')).json()).key); }
   $('asks').replaceChildren(...asked.map((a) => { const s = document.createElement('section'); s.className = 'ask'; const p = document.createElement('p'); p.textContent = 'Codex asks: ' + a.line; const b = document.createElement('button'); b.textContent = 'Yes, once'; b.onclick = async () => { await post('/api/answer', { id: a.id, choice: 'once' }); show(); }; s.append(p, b); return s; }));
 };
 const at = () => { $('at').textContent = location.hash ? 'Place ' + location.hash.slice(1) : 'Place start'; show(); };

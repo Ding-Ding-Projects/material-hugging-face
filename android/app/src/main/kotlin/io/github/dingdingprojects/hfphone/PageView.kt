@@ -30,7 +30,7 @@ import org.json.JSONObject
 
 /**
  * The web app's own page. It can reach its own web app and nothing else: every other address is cut off here,
- * and a certificate counts only when it is the one the person compared.
+ * and a certificate counts only when it holds the key whose code the person compared.
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor", "JavascriptInterface")
 class PageView(context: Context, private val app: PhoneApp, private val host: Host) : WebView(context) {
@@ -134,6 +134,8 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
         @JavascriptInterface fun ready(json: String) = says("ready", json)
         @JavascriptInterface fun look(json: String) = says("look", json)
         @JavascriptInterface fun open(what: String) = says("open", JSONObject().put("what", what.take(20)).toString())
+        /** A key that reads alerts and does nothing else. It is only taken in, never given out. */
+        @JavascriptInterface fun key(value: String) { if (Regex("[A-Za-z0-9._~+/=-]{16,300}").matches(value)) says("key", JSONObject().put("key", value).toString()) }
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun part(token: String, data: String) {
             val pour = blobs[token] ?: return
@@ -172,7 +174,7 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
         @SuppressLint("WebViewClientOnReceivedSslError")
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
             val now = server
-            val print = error.certificate.x509Certificate?.let { hex(sha256(it.encoded)) }
+            val print = error.certificate.x509Certificate?.let(::printOf)
             if (now?.print != null && print == now.print && now.origin.holds(error.url)) return handler.proceed()
             handler.cancel()
             if (now != null && now.origin.holds(error.url)) host.other(print.orEmpty())

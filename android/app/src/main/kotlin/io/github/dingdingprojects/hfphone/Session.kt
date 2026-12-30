@@ -24,7 +24,7 @@ class Session(private val vault: Vault) {
         line.firstOrNull()?.invoke(::next)
     }
 
-    /** For the alerts, which ask for it while the page is not there. */
+    /** For files that are fetched beside the page. */
     fun of(server: Server): String? {
         if (live?.id == server.id) CookieManager.getInstance().getCookie(server.origin.url)?.let { return it }
         return listOfNotNull(vault.get(server.id), synchronized(visits) { visits[server.id] }).joinToString("; ").ifEmpty { null }
@@ -64,8 +64,13 @@ class Session(private val vault: Vault) {
         }
     }
 
+    /** The key that reads alerts and does nothing else, as the page handed it over. */
+    fun alertKey(id: String): String? = vault.get("alerts-$id")
+    fun alertKey(id: String, key: String) = vault.put("alerts-$id", key)
+
     fun forget(id: String) {
         vault.put(id, null)
+        vault.put("alerts-$id", null)
         synchronized(visits) { visits.remove(id) }
         if (live?.id == id) CookieManager.getInstance().removeAllCookies(null)
     }

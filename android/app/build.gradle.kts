@@ -3,18 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The number of the desktop release this belongs to. Android only takes an update with a higher one.
-val number = (System.getenv("BUILD_NUMBER_OF_RELEASE") ?: "1").toInt()
+// "140" goes with desktop release 0.1.140; "140.2" is the second build of the phone app alone after it. Android only takes a higher one.
+val release = (System.getenv("BUILD_NUMBER_OF_RELEASE") ?: "1").split('.').map { it.toInt() }
+val more = release.getOrElse(1) { 0 }.also { require(it in 0..99) }
 
 android {
     namespace = "io.github.dingdingprojects.hfphone"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "io.github.dingdingprojects.hfphone"
         minSdk = 29
         targetSdk = 36
-        versionCode = number
-        versionName = "0.1.$number"
+        versionCode = release[0] * 100 + more
+        versionName = "0.1.${release[0]}" + if (more > 0) ".$more" else ""
         val releases = System.getenv("RELEASES_ADDRESS") ?: "https://api.github.com/repos/Ding-Ding-Projects/material-hugging-face/releases?per_page=30"
         buildConfigField("String", "RELEASES", "\"$releases\"")
     }

@@ -72,11 +72,12 @@ class PlainTest {
     }
 
     @Test fun newVersions() {
-        fun asset(n: Int, digest: String = "sha256:" + "a".repeat(64), url: String = "https://github.com/x/y") = """{"name":"Material-Hugging-Face-0.1.$n.apk","size":9,"digest":"$digest","browser_download_url":"$url"}"""
+        fun asset(n: Any, digest: String = "sha256:" + "a".repeat(64), url: String = "https://github.com/x/y") = """{"name":"Material-Hugging-Face-0.1.$n.apk","size":9,"digest":"$digest","browser_download_url":"$url"}"""
         fun page(vararg a: String, draft: Boolean = false) = """{"draft":$draft,"assets":[${a.joinToString(",")},{"name":"other.exe"}]}"""
-        assertEquals(12, Update.newest("[${page(asset(11))},${page(asset(12))},${page(asset(99), draft = true)}]", 10)!!.number)
-        assertNull(Update.newest("[${page(asset(10))}]", 10))
-        assertNull(Update.newest("[${page(asset(11, digest = ""))},${page(asset(12, url = "https://evil.net/x"))}]", 10))
+        assertEquals(12, Update.newest("[${page(asset(11))},${page(asset(12))},${page(asset(99), draft = true)}]", 1000)!!.number / 100)
+        assertNull(Update.newest("[${page(asset(10))}]", 1000))
+        assertNull(Update.newest("[${page(asset(11, digest = ""))},${page(asset(12, url = "https://evil.net/x"))}]", 1000))
+        assertEquals("0.1.10.3", Update.newest("[${page(asset(10))},${page(asset("10.3"))},${page(asset("10.2"))}]", 1000)!!.shown)
     }
 
     @Test fun words() {

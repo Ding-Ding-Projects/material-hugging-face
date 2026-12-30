@@ -5,7 +5,7 @@ Signing in, computers, chat, coding agents, models and settings are the web app'
 What belongs to the phone is native, in Google's Material 3:
 
 - **Connecting:** paste the link, compare one code, done. More than one web app is remembered.
-- **The certificate:** a web app at home makes its own. The app shows six short groups; the desktop app shows the same. After that it takes this certificate and no other, and nothing is sent before the comparison. A changed certificate stops everything until it is compared again. Links without encryption work only on the phone itself.
+- **The certificate:** a web app at home makes its own. The app shows a code of six short groups; the desktop app shows the same. After that it takes certificates of this key and no other, and nothing is sent before the comparison. Another key stops everything until it is compared again. Links without encryption work only on the phone itself.
 - **Alerts:** the phone keeps one line open to the web app, with no push company in between. That works while the app is closed, needs Android's quiet notice, and can be late when the phone is in deep sleep.
 - **The lock:** finger, face or the phone's own code. The sign-in is kept under a key of the Android Keystore, the password is never kept.
 - **Files:** saved over the same checked connection into Downloads. The page can reach its own web app and nothing else; other links open in the browser after a question.

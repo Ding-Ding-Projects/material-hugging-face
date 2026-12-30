@@ -1,7 +1,7 @@
 // A small stand-in for the hosted web app, only for tests: the same addresses and shapes, made-up content.
 // node stand-in/server.mjs [port] [control port]     Never use it for anything real.
 import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer as plain } from 'node:http';
 import { createServer } from 'node:https';
@@ -19,38 +19,53 @@ export const codeOf = (der) => {
   return out.match(/.{4}/g);
 };
 let made = 0;
-const certificate = () => {
+const certificate = (key) => {
   const n = ++made;
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '3650', '-subj', '/CN=Material Hugging Face web control', '-addext', 'subjectAltName=IP:10.0.2.2,DNS:localhost', '-keyout', `${dir}key${n}.pem`, '-out', `${dir}cert${n}.pem`], { stdio: 'ignore' });
+  execFileSync('openssl', ['req', '-x509', ...(key ? ['-key', key] : ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', `${dir}key${n}.pem`]), '-days', '3650', '-subj', '/CN=Material Hugging Face web control', '-addext', 'subjectAltName=IP:10.0.2.2,DNS:localhost', '-out', `${dir}cert${n}.pem`], { stdio: 'ignore' });
   const cert = readFileSync(`${dir}cert${n}.pem`, 'utf8');
-  return { key: readFileSync(`${dir}key${n}.pem`), cert, code: codeOf(Buffer.from(cert.replace(/-----[^-]+-----|\s/g, ''), 'base64')) };
+  const file = key ?? `${dir}key${n}.pem`;
+  return { file, key: readFileSync(file), cert, code: codeOf(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })) };
 };
 
 const users = { sam: 'steamed-buns-42' };
-const sessions = new Set(), lines = new Set(), alerts = [], asked = [];
+const sessions = new Set(), keys = new Set(), lines = new Set(), alerts = [], asked = [];
 const seen = { requests: 0, withCookie: 0, uploads: [], answers: [], messages: [], paths: [] };
 let own = certificate(), count = 0;
 
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
-const cookieOf = (q) => /(?:^|; )hf_session=([^;]+)/.exec(q.headers.cookie || '')?.[1];
+const cookieOf = (q) => /(?:^|; )__Host-mhf-in=([^;]+)/.exec(q.headers.cookie || '')?.[1];
 const body = (q) => new Promise((ok) => { const parts = []; q.on('data', (d) => parts.push(d)); q.on('end', () => ok(Buffer.concat(parts))); });
 const send = (a, code, value, head = {}) => { a.writeHead(code, { 'content-type': typeof value === 'string' ? 'text/html; charset=utf-8' : 'application/json', 'cache-control': 'no-store', ...head }); a.end(typeof value === 'string' ? value : JSON.stringify(value)); };
+
+const alertsTo = (q, a) => {
+  if (q.headers.cookie) seen.cookieAtAlerts = true;
+  if (!keys.has(q.headers.authorization?.replace('Bearer ', ''))) return send(a, 401, { error: 'Sign in again.' });
+  a.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+  a.write(': hello\n\n');
+  const last = Number(q.headers['last-event-id'] || 0);
+  for (const x of alerts) if (last && x.n > last) a.write(`event: alert\nid: ${x.n}\ndata: ${JSON.stringify(x.data)}\n\n`);
+  lines.add(a);
+  const beat = setInterval(() => a.write(': still here\n\n'), 5000);
+  q.on('close', () => { clearInterval(beat); lines.delete(a); });
+};
 
 const answer = async (q, a) => {
   seen.requests++;
   const url = new URL(q.url, 'https://x'), who = cookieOf(q);
   if (who) seen.withCookie++;
   seen.paths.push(`${q.method} ${url.pathname}`);
-  if (url.pathname === '/app.json') return send(a, 200, { app: 'material-hugging-face-web-control', version: '0.1.0-stand-in', alerts: 1, page: 1 });
+  if (url.pathname === '/app.json') return send(a, 200, { app: 'material-hugging-face-web-control', alerts: 1, page: 1 });
   if (url.pathname === '/') return send(a, 200, page);
   if (url.pathname === '/api/sign-in' && q.method === 'POST') {
     const { name, password, stay } = JSON.parse(await body(q));
     if (users[name] !== password) return send(a, 401, { error: 'That is not right.' });
     const id = randomBytes(24).toString('hex');
     sessions.add(id);
-    return send(a, 200, { name }, { 'set-cookie': `hf_session=${id}; Path=/; HttpOnly; Secure; SameSite=Strict${stay ? '; Max-Age=2592000' : ''}` });
+    return send(a, 200, { name }, { 'set-cookie': `__Host-mhf-in=${id}; Path=/; HttpOnly; Secure; SameSite=Strict${stay ? '; Max-Age=2592000' : ''}` });
   }
+  if (url.pathname === '/api/alerts') return alertsTo(q, a);
   if (!sessions.has(who)) return send(a, 401, { error: 'Sign in.' });
+  if (url.pathname === '/api/alert-key') { const key = randomBytes(24).toString('base64url'); keys.add(key); return send(a, 200, { key }); }
   if (url.pathname === '/api/me') return send(a, 200, { name: 'sam', asked: asked.filter((x) => x.open) });
   if (url.pathname === '/api/chat' && q.method === 'POST') {
     const { text } = JSON.parse(await body(q));
@@ -70,15 +85,6 @@ const answer = async (q, a) => {
   }
   if (url.pathname === '/api/upload' && q.method === 'POST') { const b = await body(q); seen.uploads.push({ name: decodeURIComponent(q.headers['x-name'] || ''), size: b.length }); return send(a, 200, { size: b.length }); }
   if (url.pathname === '/api/file') return send(a, 200, 'Har gow\nSiu mai\nChar siu bao\n', { 'content-type': 'text/plain', 'content-disposition': 'attachment; filename="menu.txt"' });
-  if (url.pathname === '/api/alerts') {
-    a.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-    a.write(': hello\n\n');
-    const last = Number(q.headers['last-event-id'] || 0);
-    for (const x of alerts) if (last && x.n > last) a.write(`event: alert\nid: ${x.n}\ndata: ${JSON.stringify(x.data)}\n\n`);
-    lines.add(a);
-    const beat = setInterval(() => a.write(': still here\n\n'), 5000);
-    return q.on('close', () => { clearInterval(beat); lines.delete(a); });
-  }
   send(a, 404, { error: 'Nothing here.' });
 };
 
@@ -90,11 +96,12 @@ await start();
 // Only for the tests, only on this machine.
 plain(async (q, a) => {
   const url = new URL(q.url, 'http://x');
-  if (url.pathname === '/seen') return send(a, 200, { ...seen, lines: lines.size, code: own.code, sessions: [...sessions] });
+  if (url.pathname === '/seen') return send(a, 200, { ...seen, lines: lines.size, code: own.code, sessions: [...sessions], keys: [...keys] });
   if (url.pathname === '/zero') { seen.requests = 0; seen.withCookie = 0; seen.paths = []; return send(a, 200, {}); }
   if (url.pathname === '/stop') { await stop(); return send(a, 200, {}); }
   if (url.pathname === '/start') { await start(); return send(a, 200, {}); }
   if (url.pathname === '/other-certificate') { const was = own; own = certificate(); own.was = was; await stop(); await start(); return send(a, 200, { code: own.code }); }
+  if (url.pathname === '/renew') { own = { ...certificate(own.file), was: own.was }; await stop(); await start(); return send(a, 200, { code: own.code }); }
   if (url.pathname === '/first-certificate') { own = own.was; await stop(); await start(); return send(a, 200, { code: own.code }); }
   if (url.pathname === '/alert') {
     const n = ++count, kind = url.searchParams.get('kind') || 'ask', id = `a${n}`;

@@ -83,7 +83,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun whenWas(at: Long): String = if (at == 0L) "" else DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
-private fun dateOf(at: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(at))
 private fun clock(at: Long): String = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at))
 private fun Context.copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", text))
 
@@ -190,7 +189,7 @@ private fun Compare(m: Model, s: Screen.Compare) = Sheet(Say.compare, m::back, f
 }) {
     Txt(Say.compareB)
     CodeGrid(codeOf(s.print))
-    Group({ Line(same(s.origin.host), Say.port(s.origin.port), Sym.dns) }, { Line(Say.goodUntil(dateOf(s.until)), Say.ownMade, Sym.shieldLock) })
+    Group({ Line(same(s.origin.host), Say.port(s.origin.port), Sym.dns) }, { Line(Say.ownMade, Say.ownMadeB, Sym.shieldLock) })
     Small(Say.compareWarn)
 }
 
@@ -214,7 +213,7 @@ private fun Refused(m: Model, s: Screen.Refused) = Sheet(null, m::back, foot = {
 @Composable
 private fun Changed(m: Model, s: Screen.Changed) = Sheet(null, m::back, foot = {
     Big(Say.stayAway, { m.go(Screen.Servers) })
-    Big(Say.compareAgain, { m.back(); m.go(Screen.Compare(s.server.origin, s.print, 0)) }, kind = Kind.LINE).takeIf { s.print.isNotEmpty() }
+    Big(Say.compareAgain, { m.back(); m.go(Screen.Compare(s.server.origin, s.print)) }, kind = Kind.LINE).takeIf { s.print.isNotEmpty() }
 }) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Badge(Sym.bad, Tone.T, 84.dp, Burst); Txt(Say.changed(s.server.name), style = MaterialTheme.typography.headlineMedium) }
     Txt(Say.changedB)
@@ -508,16 +507,16 @@ private fun Version(m: Model) {
             Update.State.Broken -> Group({ Line(Say.broken, same(have), Sym.bad, Tone.T) })
             is Update.State.Here, is Update.State.Loading -> {
                 val new = if (news is Update.State.Here) news.new else (news as Update.State.Loading).new
-                Group({ Line(Say.isHere("0.1.${new.number}"), same(Formatter.formatShortFileSize(context, new.size)), Sym.rocket, Tone.P) })
+                Group({ Line(Say.isHere(new.shown), same(Formatter.formatShortFileSize(context, new.size)), Sym.rocket, Tone.P) })
                 if (news is Update.State.Loading) Wave(news.part)
                 Small(Say.youHave(have))
             }
             is Update.State.Ready -> if (bad) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Badge(Sym.key, Tone.T, 84.dp, Gem); Txt(Say.otherKey("0.1.${news.new.number}"), style = MaterialTheme.typography.headlineMedium) }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { Badge(Sym.key, Tone.T, 84.dp, Gem); Txt(Say.otherKey(news.new.shown), style = MaterialTheme.typography.headlineMedium) }
                 Txt(Say.otherKeyB)
                 Group({ Line(Say.copyLinks, Say.remembered(m.servers.size), Sym.link, onClick = { context.copy(m.servers.joinToString("\n") { "${it.name}: ${it.origin.url}" }); m.say(Say.copied) }) { Icon(Sym.copy, null, Modifier.size(22.dp)) } })
             } else {
-                Group({ Line(Say.isHere("0.1.${news.new.number}"), same(Formatter.formatShortFileSize(context, news.new.size)), Sym.rocket, Tone.P) }, { Line(Say.complete, Say.completeB, Sym.check) }, { Line(Say.sameKey, Say.sameKeyB, Sym.key) })
+                Group({ Line(Say.isHere(news.new.shown), same(Formatter.formatShortFileSize(context, news.new.size)), Sym.rocket, Tone.P) }, { Line(Say.complete, Say.completeB, Sym.check) }, { Line(Say.sameKey, Say.sameKeyB, Sym.key) })
             }
         }
         Group({ Toggle(Say.lookDaily, m.settings.lookForNew, { m.set(m.settings.copy(lookForNew = it)) }, Say.lookDailyB, Sym.clock) })

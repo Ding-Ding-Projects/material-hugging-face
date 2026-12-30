@@ -8,7 +8,10 @@ private const val LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
-/** Six groups of four letters from the first 120 bits of a certificate's SHA-256. The desktop app and the web app show the same. */
+/** What is pinned: the public key and not the certificate, which the web app writes anew each year or when its address changes. */
+fun printOf(certificate: java.security.cert.X509Certificate): String = hex(sha256(certificate.publicKey.encoded))
+
+/** Six groups of four letters from the first 120 bits of the public key's SHA-256. The desktop app and the web app show the same. */
 fun codeOf(print: ByteArray): List<String> {
     var bits = 0
     var held = 0

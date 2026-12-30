@@ -127,6 +127,7 @@ await does('alerts can be switched on', async () => {
   await press('Menu'); await press('Alerts'); await press('Alerts from 10.0.2.2');
   await until('no line to the web app', async () => (await control('/seen')).lines === 1);
   await sleep(500); picture('alerts');
+  must(!(await control('/seen')).cookieAtAlerts, 'the cookie went along');
 });
 let asked;
 await does('an alert arrives while the app is in the background', async () => {
@@ -159,17 +160,21 @@ await does('an alert arrives in deep sleep, as far as an emulator can show it', 
 });
 await does('no sign-in lies readable on the phone', async () => {
   start(); await wait('Studio PC', 40); sh('input keyevent KEYCODE_HOME'); await sleep(3000);
-  const { sessions } = await control('/seen');
+  const { sessions, keys } = await control('/seen');
   try { adb('root'); await sleep(2500); adb('wait-for-device'); } catch {}
   must(/uid=0/.test(sh('id')), 'this emulator gives no root, not tried');
   const all = sh(`ls -R /data/data/${APP} | wc -l`).trim();
-  const found = sh(`grep -rlE '${sessions.join('|')}|steamed-buns-42' /data/data/${APP} 2>/dev/null || true`).trim();
+  const found = sh(`grep -rlE -- '${[...sessions, ...keys].join('|')}|steamed-buns-42' /data/data/${APP} 2>/dev/null || true`).trim();
   must(!found, `readable in ${found}`);
   must(/<string name="/.test(sh(`cat /data/data/${APP}/shared_prefs/sessions.xml`)), 'the sign-in was not kept at all');
   return `${all} entries looked through`;
 });
 await does('starts again after being ended, still signed in', async () => { sh(`am force-stop ${APP}`); start(); await wait('Studio PC', 40); });
 
+await does('takes a renewed certificate with the same key without asking', async () => {
+  const { code } = await control('/seen'); const now = (await control('/renew')).code; must(code.join() === now.join(), 'the code changed');
+  sh(`am force-stop ${APP}`); start(); await wait('Studio PC', 40);
+});
 await does('refuses another certificate and sends it nothing', async () => {
   sh('input keyevent KEYCODE_HOME'); await sleep(1500);
   await control('/other-certificate'); await control('/zero'); sh(`am force-stop ${APP}`); start();
@@ -213,12 +218,12 @@ await does('dark', async () => { sh('cmd uimode night yes'); await sleep(1500); 
 await does('on its side', async () => { sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); await sleep(2500); picture('on-its-side'); await wait(/Studio PC|10\.0\.2\.2/); sh('settings put system user_rotation 0'); await sleep(1500); });
 
 const number1 = () => (/versionCode=(\d+)/.exec(sh(`dumpsys package ${APP}`)) || [])[1];
-await does('an update signed with the same key goes over it and keeps everything', async () => { const r = install('two.apk', '-r'); must(/Success/.test(r), r); must(number1() === '1002', number1()); start(); await wait('Studio PC', 40); return 'still connected and signed in'; });
+await does('an update signed with the same key goes over it and keeps everything', async () => { const r = install('two.apk', '-r'); must(/Success/.test(r), r); must(number1() === '100200', number1()); start(); await wait('Studio PC', 40); return 'still connected and signed in'; });
 await does('alerts carry on after the update, without opening the app', async () => { sh('input keyevent KEYCODE_HOME'); await until('no line', async () => (await control('/seen')).lines >= 1, 60); });
-await does('an update signed with another key is refused', () => { const r = install('three-other-key.apk', '-r'); must(/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/.test(r), r); must(number1() === '1002', number1()); return /INSTALL_\w+/.exec(r)?.[0]; });
-await does('a new key that the old one vouches for is taken', async () => { const r = install('three-new-key.apk', '-r'); must(/Success/.test(r), r); must(number1() === '1003', number1()); start(); await wait('Studio PC', 40); return 'still connected and signed in'; });
+await does('an update signed with another key is refused', () => { const r = install('three-other-key.apk', '-r'); must(/INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match/.test(r), r); must(number1() === '100200', number1()); return /INSTALL_\w+/.exec(r)?.[0]; });
+await does('a new key that the old one vouches for is taken', async () => { const r = install('three-new-key.apk', '-r'); must(/Success/.test(r), r); must(number1() === '100300', number1()); start(); await wait('Studio PC', 40); return 'still connected and signed in'; });
 await does('after that the old key alone is refused', () => { const r = install('four-old-key.apk', '-r'); must(/INSTALL_FAILED/.test(r), r); return /INSTALL_\w+/.exec(r)?.[0]; });
-await does('the next update with the new key goes over it', () => { const r = install('four-new-key.apk', '-r'); must(/Success/.test(r), r); must(number1() === '1004', number1()); });
+await does('the next update with the new key goes over it', () => { const r = install('four-new-key.apk', '-r'); must(/Success/.test(r), r); must(number1() === '100400', number1()); });
 if (mode !== 'quick') await does('alerts carry on after the phone starts again, without opening the app', async () => {
   adb('reboot'); await sleep(8000); adb('wait-for-device'); await until('the phone did not start', () => { try { return sh('getprop sys.boot_completed').trim() === '1'; } catch { return false; } }, 150);
   await until('no line', async () => (await control('/seen')).lines >= 1, 120);

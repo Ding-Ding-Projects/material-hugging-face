@@ -14,7 +14,9 @@ import org.json.JSONArray
 
 /** Looks at the project's own release page, over the public web's ordinary certificates. */
 class Update(private val app: PhoneApp) {
-    data class New(val number: Int, val name: String, val size: Long, val digest: String, val url: String)
+    data class New(val number: Int, val name: String, val size: Long, val digest: String, val url: String) {
+        val shown get() = "0.1.${number / 100}" + if (number % 100 > 0) ".${number % 100}" else ""
+    }
     sealed interface State {
         data object Unknown : State
         data object Looking : State
@@ -103,7 +105,7 @@ class Update(private val app: PhoneApp) {
             return (0 until list.length()).asSequence().map { list.getJSONObject(it) }.filter { !it.optBoolean("draft") }.flatMap { r ->
                 val files = r.getJSONArray("assets")
                 (0 until files.length()).asSequence().map { files.getJSONObject(it) }.mapNotNull { a ->
-                    val n = Regex("""Material-Hugging-Face-0\.1\.(\d{1,7})\.apk""").matchEntire(a.getString("name"))?.groupValues?.get(1)?.toInt() ?: return@mapNotNull null
+                    val n = Regex("""Material-Hugging-Face-0\.1\.(\d{1,7})(?:\.(\d{1,2}))?\.apk""").matchEntire(a.getString("name"))?.groupValues?.let { it[1].toInt() * 100 + (it[2].toIntOrNull() ?: 0) } ?: return@mapNotNull null
                     val digest = a.optString("digest").removePrefix("sha256:")
                     val url = a.optString("browser_download_url")
                     if (n <= have || digest.length != 64 || !url.startsWith("https://github.com/")) null else New(n, a.getString("name"), a.optLong("size"), digest, url)
