@@ -1,5 +1,6 @@
 // The coding agents of this app in one place: Codex and OpenCode, their sessions, and the one door
 // through which another part of the app may follow and steer them from outside the window.
+import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createAgents } from './get.mjs';
 import { createSessions } from './sessions.mjs';
@@ -31,7 +32,7 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
     'code-get': async (o) => ({ version: await agents.install(o.id, { version: o.version }) }), 'code-get-stop': async (o) => { agents.stop(o.id); return {}; },
     'code-use': (o) => agents.use(o.id, { version: o.version, use: o.use }), 'code-drop': async (o) => { if ((await sessions.list()).some((s) => s.live && s.tool === o.id)) throw new Error('A session works with it. Stop that one first.'); return agents.remove(o.id, o.version); }, 'code-licence': async (o) => ({ text: await agents.licence(o.id) }),
     'code-list': async () => ({ list: await sessions.list(), prefs: sessions.prefs(), folders: sessions.folders() }), 'code-read': (o) => sessions.read(o.id, Number(o.after) || 0),
-    'code-start': (o) => sessions.start(o), 'code-say': (o) => sessions.say(o.id, o.text, o), 'code-again': (o) => sessions.again(o.id, o), 'code-answer': (o) => sessions.answer(o.id, o.item, o.choice, o.answers), 'code-stop': (o) => sessions.stop(o.id, { all: o.all === true }), 'code-stop-all': () => sessions.stopAll().then(() => ({})),
+    'code-start': (o) => sessions.start(o), 'code-say': (o) => sessions.say(o.id, o.text, o), 'code-again': (o) => sessions.again(o.id, o), 'code-answer': (o) => sessions.answer(o.id, o.item, o.choice, o.answers, o.next), 'code-yes': (o) => sessions.yes(o.id, o), 'code-stop': (o) => sessions.stop(o.id, { all: o.all === true }), 'code-stop-all': () => sessions.stopAll().then(() => ({})),
     'code-rights': (o) => sessions.rights(o.id, o.rights, o), 'code-prefs': (o) => sessions.setPrefs(o), 'code-changes': (o) => sessions.changes(o.id), 'code-diff': (o) => sessions.diff(o.id, o.turn, o.path), 'code-patch': async (o) => ({ text: await sessions.patch(o.id, o.turn) }), 'code-back': (o) => sessions.takeBack(o.id, o.turn, o.path),
     'code-rename': (o) => sessions.rename(o.id, o.title), 'code-copy': (o) => sessions.copy(o.id), 'code-set': (o) => sessions.set(o.id, o), 'code-act': (o) => sessions.act(o.id, o.what, o.value), 'code-archive': (o) => sessions.archive(o.id, o.on !== false), 'code-remove': (o) => sessions.remove(o.id), 'code-export': async (o) => ({ text: await sessions.export(o.id, o.as) }), 'code-size': async () => ({ size: await sessions.size() }),
   };
@@ -53,11 +54,14 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
     list: safe(async () => ({ sessions: await sessions.list() })),
     read: safe((id, after) => sessions.read(id, after)),
     start: safe(async ({ tool, folder, model, text: words, rights = 'ask' } = {}) => {
-      if (!['read', 'ask', 'edit'].includes(rights)) throw new Error('That much trust is only given in the app itself.'); await sessions.ready; if (!sessions.folders().includes(folder)) throw new Error('Choose a folder that was used in the app before.');
+      if (!['read', 'ask', 'edit'].includes(rights)) throw new Error('That much trust is only given in the app itself.'); await sessions.ready; const place = await realpath(String(folder)).catch(() => ''); if (!place || !sessions.folders().includes(place)) throw new Error('Choose a folder that was used in the app before.');
       const id = typeof model === 'string' ? model : model?.id ?? `${model?.source}:${model?.hint}:${model?.model}`; if (!known.has(id)) await outside.models(); if (!known.has(id)) throw new Error('Choose a model first.');
-      return sessions.start({ tool, folder, model: known.get(id), text: words, rights });
+      return sessions.start({ tool, folder: place, model: known.get(id), text: words, rights });
     }),
     say: safe(async (id, words) => { await sessions.ready; const s = (await sessions.list()).find((x) => x.id === id); if (s?.yolo && !sessions.prefs().outside.yolo) throw new Error('This session is in full yolo. From outside it can only be stopped, unless you allow more in the app.'); return sessions.say(id, words); }),
+    // From afar at most 25 yeses at a time, and never for what goes beyond the session's rights.
+    yes: safe(async (id) => { await sessions.ready; const s = (await sessions.list()).find((x) => x.id === id); if (!s) throw new Error('That session is not known.'); return { left: s.yes?.left ?? 0, used: s.yes?.used ?? 0, beyond: !!s.yes?.beyond }; }),
+    giveYes: safe(async (id, n) => { if (!(n >= 1)) throw new Error('Give a number from 1 to 25.'); const r = await sessions.yes(id, { add: n, most: 25 }); return { left: r.yes?.left ?? 0 }; }), takeYes: safe(async (id) => { await sessions.yes(id, { take: true }); return { left: 0 }; }),
     answer: safe((id, item, choice, answers) => sessions.answer(id, item, choice, answers)), stop: safe(async (id) => { const s = (await sessions.list()).find((x) => x.id === id); return sessions.stop(id, { all: !!s?.yolo }); }),
     yoloOff: safe(async (id) => { const s = (await sessions.list()).find((x) => x.id === id); if (s?.yolo) await sessions.rights(id, 'ask'); return {}; }),
     changes: safe((id) => sessions.changes(id)), diff: safe((id, turn, path) => sessions.diff(id, turn, path)), takeBack: safe((id, turn, path) => { if (!(Number(turn) > 0)) throw new Error('Taking everything back is only done in the app itself.'); return sessions.takeBack(id, turn, path); }),

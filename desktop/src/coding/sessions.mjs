@@ -31,11 +31,11 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
   const savePrefs = () => write(prefsFile, prefs);
   const ready = (async () => {
     const p = await readFile(prefsFile, 'utf8').then(JSON.parse, () => null); if (p) prefs = { ...prefs, ...p, yolo: { ...prefs.yolo, ...p.yolo }, outside: { ...prefs.outside, ...p.outside } };
-    for (const n of await readdir(root).catch(() => [])) { if (!ID.test(n)) continue; const a = await readFile(join(root, n, 'about.json'), 'utf8').then(JSON.parse, () => null); if (!a) continue; const s = { ...a, items: undefined, queue: [], live: undefined }; if (['starting', 'working', 'asking'].includes(s.state)) { s.state = 'idle'; s.cut = true; } s.step = undefined; all.set(n, s); }
+    for (const n of await readdir(root).catch(() => [])) { if (!ID.test(n)) continue; const a = await readFile(join(root, n, 'about.json'), 'utf8').then(JSON.parse, () => null); if (!a) continue; const s = { ...a, items: undefined, queue: [], live: undefined }; if (['starting', 'working', 'asking'].includes(s.state)) { s.state = 'idle'; s.cut = true; } s.step = undefined; s.yes = undefined; all.set(n, s); }
   })();
   const get = (id) => all.get(id) ?? fail('That session is not known.');
   async function items(s) { if (!s.items) { const l = await readFile(join(root, s.id, 'items.json'), 'utf8').then(JSON.parse, () => []); s.items ??= new Map(l.map((i) => [i.id, i.open ? { ...i, open: false } : ['running'].includes(i.state) ? { ...i, state: 'failed' } : i])); } return s.items; }
-  const shown = (s) => ({ id: s.id, tool: s.tool, title: s.title, folder: s.folder, model: s.model, context: s.model?.context, rights: s.rights, yolo: s.rights === 'yolo', yoloSince: s.yoloSince, scope: s.scope, helper: s.helper, effort: s.effort, state: s.state, step: s.step, error: s.error, needs: s.needs, note: s.note, at: s.at, made: s.made, tokens: s.tokens, plan: s.plan, turns: s.turns.length, ran: s.ran, cut: s.cut, copies: s.copies !== false, left: s.left, share: s.share, live: !!s.live, files: s.files, seq: s.seq, archived: s.archived });
+  const shown = (s) => ({ id: s.id, tool: s.tool, title: s.title, folder: s.folder, model: s.model, context: s.model?.context, rights: s.rights, yolo: s.rights === 'yolo', yoloSince: s.yoloSince, scope: s.scope, helper: s.helper, effort: s.effort, state: s.state, step: s.step, error: s.error, needs: s.needs, note: s.note, at: s.at, made: s.made, tokens: s.tokens, yes: s.yes, plan: s.plan, turns: s.turns.length, ran: s.ran, cut: s.cut, copies: s.copies !== false, left: s.left, share: s.share, live: !!s.live, files: s.files, seq: s.seq, archived: s.archived });
   const timers = new Map();
   function keep(s, soon = 700) { if (timers.has(s.id)) return; timers.set(s.id, setTimeout(() => { timers.delete(s.id); void flush(s); }, soon)); }
   const lines = new Map();
@@ -43,12 +43,20 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
   const change = (s, o = {}) => { Object.assign(s, o); s.seq++; emit({ id: s.id, seq: s.seq, session: shown(s) }); keep(s); };
   function put(s, item) { const was = s.items.get(item.id), i = { at: was?.at ?? item.at ?? now(), ...was, ...item, seq: ++s.seq }; for (const k of Object.keys(i)) if (i[k] === undefined) delete i[k]; s.items.set(i.id, i); if (i.kind === 'run' && !was) s.ran = (s.ran ?? 0) + 1; emit({ id: s.id, seq: s.seq, item: i }); keep(s); return i; }
 
+  /** One yes from the ones a person gave ahead. It is counted down before the answer goes out, so there are never more yeses than were given. */
+  function spend(s, live, id) {
+    const i = s.items.get(id); if (!(s.yes?.left > 0) || !i?.open || i.what === 'question' || (i.beyond && !s.yes.beyond) || !i.choices.includes('once') || !live.agent) return false;
+    const n = s.yes.used + 1; s.yes = { ...s.yes, left: s.yes.left - 1, used: n };
+    put(s, { ...i, open: false, answer: 'once', credit: n }); const about = s.items.get(i.about); if (about) put(s, { ...about, credit: n });
+    if (live.agent.answer(id, 'once') === false) { s.yes = { ...s.yes, left: s.yes.left + 1, used: n - 1 }; put(s, { ...i, open: false, answer: 'gone', credit: 0 }); }
+    change(s, {}); return true;
+  }
   /** What an open agent says, taken into the session. */
   const hear = (s, live) => (e) => {
     if (s.live !== live && !live.opening) return; s.seen = now();
     if (e.item) { if (e.item.kind === 'you') { const mine = [...s.items.values()].findLast((i) => i.kind === 'you' && i.mine && i.text === e.item.text && !i.met); if (mine) { mine.met = true; return; } } put(s, e.item); }
     if (e.more) { const i = s.items.get(e.more.item); if (!i) return; i[e.more.field] = ((i[e.more.field] ?? '') + e.more.text).slice(-4 * LONG); i.seq = ++s.seq; emit({ id: s.id, seq: s.seq, more: e.more }); keep(s, 3000); }
-    if (e.ask) { if (s.rights === 'yolo' && e.ask.what !== 'question') { live.agent?.answer(e.ask.id, 'once'); return; } put(s, { kind: 'ask', open: true, ...e.ask, id: e.ask.id, about: e.ask.item }); change(s, { state: 'asking' }); }
+    if (e.ask) { if (s.rights === 'yolo' && e.ask.what !== 'question') { live.agent?.answer(e.ask.id, 'once'); return; } put(s, { kind: 'ask', open: true, ...e.ask, id: e.ask.id, about: e.ask.item }); if (!spend(s, live, e.ask.id)) change(s, { state: 'asking' }); }
     if (e.closed) { const i = s.items.get(e.closed); if (i?.open) put(s, { ...i, open: false, answer: i.answer ?? 'gone' }); if (s.state === 'asking' && ![...s.items.values()].some((x) => x.open)) change(s, { state: 'working' }); }
     if (e.plan) change(s, { plan: e.plan });
     if (e.note) change(s, { note: e.note });
@@ -67,7 +75,7 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
     if (t) t.end = now(); const first = s.turns.find((x) => x.before), last = s.turns.findLast((x) => x.after);
     if (first && last) s.files = (await copies.compare(first.before, last.after).catch(() => [])).filter((f) => !inGit(f.path)).slice(0, 2000);
     if (error) put(s, { id: `e-${s.seq}`, kind: 'error', text: error }); if (stopped) put(s, { id: `n-${s.seq}`, kind: 'note', what: 'stopped' });
-    change(s, { state: error ? 'failed' : 'idle', error, at: now(), step: undefined }); void flush(s);
+    if (stopped) s.yes = undefined; change(s, { state: error ? 'failed' : 'idle', error, at: now(), step: undefined }); void flush(s);
     const next = s.queue.shift(); if (next && !error) void turn(s, next).catch((e) => change(s, { state: 'failed', error: e.message }));
   }
 
@@ -100,6 +108,8 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
   const folder = async (p) => { if (typeof p !== 'string' || !isAbsolute(p)) fail('Choose the folder it works in.'); const s = await stat(p).catch(() => undefined); if (!s?.isDirectory()) fail('That folder is not there.'); const r = await realpath(p); if (r === parse(r).root || r === await realpath(homedir()).catch(() => '')) fail('Choose a folder for this work, not a whole disk or your whole home folder.'); return r; };
   const level = (r) => (LEVELS.includes(r) ? r : 'ask');
   const always = (f) => (prefs.yolo.always ? 'always' : prefs.yolo.folders.includes(f) ? 'folder' : undefined);
+  /** How long full trust holds, as the person chose with their yes. */
+  const keepYolo = (scope, f) => { if (scope === 'folder' && !prefs.yolo.folders.includes(f)) prefs.yolo.folders.push(f); if (scope === 'always') prefs.yolo.always = true; return ['folder', 'always'].includes(scope) ? scope : 'session'; };
   const paths = (l) => (Array.isArray(l) ? l.map(String).filter((p) => isAbsolute(p)).slice(0, 50) : []);
 
   const api = {
@@ -111,7 +121,8 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
     async start(o) {
       await ready; if (!Object.hasOwn(AGENTS, o.tool)) fail('Choose who works first.'); const f = await folder(o.folder), model = cleanModel(o.model), text = String(o.text ?? '').trim(); if (!text) fail('Write what should be done first.');
       const scope = always(f); let rights = o.rights === undefined ? (scope ? 'yolo' : 'ask') : level(o.rights); if (rights === 'yolo' && !scope && o.sure !== true) fail('Full yolo needs a yes of its own.', { needs: 'yolo' });
-      const s = { id: `s-${randomBytes(6).toString('hex')}`, tool: o.tool, folder: f, title: text.split('\n')[0].slice(0, 80), model, rights, ...(rights === 'yolo' ? { yoloSince: now(), scope: scope ?? 'session' } : {}), helper: o.helper || undefined, effort: o.effort || undefined, copies: o.copies === false ? false : undefined, state: 'starting', at: now(), made: now(), seq: 0, ran: 0, turns: [], items: new Map(), queue: [] };
+      const held = rights === 'yolo' ? scope ?? keepYolo(o.scope, f) : undefined;
+      const s = { id: `s-${randomBytes(6).toString('hex')}`, tool: o.tool, folder: f, title: text.split('\n')[0].slice(0, 80), model, rights, ...(rights === 'yolo' ? { yoloSince: now(), scope: held } : {}), helper: o.helper || undefined, effort: o.effort || undefined, copies: o.copies === false ? false : undefined, state: 'starting', at: now(), made: now(), seq: 0, ran: 0, turns: [], items: new Map(), queue: [] };
       all.set(s.id, s); prefs.last = { tool: s.tool, model, rights: rights === 'yolo' ? 'ask' : rights, folder: f }; void savePrefs();
       if (rights === 'yolo') void trail(s, 'on');
       put(s, { id: `you-${s.seq}`, kind: 'you', mine: true, text, files: [...paths(o.files), ...paths(o.pictures)] }); change(s, {}); await flush(s);
@@ -128,15 +139,23 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
     },
     /** Goes on after something was missing: an account, a model, room for the copies. */
     async again(id, o = {}) { const s = get(id); await items(s); if (!['failed', 'idle'].includes(s.state)) return {}; if (o.copies === false) s.copies = false; const last = [...s.items.values()].findLast((i) => i.kind === 'you'); if (!last) return {}; void turn(s, { text: s.agent && last.met ? 'Go on.' : last.text, files: [], pictures: [] }).catch((e) => change(s, { state: 'failed', error: e.message, needs: e.needs })); return {}; },
-    async answer(id, item, choice, answers) {
+    async answer(id, item, choice, answers, next = 0) {
       const s = get(id), i = s.items?.get(item); if (!i?.open || !s.live?.agent) fail('That question is over.'); if (!i.choices.includes(choice)) fail('That is not one of the answers.');
       put(s, { ...i, open: false, answer: choice, ...(answers && i.questions?.some((q) => q.secret) ? {} : answers ? { answers } : {}) }); if (!s.live.agent.answer(item, choice, answers)) fail('That question is over.');
       if (choice === 'no' && typeof answers?.why === 'string' && answers.why.trim() && s.tool === 'codex') await s.live.agent.send(answers.why.trim()).catch(() => {});
-      if (![...s.items.values()].some((x) => x.open)) change(s, { state: 'working' }); return {};
+      if (choice === 'once' && next) await api.yes(id, { add: next }); if (s.state === 'asking' && ![...s.items.values()].some((x) => x.open)) change(s, { state: 'working' }); return {};
+    },
+    /** Yes credits: the next so many asks of this session are answered with yes. They end with the session, or when it is stopped. */
+    async yes(id, { add = 0, take = false, beyond, most = 1000 } = {}) {
+      await ready; const s = get(id); if (take) { change(s, { yes: undefined }); return shown(s); } if (s.rights === 'yolo') fail('In full yolo nothing asks, so there is nothing to give a yes for.');
+      add = Number(add); if (!Number.isInteger(add) || add < 0 || add > most || (!add && beyond === undefined)) fail(`Give a number from 1 to ${most}.`); const was = s.yes ?? { left: 0, used: 0, beyond: false }; if (was.left + add > 1000) fail('A session holds up to 1000 yes credits.');
+      s.yes = { left: was.left + add, used: was.used, beyond: typeof beyond === 'boolean' ? beyond : was.beyond }; change(s, {}); await items(s);
+      if (s.live?.agent) for (const i of [...s.items.values()]) if (i.open) spend(s, s.live, i.id);
+      if (s.state === 'asking' && ![...s.items.values()].some((x) => x.open)) change(s, { state: 'working' }); return shown(s);
     },
     /** Asks the agent to stop. When it does not, or when everything should end, the agent and all it started are ended. */
     async stop(id, { all: every = false } = {}) {
-      const s = get(id), l = s.live; if (!l) return {}; s.queue.length = 0;
+      const s = get(id), l = s.live; if (s.yes) change(s, { yes: undefined }); if (!l) return {}; s.queue.length = 0;
       if (l.opening) { l.stop.abort(); return {}; }
       if (!every && s.rights !== 'yolo') { const over = new Promise((ok) => { const off = api.on((e) => { if (e.id === id && e.session && !['working', 'asking'].includes(e.session.state)) { off(); ok(true); } }); setTimeout(() => { off(); ok(false); }, 6000).unref?.(); }); if (!['working', 'asking'].includes(s.state)) return {}; await l.agent.stop().catch(() => {}); if (await over) return {}; }
       l.ended = true; const busy = ['working', 'asking'].includes(s.state); clearInterval(l.timer); await l.agent.end().catch(() => {}); if (s.live === l) s.live = undefined; unlend(s.id); if (busy && ['working', 'asking'].includes(s.state)) await turnOver(s, l, { stopped: true }); else change(s, {}); return {};
@@ -146,8 +165,8 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
       await ready; const s = get(id); r = level(r); if (r === s.rights) return shown(s);
       if (r === 'yolo') {
         if (o.sure !== true) fail('Full yolo needs a yes of its own.', { needs: 'yolo' });
-        const scope = ['folder', 'always'].includes(o.scope) ? o.scope : 'session'; if (scope === 'folder' && !prefs.yolo.folders.includes(s.folder)) prefs.yolo.folders.push(s.folder); if (scope === 'always') prefs.yolo.always = true; await savePrefs();
-        s.rights = r; await s.live?.agent?.rights(r); change(s, { yoloSince: now(), scope }); void trail(s, 'on');
+        const scope = keepYolo(o.scope, s.folder); await savePrefs();
+        s.rights = r; await s.live?.agent?.rights(r); change(s, { yoloSince: now(), scope, yes: undefined }); void trail(s, 'on');
         for (const i of [...(await items(s)).values()]) if (i.open && i.what !== 'question') await api.answer(id, i.id, 'once').catch(() => {});
       } else { if (s.rights === 'yolo') { if (s.scope === 'folder') prefs.yolo.folders = prefs.yolo.folders.filter((f) => f !== s.folder); if (s.scope === 'always') prefs.yolo.always = false; await savePrefs(); void trail(s, 'off'); } s.rights = r; await s.live?.agent?.rights(r); change(s, { yoloSince: undefined, scope: undefined }); }
       return shown(s);
@@ -169,7 +188,7 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
     },
     async rename(id, title) { const s = get(id), t = String(title).trim().slice(0, 120); if (!t) fail('Give it a name.'); await s.live?.agent?.rename?.(t).catch(() => {}); change(s, { title: t, named: true }); return shown(s); },
     /** A second session that goes on from here, so that both ways can be tried. */
-    async copy(id) { await ready; const s = get(id); if (!s.agent) fail('It has not begun yet.'); const l = await items(s), n = { ...structuredClone({ ...s, items: undefined, live: undefined, queue: undefined }), id: `s-${randomBytes(6).toString('hex')}`, title: `${s.title} (2)`, named: true, state: 'idle', at: now(), made: now(), copyOf: true, turns: [], files: [], items: new Map([...l].map(([k, v]) => [k, { ...v }])), queue: [], rights: s.rights === 'yolo' ? 'ask' : s.rights, yoloSince: undefined, scope: undefined }; all.set(n.id, n); change(n, {}); await flush(n); return { id: n.id }; },
+    async copy(id) { await ready; const s = get(id); if (!s.agent) fail('It has not begun yet.'); const l = await items(s), n = { ...structuredClone({ ...s, items: undefined, live: undefined, queue: undefined }), id: `s-${randomBytes(6).toString('hex')}`, title: `${s.title} (2)`, named: true, state: 'idle', at: now(), made: now(), copyOf: true, turns: [], files: [], items: new Map([...l].map(([k, v]) => [k, { ...v }])), queue: [], rights: s.rights === 'yolo' ? 'ask' : s.rights, yoloSince: undefined, scope: undefined, yes: undefined }; all.set(n.id, n); change(n, {}); await flush(n); return { id: n.id }; },
     async set(id, o) { const s = get(id); if (['starting', 'working', 'asking'].includes(s.state)) fail('Stop it first, or wait until it is done.'); if (o.model) s.model = cleanModel(o.model); if (o.helper !== undefined) s.helper = o.helper || undefined; if (o.effort !== undefined) s.effort = o.effort || undefined; await sleep(s); change(s, {}); return shown(s); },
     /** What an agent can do beside answering: its own commands, a shorter history, a review, a command of the person's own. */
     async act(id, what, value) {

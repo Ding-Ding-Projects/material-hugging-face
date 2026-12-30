@@ -7,7 +7,7 @@ import { createSessions } from '../src/coding/sessions.mjs';
 import { toItem as fromCodex } from '../src/coding/codex.mjs';
 import { toItem as fromOpenCode, PERMISSIONS } from '../src/coding/opencode.mjs';
 
-const room = () => realpathSync(mkdtempSync(join(tmpdir(), 'coding-'))), tick = (ms = 20) => new Promise((r) => setTimeout(r, ms)), model = { hub: 'tea/coder' };
+const room = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'coding-'))), tick = (ms = 20) => new Promise((r) => setTimeout(r, ms)), model = { hub: 'tea/coder' };
 /** An agent whose every word the test chooses. */
 function setUp({ dir = room(), held, prepare = async () => [{ source: 'hub', model: 'tea/coder' }], ...more } = {}) {
   const opened = [], lent = new Set();
@@ -49,8 +49,24 @@ test('sessions are there after a restart, and what was running is said to be cut
 });
 test('taking a turn back leaves alone what a person changed after it', async () => {
   const { api, opened } = setUp(), folder = room(), at = (n) => join(folder, n); writeFileSync(at('a'), 'one\n'); writeFileSync(at('b'), 'one\n'); const { id } = await api.start({ tool: 'codex', folder, model, text: 'x' }); const a = await until(() => opened[0]?.sent.length && opened[0]);
-  await assert.rejects(api.takeBack(id, 1), /Stop it first/); writeFileSync(at('a'), 'agent\n'); writeFileSync(at('b'), 'agent\n'); a.o.on({ turn: 'idle' }); await until(async () => (await api.changes(id)).turns[0].files.length === 2); writeFileSync(at('b'), 'mine since\n');
+  await assert.rejects(api.takeBack(id, 1), /Stop it first/); writeFileSync(at('a'), 'agent\n'); writeFileSync(at('b'), 'agent\n'); a.o.on({ turn: 'idle' }); await until(async () => (await api.read(id)).session.state === 'idle'); assert.equal((await api.changes(id)).turns[0].files.length, 2); writeFileSync(at('b'), 'mine since\n');
   const r = await api.takeBack(id, 1); assert.deepEqual(r.done, ['a']); assert.deepEqual(r.later, ['b']); assert.equal(readFileSync(at('b'), 'utf8'), 'mine since\n'); await api.takeBack(id, 0); assert.equal(readFileSync(at('b'), 'utf8'), 'one\n'); assert.match(await api.patch(id, 1), /-one\n\+agent/); await api.close();
+});
+test('yes credits answer the next asks, one each, and never more than were given', async () => {
+  const { api, opened, dir } = setUp(), folder = room(), { id } = await api.start({ tool: 'codex', folder, model, text: 'a' }), a = await until(() => opened[0]?.sent.length && opened[0]), see = async () => (await api.read(id)).session, ask = (n, more = {}) => a.o.on({ ask: { id: n, what: 'run', line: n, choices: ['once', 'session', 'no'], ...more } });
+  for (const add of [0, -1, 1.5, 1001, 'x']) await assert.rejects(api.yes(id, { add }), /number from 1/);
+  ask('q0'); await api.answer(id, 'q0', 'once', undefined, 3); assert.deepEqual((await see()).yes, { left: 3, used: 0, beyond: false }); a.o.on({ item: { id: 'r1', kind: 'run', line: 'x', state: 'running' } });
+  ask('q1', { item: 'r1' }); assert.equal((await see()).yes.left, 2); assert.equal((await api.read(id)).items.find((i) => i.id === 'r1').credit, 1); assert.equal((await see()).state, 'working');
+  // What goes beyond the rights and what has a choice still asks, and a no costs nothing.
+  ask('q2', { what: 'more', beyond: true }); ask('q3', { what: 'question', questions: [] }); assert.equal((await see()).state, 'asking'); assert.equal((await see()).yes.left, 2); await api.answer(id, 'q2', 'no'); await api.answer(id, 'q3', 'no'); assert.equal((await see()).yes.left, 2);
+  // Five at the same time, from helpers at work together, with two left.
+  for (const n of ['h1', 'h2', 'h3', 'h4', 'h5']) ask(n); assert.equal(a.answers.filter(([n, c]) => /^h/.test(n) && c === 'once').length, 2); assert.equal((await see()).yes.left, 0); assert.equal((await see()).state, 'asking');
+  // New ones go to the asks that wait, and the rest is kept.
+  await api.yes(id, { add: 5 }); assert.equal((await see()).yes.left, 2); assert.equal((await see()).state, 'working'); assert.equal((await see()).yes.used, 6);
+  ask('q4', { what: 'more', beyond: true }); await api.yes(id, { beyond: true }); assert.equal((await see()).yes.left, 1); await api.yes(id, { take: true }); assert.equal((await see()).yes, undefined); ask('q5'); assert.equal((await see()).state, 'asking'); await api.answer(id, 'q5', 'once');
+  // An ask that ended by itself gives its yes back.
+  await api.yes(id, { add: 1 }); const was = a.answer; a.answer = () => false; ask('q6'); assert.equal((await see()).yes.left, 1); a.answer = was; await api.stop(id); assert.equal((await see()).yes, undefined);
+  await api.yes(id, { add: 4 }); await tick(900); assert.equal((await setUp({ dir }).api.read(id)).session.yes, undefined); await api.rights(id, 'yolo', { sure: true }); assert.equal((await see()).yes, undefined); await assert.rejects(api.yes(id, { add: 1 }), /nothing asks/); await api.close();
 });
 test('a whole disk or the home folder is refused', async () => { const { api } = setUp(); for (const folder of [parse(homedir()).root, homedir(), 'relative', join(room(), 'none')]) await assert.rejects(api.start({ tool: 'codex', folder, model, text: 'x' })); });
 test('what the two agents say becomes the same kinds of item', () => {

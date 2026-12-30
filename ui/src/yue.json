@@ -2314,5 +2314,9 @@
   "The model was not made ready.": "個模型準備唔到。",
   "It did not work.": "唔得。",
   "Stopped.": "停咗。",
-  "This app does not do that.": "呢個程式唔做嗰樣嘢。"
+  "This app does not do that.": "呢個程式唔做嗰樣嘢。",
+  "Give a number from 1 to 25.": "俾個 1 至 25 嘅數。",
+  "Give a number from 1 to {}.": "俾個 1 至 {} 嘅數。",
+  "A session holds up to 1000 yes credits.": "一個工作階段最多有 1000 個應承額。",
+  "In full yolo nothing asks, so there is nothing to give a yes for.": "全放手模式唔會問，所以唔使預先應承。"
 }

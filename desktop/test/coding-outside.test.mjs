@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCoding } from '../src/coding/index.mjs';
 
-const room = () => realpathSync(mkdtempSync(join(tmpdir(), 'outside-'))), tick = () => new Promise((r) => setTimeout(r, 30));
+const room = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'outside-'))), tick = () => new Promise((r) => setTimeout(r, 30));
 function setUp() {
   const dir = room(), opened = [], lent = [];
   const act = async (o) => { const f = { 'here-list': [{ what: { kind: 'file', path: '/secret/place/tea.gguf' }, name: 'Tea 7B', from: 'llama.cpp' }, { what: { kind: 'ollama', model: 'plain' }, name: 'plain', from: 'Ollama' }], 'here-go': { key: 'k', state: 'running', step: 'start' }, 'here-state': [{ key: 'k', state: 'done', answer: { url: 'http://127.0.0.1:5', model: o.what?.model ?? 'tea' } }], 'ollama-show': { can: ['completion'] } }[o.op]; return { ok: true, output: JSON.stringify(f ?? {}) }; };
@@ -22,6 +22,10 @@ test('from outside a session is started with less trust only, in a folder that w
 test('a session in full yolo can only be stopped from outside, unless that was allowed', async () => {
   const { coding, opened, run } = setUp(), folder = room(), out = coding.outside, { id } = await run({ op: 'code-start', tool: 'codex', folder, model: { hub: 'tea/big' }, text: 'a', rights: 'yolo', sure: true }); await tick();
   assert.match((await out.say(id, 'more')).error, /only be stopped/); assert.equal((await out.stop(id)).ok, true); assert.equal(opened[0].ended, true); await run({ op: 'code-prefs', outsideYolo: true }); assert.equal((await out.say(id, 'more')).ok, true); await tick(); await out.yoloOff(id); assert.equal((await out.read(id)).session.rights, 'ask'); assert.match((await out.takeBack(id, 0)).error, /only done in the app/); await coding.close();
+});
+test('yes credits from outside come in small numbers and never go beyond the rights', async () => {
+  const { coding, run } = setUp(), out = coding.outside, { id } = await run({ op: 'code-start', tool: 'codex', folder: room(), model: { hub: 'tea/big' }, text: 'a' }); await tick();
+  for (const n of [0, 26, 1.5]) assert.match((await out.giveYes(id, n)).error, /1 to 25/); assert.deepEqual(await out.giveYes(id, 10), { ok: true, left: 10 }); assert.deepEqual(await out.yes(id), { ok: true, left: 10, used: 0, beyond: false }); assert.equal((await out.list()).sessions[0].yes.left, 10); assert.deepEqual(await out.takeYes(id), { ok: true, left: 0 }); await coding.close();
 });
 test('a model that cannot use tools is named before anything runs', async () => {
   const { coding, opened, run } = setUp(), { id } = await run({ op: 'code-start', tool: 'opencode', folder: room(), model: { what: { kind: 'ollama', model: 'plain' } }, text: 'a' }); await tick(); await tick(); const r = await run({ op: 'code-read', id }); assert.equal(r.session.state, 'failed'); assert.match(r.session.error, /cannot use tools/); assert.equal(r.session.needs, 'model'); assert.equal(opened.length, 0); await assert.rejects(run({ op: 'code-nothing' }), /not allowed/); await coding.close();

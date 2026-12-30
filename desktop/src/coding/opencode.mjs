@@ -86,7 +86,7 @@ export async function openOpenCode({ program, folder, model, rights, resume, cop
   function asked(p) {
     const key = JSON.stringify([p.permission, p.always ?? p.patterns]); if (level === 'yolo' || always.has(key)) return void reply(p.id, 'once');
     const m = p.metadata ?? {}, call = p.tool?.callID, item = [...items.values()].find((i) => i.call === call)?.id, diff = m.diff ?? '', files = m.files?.length ? m.files.map((f) => ({ path: f.relativePath ?? f.filePath, how: { add: 'add', delete: 'delete' }[f.type] ?? 'edit', diff: f.patch ?? f.diff, ...counts(f.patch ?? f.diff) })) : [{ path: String(m.filepath ?? p.patterns?.[0] ?? '').replace(folder, '').replace(/^[\\/]/, '').replaceAll('\\', '/'), how: 'edit', diff, ...counts(diff) }];
-    const ask = p.permission === 'bash' ? { what: 'run', line: m.command ?? p.patterns.join('\n'), folder } : p.permission === 'edit' ? { what: 'change', files } : { what: 'more', name: p.permission, line: String(m.url ?? m.filepath ?? m.query ?? p.patterns?.join('\n') ?? '') };
+    const ask = p.permission === 'bash' ? { what: 'run', line: m.command ?? p.patterns.join('\n'), folder } : p.permission === 'edit' ? { what: 'change', files } : { what: 'more', beyond: true, name: p.permission, line: String(m.url ?? m.filepath ?? m.query ?? p.patterns?.join('\n') ?? '') };
     asks.set(p.id, { reply: (c, a) => { if (c === 'session') always.add(key); if (c === 'stop') void stop(); return reply(p.id, c === 'once' || c === 'session' ? 'once' : 'reject', c === 'no' ? a?.why?.[0] ?? a?.why : undefined); } });
     on({ ask: { id: p.id, item, text: '', ...ask, choices: ['once', 'session', 'no', 'stop'] } });
   }

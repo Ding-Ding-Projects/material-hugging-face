@@ -10,7 +10,7 @@ import { closeTrees } from '../desktop/src/coding/tree.mjs';
 import { createLinks } from '../desktop/src/local/links.mjs';
 import { fakeCoder } from '../desktop/test/fake-coder.mjs';
 
-const base = realpathSync(mkdtempSync(join(tmpdir(), 'coding-'))), root = process.env.AGENTS_ROOT ?? join(base, 'programs'), home = join(base, 'home'), windows = process.platform === 'win32';
+const base = realpathSync.native(mkdtempSync(join(tmpdir(), 'coding-'))), root = process.env.AGENTS_ROOT ?? join(base, 'programs'), home = join(base, 'home'), windows = process.platform === 'win32';
 mkdirSync(home, { recursive: true }); const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: join(home, '.codex'), XDG_CONFIG_HOME: join(home, 'config'), XDG_DATA_HOME: join(home, 'data'), XDG_STATE_HOME: join(home, 'state'), XDG_CACHE_HOME: join(home, 'cache') }; mkdirSync(env.CODEX_HOME, { recursive: true });
 let bad = 0; const ok = (name, right, more = '') => { if (!right) bad++; console.log(`${right ? 'ok  ' : 'NOT OK'} ${name}${more ? ` ${more}` : ''}`); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
