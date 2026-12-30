@@ -43,6 +43,8 @@ for (const tool of process.argv[2] ? [process.argv[2]] : ['codex', 'opencode']) 
 
     await api.say(id, 'slow'); await until(id, 'it answers slowly', (x) => x.session.state === 'working' && x.items.some((i) => i.kind === 'text' && /tea tea/.test(i.text))); const t = Date.now(); await api.stop(id); r = await see(id); ok('stop ends the answer', idle(r) && r.items.some((i) => i.what === 'stopped'), `${Date.now() - t} ms`);
 
+    // Full trust reaches the whole computer, so it is only tried on one of GitHub Actions, which is thrown away.
+    if (process.env.GITHUB_ACTIONS === 'true') {
     let refused = ''; try { await api.rights(id, 'yolo'); } catch (e) { refused = e.needs; } ok('full yolo needs a yes of its own', refused === 'yolo');
     await api.rights(id, 'yolo', { sure: true }); const outside = join(base, `outside-${tool}.txt`), later = join(base, `late-${tool}.txt`);
     // What it starts in the background must end with it.
@@ -50,7 +52,9 @@ for (const tool of process.argv[2] ? [process.argv[2]] : ['codex', 'opencode']) 
     r = await until(id, 'it works alone', (x) => x.items.some((i) => i.kind === 'text' && /tea tea/.test(i.text) && i.at > t)); ok('in full yolo it asks nothing and may write outside the folder', existsSync(outside) && !r.items.some((i) => i.kind === 'ask' && i.at > t), JSON.stringify(r.items.filter((i) => i.kind === 'run').slice(-2).map((x) => [x.line, x.state, x.output])));
     await api.stop(id, { all: true }); r = await see(id); ok('stop everything ends the agent', idle(r) && !r.session.live); await wait(11_000); ok('and what it had started', !existsSync(later));
 
-    await api.rights(id, 'ask'); await api.close(); api = make(); r = await api.read(id); ok('after a restart the session is there with all its steps', r.items.filter((i) => i.kind === 'run').length >= 4 && r.session.state === 'idle', `${r.items.length} items`);
+    } else console.log('--   full yolo is only tried on a throwaway computer');
+
+    await api.rights(id, 'ask'); await api.close(); api = make(); r = await api.read(id); ok('after a restart the session is there with all its steps', r.items.filter((i) => i.kind === 'run').length >= 2 && r.session.state === 'idle', `${r.items.length} items`);
     await api.say(id, 'say: Still here.'); r = await until(id, 'it goes on after the restart', (x) => idle(x) && x.items.some((i) => i.kind === 'text' && /Still here/.test(i.text))); ok('and goes on where it was', r.session.state === 'idle');
     const { id: two } = await api.copy(id); await api.say(two, 'say: A second way.'); await until(two, 'the copy goes its own way', (x) => idle(x) && x.items.some((i) => /A second way/.test(i.text ?? ''))); ok('a copy goes its own way', !(await api.read(id)).items.some((i) => /A second way/.test(i.text ?? '')));
     if (tool === 'opencode') { await api.say(id, 'ask: Which tea?\nsay: Good choice.'); r = await until(id, 'it asks a question', asks); a = asks(r); ok('a question comes with its answers to choose', a.what === 'question' && a.questions[0].options.length === 2); await api.answer(id, a.id, 'once', { 0: ['Jasmine'] }); await until(id, 'it goes on after the answer', idle); ok('the answer reached the model', coder.heard.some((h) => h.done.some((x) => /Jasmine/.test(x)))); }

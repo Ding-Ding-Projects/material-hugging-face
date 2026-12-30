@@ -15,8 +15,12 @@ import { changesView, openLeftOut, takeBack } from './changes';
 import { EFFORTS, level, LEVELS } from './names';
 import { askView, counts, itemView, PICKS } from './parts';
 import { CONTEXTS, form, modelWhere, pickModel, startView } from './start';
-import { href, inOrder, type Item, itemsOf, know, live, type Model, NAMES, Refused, run, type Session, startCoding, stateWords } from './state';
+import { also, href, inOrder, type Item, itemsOf, know, live, type Model, NAMES, Refused, run, type Session, startCoding, stateWords } from './state';
 import { setRights, yoloSign } from './yolo';
+import { accountsView, heardAccount } from './accounts';
+import { commandsView, heardRun } from './commands';
+import { settingsView } from './settings';
+import { toolsView } from './tools';
 
 const find = newSearch(), drafts = new Map<string, { text: string; files: string[] }>(), shown = new Map<string, number>(); let old = false, narrowList = false;
 const bad = (e: unknown) => toast((e as Error).message, { tone: 'error' });
@@ -129,4 +133,9 @@ export function codingView(params: string[]): TemplateResult {
     ${tab ? PAGES[tab](params.slice(1)) : two === 'changes' && s ? changesView(s) : html`<div class="cd-body ${s ? '' : 'new'}">${sessionList(one)}<section class="cd-main">${s ? sessionView(s) : know.ready && /^s-/.test(one) ? html`<div class="empty"><p>${tp('That session is not here any more.', '嗰個工作階段唔喺度喇。')}</p><a class="h-pill" href="#/code/new">${tp('Start a new one', '開個新嘅')}</a></div>` : startView()}</section>${s ? side(s) : nothing}</div>`}
     <p class="muted cd-foot">${tp('Codex is made by OpenAI, OpenCode by Anomaly. This app is not made or endorsed by either.', 'Codex 係 OpenAI 出，OpenCode 係 Anomaly 出。呢個程式同佢哋冇關係，亦冇佢哋背書。')}</p></div>`;
 }
+also.command = heardRun; also.account = heardAccount;
+addTab('settings', 'tune', () => tp('Settings', '設定'), settingsView);
+addTab('tools', 'extension', () => tp('Tools and helpers', '工具同幫手'), toolsView);
+addTab('commands', 'list_alt', () => tp('Every command', '所有指令'), commandsView);
+addTab('accounts', 'account_circle', () => tp('Accounts and versions', '戶口同版本'), accountsView);
 export { Refused };

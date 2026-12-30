@@ -1,6 +1,6 @@
 {
  "about": "Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.",
- "commit": "04a7b9336ffa3396055e6517e993cacc9616495e",
+ "commit": "c26d89e9cc0f5f43c7f77784eaaad29dc25b34b0",
  "changedSince": true,
  "pictures": {
   "actions.webp": "7054d2cb0d749b0f19200c185d6040d2317b3196109039e8a4ec7bda46a42cb3",
@@ -11,7 +11,8 @@
   "chat.webp": "3c981db743af458f91ab9eb71c7a98eb08e45b005b52fe402371b1db957cfe35",
   "choose-from-list.webp": "6ef99bddb046651af4eeaf134871c873cee2bc4ee1d6e5b14205a1d76e80a620",
   "codex-resets.webp": "ec254e278623ca20c5aaf8ca46522eee88b4a102c71c59c5ad61913e155622a8",
-  "coding.webp": "f7e4b324600ba963ca87d954740aa49a64b96183a644e55e41ad790098995622",
+  "coding-settings.webp": "94f5e77f241bbd4f20d75f70579f777de263c273200438356689a875fdb9b50b",
+  "coding.webp": "44e109420cf34c5e436dc07f8b8d74cd75c466dcbed3b490d7c9b635a4a8a4e9",
   "colours.webp": "214d03921fb16250dc5e7117b34475b904e70e83347920287cc00b5b994c56b3",
   "commands.webp": "c2e35842f696df0e1cd02e9fb020f7b2fab7e9c2eeb3543c268c5deab7d2df44",
   "configuration.webp": "352c82f775972912fb0b7f3b33ca427e879b62111850a7d1592edc092dc67dca",
@@ -43,6 +44,7 @@
   "tour.webp": "9162d58f41f8168ab9bcdad725228ccb6ff09770aeaeae92c5b4d7ac81adc610",
   "training-guide.webp": "9a52cbaf67cbf94859876c16c88b87cdb69c53ad60139c328012fd954a61d92c",
   "training.webp": "95f7c75775504994085c8ebd08900b6d0b203c277e56fc8ece7238f6ab05d315",
-  "web-builder.webp": "d6771073e04f9e04e70c1fcf51fc34b3035de71a06fd26eec6f1355fd6101f2b"
+  "web-builder.webp": "d6771073e04f9e04e70c1fcf51fc34b3035de71a06fd26eec6f1355fd6101f2b",
+  "web-control.webp": "e8d3683169a9936c62d19e70457de474273c9c201460bfaa6ab021d892e72544"
  }
 }

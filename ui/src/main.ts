@@ -32,6 +32,7 @@ import webCss from './styles/web.css?inline';
 import machinesCss from './styles/machines.css?inline';
 import glassCss from './styles/glass.css?inline';
 import codingCss from './styles/coding.css?inline';
+import remoteCss from './styles/remote.css?inline';
 import googleCss from './styles/google.css?inline';
 
 // The docked panels are placed by their own rules in both looks.
@@ -40,7 +41,7 @@ dock.textContent = dockviewCss;
 document.head.prepend(dock);
 const modern = document.createElement('style');
 modern.id = 'modern-look';
-modern.textContent = [modernCss, shellCss, recordsCss, lookCss, personalCss, workspaceCss, toolsCss, apiCss, machinesCss, webCss, hubCss, chatCss, glassCss, codingCss, googleCss].join('\n');
+modern.textContent = [modernCss, shellCss, recordsCss, lookCss, personalCss, workspaceCss, toolsCss, apiCss, machinesCss, webCss, hubCss, chatCss, glassCss, codingCss, remoteCss, googleCss].join('\n');
 document.head.append(modern);
 for (const [name, value] of Object.entries(shapeVars())) document.documentElement.style.setProperty(name, value);
 applyTheme();

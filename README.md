@@ -186,6 +186,12 @@ Yes. Open Coding, choose a folder and a model, and write what should be done. Yo
 
 </details>
 
+<details><summary>Can I use the app from my phone or another computer?</summary>
+
+Yes. Open Web control under Local and press Host it. It puts up a page of your own in Docker, with a username and a password, and any browser at home can then chat with your models, watch downloads and answer coding agents. It is closed to everyone else until you open it to your home network, and never open to the internet.
+
+</details>
+
 <details><summary>Can the app keep models from working my computer all day?</summary>
 
 Yes. Open AI plan under Local and choose a limit for 5 hours and for a week. At the limit new work waits until the meter resets, and the app says when that is. It looks like a subscription, but nothing is sold: it is your own limit, and you can change it or switch it off.

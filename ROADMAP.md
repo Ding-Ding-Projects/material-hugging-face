@@ -13,7 +13,12 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] A Codex reset meter: the last reset for everyone, your own two reset times, a community estimate and updates in colour, tested against a made-up source
 - [ ] The meter of the graphics card on a real card
 - [x] Coding: Codex and OpenCode work in a folder as a chat, with every step and changed line, yes or no, yes credits, full yolo, and copies to take changes back; both real programs driven with a stand-in model on Linux
-- [ ] The same with both on Windows and a real model, every setting and command of both as forms, and a live movie of a session
+- [x] Every setting, command, tool server, helper, skill and account of both as forms, read from the makers' own lists
+- [ ] The same with both on Windows and a real model, and a live movie of a session
+- [x] Web control: one press puts up a page in Docker that sees and steers this app from any browser; several computers join it; signing in, the home network, attacks from other websites and a real job of Codex and of OpenCode approved from the page are tried on Linux in GitHub Actions, in the engines of Chrome and Safari
+- [ ] The same hosted from Windows with Docker Desktop, on a real iPhone, and on another computer over SSH
+- [ ] The live movie of a coding session on that page
+  - The page is built on the computer that hosts it, from files of the app, so no image is published anywhere. The app is its only installer: there is no separate wizard, script, ready-made system or cloud form, because each of those would put the page on a machine that nobody at home looks after, and it is made for the home network only
 - [x] The llama.cpp build made for NVIDIA cards comes by itself where the card and its driver can use it, and the one before stays when it does not start
 - [ ] Its speed on a real NVIDIA card
 - [x] Accounts, downloads, uploads, the shared cache and the configuration, tested against a made-up Hub

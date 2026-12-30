@@ -22,6 +22,7 @@ import { fitsView } from './fits';
 import { ring } from './ring';
 import { at, bytes, duration, fromWeb, isWeb, repoHref, TYPE_ICON, typeName } from './format';
 import { runLocalPart } from './run-local';
+import { remoteView } from '../remote/view';
 import { state } from './state';
 import { fail } from './form';
 
@@ -134,10 +135,10 @@ function serversView(): TemplateResult {
 
 export function localView(params: string[]): TemplateResult {
   const tab = params[0] ?? 'downloads';
-  const tabs: [string, string, string][] = [['downloads', tp('Downloads', '下載'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['backups', tp('Backups', '備份'), 'encrypted'], ['fits', tp('What runs here', '呢度行到咩'), 'speed'], ['servers', say('Model servers'), 'memory'], ['plan', tp('AI plan', 'AI 計劃'), 'timer']];
+  const tabs: [string, string, string][] = [['downloads', tp('Downloads', '下載'), 'download'], ['cache', say('Cache'), 'inventory_2'], ['backups', tp('Backups', '備份'), 'encrypted'], ['fits', tp('What runs here', '呢度行到咩'), 'speed'], ['servers', say('Model servers'), 'memory'], ['plan', tp('AI plan', 'AI 計劃'), 'timer'], ['web', tp('Web control', '網頁控制'), 'devices']];
   const live = state.downloads.filter((d) => d.state !== 'done').length + pulls().filter((d) => d.state !== 'done').length;
   return html`${pageHeader(say('On this computer'), undefined, btn(say('Settings of the folders'), () => { location.hash = at('config', 'folders'); }, { kind: 'text', icon: 'tune' }))}
     <nav class="h-tabs">${tabs.map(([k, l, i]) => html`<a href=${at('local', k)} class=${k === tab ? 'on' : ''} aria-current=${k === tab ? 'page' : nothing}>${icon(i)}<span>${l}</span>${k === 'downloads' && live ? html`<small>${live}</small>` : k === 'backups' && backupsRunning() ? html`<small>${backupsRunning()}</small>` : nothing}</a>`)}</nav>
-    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'backups' ? backupsView() : tab === 'fits' ? fitsView() : tab === 'servers' ? serversView() : tab === 'plan' ? aiPlanView() : downloadsView()}`;
+    ${!hub() ? empty(WHY_NO_HUB, 'desktop_windows') : tab === 'cache' ? cacheView() : tab === 'backups' ? backupsView() : tab === 'fits' ? fitsView() : tab === 'servers' ? serversView() : tab === 'plan' ? aiPlanView() : tab === 'web' ? remoteView() : downloadsView()}`;
 }
 export { card };

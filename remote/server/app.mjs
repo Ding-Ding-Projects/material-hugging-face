@@ -143,7 +143,7 @@ export async function createRemote({ dir, web, socket, version = '', now = Date.
   let desk;
   if (socket) {
     await rm(socket, { force: true });
-    desk = net.createServer({ allowHalfOpen: true }, (c) => { let text = ''; c.setEncoding('utf8'); c.on('error', () => {}); c.on('data', (x) => { text += x; if (text.length > SMALL) c.destroy(); }); c.on('end', async () => { let out; try { const o = JSON.parse(text); if (!Object.hasOwn(MANAGE, o?.do ?? '')) throw new No('gone'); out = { ok: true, ...(await MANAGE[o.do](o)) }; } catch (e) { out = { ok: false, code: e instanceof No ? e.code : 'broken' }; } c.end(JSON.stringify(out)); }); });
+    desk = net.createServer({ allowHalfOpen: true }, (c) => { let text = ''; c.setEncoding('utf8'); c.on('error', () => {}); let asked = false; const answer = async () => { if (asked) return; asked = true; let out; try { const o = JSON.parse(text); if (!Object.hasOwn(MANAGE, o?.do ?? '')) throw new No('gone'); out = { ok: true, ...(await MANAGE[o.do](o)) }; } catch (e) { out = { ok: false, code: e instanceof No ? e.code : 'broken' }; } c.end(JSON.stringify(out)); }; c.on('data', (x) => { text += x; if (text.length > SMALL) c.destroy(); else if (text.endsWith('\n')) void answer(); }); c.on('end', answer); }); // a question ends with a new line, or with the end of the call
     await new Promise((ok, no) => { desk.once('error', no); desk.listen(socket, ok); });
   }
   const listen = (s, port, host) => new Promise((ok, no) => { s.once('error', no); s.listen(port, host, () => { s.removeListener('error', no); ok(s.address().port); }); });

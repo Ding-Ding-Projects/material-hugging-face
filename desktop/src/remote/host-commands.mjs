@@ -1,7 +1,7 @@
 // What Docker is asked for. The container gets no folder of the computer, no way to Docker itself,
 // no extra rights and nothing to write on but its own small volume.
 export const LABEL = 'material-hugging-face.remote', NAME = 'material-hugging-face-remote';
-export const image = ({ tag, dir, version = '' }) => ['build', '--quiet', '--tag', tag, '--label', `${LABEL}=${version || 'yes'}`, dir];
+export const image = ({ tag, dir, version = '', quiet = true }) => ['build', ...(quiet ? ['--quiet'] : ['--progress', 'plain']), '--tag', tag, '--label', `${LABEL}=${version || 'yes'}`, dir];
 /** `here` is a port for this computer only. `far` is the port of the home network, and is missing while that is off. */
 export const start = ({ name = NAME, image: tag, volume = name, here, far, version = '' }) => [
   'run', '--detach', '--name', name, '--label', `${LABEL}=${version || 'yes'}`, '--restart', 'unless-stopped', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '100', '--memory', '512m',

@@ -32,8 +32,8 @@ export const stopLinks = () => links().stop();
 
 /** The coding agents: their sessions use the models here and at Hugging Face through the same bridge as the connected apps. */
 let coders;
-export function startCoding({ dir, version }) {
-  coders ??= createCoding({ dir, version, act: runAction, links, plan: aiPlan, hubModels: async () => { const r = await hugging.client.call('router.models'); if (!r.ok) throw new Error(r.error); return (r.data?.data ?? r.data ?? []).filter((m) => m.providers?.some((p) => p.supports_tools)).map((m) => ({ id: m.id, context: Math.max(0, ...m.providers.map((p) => p.context_length ?? 0)) || undefined })); } });
+export function startCoding({ dir, version, browse, askKey }) {
+  coders ??= createCoding({ dir, version, browse, askKey, act: runAction, links, plan: aiPlan, hubModels: async () => { const r = await hugging.client.call('router.models'); if (!r.ok) throw new Error(r.error); return (r.data?.data ?? r.data ?? []).filter((m) => m.providers?.some((p) => p.supports_tools)).map((m) => ({ id: m.id, context: Math.max(0, ...m.providers.map((p) => p.context_length ?? 0)) || undefined })); } });
   return coders;
 }
 export const coding = () => coders;

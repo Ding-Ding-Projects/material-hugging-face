@@ -56,7 +56,10 @@ function tell(was: Session | undefined, s: Session): void {
   if (s.state === 'idle' && ['working', 'asking'].includes(was.state)) say('info', tp(`${NAMES[s.tool]} is done: ${s.title}`, `${NAMES[s.tool]} 做完：${s.title}`));
   if (s.state === 'failed') say('error', tp(`${NAMES[s.tool]} stopped: ${s.title}`, `${NAMES[s.tool]} 停咗：${s.title}`), s.error);
 }
+/** The pages beside the sessions hear of their commands and sign-ins here. */
+export const also: { command?: (id: string) => void; account?: (id: Tool) => void } = {};
 export function hear(e: any): void {
+  if (e.command) { also.command?.(e.command); return; } if (e.account) { also.account?.(e.account); return; }
   if (e.agent) { const a = know.agents.find((x) => x.id === e.agent); if (a) { a.job = e.job; if (!e.job) void run<Agent[]>('agents').then((l) => { know.agents = l; redraw(); }, () => {}); } soon(); return; }
   if (e.gone) { know.sessions.delete(e.id); know.items.delete(e.id); workChanged(); redraw(); return; }
   if (e.session) { const was = know.sessions.get(e.id); know.sessions.set(e.id, e.session); tell(was, e.session); if (!know.folders.includes(e.session.folder)) know.folders.unshift(e.session.folder); if (was?.state !== e.session.state) workChanged(); }

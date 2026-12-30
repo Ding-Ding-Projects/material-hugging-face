@@ -4,6 +4,7 @@ import { html, nothing, TemplateResult } from 'lit';
 import { tp } from '@app/i18n';
 import { btn, icon, info, plain, select, textField } from '@app/c';
 import { redraw } from '@app/load';
+import { clean } from '@app/hub/clean-trace';
 import { md } from '@app/markdown';
 import { confirm, type MenuItem } from '@app/ui';
 import { openModal } from '@app/modal';
@@ -60,7 +61,10 @@ async function newJob(): Promise<void> {
     ${err ? html`<p class="w-bad" role="alert">${why(err)}</p>` : nothing}`}
     <div class="row end">${btn(tp('Cancel', '取消'), () => m.close(), { kind: 'text' })}${c.folders.length ? btn(tp('Start', '開始'), async () => { if (busy || !f.text.trim()) return; busy = true; m.redraw(); const a = await ask('agents.start', { tool: f.tool, folder: f.folder, model: c.models[Number(f.model)], text: f.text, rights: f.rights }); busy = false; if (a.ok) { m.close(); location.hash = `#/agents/${encodeURIComponent(a.id)}`; } else { err = a; m.redraw(); } }, { disabled: busy, id: 'w-job-go' }) : nothing}</div>`, { label: tp('New job', '新工作') });
 }
-export const diffView = (text: string): TemplateResult => html`<div class="w-diff" data-user-text>${text.split('\n').filter((l) => !/^(diff |index |--- |\+\+\+ |new file|deleted file|\\ No)/.test(l)).slice(0, 800).map((l) => html`<div class=${l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'h' : ''}>${l || ' '}</div>`)}</div>`;
+/** What a program or an agent wrote is shown without the keys in it, as the app does. */
+const covered = new Map<string, string>();
+const safe = (text = ''): string => { const was = covered.get(text); if (was !== undefined) return was; const t = clean(text, { secrets: true, names: false }).text; if (covered.size > 400) covered.clear(); covered.set(text, t); return t; };
+export const diffView = (text: string): TemplateResult => html`<div class="w-diff" data-user-text>${safe(text).split('\n').filter((l) => !/^(diff |index |--- |\+\+\+ |new file|deleted file|\\ No)/.test(l)).slice(0, 800).map((l) => html`<div class=${l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'h' : ''}>${l || ' '}</div>`)}</div>`;
 const step = (ic: string, body: unknown, tone = '', key = ''): TemplateResult => html`<div class="w-step ${tone}" data-key=${key}><span class="w-dot">${plain() ? nothing : icon(ic)}</span><div class="w-body">${body}</div></div>`;
 const CHOICE: Record<string, () => string> = { once: () => tp('Yes, once', '好，今次'), session: () => tp('Yes, for this session', '好，成個工作階段'), no: () => tp('No', '唔好'), stop: () => tp('Stop the job', '停咗份工') };
 const answer = (i: Item, choice: string, answers?: object) => void ask('agents.answer', { id: shown!.id, item: i.id, choice, answers }).then(told);
@@ -68,7 +72,7 @@ function question(i: Item, j: Job): TemplateResult {
   const heads: Record<string, string> = { run: tp(`May ${nameOf(j.tool)} run this?`, `畀唔畀 ${nameOf(j.tool)} 行呢個？`), change: tp(`May ${nameOf(j.tool)} change this?`, `畀唔畀 ${nameOf(j.tool)} 改呢啲？`), more: tp(`${nameOf(j.tool)} asks for more room`, `${nameOf(j.tool)} 想要多啲權限`), question: tp(`${nameOf(j.tool)} has a question`, `${nameOf(j.tool)} 有嘢想問`) };
   const mine = said.get(i.id) ?? {}, pick = (q: string, v: string, many?: boolean) => { const l = mine[q] ?? []; mine[q] = many ? (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]) : [v]; said.set(i.id, mine); redraw(); };
   return html`<section class="w-ask" role="group" aria-label=${heads[i.what ?? ''] ?? ''}><h2>${icon('front_hand')}<span>${heads[i.what ?? ''] ?? i.text}</span></h2>
-    ${i.line ? html`<pre class="w-line">${i.line}</pre>` : nothing}${i.text ? html`<p data-user-text>${i.text}</p>` : nothing}${i.folder ? html`<p>${tp('In', '喺')} <code>${i.folder}</code></p>` : nothing}${i.files?.map((f) => html`<div class="w-file"><b>${f.path}</b>${f.diff ? diffView(f.diff) : nothing}</div>`)}
+    ${i.line ? html`<pre class="w-line">${safe(i.line)}</pre>` : nothing}${i.text ? html`<p data-user-text>${safe(i.text)}</p>` : nothing}${i.folder ? html`<p>${tp('In', '喺')} <code>${i.folder}</code></p>` : nothing}${i.files?.map((f) => html`<div class="w-file"><b>${f.path}</b>${f.diff ? diffView(f.diff) : nothing}</div>`)}
     ${i.questions?.map((q) => html`<fieldset><legend>${q.text}</legend>${q.options?.map((o) => html`<label class="w-pick"><input type=${q.many ? 'checkbox' : 'radio'} name=${`${i.id}-${q.id}`} .checked=${(mine[q.id] ?? []).includes(o.label)} ?disabled=${!may()} @change=${() => pick(q.id, o.label, q.many)}><span><b>${o.label}</b>${o.about ? html`<small>${o.about}</small>` : nothing}</span></label>`)}${q.free ? textField(tp('Your own words', '你自己嘅字'), q.options?.some((o) => (mine[q.id] ?? []).includes(o.label)) ? '' : mine[q.id]?.[0] ?? '', (v) => { mine[q.id] = v ? [v] : []; said.set(i.id, mine); }) : nothing}</fieldset>`)}
     ${may() ? html`<div class="w-acts">${(i.choices ?? []).map((c) => html`<button class="w-act ${c === 'once' ? 'first' : ''}" @click=${() => answer(i, c, i.what === 'question' ? mine : undefined)}>${i.what === 'question' && c === 'once' ? tp('Answer', '答') : CHOICE[c]?.() ?? c}</button>`)}</div>${i.beyond ? html`<p>${tp('This goes beyond what the job may do, so yes credits do not answer it.', '呢樣超出份工嘅權限，所以 yes credits 唔會答。')}</p>` : i.what === 'question' ? nothing : yesCredits(j)}` : html`<p>${tp('This computer allows looking only, so the answer is given there.', '呢部電腦淨係畀人睇，要喺嗰邊答。')}</p>`}</section>`;
 }
@@ -81,15 +85,15 @@ function yesCredits(j: Job): TemplateResult | typeof nothing {
 function item(i: Item, j: Job): TemplateResult {
   const wait = i.state === 'running', tone = i.state === 'failed' || i.state === 'refused' ? 'bad' : i.state === 'done' ? 'ok' : '';
   switch (i.kind) {
-    case 'you': return step('person', html`<p class="pre w-you" data-user-text>${i.text}</p>`, '', i.id);
-    case 'text': return step('smart_toy', html`<div class="w-md" data-user-text>${md(i.text ?? '')}</div>`, '', i.id);
-    case 'thought': return step('psychology', html`<details><summary>${tp('What it thought', '佢點諗')}</summary><div class="w-md" data-user-text>${md(i.text ?? '')}</div></details>`, '', i.id);
-    case 'run': return step('terminal', html`<h3>${i.credit ? html`${tag(tp('Yes credit', 'Yes credit'), 't', 'confirmation_number')} ` : nothing}${wait ? tp('Runs a command', '行緊指令') : i.state === 'refused' ? tp('Was not allowed to run this', '冇畀佢行呢個') : i.state === 'failed' ? tp('A command failed', '有個指令失敗') : tp('Ran a command', '行咗指令')}</h3><pre class="w-line">${i.line}</pre>${i.output ? html`<details ?open=${wait}><summary>${tp('What it said', '佢講咗乜')}${i.code !== undefined && i.code !== null ? `, ${tp('ended with', '結束碼')} ${i.code}` : ''}</summary><pre class="w-out">${i.output}</pre></details>` : nothing}`, tone, i.id);
+    case 'you': return step('person', html`<p class="pre w-you" data-user-text>${safe(i.text)}</p>`, '', i.id);
+    case 'text': return step('smart_toy', html`<div class="w-md" data-user-text>${md(safe(i.text))}</div>`, '', i.id);
+    case 'thought': return step('psychology', html`<details><summary>${tp('What it thought', '佢點諗')}</summary><div class="w-md" data-user-text>${md(safe(i.text))}</div></details>`, '', i.id);
+    case 'run': return step('terminal', html`<h3>${i.credit ? html`${tag(tp('Yes credit', 'Yes credit'), 't', 'confirmation_number')} ` : nothing}${wait ? tp('Runs a command', '行緊指令') : i.state === 'refused' ? tp('Was not allowed to run this', '冇畀佢行呢個') : i.state === 'failed' ? tp('A command failed', '有個指令失敗') : tp('Ran a command', '行咗指令')}</h3><pre class="w-line">${safe(i.line)}</pre>${i.output ? html`<details ?open=${wait}><summary>${tp('What it said', '佢講咗乜')}${i.code !== undefined && i.code !== null ? `, ${tp('ended with', '結束碼')} ${i.code}` : ''}</summary><pre class="w-out">${safe(i.output)}</pre></details>` : nothing}`, tone, i.id);
     case 'change': return step('edit', html`<h3>${i.state === 'refused' ? tp('Was not allowed to change this', '冇畀佢改呢啲') : tp(`Changed ${i.files?.length ?? 0} ${i.files?.length === 1 ? 'file' : 'files'}`, `改咗 ${i.files?.length ?? 0} 個檔案`)}</h3>${i.files?.map((f, n) => html`<details class="w-file" ?open=${n < 2 && !!f.diff && f.diff.length < 4000}><summary><b>${f.path}</b><span class="g">+${f.add ?? 0}</span> <span class="r">-${f.del ?? 0}</span></summary>${f.diff ? diffView(f.diff) : nothing}</details>`)}`, tone, i.id);
     case 'use': return step('search', html`<h3>${i.name}</h3>${i.about ? html`<p class="muted" data-user-text>${i.about}</p>` : nothing}`, tone, i.id);
     case 'plan': return step('checklist', html`<h3>${tp('The plan', '計劃')}</h3><ul class="w-plan">${i.steps?.map((s) => html`<li class=${s.state ?? ''}>${icon(s.state === 'done' ? 'check_circle' : s.state === 'running' ? 'progress_activity' : 'radio_button_unchecked')}<span>${s.text}</span></li>`)}</ul>`, '', i.id);
-    case 'ask': return i.open ? step('front_hand', question(i, j), 'q', i.id) : step('done', html`<p class="muted">${i.line ? html`${tp('Asked about', '問過')} <code>${i.line}</code>` : i.text ?? tp('A question was answered', '問題答咗')}</p>`, 'ok', i.id);
-    case 'error': return step('error', html`<p class="w-bad" data-user-text>${i.text}</p>`, 'bad', i.id);
+    case 'ask': return i.open ? step('front_hand', question(i, j), 'q', i.id) : step('done', html`<p class="muted">${i.line ? html`${tp('Asked about', '問過')} <code>${safe(i.line)}</code>` : i.text ?? tp('A question was answered', '問題答咗')}</p>`, 'ok', i.id);
+    case 'error': return step('error', html`<p class="w-bad" data-user-text>${safe(i.text)}</p>`, 'bad', i.id);
     default: return step('info', html`<p class="muted" data-user-text>${i.text ?? i.name ?? i.kind}</p>`, '', i.id);
   }
 }
