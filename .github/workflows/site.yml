@@ -16,9 +16,10 @@ on:
 permissions:
   contents: read
 
+# A run that has begun is finished: pushes that follow each other quickly would otherwise keep the page from ever going online.
 concurrency:
   group: landing-page
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

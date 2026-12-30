@@ -9,6 +9,8 @@ export const HUB_COPY: Record<string, [string, string]> = {
   'palette.placeholder': ['Search pages, tools, settings and actions', '搜尋頁面、工具、設定同動作'],
   'settings.section.connection': ['Start page', '首頁'],
   'web.set.start': ['Start page', '首頁'], 'web.set.start.help': ['The page with the pictures and the big download button.', '有圖同大下載掣嗰頁。'],
+  'web.set.read': ['Read codex-reset.com', '讀取 codex-reset.com'], 'web.set.read.help': ['For the reset meter, at most every five minutes while it shows. That site then sees your internet address.', '畀重置計用，見到佢嗰陣最多五分鐘讀一次。嗰個網站會見到你嘅網絡地址。'],
+  'web.set.news': ['Tell me about Codex resets', 'Codex 重置就話我知'], 'web.set.news.help': ['While this workshop is open. The page of the meter chooses which kinds.', '呢個工作室開住嗰陣。邊啲種類喺重置計嗰頁揀。'],
   'ob.welcome': ['Welcome to the workshop', '歡迎嚟到工作室'], 'ob.welcome.body': ['Tools, guides, designs and downloads, all in your browser. Four short steps make it yours.', '工具、教學、設計同下載，全部喺瀏覽器度用。四個短步驟就合你心水。'],
   'ob.account': ['No account needed', '唔使戶口'], 'ob.folder': ['The app itself', '個程式'],
   'confusion.about': ['What is running, what waits, and recent problems in plain words.', '行緊乜、等緊乜、最近衰咗乜，講人話。'],

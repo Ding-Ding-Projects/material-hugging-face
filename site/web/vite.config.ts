@@ -16,6 +16,8 @@ const change = (code: string, what: [string, string, number?][]): string => what
 export const CHANGES: Record<string, [string, string, number?][]> = {
   // Cards for tools that need a computer open the article about them, and those articles join the others.
   'views/tools/index.ts': [['disks', 'disks'], ['vms', 'test-machines'], ['pack', 'quick-pack'], ['installer', 'installers']].map(([x, y]) => [`'#/tools/machines/${x}'`, `'#/help/computer.${y}'`]),
+  // The app's two switches for its own reset meter. The meter of this page has its own, in settings.ts.
+  'views/settings-items.ts': [["  resetSwitch('read'), resetSwitch('notify'),", '']],
   'records/articles.ts': [["import.meta.glob('../../../docs/**/*.md',", "import.meta.glob(['../../../docs/**/*.md', '../../../site/web/docs/**/*.md'],"]],
   // In the app the formatted text editor has an address of its own. Here it gets a frame without any address, which can reach nothing of this page.
   'rich/box.ts': [["const EDITOR = 'app://editor';", "const EDITOR = 'null';"], ['postMessage(m, EDITOR)', "postMessage(m, '*')"], ['`${EDITOR}/index.html`', "'./editor/index.html'"], ["location.protocol === 'app:'", 'true'], ["'allow-scripts allow-same-origin'", "'allow-scripts'"]],
