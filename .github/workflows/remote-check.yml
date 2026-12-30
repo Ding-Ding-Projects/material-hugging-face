@@ -1,0 +1,85 @@
+name: Web control check
+
+# The page that the desktop app hosts: its server against attacks, the page in real browsers, and
+# the whole thing in a real container.
+on:
+  push:
+    branches: [main, remote-check]
+    paths: ['remote/**', 'desktop/src/remote/**', 'ui/src/remote/**', 'scripts/remote-check*', '.github/workflows/remote-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remote-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop/src/remote
+            remote
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Attack the server
+        working-directory: remote
+        run: npm test
+
+  page:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, how: page }
+          - { browser: webkit, how: page }
+          - { browser: chromium, how: container }
+          - { browser: webkit, how: container }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop
+            docs
+            remote
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Build the page
+        run: npm run build --prefix remote
+      - name: Get the browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Try it
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw
+          SHOTS: ${{ runner.temp }}/pictures
+          LOUD: '1'
+        run: node scripts/remote-check.mjs ${{ matrix.how }} ${{ matrix.browser }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.how }}-${{ matrix.browser }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
