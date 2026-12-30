@@ -1,7 +1,7 @@
 {
  "about": "Taken from the real app by scripts/take-pictures.mjs, against the made-up Hub of the tests. No real account, model or person is shown.",
- "commit": "04a7b9336ffa3396055e6517e993cacc9616495e",
- "changedSince": true,
+ "commit": "c26d89e9cc0f5f43c7f77784eaaad29dc25b34b0",
+ "changedSince": false,
  "pictures": {
   "actions.webp": "7054d2cb0d749b0f19200c185d6040d2317b3196109039e8a4ec7bda46a42cb3",
   "agents.webp": "75a873cb16f683b5cde694e52a19f8205096d18c9c1580d4aecbb98a7232c140",
@@ -43,6 +43,7 @@
   "tour.webp": "9162d58f41f8168ab9bcdad725228ccb6ff09770aeaeae92c5b4d7ac81adc610",
   "training-guide.webp": "9a52cbaf67cbf94859876c16c88b87cdb69c53ad60139c328012fd954a61d92c",
   "training.webp": "95f7c75775504994085c8ebd08900b6d0b203c277e56fc8ece7238f6ab05d315",
-  "web-builder.webp": "d6771073e04f9e04e70c1fcf51fc34b3035de71a06fd26eec6f1355fd6101f2b"
+  "web-builder.webp": "d6771073e04f9e04e70c1fcf51fc34b3035de71a06fd26eec6f1355fd6101f2b",
+  "web-control.webp": "e8d3683169a9936c62d19e70457de474273c9c201460bfaa6ab021d892e72544"
  }
 }

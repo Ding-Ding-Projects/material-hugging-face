@@ -6,7 +6,7 @@
 // AGENT=codex or opencode fetches that agent for real; its model is a stand-in. APP names a packed app.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +51,7 @@ try {
   if (process.env.AGENT) {
     await button(b, 'New job').first().click(); await b.waitForSelector('dialog, md-dialog, [role=dialog]');
     if (process.env.AGENT === 'opencode') { await b.locator('#w-tool').click(); await b.locator('[role=option]', { hasText: 'OpenCode' }).first().click(); }
-    await b.locator('[role=dialog] textarea, dialog textarea, md-dialog textarea').last().fill('run: echo siu mai>made.txt\nsay: The file is there.'); await snap(b, 'new-job'); await button(b, 'Start').last().click(); await b.waitForSelector('.w-ask .w-act.first, .w-act.first', { timeout: 240_000 }); ok(true, 'an agent asks on the page before it runs something'); await snap(b, 'asks'); await b.locator('.w-act.first').first().click(); await until('approved from the page, it finishes', () => b.locator('.w-step', { hasText: 'The file is there.' }).count(), 60_000); await snap(b, 'job-done');
+    await b.locator('[role=dialog] textarea, dialog textarea, md-dialog textarea').last().fill('run: echo siu mai>made.txt\nsay: The file is there.'); await snap(b, 'new-job'); await button(b, 'Start').last().click(); await b.waitForSelector('.w-ask .w-act.first, .w-act.first', { timeout: 240_000 }); ok(!existsSync(join(work, 'made.txt')), 'an agent asks on the page before it runs something'); await snap(b, 'asks'); await b.locator('.w-act.first').first().click(); await until('approved from the page, the command runs', async () => existsSync(join(work, 'made.txt')) && readFileSync(join(work, 'made.txt'), 'utf8').trim() === 'siu mai', 60_000); await until('and the job ends with its answer', async () => (await b.locator('.w-step', { hasText: 'The file is there.' }).count()) > 1 && !(await b.locator('.w-act').count()), 60_000); await snap(b, 'job-done');
   }
   // The home network, and a second computer.
   await studio.go('#/local/web'); await p.locator('#rm-network').click(); const home = await until('the home network is opened with a switch', async () => (await p.locator('#rm-home-0').count()) && (await p.locator('#rm-home-0').textContent()).trim(), 60_000).catch(() => ''); await studio.snap('network');
