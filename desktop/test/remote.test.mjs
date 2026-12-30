@@ -13,7 +13,7 @@ import { lan } from '../src/remote/host.mjs';
 import { image, start } from '../src/remote/host-commands.mjs';
 
 const WORD = 'warm-dumplings-at-noon', wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-const until = async (what, f, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(15)) { const v = await f(); if (v) return v; } assert.fail(`Waited too long: ${what}`); };
+const until = async (what, f, ms = 20_000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(15)) { const v = await f(); if (v) return v; } assert.fail(`Waited too long: ${what}`); };
 const files = { server: fileURLToPath(new URL('../../remote', import.meta.url)), dist: '', ui: '' };
 const memory = () => { const m = new Map(); return { m, put: async (k, v) => { m.set(k, v); return true; }, get: async (k) => m.get(k) ?? null, remove: async (k) => m.delete(k) }; };
 

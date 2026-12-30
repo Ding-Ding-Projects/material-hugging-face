@@ -66,7 +66,7 @@ export function createRemote({ dir, files, vault, coding, need, version, emit, c
   async function leave() { const l = link; link = undefined; if (l) await l.leave().catch(() => {}); s.page = null; secret = ''; state = { is: 'none' }; watched = new Set(); emit({ watch: [] }); await vault.remove('computer').catch(() => {}); await save(); tell(); }
   /** The computer that hosts the page joins it by itself. Docker carries its key, so no password is needed. */
   async function joinOwn(where, p) {
-    const address = where ? `https://${host.names(where)[0]}:${p.far}` : `http://localhost:${p.here}`, print = where ? p.state.print : 'here';
+    const address = where ? `https://${host.names(where)[0]}:${p.far}` : `http://127.0.0.1:${p.here}`, print = where ? p.state.print : 'here';
     if (s.page && s.page.of === p.state.of && p.state.computers.some((c) => c.id === s.page.id)) { s.page = { ...s.page, address, print }; await save(); call(); return; }
     if (s.page) await leave(); const pair = newComputerKey(), r = await host.desk(where, { do: 'computer', name: s.name, key: pair.key, system }); await belong({ address, print, id: r.id, of: r.of, server: r.key, own: true }, pair.secret);
   }
