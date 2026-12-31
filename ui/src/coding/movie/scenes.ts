@@ -2,7 +2,7 @@
 // order; nothing is added to fill a gap. No drawing here, so the app, the hosted page and the tests share it.
 export interface MFile { path: string; to?: string; how?: string; add?: number; del?: number; diff?: string; text?: string }
 export interface MItem { id: string; seq?: number; at?: number; kind: string; text?: string; line?: string; folder?: string; output?: string; code?: number; took?: number; state?: string; files?: any[]; name?: string; about?: string; looks?: string[]; what?: string; choices?: string[]; open?: boolean; answer?: string; beyond?: boolean; credit?: number }
-export interface MSession { id: string; tool: string; title: string; folder: string; model?: any; state: string; error?: string; yolo?: boolean; rights?: string; at?: number; yes?: { left: number; used: number }; plan?: { text: string; state?: string }[]; tokens?: { in: number; out: number; now?: number; window?: number } }
+export interface MSession { outside?: boolean; id: string; tool: string; title: string; folder: string; model?: any; state: string; error?: string; yolo?: boolean; rights?: string; at?: number; yes?: { left: number; used: number }; plan?: { text: string; state?: string }[]; tokens?: { in: number; out: number; now?: number; window?: number } }
 
 export type Kind = 'task' | 'say' | 'think' | 'look' | 'write' | 'run' | 'web' | 'helper' | 'tool' | 'note' | 'end';
 export interface Row { kind: ' ' | '+' | '-' | '@'; n: number | ''; text: string }

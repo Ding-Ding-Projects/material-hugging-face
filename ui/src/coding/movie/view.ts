@@ -30,6 +30,7 @@ export const paceOf = (moving: boolean, cost: number): number => Math.min(250, M
 
 export interface Movie { close(): void; redraw(): void; reel: Reel; frames: number }
 export function openMovie(o: MovieOptions): Movie {
+  const backTo = () => (reel.session?.outside ? tp('Back to the list', '返去清單') : tp('Back to the chat', '返去對話'));
   const host = document.createElement('div'); host.className = 'film'; host.setAttribute('role', 'dialog'); host.setAttribute('aria-modal', 'true'); host.setAttribute('aria-label', tp('The film of this session', '呢個工作階段嘅電影')); host.tabIndex = -1; document.body.append(host);
   const before = document.activeElement as HTMLElement | null, reel = new Reel(o.source, o.id, () => changed()); let stage: Stage | undefined, frame = 0, last = 0, over = false, quiet = 0, drawn = '', plan = true, cost = 0;
   const still = () => plain() || reducedMotion(settings.effective());
@@ -59,7 +60,7 @@ export function openMovie(o: MovieOptions): Movie {
   const press = (e: PointerEvent) => { const el = e.currentTarget as HTMLElement, r = el.getBoundingClientRect(), to = (x: number) => reel.seek(Math.max(0, Math.min(0.9999, (x - r.left) / r.width))); el.setPointerCapture?.(e.pointerId); to(e.clientX); const move = (v: PointerEvent) => to(v.clientX), up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); };
 
   function top(s: MSession): TemplateResult {
-    return html`<div class="film-bar film-name">${iconBtn('arrow_back', tp('Back to the chat', '返去對話'), () => o.back())}<div><strong data-user-text>${s.title}</strong><small>${who()}${o.model ? `, ${o.model(s)}` : ''}</small></div></div>
+    return html`<div class="film-bar film-name">${iconBtn('arrow_back', backTo(), () => o.back())}<div><strong data-user-text>${s.title}</strong><small>${who()}${o.model ? `, ${o.model(s)}` : ''}</small></div></div>
       <div class="film-bar film-do">${s.yolo ? html`<span class="film-live hot">${plain() ? nothing : icon('local_fire_department')}${tp('Full yolo', '全放手')}</span>` : nothing}${reel.live && reel.busy() ? html`<span class="film-live">${plain() ? nothing : html`<i></i>`}${tp('Live', '直播')}</span>` : reel.busy() ? btn(tp('Back to live', '返去直播'), () => reel.toLive(), { icon: 'sensors', kind: 'tonal' }) : html`<span class="pill">${tp('Played again', '重播')}</span>`}${reel.busy() && o.stop ? btn(s.yolo ? tp('Stop everything', '停晒佢') : tp('Stop', '停'), () => o.stop!(s), { icon: 'stop', kind: 'tonal' }) : nothing}${plain() ? nothing : iconBtn('fullscreen', tp('Fill the whole screen', '全螢幕'), full)}</div>`;
   }
   function planView(s: MSession): TemplateResult | typeof nothing {
@@ -77,7 +78,7 @@ export function openMovie(o: MovieOptions): Movie {
     const m = reel.sum(), fact = (a: string, b: string, hot = false) => html`<li class=${hot ? 'hot' : ''}><strong>${a}</strong><span>${b}</span></li>`, all = m.tests ? m.tests.pass + m.tests.fail : 0;
     return html`<section class="film-end"><h2 class="film-title" data-user-text>${s.title}</h2><p>${last.bad ? o.safe('film-end', last.text) || tp('It stopped with a problem.', '出咗問題停咗。') : o.model ? tp(`${who()} with ${o.model(s)}`, `${who()}，用 ${o.model(s)}`) : who()}</p>
       <ul>${fact(String(m.files), m.files === 1 ? tp('file changed', '個檔案改咗') : tp('files changed', '個檔案改咗'))}${fact(String(m.commands), m.failed ? tp(`commands, ${m.failed} failed`, `句指令，${m.failed} 句失敗`) : m.commands === 1 ? tp('command', '句指令') : tp('commands', '句指令'))}${m.tests ? fact(tp(`${m.tests.pass} of ${all}`, `${m.tests.pass} / ${all}`), tp('tests passed at the end', '最後過咗嘅測試'), !m.tests.fail) : nothing}${m.work > 999 ? fact(duration(m.work), tp('at work', '做咗')) : nothing}</ul>
-      <div class="row wrap">${btn(tp('Play again', '再播'), () => reel.go(0), { icon: 'replay', important: true })}${o.changes && m.files ? btn(tp('Look at the changes', '睇改動'), o.changes, { icon: 'difference', kind: 'tonal' }) : nothing}${btn(tp('Back to the chat', '返去對話'), () => o.back(), { kind: 'text' })}</div></section>`;
+      <div class="row wrap">${btn(tp('Play again', '再播'), () => reel.go(0), { icon: 'replay', important: true })}${o.changes && m.files ? btn(tp('Look at the changes', '睇改動'), o.changes, { icon: 'difference', kind: 'tonal' }) : nothing}${btn(backTo(), () => o.back(), { kind: 'text' })}</div></section>`;
   }
   /** One still picture for each scene, in words: for plain mode, and it is what a screen reader gets. */
   function words(s: Scene): TemplateResult {

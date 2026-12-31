@@ -8,6 +8,7 @@ import { createSettings } from './settings.mjs';
 import { createNotes } from './notes.mjs';
 import { createCommands } from './commands.mjs';
 import { createAccounts } from './accounts.mjs';
+import { createFollow } from './follow.mjs';
 
 /** What a person pressed for, so the agent it needs is fetched on the way. A page that only looks never fetches. */
 const PRESSED = new Set(['code-conf-set', 'code-cmd-run', 'code-sign-in', 'code-server-in', 'code-plugin-set']);
@@ -32,7 +33,7 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
   const listeners = new Set(), say = (e) => { for (const l of listeners) { try { l(e); } catch { /* a listener's own trouble */ } } };
   sessions.on(say); agents.watch((id, job) => say({ agent: id, job }));
   let newest = {}, asked = 0; const place = home ? { home } : {};
-  const settings = createSettings({ dir, agents, env, version, ...place }), notes = createNotes({ settings, dir, env, ...place }), commands = createCommands({ agents, env, ...place }), accounts = createAccounts({ agents, env, version, browse, askKey, tell: (id) => say({ account: id }), ...place }); commands.on(say);
+  const settings = createSettings({ dir, agents, env, version, ...place }), notes = createNotes({ settings, dir, env, ...place }), commands = createCommands({ agents, env, ...place }), accounts = createAccounts({ agents, env, version, browse, askKey, tell: (id) => say({ account: id }), ...place }), follow = createFollow({ dir, agents, env, version, ours: sessions.ours, emit: say, ...place }); commands.on(say);
   /** The helpers read the settings when they start, so after a change they start anew. */
   const after = (f) => async (o) => { const r = await f(o); await accounts.quit(o.id ?? o.name?.split('-')[0]); return r; };
 
@@ -43,6 +44,7 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
     'code-list': async () => ({ list: await sessions.list(), prefs: sessions.prefs(), folders: sessions.folders() }), 'code-read': (o) => sessions.read(o.id, Number(o.after) || 0),
     'code-start': (o) => sessions.start(o), 'code-say': (o) => sessions.say(o.id, o.text, o), 'code-again': (o) => sessions.again(o.id, o), 'code-answer': (o) => sessions.answer(o.id, o.item, o.choice, o.answers, o.next), 'code-yes': (o) => sessions.yes(o.id, o), 'code-stop': (o) => sessions.stop(o.id, { all: o.all === true }), 'code-stop-all': () => sessions.stopAll().then(() => ({})),
     'code-rights': (o) => sessions.rights(o.id, o.rights, o), 'code-prefs': (o) => sessions.setPrefs(o), 'code-changes': (o) => sessions.changes(o.id), 'code-diff': (o) => sessions.diff(o.id, o.turn, o.path), 'code-patch': async (o) => ({ text: await sessions.patch(o.id, o.turn) }), 'code-back': (o) => sessions.takeBack(o.id, o.turn, o.path),
+    'code-follow': follow.list, 'code-follow-set': follow.set, 'code-follow-read': follow.read, 'code-follow-watch': follow.watch,
     'code-conf': settings.look, 'code-conf-set': after(settings.set), 'code-conf-broken': settings.broken, 'code-conf-mend': after(settings.mend), 'code-conf-olds': settings.olds, 'code-conf-back': after(settings.putBack),
     'code-notes': notes.list, 'code-note-set': after(notes.set), 'code-note-drop': after(notes.drop),
     'code-cmds': commands.list, 'code-cmd-run': commands.run, 'code-cmd-runs': commands.runs, 'code-cmd-read': commands.read, 'code-cmd-stop': commands.stop,
@@ -81,5 +83,5 @@ export function createCoding({ dir, act, links, plan, hubModels = async () => []
     changes: safe((id) => sessions.changes(id)), diff: safe((id, turn, path) => sessions.diff(id, turn, path)), takeBack: safe((id, turn, path) => { if (!(Number(turn) > 0)) throw new Error('Taking everything back is only done in the app itself.'); return sessions.takeBack(id, turn, path); }),
     on: (f) => sessions.on(f),
   };
-  return { run, outside, sessions, agents, on: (f) => { listeners.add(f); return () => listeners.delete(f); }, busy: () => sessions.working() || commands.busy(), live: () => sessions.live() || commands.busy(), close: () => Promise.all([sessions.close(), commands.close(), accounts.close()]) };
+  return { run, outside, sessions, agents, on: (f) => { listeners.add(f); return () => listeners.delete(f); }, busy: () => sessions.working() || commands.busy(), live: () => sessions.live() || commands.busy(), close: () => Promise.all([sessions.close(), commands.close(), accounts.close(), follow.close()]) };
 }

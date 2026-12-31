@@ -4,7 +4,7 @@ import { cut, isPath, lasts, type MItem, type MSession, playFor, rowsOf, sumOf, 
 import { Reel, type Source, type Told } from '../src/coding/movie/reel';
 import { bounds, build, spotsOf } from '../src/coding/movie/world';
 import { type Movie, openMovie, PACE, paceOf } from '../src/coding/movie/view';
-import { caption } from '../src/coding/movie/words';
+import { caption, waiting } from '../src/coding/movie/words';
 import { html } from '../src/words';
 import { settings } from '../src/settings';
 
@@ -65,4 +65,8 @@ describe('the film on screen', () => {
   it('keeps the sign of full yolo and its stop in sight', async () => { const stop = vi.fn(), { el } = await open(S({ state: 'working', yolo: true }), day(), { stop, sign: () => html`<i class="sign"></i>` }); expect(el.querySelector('.film-sign .sign')).toBeTruthy(); expect(el.textContent).toContain('Full yolo'); ([...el.querySelectorAll<HTMLElement>('.film-do > *')].find((b) => /Stop everything/.test(b.textContent!))!).click(); expect(stop).toHaveBeenCalled(); });
   it('is still pictures with words in plain mode, with keys hidden', async () => { settings.set({ look: 'plain' }); const { el } = await open(S(), I([{ kind: 'run', line: 'echo hf_tea', output: 'hf_tea' }])); expect(el.querySelector('canvas')).toBeNull(); expect(el.querySelector('.film-words pre')!.textContent).toBe('> echo [secret]\n[secret]'); });
   it('draws fewer pictures where drawing is slow', () => { expect(paceOf(true, 0.5)).toBe(PACE.moving); expect(paceOf(false, 0.5)).toBe(PACE.calm); expect(paceOf(true, 12)).toBe(120); expect(paceOf(true, 90)).toBe(250); });
+});
+
+it('does not say that the agent thinks when that is not known, as for a session of your own terminal', () => {
+  expect(waiting(S({ state: 'working' }), 'Codex', 5)).toBe('Codex thinks, 5 s'); expect(waiting(S({ state: 'working', outside: true }), 'Codex', 5)).toBe('Codex is at work, 5 s. A step shows once it is over');
 });

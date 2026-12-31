@@ -4,6 +4,7 @@ import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCoding } from '../src/coding/index.mjs';
+import { createFollow, itemsOf } from '../src/coding/follow.mjs';
 
 const room = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'outside-'))), tick = () => new Promise((r) => setTimeout(r, 30));
 function setUp() {
@@ -30,3 +31,16 @@ test('yes credits from outside come in small numbers and never go beyond the rig
 test('a model that cannot use tools is named before anything runs', async () => {
   const { coding, opened, run } = setUp(), { id } = await run({ op: 'code-start', tool: 'opencode', folder: room(), model: { what: { kind: 'ollama', model: 'plain' } }, text: 'a' }); await tick(); await tick(); const r = await run({ op: 'code-read', id }); assert.equal(r.session.state, 'failed'); assert.match(r.session.error, /cannot use tools/); assert.equal(r.session.needs, 'model'); assert.equal(opened.length, 0); await assert.rejects(run({ op: 'code-nothing' }), /not allowed/); await coding.close();
 });
+
+test('sessions of a terminal of your own are only read, and only when that is on', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'follow-')), heard = [], calls = []; let turns = [{ id: 't', status: 'interrupted', startedAt: 100, completedAt: null, items: [{ type: 'userMessage', id: 'u', content: [{ type: 'text', text: 'Make tea' }] }] }]; const thread = () => ({ id: '01a2c964-b46b-7181', preview: 'Make tea\nplease', cwd: '/tea', model: 'oolong', updatedAt: 1000, turns });
+  const open = { codex: async (o) => { calls.push(`open ${o.program}`); return { over: () => false, end: async () => calls.push('end'), call: async (m) => { calls.push(m); return m === 'thread/list' ? { data: [thread(), { ...thread(), id: '01a2c964-ours-7181' }] } : { thread: thread() }; } }; }, opencode: async () => { throw new Error('never'); } };
+  const f = createFollow({ dir, open, every: 10, now: () => 1_010_000, ours: () => new Set(['01a2c964-ours-7181']), emit: (e) => heard.push(e), agents: { look: async (id) => (id === 'codex' ? { name: 'Codex', program: '/app/codex', own: { path: '/own/codex' } } : { name: 'OpenCode' }) } });
+  assert.deepEqual(await f.list(), { on: false, list: [] }); await assert.rejects(f.read({ id: 'o-codex-01a2c964-b46b-7181' }), /Switch on/); assert.deepEqual(calls, []);
+  await f.set({ on: true }); const l = await f.list(); assert.equal(calls[0], 'open /own/codex'); assert.deepEqual(l.problems, {}); assert.deepEqual(l.list.map((s) => [s.id, s.title, s.state, s.outside]), [['o-codex-01a2c964-b46b-7181', 'Make tea', 'working', true]]);
+  const id = l.list[0].id, r = await f.read({ id }); assert.equal(r.items[0].kind, 'you'); assert.equal(r.session.state, 'working'); await f.watch({ id }); turns = [{ ...turns[0], status: 'completed', completedAt: 110, items: [...turns[0].items, { type: 'agentMessage', id: 'm', text: 'Tea is made.' }] }];
+  for (let n = 0; n < 200 && !heard.some((e) => e.session); n++) await new Promise((ok) => setTimeout(ok, 10)); assert.deepEqual(heard.filter((e) => e.item).map((e) => e.item.text), ['Tea is made.']); assert.equal(heard.find((e) => e.session).session.state, 'idle'); assert.ok(calls.every((c) => /^(open|end|thread\/(list|read))/.test(c)), 'nothing but reading is ever asked');
+  for (const bad of ['s-1', 'o-codex-../../x', 'o-cat-123456789']) await assert.rejects(f.read({ id: bad }), /not known/); await f.set({ on: false }); assert.equal(calls.at(-1), 'end');
+});
+
+test('messages of OpenCode become the same steps', () => { const l = itemsOf([{ info: { id: 'm1', role: 'user', time: { created: 1 } }, parts: [{ type: 'text', text: 'Tea' }, { type: 'text', text: 'hidden', synthetic: true }] }, { info: { id: 'm2', role: 'assistant', time: { created: 2 }, error: { name: 'APIError', data: { message: 'No water' } } }, parts: [{ id: 'p', type: 'text', text: 'Yes' }] }]); assert.deepEqual(l.map((i) => [i.kind, i.text]), [['you', 'Tea'], ['text', 'Yes'], ['error', 'No water']]); });

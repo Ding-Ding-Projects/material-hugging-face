@@ -30,5 +30,6 @@ export function caption(s: Scene, who: string, safe: (key: string, text?: string
 /** What to say while nothing new came for a while. Only what is known. */
 export function waiting(s: MSession, who: string, seconds: number): string {
   const time = seconds >= 3 ? tp(`, ${Math.floor(seconds)} s`, `，${Math.floor(seconds)} 秒`) : '';
+  if (s.outside) return tp(`${who} is at work${time}. A step shows once it is over`, `${who} 做緊嘢${time}。每一步做完先會出現`);
   return s.state === 'starting' ? tp(`${who} is getting ready${time}`, `${who} 準備緊${time}`) : tp(`${who} thinks${time}`, `${who} 諗緊${time}`);
 }

@@ -201,6 +201,8 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
     async archive(id, on = true) { const s = get(id); change(s, { archived: on || undefined }); return shown(s); },
     async remove(id) { await ready; const s = get(id); await api.stop(id, { all: true }); s.gone = true; clearTimeout(timers.get(id)); timers.delete(id); await lines.get(id); all.delete(id); await rm(join(root, id), { recursive: true, force: true }); emit({ id, gone: true }); void copies.drop(s.turns.flatMap((t) => [t.before, t.after]).filter((c) => c && ![...all.values()].some((x) => x.turns.some((t) => t.before === c || t.after === c)))); return {}; },
     async export(id, as = 'md') { const s = get(id), l = [...(await items(s)).values()]; if (as === 'json') return JSON.stringify({ session: shown(s), turns: s.turns.map(({ before, after, ...t }) => t), items: l }, null, 2); if (as === 'runs') return l.filter((i) => i.kind === 'run').map((i) => `${new Date(i.at).toISOString()}\t${i.state}${i.code !== undefined ? ` (${i.code})` : ''}\t${i.line.replaceAll('\n', ' ⏎ ')}`).join('\n'); return toMarkdown(s, l); },
+    /** The names under which the agents themselves know the sessions of this app. */
+    ours: () => new Set([...all.values()].map((s) => s.agent).filter(Boolean)),
     size: () => copies.size(), live: () => [...all.values()].some((s) => s.live), working: () => [...all.values()].some((s) => ['starting', 'working', 'asking'].includes(s.state)),
     close: async () => { await api.stopAll(); for (const s of all.values()) { clearTimeout(timers.get(s.id)); timers.delete(s.id); if (s.items) await flush(s); } },
   };

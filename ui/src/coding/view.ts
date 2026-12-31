@@ -1,7 +1,7 @@
 // The Coding page: Codex and OpenCode at work in a folder, as a chat.
 import { nothing, TemplateResult } from 'lit';
 import { canAct, WHY_NO_BRIDGE } from '../bridge';
-import { btn, icon, iconBtn, plain, progress, select } from '../c';
+import { btn, icon, iconBtn, plain, progress, select, toggle } from '../c';
 import { addAccount } from '../hub/account';
 import { hub } from '../hub/api';
 import { count } from '../hub/format';
@@ -15,8 +15,8 @@ import { changesView, openLeftOut, takeBack } from './changes';
 import { EFFORTS, level, LEVELS } from './names';
 import { askView, counts, itemView, PICKS } from './parts';
 import { CONTEXTS, form, modelWhere, pickModel, startView } from './start';
-import { also, href, inOrder, type Item, itemsOf, know, live, type Model, NAMES, Refused, run, type Session, startCoding, stateWords } from './state';
-import { filmOf } from './watch';
+import { also, href, inOrder, type Item, itemsOf, know, live, type Model, NAMES, readOutside, Refused, run, type Session, setOutside, startCoding, stateWords } from './state';
+import { filmOf, filmOutside } from './watch';
 import { setRights, yoloSign } from './yolo';
 import { accountsView, heardAccount } from './accounts';
 import { commandsView, heardRun } from './commands';
@@ -60,12 +60,21 @@ function openSetup(s: Session): void {
 }
 const rightsMenu = (s: Session, e: Event) => { const [x, y] = below(e); contextMenu(x, y, LEVELS.map((l) => ({ label: l.name(), icon: l.icon, disabled: l.id === s.rights ? tp('This is how it is now.', '而家就係咁。') : undefined, run: () => void setRights(s, l.id) }))); };
 
+let outsideOpen = false;
+/** Codex and OpenCode that run in a terminal of the person's own. Off at first; then only to look at, as a film. */
+function outsideList(): TemplateResult {
+  const f = know.follow; if (outsideOpen) readOutside();
+  return html`<details class="cd-own-term" ?open=${outsideOpen} @toggle=${(e: Event) => { const o = (e.target as HTMLDetailsElement).open; if (o !== outsideOpen) { outsideOpen = o; redraw(); } }}><summary>${plain() ? nothing : icon('terminal')}<span>${tp('From your own terminal', '你自己個終端機')}</span></summary>
+    ${toggle(tp('Follow them', '跟住睇'), f.on, (on) => void setOutside(on).catch(bad))}
+    <p class="muted">${tp('Sessions of Codex and OpenCode that you start outside of this app show up here, to watch as a film. The program of each reads its own sessions; this app changes nothing in them and cannot answer for you.', '你喺呢個程式以外開嘅 Codex 同 OpenCode 工作階段會喺度出現，可以當電影睇。由佢哋自己個程式讀返自己嘅紀錄；呢個程式唔會改到，亦唔可以幫你答。')}</p>
+    ${f.on ? html`<ul>${f.list.map((s) => html`<li data-key=${s.id}><a href=${href(s, 'watch')}>${mark(s)}<span><strong data-user-text>${s.title}</strong><small>${s.folder.split(/[\\/]/).pop()}, ${NAMES[s.tool]}</small><small>${s.state === 'working' ? tp('Working', '做緊') : formatTime(s.at)}</small></span></a></li>`)}</ul>${f.list.length ? nothing : html`<p class="muted">${f.at ? tp('None in the last two weeks.', '呢兩個禮拜冇。') : tp('Looking…', '搵緊…')}</p>`}${Object.values(f.problems).map((p) => html`<p class="cd-bad">${p}</p>`)}` : nothing}</details>`;
+}
 function sessionList(open?: string): TemplateResult {
   const all = inOrder(), some = all.filter((s) => !!s.archived === old), f = filterBy(find, some, (s) => `${s.title}\n${s.folder}\n${NAMES[s.tool]}\n${s.model.label}`, redraw), away = all.some((s) => s.archived);
   return html`<aside class="cd-list ${narrowList ? 'open' : ''}" aria-label=${tp('Sessions', '工作階段')}>${btn(tp('New session', '新工作階段'), () => { narrowList = false; location.hash = '#/code/new'; }, { icon: 'add', kind: 'tonal' })}
     ${all.length > 3 ? searchBox({ label: tp('Search sessions', '搵工作階段'), state: find, onChange: redraw, id: 'code-search' }) : nothing}
     <ul>${f.items.slice(0, 200).map((s) => html`<li data-key=${s.id}><a href=${href(s)} class=${s.id === open ? 'on' : ''} aria-current=${s.id === open ? 'page' : nothing} @click=${() => { narrowList = false; }} @contextmenu=${(e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); sessionMenu(s, e.clientX, e.clientY); }}>${mark(s)}<span><strong data-user-text>${s.title}</strong><small>${s.folder.split(/[\\/]/).pop()}, ${NAMES[s.tool]}</small><small>${stateWords(s)}${live(s) ? '' : `, ${formatTime(s.at, { zone: false })}`}</small></span>${s.yolo ? html`<b class="cd-hotmark" title=${tp('Full yolo', '全放手')}>${plain() ? 'yolo' : icon('local_fire_department')}</b>` : nothing}</a></li>`)}</ul>
-    ${some.length ? nothing : html`<p class="muted">${old ? tp('Nothing is put away.', '冇收埋嘅嘢。') : tp('Your sessions are listed here. They stay on this computer.', '你嘅工作階段喺度，淨係留喺呢部電腦。')}</p>`}${away || old ? btn(old ? tp('Back to the list', '返去清單') : tp('Put away', '收埋咗嘅'), () => { old = !old; redraw(); }, { kind: 'text', icon: 'inventory_2' }) : nothing}</aside>`;
+    ${some.length ? nothing : html`<p class="muted">${old ? tp('Nothing is put away.', '冇收埋嘅嘢。') : tp('Your sessions are listed here. They stay on this computer.', '你嘅工作階段喺度，淨係留喺呢部電腦。')}</p>`}${away || old ? btn(old ? tp('Back to the list', '返去清單') : tp('Put away', '收埋咗嘅'), () => { old = !old; redraw(); }, { kind: 'text', icon: 'inventory_2' }) : nothing}${outsideList()}</aside>`;
 }
 
 function side(s: Session): TemplateResult {
@@ -132,7 +141,7 @@ export function addTab(id: string, ic: string, name: () => string, view: (p: str
 const PAGES: Record<string, (p: string[]) => TemplateResult> = {};
 export function codingView(params: string[]): TemplateResult {
   const [one = '', two] = params; if (!canAct()) return html`<h1>${tp('Coding', '寫程式')}</h1><p class="why">${WHY_NO_BRIDGE}</p>`; startCoding();
-  const s = know.sessions.get(one); filmOf(two === 'watch' ? s : undefined, { credits, open: showStep }); const tab = PAGES[one] ? one : '', yolo = inOrder().filter((x) => x.yolo && (x.id === one || live(x)));
+  const s = know.sessions.get(one); if (two === 'watch' && one.startsWith('o-')) filmOutside(one); else filmOf(two === 'watch' ? s : undefined, { credits, open: showStep }); const tab = PAGES[one] ? one : '', yolo = inOrder().filter((x) => x.yolo && (x.id === one || live(x)));
   return html`<div class="cd">${yolo.map(yoloSign)}<header class="cd-page"><div><h1>${tp('Coding', '寫程式')}</h1><p>${tp('Codex and OpenCode work in a folder of yours. You see every step, and every change can be taken back.', 'Codex 同 OpenCode 喺你一個資料夾做嘢。每一步都睇到，每個改動都還原得返。')}</p></div></header>
     ${TABS.length > 1 ? html`<nav class="h-tabs" aria-label=${tp('Coding', '寫程式')}>${TABS.map(([id, ic, name]) => html`<a href=${`#/code${id ? `/${id}` : ''}`} class=${id === tab ? 'on' : ''} aria-current=${id === tab ? 'page' : nothing}>${plain() ? nothing : icon(ic)}<span>${name()}</span></a>`)}</nav>` : nothing}
     ${know.problem ? html`<p class="cd-bad" role="alert">${know.problem}</p>` : nothing}

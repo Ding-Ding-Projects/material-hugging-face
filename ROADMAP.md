@@ -15,6 +15,7 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Coding: Codex and OpenCode work in a folder as a chat, with every step and changed line, yes or no, yes credits, full yolo, and copies to take changes back; both real programs driven with a stand-in model on Linux
 - [x] Every setting, command, tool server, helper, skill and account of both as forms, read from the makers' own lists
 - [x] A live film of a coding session in the app, and the same played again
+- [x] The film of Codex and OpenCode sessions started in a terminal of your own, only looked at, off until switched on
 - [ ] The same with both on Windows and a real model
 - [x] Web control: one press puts up a page in Docker that sees and steers this app from any browser; several computers join it; signing in, the home network, attacks from other websites and a real job of Codex and of OpenCode approved from the page are tried on Linux in GitHub Actions, in the engines of Chrome and Safari
 - [ ] The same hosted from Windows with Docker Desktop, on a real iPhone, and on another computer over SSH
