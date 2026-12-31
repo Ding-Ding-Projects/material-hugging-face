@@ -54,8 +54,8 @@ await does('the notice opens that job, and a yes there reaches the coding agent'
 await does('a new question arrives while the app is closed', async () => {
   sh('input keyevent KEYCODE_HOME'); await sleep(2500);
   await control(`/ask?text=${encodeURIComponent('Tidy the steamers')}`);
-  await until('no notice', () => /Tidy the steamers|npm test/.test(shade()), 40);
-  sh('cmd statusbar expand-notifications'); await sleep(1500); picture('notice-closed'); tap(await wait(/npm test/));
+  await until('no notice', () => /npm test(?! --)/.test(shade()), 40);
+  sh('cmd statusbar expand-notifications'); await sleep(1500); picture('notice-closed'); tap(await wait(/(^|\n)npm test$/)); // the old gaming PC's longer line is there too
   await wait(/May Codex run this/, 60);
 });
 await does('no reaches it too', async () => { tap(await scrollTo(/^No$/)); await until('no answer', async () => (await job('Tidy the steamers')).choice === 'no'); });
