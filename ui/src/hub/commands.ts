@@ -4,7 +4,7 @@ import { html, say } from '../words';
 import { btn, chip, icon, select, textField } from '../c';
 import { load, redraw } from '../load';
 import { copy } from '../ui';
-import { t } from '../i18n';
+import { t, tp } from '../i18n';
 import { newSearch, searchBox, filterBy } from '../regex/search-box';
 import { empty, pageHeader } from '../views/parts';
 import { pathField } from '../pathfield';
@@ -21,7 +21,11 @@ const search = newSearch();
 let area = '', cwd = '';
 const filled = new Map<string, Filled>();
 const quote = (s: string) => (/^[\w./:=@%+,-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
-const ONLY_TERMINAL = ['auth token', 'auth login', 'auth switch', 'jobs ssh', 'spaces ssh', 'lfs-multipart-upload', 'update'];
+/** What these do has a place of its own in the app, since they print a token, ask for one, or are called by another program. */
+const ELSEWHERE: Record<string, [() => string, string?]> = {
+  'auth token': [() => tp('The app never shows a token again. Accounts are kept on the Account page.', '呢個程式唔會再顯示 token。戶口喺「帳戶」頁。'), '#/account'], 'auth login': [() => tp('Sign in on the Account page.', '喺「帳戶」頁登入。'), '#/account'], 'auth switch': [() => tp('Choose the account in use on the Account page.', '喺「帳戶」頁揀用邊個戶口。'), '#/account'],
+  'lfs-multipart-upload': [() => tp('Git calls this one by itself for large files. There is nothing to press.', 'Git 傳大檔嗰陣會自己叫佢，唔使撳。')], update: [() => tp('The app uses the hf you put on this computer, or else fetches the version it was tested with. One of your own is updated the way you installed it.', '呢個程式會用你部機自己裝嘅 hf；冇嘅話就攞試過嘅版本。自己裝嗰個，用返裝嗰陣嘅方法更新。')],
+};
 
 /** The words of the command: name, options, then the parts without a name. One line of a box is one word. */
 export function commandArgs(c: Cmd, v: Filled): string[] {
@@ -64,7 +68,7 @@ function box(id: string, label: string, help: string, v: Filled, many: boolean):
 }
 function form(c: Cmd): TemplateResult {
   if (!filled.has(c.name)) filled.set(c.name, {});
-  const v = filled.get(c.name)!, need = lacking(c, v), args = commandArgs(c, v), line = ['hf', ...args].map(quote).join(' '), terminal = ONLY_TERMINAL.includes(c.name);
+  const v = filled.get(c.name)!, need = lacking(c, v), args = commandArgs(c, v), line = ['hf', ...args].map(quote).join(' '), terminal = ELSEWHERE[c.name], shell = /^(jobs|spaces) ssh$/.test(c.name);
   const many = (o: Opt) => /Can be|multiple|repeat|one or more|Glob patterns|E\.g\. --|\bSet (secret )?environment|labels?\b/i.test(o.help);
   const first = c.opts.filter((o) => o.needed || v[o.flag]), rest = c.opts.filter((o) => !first.includes(o));
   const field = (o: Opt) => { const label = `${o.flag}${o.needed ? ' *' : ''}`, id = `cli-${o.flag}`; return html`<div>${o.type === 'yes' ? select(label, v[o.flag] ?? '', [['', say('Not set')], ['yes', say('Yes')], ...(o.no ? [['no', say('No')] as [string, string]] : [])], (x) => { v[o.flag] = x; redraw(); }, id) : o.type === 'choice' ? select(label, v[o.flag] ?? '', [['', say('Not set')], ...o.choices!.map((x): [string, string] => [x, x])], (x) => { v[o.flag] = x; redraw(); }, id) : o.type === 'number' ? textField(label, v[o.flag] ?? '', (x) => { v[o.flag] = x; redraw(); }, { type: 'number', id }) : box(o.flag, label, many(o) ? say('One on each line') : '', v, many(o))}<small class="muted h-theirs">${o.help}</small></div>`; };
@@ -75,7 +79,8 @@ function form(c: Cmd): TemplateResult {
     ${c.examples.length ? html`<details class="h-more"><summary>${say('Examples')}</summary><ul class="h-rows small">${c.examples.map((e) => html`<li><button class="h-link f1" @click=${() => { filled.set(c.name, fromExample(c, e)); redraw(); }}><code>${e}</code></button></li>`)}</ul></details>` : nothing}
     ${code(line, 'a.sh')}
     ${/upload|download|sync|cp|extensions|skills|sql/.test(c.name) ? pathField({ id: 'cli-cwd', label: say('Folder it runs in'), value: cwd, kind: 'folder', onChange: (x) => { cwd = x.trim(); redraw(); }, update: redraw }) : nothing}
-    <div class="row wrap">${btn(say('Run it here'), () => void startProgram({ kind: 'hf', args, command: c.name, cwd: cwd || undefined, title: `hf ${c.name}`, place: `hf:${c.name}` }), { icon: 'play_arrow', important: true, disabled: !hub() || !!need.length || terminal, why: !hub() ? WHY_NO_HUB : terminal ? say('This one needs a terminal. Copy it and run it there.') : need.length ? say`Still needed: ${need.join(', ')}` : undefined })}${btn(t('action.copy'), () => void copy(line, 'Command'), { kind: 'tonal', icon: 'content_copy' })}${Object.keys(v).length ? btn(say('Empty the form'), () => { filled.delete(c.name); redraw(); }, { kind: 'text' }) : nothing}</div>
+    <div class="row wrap">${btn(say('Run it here'), () => void startProgram({ kind: 'hf', args, command: c.name, cwd: cwd || undefined, title: `hf ${c.name}`, place: `hf:${c.name}` }), { icon: 'play_arrow', important: true, disabled: !hub() || !!need.length || !!terminal, why: !hub() ? WHY_NO_HUB : terminal ? terminal[0]() : need.length ? say`Still needed: ${need.join(', ')}` : undefined })}${btn(t('action.copy'), () => void copy(line, 'Command'), { kind: 'tonal', icon: 'content_copy' })}${Object.keys(v).length ? btn(say('Empty the form'), () => { filled.delete(c.name); redraw(); }, { kind: 'text' }) : nothing}</div>
+    ${terminal ? html`<p>${terminal[0]()} ${terminal[1] ? html`<a class="h-link" href=${terminal[1]}>${tp('Go there', '去嗰度')}</a>` : nothing}</p>` : nothing}${shell ? html`<p class="muted">${tp('It opens here: write a line below, and what the shell says stands above it. Programs that draw a whole screen, such as an editor, do not work in it. Your ssh key has to be known to Hugging Face.', '佢會喺度開：喺下面打一行，shell 講嘅嘢就喺上面。要成個畫面畫嘢嘅程式，好似編輯器，喺度用唔到。Hugging Face 要識得你條 ssh 鎖匙。')}</p>` : nothing}
     ${c.json && !terminal ? html`<p class="muted">${say('It uses the account in use here. A command that only looks runs at once, and anything else is asked about first.')}</p>` : nothing}</section>${runList(`hf:${c.name}`)}`;
 }
 

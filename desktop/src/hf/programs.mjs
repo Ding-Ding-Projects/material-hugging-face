@@ -41,8 +41,15 @@ export function fromZip(zip, wanted) {
 
 // Commands that only look. Everything else is asked about first.
 const LOOKS = new Set(['list', 'ls', 'list-catalog', 'info', 'inspect', 'describe', 'hardware', 'logs', 'stats', 'env', 'version', 'whoami', 'card', 'leaderboard', 'search', 'read', 'preview', 'templates', 'quota', 'diff', 'parquet', 'wait', 'verify']);
-// These print a token, wait for typing, or belong to another program.
-const NOT_HERE = ['auth token', 'auth login', 'auth switch', 'jobs ssh', 'spaces ssh', 'lfs-multipart-upload', 'update'];
+// These print a token, wait for typing, or belong to another program. The app has a place of its own for each.
+const NOT_HERE = ['auth token', 'auth login', 'auth switch', 'lfs-multipart-upload', 'update'];
+// These open a shell on a computer of Hugging Face. hf says where it is, and the app talks to it line by line.
+const SHELLS = ['jobs ssh', 'spaces ssh'];
+/** Reads the address out of the line `hf … ssh --dry-run` prints. Nothing else of that line is used. */
+export function shellAt(said) {
+  const line = String(said).split(/\r?\n/).findLast((l) => /^ssh\s/.test(l.trim())) ?? '', m = /(?:\s-p (\d{1,5}))?\s'?([\w.][\w.-]*@[A-Za-z0-9][A-Za-z0-9.-]*)'?\s*$/.exec(line);
+  return m ? { to: m[2], port: m[1] } : undefined;
+}
 /** Whether these parts may run here, and whether they only look. */
 export function judge(kind, args, command = '') {
   if (!Array.isArray(args) || !args.length || args.length > 500 || args.some((a) => typeof a !== 'string' || a.length > 100_000 || a.includes('\0'))) return { ok: false, error: 'There is nothing to run.' };
@@ -50,7 +57,7 @@ export function judge(kind, args, command = '') {
   if (kind !== 'hf') return { ok: false, error: 'That program is not known.' };
   const words = String(command).split(' ').filter(Boolean);
   if (!words.length || words.some((w, i) => args[i] !== w || !/^[a-z][a-z-]*$/.test(w))) return { ok: false, error: 'That command is not known.' };
-  if (NOT_HERE.some((n) => args.join(' ') === n || args.join(' ').startsWith(`${n} `))) return { ok: false, error: 'This one needs a terminal. Copy it and run it there.' };
+  if (NOT_HERE.some((n) => args.join(' ') === n || args.join(' ').startsWith(`${n} `))) return { ok: false, error: 'This one has a place of its own in the app.' };
   if (args.some((a) => /^--(token|profile)(=|$)/.test(a))) return { ok: false, error: 'The account in use is passed on by itself. Leave the token out.' };
   return { ok: true, asks: !LOOKS.has(words.at(-1)) || args.some((a) => /^--(local-dir|cache-dir)/.test(a)) };
 }
@@ -117,22 +124,33 @@ export function createPrograms({ dir, fetch: send = fetch, token = () => undefin
         if (one.stopped) throw new Error('It was stopped.');
         const [file, parts] = there ? [there, args] : [uv(), kind === 'hf' ? ['tool', 'run', '--from', `huggingface_hub==${HF}`, 'hf', ...args] : args];
         emit({ key, type: 'begin', line });
-        code = await new Promise((done, no) => {
+        const shell = SHELLS.includes(command) && !args.includes('--dry-run'); let heard = '';
+        const go = (file, parts, talk = false) => new Promise((done, no) => {
           // A group of its own on Linux, so stopping it also stops what it started.
-          const child = spawn(file, parts, { cwd: folder, env: around(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !win });
+          const child = spawn(file, parts, { cwd: folder, env: around(), stdio: [talk ? 'pipe' : 'ignore', 'pipe', 'pipe'], windowsHide: true, detached: !win });
+          if (talk) { child.stdin.on('error', () => {}); one.say = (text) => { child.stdin.write(`${text}\n`); emit({ key, type: 'out', text: `> ${clean(text)}\n` }); }; one.finish = () => child.stdin.end(); emit({ key, type: 'talk' }); }
           one.stop = () => { one.stopped = true; if (win) spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill()); else { try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill(); } setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* it has ended */ } }, 5000).unref(); } };
           // A token could be cut in two between messages, so the end of each is held back until the next.
           for (const [stream, type] of [[child.stdout, 'out'], [child.stderr, 'err']]) {
             let held = '';
             const tail = t ? t.length - 1 : 0;
             stream.setEncoding('utf8');
-            const say = (all) => { held = clean(held); const cut = all ? held.length : Math.max(0, held.length - tail); if (cut) { emit({ key, type, text: held.slice(0, cut) }); held = held.slice(cut); } };
+            const say = (all) => { held = clean(held); const cut = all ? held.length : Math.max(0, held.length - tail); if (cut) { if (shell && !talk && type === 'out') heard = (heard + held.slice(0, cut)).slice(-20_000); emit({ key, type, text: held.slice(0, cut) }); held = held.slice(cut); } };
             let soon;
             stream.on('data', (d) => { held += d; say(false); clearTimeout(soon); soon = setTimeout(() => say(true), 120); });
             stream.on('end', () => { clearTimeout(soon); say(true); });
           }
           child.on('error', no); child.on('close', done);
         });
+        code = await go(file, shell ? [...parts, '--dry-run'] : parts);
+        if (shell && code === 0 && !one.stopped) {
+          const at = shellAt(heard), ssh = win ? join(env.SystemRoot ?? env.SYSTEMROOT ?? 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe') : find('ssh'), i = args.findIndex((a) => a === '-i' || a === '--identity-file'), mine = i >= 0 ? args[i + 1] : args.find((a) => a.startsWith('--identity-file='))?.slice(16);
+          if (!at) throw new Error('hf did not say where that shell is.');
+          if (!ssh || (win && !existsSync(ssh))) throw new Error('ssh is not on this computer. In Windows it is the optional feature OpenSSH Client.');
+          // A new computer is remembered at its first visit, and one whose key changed later is refused. Nothing waits for typing that nobody sees.
+          code = await go(ssh, ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ServerAliveInterval=30', ...(mine ? ['-i', mine] : []), ...(at.port ? ['-p', at.port] : []), at.to], true);
+          if (code === 255 && !one.stopped) throw new Error('ssh could not get in. Your public key has to stand at huggingface.co/settings/keys, and its private half has to be on this computer without a passphrase or in the ssh agent.');
+        }
       } catch (e) { error = clean(e.message); }
       running.delete(key); void pass?.done();
       emit({ key, type: 'end', code, error: one.stopped ? undefined : error, stopped: !!one.stopped });
@@ -142,6 +160,8 @@ export function createPrograms({ dir, fetch: send = fetch, token = () => undefin
 
   return {
     status: () => ({ uv: uv(), own: existsSync(own), hf: find('hf'), can: !!pins[`${platform}-${arch}`] || !!uv(), uvVersion: UV, hfVersion: HF, running: [...running.keys()] }),
+    /** A line for a running shell; without one it is told that nothing more comes. */
+    say: ({ key, text, end } = {}) => { const one = running.get(String(key)); if (!one?.say) return { ok: false, error: 'It does not listen now.' }; if (end) one.finish(); else if (typeof text !== 'string' || text.length > 100_000 || text.includes('\0')) return { ok: false, error: 'There is nothing to send.' }; else one.say(text); return { ok: true }; },
     run, stop: (key) => { running.get(String(key))?.stop(); return { ok: true }; },
     stopAll: () => { for (const r of running.values()) r.stop(); },
   };
