@@ -9,6 +9,7 @@ import { redraw } from '../load';
 import { pathField } from '../pathfield';
 import { toast } from '../ui';
 import { html } from '../words';
+import { sandboxCard } from './accounts';
 import { EFFORTS, LEVELS } from './names';
 import { type Agent, know, type Model, NAMES, Refused, type Rights, run, type Tool } from './state';
 import { askYolo, type Scope } from './yolo';
@@ -49,7 +50,7 @@ export function startView(): TemplateResult {
       ${c.model?.what ? select(tp('Room for text', '放字嘅空間'), String(c.model.context ?? 32768), CONTEXTS, (v) => { form.model = { ...c.model!, context: Number(v) }; redraw(); }) : nothing}
       ${select(tp('How long it thinks', '諗幾耐'), form.effort, EFFORTS.map(([v, l]) => [v, l()]), (v) => { form.effort = v; redraw(); })}</div>
       ${toggle(tp('Keep a copy of the folder before every turn', '每輪之前留份資料夾備份'), form.copies, (v) => { form.copies = v; redraw(); }, tp('With it every change can be taken back. Parts such as node_modules are left out.', '有備份先可以還原每個改動。好似 node_modules 嗰啲唔會留。'))}</section>
-    <section class="card"><h2>${plain() ? nothing : icon('shield')}${tp('What it may do alone', '佢自己可以做啲咩')}</h2><div class="cd-levels" role="radiogroup" aria-label=${tp('What it may do alone', '佢自己可以做啲咩')}>${LEVELS.map((l) => html`<button role="radio" aria-checked=${String(l.id === c.rights)} class="cd-pick ${l.id === c.rights ? 'on' : ''} ${l.id}" data-rights=${l.id} @click=${() => { form.rights = l.id; redraw(); }}>${plain() ? nothing : icon(l.icon)}<span><strong>${l.name()}</strong><small>${l.about(c.tool)}</small></span></button>`)}</div></section>
+    <section class="card"><h2>${plain() ? nothing : icon('shield')}${tp('What it may do alone', '佢自己可以做啲咩')}</h2><div class="cd-levels" role="radiogroup" aria-label=${tp('What it may do alone', '佢自己可以做啲咩')}>${LEVELS.map((l) => html`<button role="radio" aria-checked=${String(l.id === c.rights)} class="cd-pick ${l.id === c.rights ? 'on' : ''} ${l.id}" data-rights=${l.id} @click=${() => { form.rights = l.id; redraw(); }}>${plain() ? nothing : icon(l.icon)}<span><strong>${l.name()}</strong><small>${l.about(c.tool)}</small></span></button>`)}</div></section>${c.tool === 'codex' && c.rights === 'folder' ? sandboxCard(true) : nothing}
     <section class="card cd-first"><label class="plain-field"><span>${tp('What should be done?', '要做啲咩？')}</span><textarea rows="4" id="code-text" data-no-draft .value=${form.text} @input=${(e: Event) => { const was = !!form.text.trim(); form.text = (e.target as HTMLTextAreaElement).value; if (was !== !!form.text.trim()) redraw(); }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ready) { e.preventDefault(); void begin(); } }}></textarea></label>
       ${form.error ? html`<p class="cd-bad" role="alert">${form.error}</p>` : nothing}
       <div class="row wrap">${btn(form.busy ? tp('Starting…', '開始緊…') : tp('Start', '開始'), () => void begin(), { icon: 'play_arrow', important: true, disabled: !ready || form.busy })}${ready || form.busy ? nothing : html`<span class="muted">${!c.folder ? tp('Choose a folder first.', '揀個資料夾先。') : !c.model ? tp('Choose a model first.', '揀個模型先。') : tp('Write what should be done.', '寫低要做啲咩。')}</span>`}</div></section>`;

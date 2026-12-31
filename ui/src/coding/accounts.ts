@@ -62,9 +62,9 @@ function versionCard(a: Agent): TemplateResult {
 }
 function readBox(): void { void run<{ state: string; job?: Job }>('sandbox').then((r) => { box = r; redraw(); }, () => { box = { state: 'unknown' }; redraw(); }); }
 const windows = () => /Win/.test(navigator.platform);
-/** Codex holds its commands in with a sandbox. Windows needs one set up for it once. */
-export function sandboxCard(): TemplateResult | typeof nothing {
-  if (!windows() || !know.agents.find((a) => a.id === 'codex')?.program) return nothing; if (!box) { box = { state: '' }; readBox(); } const j = box.job?.what === 'sandbox' ? box.job : undefined; if (['', 'unknown'].includes(box.state)) return nothing;
+/** Codex holds its commands in with a sandbox. Windows needs one set up for it once. With `missing` it only shows while there is none. */
+export function sandboxCard(missing = false): TemplateResult | typeof nothing {
+  if (!windows() || !know.agents.find((a) => a.id === 'codex')?.program) return nothing; if (!box) { box = { state: '' }; readBox(); } const j = box.job?.what === 'sandbox' ? box.job : undefined; if (['', 'unknown'].includes(box.state) || (missing && box.state === 'ready')) return nothing;
   const set = (setup: string) => void run<{ state: string; job?: Job }>('sandbox', { setup }).then((r) => { box = r; redraw(); }, bad);
   return html`<section class="card"><h2>${plain() ? nothing : icon('shield')}${tp('Sandbox of Codex', 'Codex 嘅沙盒')}</h2>${box.state === 'ready' ? html`<p>${tp('It is set up. Commands of Codex are held inside the folder.', '整好咗。Codex 嘅指令會困喺資料夾入面。')}</p>` : html`<p>${tp('Windows needs a sandbox for Codex before it may work alone in a folder. The stronger one makes separate users on this computer, so Windows asks for your permission. The simple one needs none.', 'Codex 要自己喺資料夾做嘢，Windows 要先整個沙盒。強啲嗰種會喺呢部電腦開獨立用戶，所以 Windows 會問你准唔准。簡單嗰種唔使。')}</p>${j?.state === 'waiting' ? progress() : nothing}${j?.state === 'failed' ? html`<p class="cd-bad" role="alert">${j.error}</p>` : nothing}<div class="row wrap">${btn(tp('Set up the stronger one', '整強啲嗰種'), () => set('elevated'), { icon: 'shield', disabled: j?.state === 'waiting' })}${btn(tp('Set up the simple one', '整簡單嗰種'), () => set('unelevated'), { kind: 'text', disabled: j?.state === 'waiting' })}</div>`}</section>`;
 }
