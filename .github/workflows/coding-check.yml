@@ -34,6 +34,10 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-save --ignore-scripts --prefix desktop smol-toml@1.9.1 jsonc-parser@3.3.1
+      # Only told, never a failure: whether the makers added settings or commands since the lists were read.
+      - if: matrix.os == 'ubuntu-24.04' && matrix.tool == 'codex'
+        continue-on-error: true
+        run: node scripts/coding-known.mjs --check
       - run: node scripts/coding-check.mjs ${{ matrix.tool }}
 
   # Slow without a graphics card, so only when asked for.
