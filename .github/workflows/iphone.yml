@@ -52,13 +52,21 @@ jobs:
       - name: The Swift files read as Swift
         run: swiftc -frontend -parse $(find iphone/App iphone/UITests -name '*.swift')
 
+  # All of it on one Mac: free Macs are rare, and a job that waits 15 minutes for one is cancelled.
   app:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: iphone
+          sparse-checkout: |
+            iphone
+            remote
+            ui
+            desktop/src
+            desktop/package.json
+            design
+            scripts
       - run: xcodebuild -version && openssl version
       - name: Build for an iPhone, unsigned
         working-directory: iphone
@@ -80,22 +88,6 @@ jobs:
           export PATH="$(brew --prefix openssl@3)/bin:$PATH"
           cp -R iphone/build/ipa/Payload/WebControl.app "$RUNNER_TEMP/WebControl.app"
           iphone/signing/trial.sh "$RUNNER_TEMP/WebControl.app"
-
-  # An older Mac on purpose: the app is built with the newest tools above, and opened on the iOS before it here.
-  simulator:
-    runs-on: macos-15
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            iphone
-            remote
-            ui
-            desktop/src
-            desktop/package.json
-            design
-            scripts
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -133,7 +125,7 @@ jobs:
           retention-days: 14
 
   release:
-    needs: [checks, key-on-windows, app, simulator]
+    needs: [checks, key-on-windows, app]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
