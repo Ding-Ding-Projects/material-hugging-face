@@ -64,9 +64,16 @@ async function marked(mark) {
 }
 const kill = (pid, how) => { try { process.kill(pid, how); } catch { /* gone already */ } };
 
+/** On Linux: ends what an app that went away without closing has left behind. The mark says which app it was. */
+export async function sweep(alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }) {
+  let n = 0; for (const d of await readdir('/proc').catch(() => [])) if (/^\d+$/.test(d) && Number(d) !== process.pid) { const e = await readFile(`/proc/${d}/environ`, 'latin1').catch(() => ''), m = new RegExp(`(?:^|\0)${MARK}=(\\d+)\\.`).exec(e); if (m && !alive(Number(m[1]))) { kill(Number(d), 'SIGTERM'); n++; } } return n;
+}
+let swept = false;
+
 /** Starts the program. ready is true once later programs are held too; end() stops all of them. */
 export function startTree(command, args, { cwd, env = process.env, platform = process.platform } = {}) {
-  const mark = randomBytes(9).toString('hex'), child = spawn(command, args, { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...env, [MARK]: mark }, detached: platform !== 'win32' });
+  if (!swept && platform === 'linux') { swept = true; void sweep(); }
+  const mark = `${process.pid}.${randomBytes(9).toString('hex')}`, child = spawn(command, args, { cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...env, [MARK]: mark }, detached: platform !== 'win32' });
   child.stdin.on('error', () => {}); let over = false; child.once('exit', () => { over = true; }); child.once('error', () => { over = true; });
   const ready = platform === 'win32' ? new Promise((ok, no) => { child.once('error', no); child.once('spawn', () => jobs().call('make', mark, String(child.pid)).then(ok, no)); }) : new Promise((ok, no) => { child.once('error', no); child.once('spawn', ok); });
   ready.catch(() => {});

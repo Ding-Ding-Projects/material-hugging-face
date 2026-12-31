@@ -26,7 +26,7 @@ Open the same place in the app on the other computer, press **Join with a link**
 
 ## What the page may do
 
-Each computer decides for itself: nothing, looking only, or control. Coding agents still ask before each step, and the page can answer, add up to 25 yes credits at a time, or stop them. Full yolo is only switched on in the app. The page can always stop it.
+Each computer decides for itself: nothing, looking only, or control. **Watch** plays a coding job as [a film](coding-film.md), live or again, and its questions can be answered in it. Coding agents still ask before each step, and the page can answer, add up to 25 yes credits at a time, or stop them. Full yolo is only switched on in the app. The page can always stop it.
 
 The page never sees your tokens, your disk or Docker. Closing the window keeps the app beside the clock while **Keep running when the window is closed** is on. Quit it there.
 

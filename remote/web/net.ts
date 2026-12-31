@@ -23,7 +23,7 @@ export async function api(name: string, value: object = {}): Promise<Answer> {
   if (v.code === 'out' && S.phase === 'in') leave();
   return v;
 }
-function leave(): void { token = ''; keep(KEY, ''); S.phase = 'out'; S.topics = {}; S.computers = []; stop?.abort(); redraw(); }
+function leave(): void { token = ''; keep(KEY, ''); S.phase = 'out'; S.topics = {}; S.computers = []; stop?.abort(); for (const f of ears) f('', undefined); redraw(); }
 
 /** Asks the computer on screen to do something. */
 export const ask = (op: string, args: object = {}, computer = S.at): Promise<Answer> => api('ask', { computer, op, args });

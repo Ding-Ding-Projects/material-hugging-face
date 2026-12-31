@@ -1032,48 +1032,42 @@
    "screen": "code",
    "width": 1440,
    "height": 900,
-   "look": "modern",
-   "differs": "Drawn first; the live film is being built"
+   "look": "modern"
   },
   "MovieCode": {
    "title": "The film: code being written",
    "screen": "code",
    "width": 1440,
    "height": 900,
-   "look": "modern",
-   "differs": "Drawn first; the live film is being built"
+   "look": "modern"
   },
   "MovieRun": {
    "title": "The film: a command and its tests",
    "screen": "code",
    "width": 1440,
    "height": 900,
-   "look": "modern",
-   "differs": "Drawn first; the live film is being built"
+   "look": "modern"
   },
   "MovieAsk": {
    "title": "The film stops and asks",
    "screen": "code",
    "width": 1440,
    "height": 900,
-   "look": "modern",
-   "differs": "Drawn first; the live film is being built"
+   "look": "modern"
   },
   "MovieEnd": {
    "title": "The film played again, and its end",
    "screen": "code",
    "width": 1440,
    "height": 900,
-   "look": "modern",
-   "differs": "Drawn first; the live film is being built"
+   "look": "modern"
   },
   "PlainMovie": {
    "title": "Plain mode: the film as still pictures",
    "screen": "code",
    "width": 1440,
    "height": 900,
-   "look": "plain",
-   "differs": "Drawn first; the live film is being built"
+   "look": "plain"
   }
  }
 }

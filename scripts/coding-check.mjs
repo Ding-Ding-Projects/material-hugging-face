@@ -1,7 +1,7 @@
 // Drives the real Codex and OpenCode through the app's own layer, on a throwaway computer: fetched
 // and checked, a small job with a yes, a no, a change taken back, a stop, full trust, a restart.
 // The model is a stand-in unless MODEL names one of Ollama. Run: node scripts/coding-check.mjs [codex|opencode]
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAgents } from '../desktop/src/coding/get.mjs';
@@ -27,15 +27,17 @@ for (const tool of process.argv[2] ? [process.argv[2]] : ['codex', 'opencode']) 
   const asks = (r) => r.items.find((i) => i.kind === 'ask' && i.open), idle = (r) => ['idle', 'failed'].includes(r.session.state) && !r.session.step;
   const model = { what: { kind: 'server', url: coder.url, model: 'tea-coder' }, label: 'Tea coder', context: 32_000 };
   try {
-    const { id } = await api.start({ tool, folder, model, text: 'Make a file, then try another.\nrun: echo siu mai>made.txt\nrun: echo no>refused.txt\nsay: Both steps are over.' });
-    let r = await until(id, 'it asks before it runs something', asks), a = asks(r); ok('it asks before it runs something', a.what === 'run' && /echo siu mai/.test(a.line) && has('made.txt') === undefined, a.line);
+    const { id } = await api.start({ tool, folder, model, text: 'Make a file, then try another.\nrun: echo siu-mai>made.txt\nrun: echo no>refused.txt\nsay: Both steps are over.' });
+    let r = await until(id, 'it asks before it runs something', asks), a = asks(r); ok('it asks before it runs something', a.what === 'run' && /echo siu-mai/.test(a.line) && has('made.txt') === undefined, a.line);
     ok('from outside the same can be seen', (await api.list()).some((s) => s.id === id && s.state === 'asking'));
-    await api.answer(id, a.id, 'once'); r = await until(id, 'it asks again for the second one', (x) => asks(x) && asks(x).id !== a.id); a = asks(r); await api.answer(id, a.id, 'no');
+    await api.answer(id, a.id, 'once'); r = await until(id, 'it asks again for the second one', (x) => asks(x) && asks(x).id !== a.id); a = asks(r);
+    // Where the system does not let Codex make its sandbox, it asks once more, to run the same command without one.
+    if (a.beyond && a.about === r.items.find((i) => i.kind === 'run')?.id) { console.log(`--   it asks to go on without its sandbox: ${a.text}`); await api.answer(id, a.id, 'once'); const b = a.id; r = await until(id, 'it asks for the second one after that', (x) => asks(x) && asks(x).id !== b); a = asks(r); } await api.answer(id, a.id, 'no');
     r = await until(id, 'the turn ends', idle); const runs = r.items.filter((i) => i.kind === 'run');
-    ok('the allowed command ran and the refused one did not', has('made.txt') === 'siu mai' && has('refused.txt') === undefined && runs[0].state === 'done' && runs[1].state === 'refused', JSON.stringify(runs.map((x) => [x.line, x.state, x.code])));
+    ok('the allowed command ran and the refused one did not', has('made.txt') === 'siu-mai' && has('refused.txt') === undefined && runs[0].state === 'done' && runs[1].state === 'refused', JSON.stringify({ runs: runs.map((x) => [x.line, x.state, x.code, x.folder, x.output]), made: has('made.txt'), there: readdirSync(folder), left: r.session.left, turn: r.turns[0] }));
     ok('its answer is there', r.items.some((i) => i.kind === 'text' && /Both steps are over/.test(i.text)) || r.session.state === 'idle', r.items.at(-1)?.text);
     const c = await api.changes(id); ok('the change of the turn is listed', c.turns[0].files.length === 1 && c.turns[0].files[0].path === 'made.txt' && c.turns[0].files[0].how === 'add', JSON.stringify(c.turns[0].files));
-    await api.takeBack(id, 1); ok('the turn was taken back', has('made.txt') === undefined && has('menu.txt') === 'har gow'); const n = (await api.changes(id)).turns.at(-1).n; await api.takeBack(id, n); ok('and the taking back too', has('made.txt') === 'siu mai');
+    await api.takeBack(id, 1); ok('the turn was taken back', has('made.txt') === undefined && has('menu.txt') === 'har gow'); const n = (await api.changes(id)).turns.at(-1).n; await api.takeBack(id, n); ok('and the taking back too', has('made.txt') === 'siu-mai');
 
     await api.rights(id, 'edit'); await api.say(id, 'write: new.txt = cheung fun'); r = await until(id, 'the second turn ends or asks', (x) => idle(x) && x.turns.length > 3 || asks(x)); if (asks(r)) { ok('a change inside the folder needs no yes at this level', false, JSON.stringify(asks(r)).slice(0, 700)); await api.answer(id, asks(r).id, 'once'); r = await until(id, 'the turn ends', idle); } else ok('a change inside the folder needs no yes at this level', true);
     ok('the file is there, with what changed in it', has('new.txt') === 'cheung fun' && r.items.some((i) => i.kind === 'change' && i.files.some((f) => f.path.endsWith('new.txt') && f.add === 1)), JSON.stringify(r.items.filter((i) => i.kind === 'change')).slice(0, 500));

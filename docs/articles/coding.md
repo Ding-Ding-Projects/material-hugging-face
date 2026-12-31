@@ -28,6 +28,8 @@ When it asks, you see the command or the changed lines first. You can say yes on
 
 The other parts of this page are in [Set up Codex and OpenCode without a terminal](coding-settings.md).
 
+**Watch** shows the session [as a film](coding-film.md), live or played again.
+
 ## Taking changes back
 
 Before every turn the app keeps a copy of the folder, without parts such as `node_modules`. Under **Changes** you can take back one file, one turn, or everything, and take that back again. Nothing outside the folder can be taken back.
