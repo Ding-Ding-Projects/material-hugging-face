@@ -1647,7 +1647,6 @@
   "Examples": "例子",
   "Folder it runs in": "喺邊個資料夾行",
   "Run it here": "喺呢部電腦行",
-  "This one needs a terminal. Copy it and run it there.": "呢個要用終端機。複製佢去嗰度行。",
   "Empty the form": "清空表格",
   "It uses the account in use here. A command that only looks runs at once, and anything else is asked about first.": "佢用緊呢度嘅帳戶。淨係睇嘢嘅指令即刻行，其他會先問你。",
   "Commands": "指令",
@@ -2380,5 +2379,11 @@
   "The file was changed by another program just now. Look at it again first.": "第二個程式啱啱改過個檔案。睇多次先。",
   "That copy is not there any more.": "嗰份備份唔喺度喇。",
   "There is no mistake in that file any more.": "嗰個檔案冇錯喇。",
-  "Switch on following your own terminal first.": "要開咗「跟住睇」先。"
+  "Switch on following your own terminal first.": "要開咗「跟住睇」先。",
+  "This one has a place of its own in the app.": "呢個喺程式入面有自己嘅地方。",
+  "hf did not say where that shell is.": "hf 冇講個 shell 喺邊。",
+  "ssh is not on this computer. In Windows it is the optional feature OpenSSH Client.": "呢部電腦冇 ssh。喺 Windows，佢係可選功能「OpenSSH 用戶端」。",
+  "ssh could not get in. Your public key has to stand at huggingface.co/settings/keys, and its private half has to be on this computer without a passphrase or in the ssh agent.": "ssh 入唔到去。你條公開鎖匙要喺 huggingface.co/settings/keys，另一半私人鎖匙要喺呢部電腦，冇密碼或者放咗入 ssh agent。",
+  "It does not listen now.": "佢而家收唔到。",
+  "There is nothing to send.": "冇嘢要送。"
 }

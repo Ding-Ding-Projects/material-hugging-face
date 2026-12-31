@@ -98,6 +98,7 @@ export function registerHandlers({ hub, backups, first, workspace, localRun, edi
   handle('hub:computer', () => { const t = cpus().map((c) => c.times); const all = t.reduce((n, x) => n + x.user + x.nice + x.sys + x.idle + x.irq, 0); return { all, busy: all - t.reduce((n, x) => n + x.idle, 0), memory: totalmem(), free: freemem() }; });
   handle('hub:limits', () => hub.limits());
   handle('hub:tracker', (_e, request) => hub.tracker(request ?? {}));
+  handle('hub:program-say', (_e, r) => hub.programs.say(r ?? {}));
   handle('hub:program-stop', (_e, key) => hub.programs.stop(key));
   handle('hub:save', async (event, name, data) => {
     const r = await dialog.showSaveDialog(windowOf(event), { defaultPath: join(app.getPath('downloads'), String(name).replace(/[\\/:*?"<>|]/g, '_')) });

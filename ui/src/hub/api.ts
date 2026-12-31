@@ -76,6 +76,7 @@ export interface HubBridge {
   programs(): Promise<{ uv: string; own: boolean; hf: string; can: boolean; uvVersion: string; hfVersion: string; running: string[] }>;
   runProgram(r: { key: string; kind: 'hf' | 'uv'; args: string[]; command?: string; cwd?: string }): Promise<Result>;
   stopProgram(key: string): Promise<Result>;
+  tellProgram(r: { key: string; text?: string; end?: boolean }): Promise<Result>;
   on(name: 'go' | 'program' | 'helper' | 'downloads' | 'downloaded' | 'stream' | 'account' | 'upload' | 'backup' | 'coding', fn: (value: any) => void): () => void;
 }
 
