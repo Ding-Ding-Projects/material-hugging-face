@@ -29,6 +29,6 @@ try {
     await wait(500);
   }
   ok('it asked before it changed something', asked > 0, `${asked} asks`); ok(`${name} mended the file, and the test holds now`, test() === 'good', `${at()}\n${readFileSync(join(folder, 'price.mjs'), 'utf8')}`);
-  await op('code-back', { id }); ok('everything taken back', test() === 'fails' && /sum = 1/.test(readFileSync(join(folder, 'price.mjs'), 'utf8')));
+  await op('code-back', { id, turn: 1 }); ok('everything taken back', test() === 'fails' && /sum = 1/.test(readFileSync(join(folder, 'price.mjs'), 'utf8')));
 } catch (e) { bad++; console.log(`NOT OK ${e.stack}`); }
 await coding.close(); await runAction({ op: 'ollama-stop' }); process.exit(bad ? 1 : 0);
