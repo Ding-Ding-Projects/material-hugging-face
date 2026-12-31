@@ -556,6 +556,41 @@
    "canvas": 3
   },
   {
+   "id": "CodingCredits",
+   "name": "App features: Yes credits for the next actions",
+   "canvas": 4
+  },
+  {
+   "id": "MovieMap",
+   "name": "App features: The film: walking through the folder",
+   "canvas": 4
+  },
+  {
+   "id": "MovieCode",
+   "name": "App features: The film: code being written",
+   "canvas": 4
+  },
+  {
+   "id": "MovieRun",
+   "name": "App features: The film: a command and its tests",
+   "canvas": 4
+  },
+  {
+   "id": "MovieAsk",
+   "name": "App features: The film stops and asks",
+   "canvas": 4
+  },
+  {
+   "id": "MovieEnd",
+   "name": "App features: The film played again, and its end",
+   "canvas": 4
+  },
+  {
+   "id": "PlainMovie",
+   "name": "App features: The film as still pictures",
+   "canvas": 4
+  },
+  {
    "id": "LittleGlass",
    "name": "App features: Google’s look, with a little glass and with none",
    "canvas": 4
@@ -1797,6 +1832,76 @@
    "expand": "fill",
    "is_interactive": true
   },
+  "CodingCredits.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1700,
+   "title": "Yes credits for the next actions",
+   "page": "CodingCredits",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MovieMap.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The film: walking through the folder",
+   "page": "MovieMap",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MovieCode.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The film: code being written",
+   "page": "MovieCode",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MovieRun.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The film: a command and its tests",
+   "page": "MovieRun",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MovieAsk.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The film stops and asks",
+   "page": "MovieAsk",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MovieEnd.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "The film played again, and its end",
+   "page": "MovieEnd",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlainMovie.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Plain mode: the film as still pictures",
+   "page": "PlainMovie",
+   "expand": "fill",
+   "is_interactive": true
+  },
   "LittleGlass.dc.html": {
    "x": 0,
    "y": 0,
@@ -2208,6 +2313,13 @@
   "SmallModels.dc.html",
   "SmallHome.dc.html",
   "SmallMenu.dc.html",
+  "CodingCredits.dc.html",
+  "MovieMap.dc.html",
+  "MovieCode.dc.html",
+  "MovieRun.dc.html",
+  "MovieAsk.dc.html",
+  "MovieEnd.dc.html",
+  "PlainMovie.dc.html",
   "LittleGlass.dc.html",
   "Backups.dc.html",
   "BackupStart.dc.html",
@@ -3219,6 +3331,69 @@
    "text": "Every screen is still here in the thinnest window, in one list with a search and regex bar.",
    "page": "SmallMenu",
    "fill": "blue",
+   "size": "l"
+  },
+  "nCodingCredits": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Between asking each time and full yolo. A number of the next questions gets a yes by itself, one credit each, and at zero it asks again. The number is always in view, one press takes them back, and they end with the session. Leaving the folder or the sandbox still asks, unless that is switched on.",
+   "page": "CodingCredits",
+   "fill": "green",
+   "size": "l"
+  },
+  "nMovieMap": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The folder is a small world. Each folder is an island that appears when the agent first goes there, each file stands on it. The agent walks to what it really reads, a helper goes off and comes back. Nothing is made up: while the model thinks, it only looks around. The Plan ticks by itself.",
+   "page": "MovieMap",
+   "fill": "green",
+   "size": "l"
+  },
+  "nMovieCode": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "The camera goes close to the file. Lines that go fall back, new ones are typed as fast as they really came. The small number beside it counts for real. A key or password in the code is covered, as in the chat.",
+   "page": "MovieCode",
+   "fill": "green",
+   "size": "l"
+  },
+  "nMovieRun": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A command goes into the machine, its own words come out of it. When the program says how many tests passed, each one lands as a shape: a number from the output, never a guess. Without such a number only the words and the end are shown.",
+   "page": "MovieRun",
+   "fill": "green",
+   "size": "l"
+  },
+  "nMovieAsk": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A question stops the film. The world goes calm, the agent waits, and the same answers as in the chat are there, with yes credits. A question is never hidden behind the film.",
+   "page": "MovieAsk",
+   "fill": "green",
+   "size": "l"
+  },
+  "nMovieEnd": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "A session that is done can be played again from its real steps, at up to 16 times the speed, with long waits made short. The strip shows each scene, and a press jumps there. The end says what stands now, from what really happened.",
+   "page": "MovieEnd",
+   "fill": "green",
+   "size": "l"
+  },
+  "nPlainMovie": {
+   "x": 1480,
+   "y": 0,
+   "w": 320,
+   "text": "Plain mode and \"reduce motion\" show one still picture for each scene: what it does, where, and the real words. No camera, no walking, hardly any work for the GPU.",
+   "page": "PlainMovie",
+   "fill": "green",
    "size": "l"
   },
   "nLittleGlass": {

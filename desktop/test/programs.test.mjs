@@ -5,7 +5,7 @@ import { deflateRawSync } from 'node:zlib';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPrograms, fromZip, judge, PINS, UV } from '../src/hf/programs.mjs';
+import { createPrograms, fromZip, judge, PINS, UV, shellAt } from '../src/hf/programs.mjs';
 
 /** A small ZIP with one packed and one plain file. */
 export function zip(files) {
@@ -39,6 +39,17 @@ test('looking runs at once, changing asks, and what needs a terminal is not star
   assert.equal(judge('uv', ['run', 'x.py']).asks, true);
   assert.equal(judge('uv', ['pip', 'install', 'x']).ok, false);
   assert.equal(judge('sh', ['-c', 'ls']).ok, false);
+  assert.deepEqual(judge('hf', ['spaces', 'ssh', 'tea/space'], 'spaces ssh'), { ok: true, asks: true });
+});
+
+test('a shell at Hugging Face is talked to line by line', { skip: process.platform === 'win32' }, async () => {
+  assert.deepEqual(shellAt("hint\nssh -i 'C:\\My keys\\id' -p 2222 job-1@ssh.hf.example\n"), { to: 'job-1@ssh.hf.example', port: '2222' }); assert.deepEqual(shellAt('ssh tea-space@ssh.hf.space'), { to: 'tea-space@ssh.hf.space', port: undefined });
+  for (const bad of ['', 'ssh -oProxyCommand=x', 'ssh a@-oProxyCommand=x', 'curl a@b']) assert.equal(shellAt(bad), undefined);
+  const dir = mkdtempSync(join(tmpdir(), 'mhf-shell-')), events = []; for (const [n, s] of [['hf', '#!/bin/sh\nfor a; do [ "$a" = --dry-run ] && echo "ssh -p 2222 tea@ssh.example" && exit 0; done\nexit 9\n'], ['ssh', '#!/bin/sh\necho "ssh $*"\nexec sh\n']]) { writeFileSync(join(dir, n), s); chmodSync(join(dir, n), 0o755); }
+  const p = createPrograms({ dir, config, env: { PATH: `${dir}:/usr/bin:/bin`, HOME: dir }, emit: (e) => events.push(e) }), said = () => events.filter((e) => e.text).map((e) => e.text).join('');
+  assert.equal(p.say({ key: 'a', text: 'ls' }).ok, false); await p.run({ key: 'a', kind: 'hf', args: ['jobs', 'ssh', 'tea', '-i', '/keys/one'], command: 'jobs ssh' });
+  for (let i = 0; i < 200 && !events.some((e) => e.type === 'talk'); i++) await new Promise((ok) => setTimeout(ok, 20)); assert.equal(p.say({ key: 'a', text: 'echo "tea $((40+2))"' }).ok, true); for (let i = 0; i < 200 && !/tea 42/.test(said()); i++) await new Promise((ok) => setTimeout(ok, 20));
+  assert.match(said(), /ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -i \/keys\/one -p 2222 tea@ssh\.example/); assert.match(said(), /> echo[^\n]*\ntea 42/); p.say({ key: 'a', end: true }); assert.equal((await ended(events, 'a')).code, 0);
 });
 
 test('uv is fetched once, checked and kept, and a wrong sum is refused', { skip: process.platform === 'win32' }, async () => {

@@ -126,5 +126,6 @@ export function view(): TemplateResult {
   if (!state) return html`${top}${failed ? note('bad', failed, btn(tp('Try again', '再試'), () => { refresh('connect'); void look(true); }, { kind: 'text' })) : html`<p role="status">${tp('Looking at this computer', '睇緊呢部電腦')}</p>`}`;
   return html`${top}${state.trouble ? note('bad', state.trouble) : nothing}
     <div class="t-two">${state.apps.map((a) => card(a, state!))}</div>
+    ${note('plain', tp('Codex and OpenCode also work inside this app, without their own windows.', 'Codex 同 OpenCode 都可以喺呢個程式入面做嘢，唔使開佢哋自己嘅視窗。'), html`<a href="#/code">${tp('Open Coding', '開寫程式')}</a>`)}
     ${note('plain', tp('The other apps get a key to this app only. Your Hugging Face token stays here, locked by the operating system. The connection works while this app runs, so closing its window leaves it waiting beside the clock.', '第啲程式淨係攞到一條開呢個程式嘅鎖匙。你嘅 Hugging Face token 留喺度，由作業系統鎖住。呢個程式開住先有得用，所以閂咗視窗，佢會喺時鐘旁邊等。'))}`;
 }

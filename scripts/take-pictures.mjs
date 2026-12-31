@@ -36,7 +36,7 @@ mkdirSync(join(work, 'profile'), { recursive: true });
 writeSessions(join(work, 'profile', 'coding'));
 // Two made-up servers that were never started: nothing of the game is fetched and no licence is accepted.
 for (const more of [{ name: 'Tea house', version: '1.21.4' }, { name: 'Building club', version: '1.21.4', where: 'docker', port: 25570 }]) await createManager({ dir: join(work, 'mc'), fetcher: async () => { throw new Error('no network'); } }).action({ op: 'mc-create', ...more });
-const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, MHF_IMAGE_REGISTRY: registry.base, MHF_IMAGE_HUB: registry.base, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
+const app = spawn(createRequire(join(root, 'package.json'))('electron'), ['--no-sandbox', `--remote-debugging-port=${port}`, '.'], { cwd: join(root, 'desktop'), stdio: 'ignore', env: { ...process.env, CODEX_HOME: join(work, 'codex'), XDG_CONFIG_HOME: join(work, 'config'), MHF_IMAGE_REGISTRY: registry.base, MHF_IMAGE_HUB: registry.base, HOME: home, USERPROFILE: home, MHF_PROFILE: join(work, 'profile'), HF_TEST_HOST: base, HF_HOME: join(work, 'hf'), HF_TOKEN: hub.TOKEN, MINECRAFT_DIR: join(work, 'mc') } });
 
 async function connect(address) {
   for (let i = 0; i < 80; i++) {
@@ -112,6 +112,9 @@ try {
   // The meters of the AI plan, partly used by made-up chats.
   if (need('ai-plan')) { await js(`(async () => { const run = (op, more = {}) => materialHuggingFace.bridge.run({ op, ...more }); await run('plan-set', { set: { plan: 'steady' } }); await run('plan-top', { usd: 20 }); })()`); await go('local/plan', 2500); await js('document.activeElement?.blur()'); await picture('ai-plan'); }
   if (need('coding')) { await go('code/s-0000000000a1', 2200); await js(`document.querySelector('.cd-page').scrollIntoView()`); await wait(500); await picture('coding'); }
+  if (need('web-control')) { await go('local/web', 1800); await picture('web-control'); }
+  if (need('coding-film')) { await go('code/s-0000000000a1/watch', 1500); await js(`(()=>{const f=document.querySelector('.film');const k=(x)=>f.dispatchEvent(new KeyboardEvent('keydown',{key:x,bubbles:true}));k('Home');for(let i=0;i<6;i++)k('ArrowRight')})()`); await wait(3700); await js(`document.querySelector('.film-strip button, .film-strip md-icon-button').click()`); await wait(700); await picture('coding-film'); }
+  if (need('coding-settings')) { await go('code/settings', 3000); await js(`[...document.querySelectorAll('.cd-sets nav a')][1].click()`); await wait(600); await js(`(()=>{const s=document.querySelector('mr-select[name="Who answers its questions"]');s.value='user';s.dispatchEvent(new Event('change'))})()`); await wait(900); await picture('coding-settings'); }
   if (need('codex-resets')) { await set({ resets: { read: true, notify: false, kinds: ['reset', 'banked'], showFive: true, showWeek: true, five: Date.now() + 1.9 * 3.6e6, fiveSet: Date.now(), week: Date.now() + 61 * 3.6e6, weekSet: Date.now() } }); await go('resets', 2500); await picture('codex-resets'); }
   if (need('web-builder')) { await go('tools/web', 1500); await js(`[...document.querySelectorAll('md-filled-button')].find((b) => b.textContent.includes('Start')).click()`); await wait(2600);
     await js(`document.querySelector('site-canvas').shadowRoot.querySelector('.k-heading h1').click()`); await wait(500); await picture('web-builder'); }

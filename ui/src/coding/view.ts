@@ -1,7 +1,7 @@
 // The Coding page: Codex and OpenCode at work in a folder, as a chat.
 import { nothing, TemplateResult } from 'lit';
 import { canAct, WHY_NO_BRIDGE } from '../bridge';
-import { btn, icon, iconBtn, plain, progress, select } from '../c';
+import { btn, icon, iconBtn, plain, progress, select, toggle } from '../c';
 import { addAccount } from '../hub/account';
 import { hub } from '../hub/api';
 import { count } from '../hub/format';
@@ -15,8 +15,13 @@ import { changesView, openLeftOut, takeBack } from './changes';
 import { EFFORTS, level, LEVELS } from './names';
 import { askView, counts, itemView, PICKS } from './parts';
 import { CONTEXTS, form, modelWhere, pickModel, startView } from './start';
-import { href, inOrder, type Item, itemsOf, know, live, type Model, NAMES, Refused, run, type Session, startCoding, stateWords } from './state';
+import { also, href, inOrder, type Item, itemsOf, know, live, type Model, NAMES, readOutside, Refused, run, type Session, setOutside, startCoding, stateWords } from './state';
+import { filmOf, filmOutside } from './watch';
 import { setRights, yoloSign } from './yolo';
+import { accountsView, heardAccount } from './accounts';
+import { commandsView, heardRun } from './commands';
+import { settingsView } from './settings';
+import { toolsView } from './tools';
 
 const find = newSearch(), drafts = new Map<string, { text: string; files: string[] }>(), shown = new Map<string, number>(); let old = false, narrowList = false;
 const bad = (e: unknown) => toast((e as Error).message, { tone: 'error' });
@@ -30,6 +35,7 @@ async function goOnInCopy(s: Session): Promise<void> { try { const { id } = awai
 function sessionMenu(s: Session, x: number, y: number): void {
   const busy = live(s), later = busy ? tp('Stop it first, or wait until it is done.', '停咗佢先，或者等佢做完。') : undefined, items: MenuItem[] = [
     { label: tp('Change the name', '改名'), icon: 'edit', run: () => void promptText(tp('Name of the session', '工作階段嘅名'), s.title).then((t) => { if (t?.trim()) act('rename', { id: s.id, title: t }); }) },
+    { label: tp('Watch it as a film', '當電影咁睇'), icon: 'movie', run: () => { location.hash = href(s, 'watch'); } },
     { label: tp('Changes, and taking them back', '改動同還原'), icon: 'difference', run: () => { location.hash = href(s, 'changes'); } },
     { label: tp('Go on in a copy of this session', '喺副本繼續'), icon: 'call_split', run: () => void goOnInCopy(s) },
     { label: tp('Make the history shorter', '縮短紀錄'), icon: 'compress', disabled: later, run: () => act('act', { id: s.id, what: 'shorten' }) },
@@ -54,12 +60,21 @@ function openSetup(s: Session): void {
 }
 const rightsMenu = (s: Session, e: Event) => { const [x, y] = below(e); contextMenu(x, y, LEVELS.map((l) => ({ label: l.name(), icon: l.icon, disabled: l.id === s.rights ? tp('This is how it is now.', '而家就係咁。') : undefined, run: () => void setRights(s, l.id) }))); };
 
+let outsideOpen = false;
+/** Codex and OpenCode that run in a terminal of the person's own. Off at first; then only to look at, as a film. */
+function outsideList(): TemplateResult {
+  const f = know.follow; if (outsideOpen) readOutside();
+  return html`<details class="cd-own-term" ?open=${outsideOpen} @toggle=${(e: Event) => { const o = (e.target as HTMLDetailsElement).open; if (o !== outsideOpen) { outsideOpen = o; redraw(); } }}><summary>${plain() ? nothing : icon('terminal')}<span>${tp('From your own terminal', '你自己個終端機')}</span></summary>
+    ${toggle(tp('Follow them', '跟住睇'), f.on, (on) => void setOutside(on).catch(bad))}
+    <p class="muted">${tp('Sessions of Codex and OpenCode that you start outside of this app show up here, to watch as a film. The program of each reads its own sessions; this app changes nothing in them and cannot answer for you.', '你喺呢個程式以外開嘅 Codex 同 OpenCode 工作階段會喺度出現，可以當電影睇。由佢哋自己個程式讀返自己嘅紀錄；呢個程式唔會改到，亦唔可以幫你答。')}</p>
+    ${f.on ? html`<ul>${f.list.map((s) => html`<li data-key=${s.id}><a href=${href(s, 'watch')}>${mark(s)}<span><strong data-user-text>${s.title}</strong><small>${s.folder.split(/[\\/]/).pop()}, ${NAMES[s.tool]}</small><small>${s.state === 'working' ? tp('Working', '做緊') : formatTime(s.at)}</small></span></a></li>`)}</ul>${f.list.length ? nothing : html`<p class="muted">${f.at ? tp('None in the last two weeks.', '呢兩個禮拜冇。') : tp('Looking…', '搵緊…')}</p>`}${Object.values(f.problems).map((p) => html`<p class="cd-bad">${p}</p>`)}` : nothing}</details>`;
+}
 function sessionList(open?: string): TemplateResult {
   const all = inOrder(), some = all.filter((s) => !!s.archived === old), f = filterBy(find, some, (s) => `${s.title}\n${s.folder}\n${NAMES[s.tool]}\n${s.model.label}`, redraw), away = all.some((s) => s.archived);
   return html`<aside class="cd-list ${narrowList ? 'open' : ''}" aria-label=${tp('Sessions', '工作階段')}>${btn(tp('New session', '新工作階段'), () => { narrowList = false; location.hash = '#/code/new'; }, { icon: 'add', kind: 'tonal' })}
     ${all.length > 3 ? searchBox({ label: tp('Search sessions', '搵工作階段'), state: find, onChange: redraw, id: 'code-search' }) : nothing}
     <ul>${f.items.slice(0, 200).map((s) => html`<li data-key=${s.id}><a href=${href(s)} class=${s.id === open ? 'on' : ''} aria-current=${s.id === open ? 'page' : nothing} @click=${() => { narrowList = false; }} @contextmenu=${(e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); sessionMenu(s, e.clientX, e.clientY); }}>${mark(s)}<span><strong data-user-text>${s.title}</strong><small>${s.folder.split(/[\\/]/).pop()}, ${NAMES[s.tool]}</small><small>${stateWords(s)}${live(s) ? '' : `, ${formatTime(s.at, { zone: false })}`}</small></span>${s.yolo ? html`<b class="cd-hotmark" title=${tp('Full yolo', '全放手')}>${plain() ? 'yolo' : icon('local_fire_department')}</b>` : nothing}</a></li>`)}</ul>
-    ${some.length ? nothing : html`<p class="muted">${old ? tp('Nothing is put away.', '冇收埋嘅嘢。') : tp('Your sessions are listed here. They stay on this computer.', '你嘅工作階段喺度，淨係留喺呢部電腦。')}</p>`}${away || old ? btn(old ? tp('Back to the list', '返去清單') : tp('Put away', '收埋咗嘅'), () => { old = !old; redraw(); }, { kind: 'text', icon: 'inventory_2' }) : nothing}</aside>`;
+    ${some.length ? nothing : html`<p class="muted">${old ? tp('Nothing is put away.', '冇收埋嘅嘢。') : tp('Your sessions are listed here. They stay on this computer.', '你嘅工作階段喺度，淨係留喺呢部電腦。')}</p>`}${away || old ? btn(old ? tp('Back to the list', '返去清單') : tp('Put away', '收埋咗嘅'), () => { old = !old; redraw(); }, { kind: 'text', icon: 'inventory_2' }) : nothing}${outsideList()}</aside>`;
 }
 
 function side(s: Session): TemplateResult {
@@ -106,11 +121,15 @@ function follow(): void { const el = document.querySelector('.cd-end'); if (!el)
 addEventListener('wheel', (e) => { if (e.deltaY < 0 && location.hash.startsWith('#/code/s-')) stick = false; }, { passive: true });
 addEventListener('scroll', () => { const el = document.querySelector('.cd-end'); if (el && el.getBoundingClientRect().top < innerHeight + 60) stick = true; }, { capture: true, passive: true });
 
+/** Goes from the film to the real step in the chat. */
+function showStep(s: Session, ids: string[]): void {
+  location.hash = href(s); stick = false; let tries = 0; const look = () => { const el = document.querySelector<HTMLElement>(`[data-key="${CSS.escape(ids[0])}"]`); stick = false; if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('cd-here'); setTimeout(() => el.classList.remove('cd-here'), 2600); } else if (tries++ < 40) { if (tries === 5) { shown.set(s.id, 5000); redraw(); } setTimeout(look, 60); } }; setTimeout(look, 60);
+}
 function sessionView(s: Session): TemplateResult {
   const list = itemsOf(s.id), most = shown.get(s.id) ?? 120, some = list?.slice(-most) ?? [], asks = list?.filter((i) => i.kind === 'ask' && i.open) ?? [], who = NAMES[s.tool], l = level(s.rights);
   if (seenId !== s.id) { seenId = s.id; stick = true; } queueMicrotask(() => requestAnimationFrame(follow));
   const reply = (i: Item) => (choice: string, more: { answers?: any; next?: number } = {}) => { stick = true; act('answer', { id: s.id, item: i.id, choice, ...more }); };
-  return html`<header class="cd-top"><button class="h-round cd-open" aria-label=${tp('Sessions', '工作階段')} @click=${() => { narrowList = !narrowList; redraw(); }}>${plain() ? tp('Sessions', '工作階段') : icon('menu')}</button><div class="f1"><h2 data-user-text>${s.title}</h2><p>${who} ${tp('in', '喺')} <code>${s.folder}</code></p></div>${s.yolo ? nothing : html`<button class="h-pill cd-rights" aria-haspopup="menu" @click=${(e: Event) => rightsMenu(s, e)}>${plain() ? nothing : icon(l.icon)}${l.name()}</button>`}${iconBtn('call_split', tp('Go on in a copy', '喺副本繼續'), () => void goOnInCopy(s))}${iconBtn('download', tp('Export this session', '匯出呢個工作階段'), (e) => { const [x, y] = below(e); contextMenu(x, y, [{ label: tp('As text', '文字'), icon: 'description', run: () => void saveText(s, 'md') }, { label: 'JSON', icon: 'data_object', run: () => void saveText(s, 'json') }, { label: tp('All commands', '所有指令'), icon: 'terminal', run: () => void saveText(s, 'runs') }]); })}<button class="h-round" aria-haspopup="menu" aria-label=${tp('More', '更多')} @click=${(e: Event) => { const [x, y] = below(e); sessionMenu(s, x, y); }}>${plain() ? tp('More', '更多') : icon('more_vert')}</button></header>
+  return html`<header class="cd-top"><button class="h-round cd-open" aria-label=${tp('Sessions', '工作階段')} @click=${() => { narrowList = !narrowList; redraw(); }}>${plain() ? tp('Sessions', '工作階段') : icon('menu')}</button><div class="f1"><h2 data-user-text>${s.title}</h2><p>${who} ${tp('in', '喺')} <code>${s.folder}</code></p></div>${s.yolo ? nothing : html`<button class="h-pill cd-rights" aria-haspopup="menu" @click=${(e: Event) => rightsMenu(s, e)}>${plain() ? nothing : icon(l.icon)}${l.name()}</button>`}<button class="h-pill cd-watch" @click=${() => { location.hash = href(s, 'watch'); }}>${plain() ? nothing : icon('movie')}${tp('Watch', '睇電影')}</button>${iconBtn('call_split', tp('Go on in a copy', '喺副本繼續'), () => void goOnInCopy(s))}${iconBtn('download', tp('Export this session', '匯出呢個工作階段'), (e) => { const [x, y] = below(e); contextMenu(x, y, [{ label: tp('As text', '文字'), icon: 'description', run: () => void saveText(s, 'md') }, { label: 'JSON', icon: 'data_object', run: () => void saveText(s, 'json') }, { label: tp('All commands', '所有指令'), icon: 'terminal', run: () => void saveText(s, 'runs') }]); })}<button class="h-round" aria-haspopup="menu" aria-label=${tp('More', '更多')} @click=${(e: Event) => { const [x, y] = below(e); sessionMenu(s, x, y); }}>${plain() ? tp('More', '更多') : icon('more_vert')}</button></header>
     <div class="cd-steps" role="log" aria-label=${tp('Steps', '步驟')}>${!list ? progress() : html`${list.length > most ? html`<button class="cd-more" @click=${() => { shown.set(s.id, most + 300); redraw(); }}>${tp(`Show ${list.length - most} earlier steps`, `睇返之前 ${list.length - most} 步`)}</button>` : nothing}${some.map((i) => itemView(i))}`}
       ${asks.map((i) => askView(i, who, reply(i)))}
       ${s.state === 'starting' || (s.state === 'working' && list && !some.some((i) => i.state === 'running') && !['text', 'thought'].includes(some.at(-1)?.kind ?? '')) ? html`<p class="cd-wait" role="status">${plain() ? nothing : html`<span class="cd-spin">${icon('progress_activity')}</span>`}${s.state === 'starting' ? `${stateWords(s)}${s.step?.total ? `, ${Math.round((s.step.done / s.step.total) * 100)}%` : ''}…` : s.note ?? tp('The model reads and thinks…', '個模型睇緊同諗緊…')}</p>` : nothing}${trouble(s)}<i class="cd-end"></i></div>
@@ -122,11 +141,16 @@ export function addTab(id: string, ic: string, name: () => string, view: (p: str
 const PAGES: Record<string, (p: string[]) => TemplateResult> = {};
 export function codingView(params: string[]): TemplateResult {
   const [one = '', two] = params; if (!canAct()) return html`<h1>${tp('Coding', '寫程式')}</h1><p class="why">${WHY_NO_BRIDGE}</p>`; startCoding();
-  const s = know.sessions.get(one), tab = PAGES[one] ? one : '', yolo = inOrder().filter((x) => x.yolo && (x.id === one || live(x)));
+  const s = know.sessions.get(one); if (two === 'watch' && one.startsWith('o-')) filmOutside(one); else filmOf(two === 'watch' ? s : undefined, { credits, open: showStep }); const tab = PAGES[one] ? one : '', yolo = inOrder().filter((x) => x.yolo && (x.id === one || live(x)));
   return html`<div class="cd">${yolo.map(yoloSign)}<header class="cd-page"><div><h1>${tp('Coding', '寫程式')}</h1><p>${tp('Codex and OpenCode work in a folder of yours. You see every step, and every change can be taken back.', 'Codex 同 OpenCode 喺你一個資料夾做嘢。每一步都睇到，每個改動都還原得返。')}</p></div></header>
     ${TABS.length > 1 ? html`<nav class="h-tabs" aria-label=${tp('Coding', '寫程式')}>${TABS.map(([id, ic, name]) => html`<a href=${`#/code${id ? `/${id}` : ''}`} class=${id === tab ? 'on' : ''} aria-current=${id === tab ? 'page' : nothing}>${plain() ? nothing : icon(ic)}<span>${name()}</span></a>`)}</nav>` : nothing}
     ${know.problem ? html`<p class="cd-bad" role="alert">${know.problem}</p>` : nothing}
     ${tab ? PAGES[tab](params.slice(1)) : two === 'changes' && s ? changesView(s) : html`<div class="cd-body ${s ? '' : 'new'}">${sessionList(one)}<section class="cd-main">${s ? sessionView(s) : know.ready && /^s-/.test(one) ? html`<div class="empty"><p>${tp('That session is not here any more.', '嗰個工作階段唔喺度喇。')}</p><a class="h-pill" href="#/code/new">${tp('Start a new one', '開個新嘅')}</a></div>` : startView()}</section>${s ? side(s) : nothing}</div>`}
     <p class="muted cd-foot">${tp('Codex is made by OpenAI, OpenCode by Anomaly. This app is not made or endorsed by either.', 'Codex 係 OpenAI 出，OpenCode 係 Anomaly 出。呢個程式同佢哋冇關係，亦冇佢哋背書。')}</p></div>`;
 }
+also.command = heardRun; also.account = heardAccount;
+addTab('settings', 'tune', () => tp('Settings', '設定'), settingsView);
+addTab('tools', 'extension', () => tp('Tools and helpers', '工具同幫手'), toolsView);
+addTab('commands', 'list_alt', () => tp('Every command', '所有指令'), commandsView);
+addTab('accounts', 'account_circle', () => tp('Accounts and versions', '戶口同版本'), accountsView);
 export { Refused };

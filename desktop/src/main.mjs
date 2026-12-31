@@ -10,6 +10,7 @@ import { POLICIES, resolveInside } from './app-protocol.mjs';
 import { runSetupStep, setupStep } from './squirrel.mjs';
 import { retryCommand } from './on-path.mjs';
 import { registerHandlers } from './ipc.mjs';
+import { askSecret } from './token-window.mjs';
 import { createEditors } from './editors.mjs';
 import { pathInfo } from './paths.mjs';
 import { createBackups } from './backup/backups.mjs';
@@ -113,7 +114,7 @@ async function start() {
   });
   void backups.ready();
   const first = await takeFirstValues(join(process.env.MHF_PROFILE ? profile : join(app.getPath('appData'), 'Material Hugging Face'), 'first-values.json'), hub.config);
-  const coding = local.startCoding({ dir: join(profile, 'coding'), version: app.getVersion() });
+  const coding = local.startCoding({ dir: join(profile, 'coding'), version: app.getVersion(), browse: (url) => void shell.openExternal(url), askKey: async ({ name, once, yue, submit }) => { const r = await askSecret({ parent: main(), preload: join(here, 'preload-prompt.cjs'), page: 'backup.html', title: name, height: 480, submit: async (v) => { await submit(String(v.key ?? '').trim()); return { ok: true }; }, config: { mode: once ? 'code' : 'key', name, yue: yue === true } }); if (!r.ok) throw new Error(r.error ?? 'Nothing was typed.'); } });
   coding.on((e) => main()?.webContents.send('hub:coding', e));
   app.on('will-quit', () => remote?.close());
   let stopped = false;

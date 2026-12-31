@@ -111,6 +111,7 @@
     "url": "https://github.com/Ding-Ding-Projects/material-hugging-face"
   },
   "dependencies": {
+    "jsonc-parser": "3.3.1",
     "smol-toml": "1.9.1"
   }
 }

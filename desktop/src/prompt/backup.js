@@ -19,6 +19,16 @@
       fields: [['password', t('Password', '密碼'), 'password'], ['again', t('The same password again', '再打一次同一個密碼'), 'password']],
       hint: t('At least 12 characters. Anyone can fetch the locked parts and try passwords on them, so a long one matters.', '最少 12 個字。任何人都可以攞到鎖咗嘅部分嚟試密碼，所以長啲好緊要。'),
     },
+    key: {
+      title: t(`Add the key of ${config.name}`, `加入 ${config.name} 嘅金鑰`), go: t('Add', '加入'),
+      about: t('It goes straight to the agent, which keeps it in its own place. This app does not keep it.', '金鑰會直接交俾個助手，由佢自己保管。呢個應用程式唔會留低。'),
+      fields: [['key', t('Key', '金鑰'), 'password']], hint: t('Using it can cost money at the company it belongs to.', '用佢可能要俾錢嗰間公司。'),
+    },
+    code: {
+      title: t(`The code from ${config.name}`, `${config.name} 俾你嘅代碼`), go: t('Go on', '繼續'),
+      about: t('The page in your browser shows it after you signed in. It works once.', '喺瀏覽器登入之後，嗰版會顯示代碼。淨係用得一次。'),
+      fields: [['key', t('Code', '代碼'), 'text']], hint: t('Only type a code from a sign-in that you started here.', '淨係輸入你喺度開始嘅登入嘅代碼。'),
+    },
     open: {
       title: t('The password of this backup', '呢個備份嘅密碼'), go: t('Open', '打開'),
       about: config.name ? t(`The one you picked for “${config.name}”.`, `你為「${config.name}」揀嗰個。`) : t('The one you picked when the backup was made.', '你整備份嗰陣揀嗰個。'),
@@ -47,7 +57,7 @@
     if (inputs.again && v.password !== v.again) { get('error').textContent = t('The two passwords are not the same.', '兩個密碼唔一樣。'); inputs.again.select(); return; }
     busy(true); const r = await window.tokenPrompt.submit(v);
     if (r.ok) return; // the main process closes this window
-    busy(false); get('error').textContent = (config.yue && config.words?.[r.error]) || r.error; (inputs.password ?? inputs.token).select();
+    busy(false); get('error').textContent = (config.yue && config.words?.[r.error]) || r.error; (inputs.password ?? inputs.token ?? inputs.key).select();
   });
   get('help').addEventListener('click', () => {
     if (config.mode === 'signin') { window.tokenPrompt.page(); return; }

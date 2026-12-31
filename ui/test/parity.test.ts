@@ -27,3 +27,7 @@ describe('the designs and the screens', () => {
     }
   });
 });
+
+it('every drawing of a design is a well formed picture', () => {
+  const dir = resolve(root, 'design/preview'), bad = readdirSync(dir).filter((f) => f.endsWith('.svg') && new DOMParser().parseFromString(readFileSync(resolve(dir, f), 'utf8'), 'image/svg+xml').querySelector('parsererror')); expect(bad).toEqual([]);
+});

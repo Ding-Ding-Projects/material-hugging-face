@@ -114,7 +114,7 @@ test('devices are listed, thrown out, and out at once', async (t) => {
 });
 
 test('the app that hosts it can make the owner first, and only through its own socket', async (t) => {
-  const h = await make(t), desk = (o) => new Promise((ok) => { const s = connect(socketIn(h.dir)); let x = ''; s.on('data', (c) => { x += c; }); s.on('close', () => ok(JSON.parse(x))); s.end(JSON.stringify(o)); });
+  const h = await make(t), desk = (o) => new Promise((ok) => { const s = connect(socketIn(h.dir)); let x = ''; s.on('data', (c) => { x += c; }); s.on('close', () => ok(JSON.parse(x))); s.write(`${JSON.stringify(o)}\n`); });
   assert.equal((await desk({ do: 'state' })).owner, null); assert.equal((await desk({ do: 'owner', username: 'Owner', word: WORD })).ok, false, 'a plain password is not taken');
   assert.equal((await desk({ do: 'owner', username: 'Owner', word: await scramble(WORD) })).ok, true); assert.equal((await desk({ do: 'owner', username: 'Other', word: await scramble(WORD) })).code, 'closed');
   assert.equal((await browser(h.here).ask('/api/register', { username: 'Guest', password: WORD })).code, 'closed'); const b = browser(h.here); assert.equal((await b.ask('/api/sign-in', { username: 'owner', password: WORD })).status, 200);

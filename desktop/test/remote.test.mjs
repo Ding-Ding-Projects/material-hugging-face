@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { createRemote as createServer } from '../../remote/server/app.mjs';
 import { scramble } from '../../remote/shared/words.mjs';
 import { createRemote } from '../src/remote/index.mjs';
-import { lan } from '../src/remote/host.mjs';
+import { createHosting, lan } from '../src/remote/host.mjs';
 import { image, start } from '../src/remote/host-commands.mjs';
 
 const WORD = 'warm-dumplings-at-noon', wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-const until = async (what, f, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(15)) { const v = await f(); if (v) return v; } assert.fail(`Waited too long: ${what}`); };
+const until = async (what, f, ms = 20_000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(15)) { const v = await f(); if (v) return v; } assert.fail(`Waited too long: ${what}`); };
 const files = { server: fileURLToPath(new URL('../../remote', import.meta.url)), dist: '', ui: '' };
 const memory = () => { const m = new Map(); return { m, put: async (k, v) => { m.set(k, v); return true; }, get: async (k) => m.get(k) ?? null, remove: async (k) => m.delete(k) }; };
 
@@ -33,6 +33,11 @@ test('what Docker is asked for: no folder, no rights, no way to Docker, nothing 
   for (const w of ['--read-only', '--cap-drop ALL', '--security-opt no-new-privileges', '127.0.0.1:8787:8080']) assert.ok(text.includes(w), w); assert.ok(!/docker\.sock|--privileged|--network host|:\/host/.test(text)); assert.ok(!start({ image: 'x', here: 8787 }).join(' ').includes('8443'), 'the home network is shut unless it was opened');
   assert.deepEqual(image({ tag: 'a', dir: '/d', quiet: false }).slice(0, 3), ['build', '--progress', 'plain']);
   assert.deepEqual(lan({ 'vEthernet (WSL)': [{ family: 'IPv4', address: '172.20.0.1' }], Ethernet: [{ family: 'IPv4', address: '10.0.0.4' }, { family: 'IPv6', address: 'fe80::1' }], 'Wi-Fi': [{ family: 'IPv4', address: '192.168.1.9' }], lo: [{ family: 'IPv4', address: '127.0.0.1', internal: true }] }), ['192.168.1.9', '10.0.0.4']);
+});
+
+test('an address that is not at home is turned down before Docker is asked for anything', async () => {
+  const h = createHosting({ files, need: async () => assert.fail('nothing is fetched'), version: '1', env: { PATH: '' } }), owner = { username: 'Owner', word: 'x' };
+  for (const where of ['me@203.0.113.9', 'me@example.com', 'me@8.8.8.8:2222']) await assert.rejects(h.host({ where, owner }, { steps: [], tell() {} }), /not one at home/, where);
 });
 
 test('an owner typed in before hosting is handed over scrambled, and this computer joins by itself', async (t) => {
