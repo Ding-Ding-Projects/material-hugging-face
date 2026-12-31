@@ -42,6 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         tool: [codex, opencode]
+        model: ['granite4:micro', 'llama3.2:3b']
     runs-on: windows-2025
     timeout-minutes: 50
     steps:
@@ -55,6 +56,6 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
-      - run: node scripts/coding-real.mjs ${{ matrix.tool }} qwen3:4b
+      - run: node scripts/coding-real.mjs ${{ matrix.tool }} ${{ matrix.model }}
         env:
           GITHUB_TOKEN: ${{ github.token }}

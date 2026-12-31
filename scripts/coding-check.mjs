@@ -27,7 +27,8 @@ for (const tool of process.argv[2] ? [process.argv[2]] : ['codex', 'opencode']) 
   const asks = (r) => r.items.find((i) => i.kind === 'ask' && i.open), idle = (r) => ['idle', 'failed'].includes(r.session.state) && !r.session.step;
   const model = { what: { kind: 'server', url: coder.url, model: 'tea-coder' }, label: 'Tea coder', context: 32_000 };
   try {
-    const { id } = await api.start({ tool, folder, model, text: 'Make a file, then try another.\nrun: echo siu-mai>made.txt\nrun: echo no>refused.txt\nsay: Both steps are over.' });
+    // With a space before the arrow, because PowerShell takes siu-mai>made.txt for one plain word.
+    const { id } = await api.start({ tool, folder, model, text: 'Make a file, then try another.\nrun: echo siu-mai > made.txt\nrun: echo no > refused.txt\nsay: Both steps are over.' });
     let r = await until(id, 'it asks before it runs something', asks), a = asks(r); ok('it asks before it runs something', a.what === 'run' && /echo siu-mai/.test(a.line) && has('made.txt') === undefined, a.line);
     ok('from outside the same can be seen', (await api.list()).some((s) => s.id === id && s.state === 'asking'));
     await api.answer(id, a.id, 'once'); r = await until(id, 'it asks again for the second one', (x) => asks(x) && asks(x).id !== a.id); a = asks(r);
