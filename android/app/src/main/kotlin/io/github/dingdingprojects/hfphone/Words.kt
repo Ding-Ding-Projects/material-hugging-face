@@ -201,7 +201,7 @@ object Say {
     val forget = W("Forget everything on this phone", "忘記手機上所有嘢")
     val forgetB = W("Links, sign-ins and settings", "連結、登入同設定")
     val forgetAsk = W("Forget everything on this phone?", "忘記手機上所有嘢？")
-    fun forgetWhat(n: Int) = W("$n web apps, their certificates, your sign-ins and these settings. Your computers stay as they are.", "$n 個網頁程式、佢哋嘅證書、你嘅登入同呢啲設定。你啲電腦唔會有變。")
+    fun forgetWhat(n: Int) = W("${if (n == 1) "1 web app and its certificate" else "$n web apps and their certificates"}, your sign-ins and these settings. Your computers stay as they are.", "$n 個網頁程式、佢哋嘅證書、你嘅登入同呢啲設定。你啲電腦唔會有變。")
     val hold = W("Hold to forget", "撳住先會忘記")
     val keepIt = W("Keep it", "留返")
     fun remove(n: String) = W("Remove $n", "移除 $n")

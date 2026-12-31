@@ -55,7 +55,8 @@ const answer = async (q, a) => {
   if (who) seen.withCookie++;
   seen.paths.push(`${q.method} ${url.pathname}`);
   if (url.pathname === '/app.json') return send(a, 200, { app: 'material-hugging-face-web-control', alerts: 1, page: 1 });
-  if (url.pathname === '/') return send(a, 200, page);
+  // The real page forbids itself to reach anything but its own web app, addresses of its own making included.
+  if (url.pathname === '/') return send(a, 200, page, { 'content-security-policy': "connect-src 'self'" });
   if (url.pathname === '/api/sign-in' && q.method === 'POST') {
     const { name, password, stay } = JSON.parse(await body(q));
     if (users[name] !== password) return send(a, 401, { error: 'That is not right.' });

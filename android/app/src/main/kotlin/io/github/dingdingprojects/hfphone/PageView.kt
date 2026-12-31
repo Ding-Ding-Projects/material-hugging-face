@@ -91,13 +91,15 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
     }
 
     fun show(server: Server, place: String?) {
+        later = null
         this.server = server
         val v = ++visit
         app.session.give(server) { if (v == visit) { away = false; waking = false; loadUrl(server.origin.url + "/" + place.orEmpty()) } }
     }
 
     /** An alert was pressed while its page is already there: only the place inside the page changes. */
-    fun goTo(place: String) = evaluateJavascript("location.hash=${JSONObject.quote(place)}", null)
+    fun goTo(place: String) { if (away) later = place else evaluateJavascript("location.hash=${JSONObject.quote(place)}", null) }
+    private var later: String? = null
 
     fun empty() { server = null; stopLoading(); loadUrl("about:blank"); clearHistory() }
 
@@ -110,14 +112,14 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
 
     /** The app left the screen. The page rests, and its sign-in goes back into the vault. */
     fun rest() { if (server == null) return; visit++; away = true; waking = false; onPause(); pauseTimers(); app.session.take() }
-    fun wake() { val now = server; resumeTimers(); if (now == null) { onResume(); return }; waking = true; val v = ++visit; app.session.give(now) { if (v == visit) { away = false; waking = false; onResume() } } }
+    fun wake() { val now = server; resumeTimers(); if (now == null) { onResume(); return }; waking = true; val v = ++visit; app.session.give(now) { if (v == visit) { away = false; waking = false; onResume(); later?.let { later = null; goTo(it) } } } }
 
     /** Someone has just signed in: into the vault with it at once, so it also outlives an app that is ended while it is open. The page waits a moment for its cookies. */
-    fun settle() { val now = server ?: return; if (away) return; away = true; waking = true; val v = ++visit; app.session.take(); app.session.give(now) { if (v == visit) { away = false; waking = false } } }
+    fun settle() { val now = server ?: return; if (away) return; away = true; waking = true; val v = ++visit; app.session.take(); app.session.give(now) { if (v == visit) { away = false; waking = false; later?.let { later = null; goTo(it) } } } }
 
     fun look(json: JSONObject) = evaluateJavascript("window.dispatchEvent(new CustomEvent('hf-phone',{detail:$json}))", null)
 
-    private fun readBlob(url: String, name: String, type: String?) {
+    private fun pour(name: String, type: String?): String {
         val token = UUID.randomUUID().toString()
         val out = PipedOutputStream()
         val pour = Pour(out).also { blobs[token] = it }
@@ -125,13 +127,10 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
             override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it < 0 && pour.broken) throw IOException("the page stopped") }
         }
         Thread { app.files.save(app.files.safeName(name), type.orEmpty(), -1) { input } }.start()
-        evaluateJavascript(
-            """(async()=>{const t=${JSONObject.quote(token)};try{const b=await(await fetch(${JSONObject.quote(url)})).blob();if(b.size>52428800)throw 0;
-            for(let i=0;i<b.size;i+=196608){const a=new Uint8Array(await b.slice(i,i+196608).arrayBuffer());let s='';for(let k=0;k<a.length;k+=8192)s+=String.fromCharCode.apply(null,a.subarray(k,k+8192));hfPhone.part(t,btoa(s))}
-            hfPhone.part(t,'')}catch(e){hfPhone.part(t,'!')}})()""",
-            null,
-        )
+        return token
     }
+
+    private fun readBlob(url: String, name: String, type: String?) = evaluateJavascript("window.__hfPour&&__hfPour(${JSONObject.quote(url)},${JSONObject.quote(pour(name, type))})", null)
 
     /**
      * The few things the page may ask of the phone. None of them reads anything or reaches out:
@@ -144,6 +143,15 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
         /** A key that reads alerts and does nothing else. It is only taken in, never given out. */
         @JavascriptInterface fun key(value: String) { if (Regex("[A-Za-z0-9._~+/=-]{16,300}").matches(value)) says("key", JSONObject().put("key", value).toString()) }
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        /** The page wants a file kept: one of its own web app, fetched over the checked connection, or one it made itself, which it then hands over in parts. */
+        @JavascriptInterface fun save(address: String, name: String, type: String): String {
+            val now = server ?: return ""
+            if (address.startsWith("blob:") || address.startsWith("data:")) return if (blobs.size < 4) pour(name.ifEmpty { "file" }, type) else ""
+            if (!now.origin.holds(address)) return ""
+            val at = Uri.parse(address)
+            app.files.fetch(now, (at.encodedPath ?: "/") + (at.encodedQuery?.let { "?$it" } ?: ""), name.ifEmpty { URLUtil.guessFileName(address, null, null) }, "", -1)
+            return "-"
+        }
         @JavascriptInterface fun part(token: String, data: String) {
             val pour = blobs[token] ?: return
             if (data.isEmpty() || data == "!") {
@@ -189,6 +197,8 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
             if (now != null && now.origin.holds(error.url)) host.other(print.orEmpty())
         }
 
+        override fun onPageFinished(view: WebView, url: String) { if (server?.origin?.holds(url) == true) evaluateJavascript(SAVER, null) }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame && server != null) host.lost(error.description.toString())
         }
@@ -210,3 +220,18 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
         override fun onProgressChanged(view: WebView, newProgress: Int) = host.progress(newProgress)
     }
 }
+
+/**
+ * Android's web view starts a download on a connection of its own, which knows nothing of the compared certificate, and
+ * forgets the name the page gave. So a press on a link with "download" comes here first. What a page made itself is
+ * remembered when it gets its address, because its own rules may forbid it to read such an address again.
+ */
+private const val SAVER = """(()=>{if(window.__hfPour)return;const made=new Map(),mk=URL.createObjectURL,un=URL.revokeObjectURL;
+URL.createObjectURL=function(o){const u=mk.call(URL,o);if(o instanceof Blob)made.set(u,o);return u};
+URL.revokeObjectURL=function(u){made.delete(u);un.call(URL,u)};
+const send=async(p,t)=>{try{const b=await p;if(!b||b.size>52428800)throw 0;for(let i=0;i<b.size;i+=196608){const s=await new Promise((k,n)=>{const r=new FileReader();r.onload=()=>k(r.result);r.onerror=n;r.readAsDataURL(b.slice(i,i+196608))});hfPhone.part(t,s.slice(s.indexOf(',')+1))}hfPhone.part(t,'')}catch(e){hfPhone.part(t,'!')}};
+const get=(u)=>made.has(u)?Promise.resolve(made.get(u)):fetch(u).then(r=>r.blob());
+window.__hfPour=(u,t)=>send(get(u),t);
+const take=(a)=>{if(!a.hasAttribute('download')||!/^(https?|blob|data):/.test(a.href))return false;const own=/^(blob|data):/.test(a.href),b=own?get(a.href):null;if(b)b.catch(()=>0);const t=hfPhone.save(a.href,a.download||'',own&&made.has(a.href)?made.get(a.href).type:'');if(!t)return false;if(own)send(b,t);return true};
+const click=HTMLElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.isConnected||!take(this))click.call(this)};
+addEventListener('click',e=>{const a=e.composedPath().find(x=>x instanceof HTMLAnchorElement);if(a&&!e.defaultPrevented&&take(a))e.preventDefault()})})()"""

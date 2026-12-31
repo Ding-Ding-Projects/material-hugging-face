@@ -37,6 +37,13 @@
    "h": 844
   },
   {
+   "file": "OldView.dc.html",
+   "title": "An old part for web pages",
+   "note": "Android shows web pages with a part of its own. When that part is older than the page needs, the app says so in plain words instead of showing an empty page. It asks once.",
+   "w": 390,
+   "h": 844
+  },
+  {
    "file": "SignIn.dc.html",
    "title": "Sign in",
    "note": "The web app's own sign-in page, inside the app. The same username and password as in a browser. The app keeps the session under a key of the phone, never the password.",

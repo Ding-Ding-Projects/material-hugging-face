@@ -1,7 +1,7 @@
 // The app against the real web app of remote/, not a stand-in: its page, its certificate, its sign-in and its alerts.
 // Only the computers behind it are made up. node test/real.mjs <folder with the APKs> <folder for pictures>
 import { spawn } from 'node:child_process';
-import { APP, back, control, does, end, enter, hide, install, is, must, notes, picture, press, ready, screen, scrollTo, sh, sleep, start, type, until, wait } from './hands.mjs';
+import { APP, back, control, does, end, enter, hide, install, is, must, picture, press, ready, screen, scrollTo, sh, shade, sleep, start, type, until, wait } from './hands.mjs';
 
 const server = spawn(process.execPath, [new URL('./real-server.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 process.on('exit', () => server.kill());
@@ -13,7 +13,6 @@ const fields = (n) => until(`fewer than ${n} fields`, () => { const f = screen()
 // The bar at the bottom and the button under its heading: of several with this name, the lowest one.
 const low = async (what) => { await wait(what, 40); tap(screen().filter(is(what)).sort((a, b) => b.y - a.y)[0]); await sleep(700); };
 const job = async (title) => (await control('/seen')).jobs.find((j) => j.title === title);
-const shade = () => notes().split('mArchive')[0];
 
 await does('installs and opens', async () => { const r = install('one.apk'); must(/Success/.test(r), r); start(); await wait('Connect'); });
 await does('shows the same code as the desktop app shows', async () => {

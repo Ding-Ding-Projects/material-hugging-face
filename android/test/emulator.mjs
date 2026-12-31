@@ -1,7 +1,7 @@
 // Presses through the built APK on a running emulator, from the outside, as a person would, against the stand-in.
 // node test/emulator.mjs <folder with the APKs> <folder for pictures> [quick]
 import { spawn } from 'node:child_process';
-import { adb, APP, back, box, control, does, empty, end, enter, gone, hide, install, is, mode, must, notes, picture, press, ready, screen, scrollTo, sh, sleep, start, type, until, wait } from './hands.mjs';
+import { adb, APP, back, box, control, does, empty, end, enter, gone, hide, install, is, mode, must, picture, press, ready, screen, scrollTo, sh, shade, sleep, start, type, until, wait } from './hands.mjs';
 
 const LINK = 'https://10.0.2.2:8443';
 const server = spawn(process.execPath, [new URL('../stand-in/server.mjs', import.meta.url).pathname], { stdio: 'inherit' });
@@ -67,7 +67,7 @@ let asked;
 await does('an alert arrives while the app is in the background', async () => {
   sh('input keyevent KEYCODE_HOME'); await sleep(1500);
   asked = (await control('/alert?kind=ask')).id;
-  await until('no notice', () => /npm test -- --run src\/menu/.test(notes()));
+  await until('no notice', () => /npm test -- --run src\/menu/.test(shade()));
   sh('cmd statusbar expand-notifications'); await sleep(1200); picture('notice');
 });
 await does('pressing it opens that place, still signed in', async () => {
@@ -75,22 +75,22 @@ await does('pressing it opens that place, still signed in', async () => {
 });
 await does('a yes given in the page reaches the agent and takes the notice away', async () => {
   await press('Yes, once'); const got = await until('no answer', async () => (await control('/seen')).answers[0]); must(got.id === asked && got.choice === 'once', JSON.stringify(got));
-  await until('the notice is still there', () => !/npm test -- --run src\/menu/.test(notes().split('Notification List')[1]?.split('mArchive')[0] ?? ''));
+  await until('the notice is still there', () => !/npm test -- --run src\/menu/.test(shade()));
 });
 await does('an alert arrives after the app was swiped away', async () => {
   sh('input keyevent KEYCODE_HOME'); await sleep(800);
-  const task = /taskId=(\d+)|Task\{\w+ #(\d+)/.exec(sh(`dumpsys activity recents | grep -m1 ${APP}`)); 
+  const task = /taskId=(\d+)|Task(?:Record)?\{\w+ #(\d+)/.exec(sh(`dumpsys activity recents | grep -m1 ${APP}`)); 
   const id = task && (task[1] || task[2]);
   must(id, 'no task'); sh(`am stack remove ${id} 2>/dev/null || am task remove ${id} 2>/dev/null || cmd activity stack remove ${id}`); await sleep(1500);
   await control('/alert?kind=failed&title=Swiped');
-  await until('no notice', () => /Swiped/.test(notes()), 40);
+  await until('no notice', () => /Swiped/.test(shade()), 40);
 });
 await does('an alert arrives in deep sleep, as far as an emulator can show it', async () => {
   sh('input keyevent KEYCODE_SLEEP; dumpsys battery unplug; dumpsys deviceidle force-idle'); await sleep(2000);
   const state = sh('dumpsys deviceidle get deep').trim();
   await control('/alert?kind=failed&title=Asleep');
   const from = Date.now();
-  try { await until('no notice within a minute', () => /Asleep/.test(notes()), 60); return `state ${state}, after ${((Date.now() - from) / 1000).toFixed(1)} s`; } finally { sh('dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); }
+  try { await until('no notice within a minute', () => /Asleep/.test(shade()), 60); return `state ${state}, after ${((Date.now() - from) / 1000).toFixed(1)} s`; } finally { sh('dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); }
 });
 await does('no sign-in lies readable on the phone', async () => {
   start(); await wait('Studio PC', 40); sh('input keyevent KEYCODE_HOME'); await sleep(3000);
@@ -143,8 +143,8 @@ await does('locks with the phone\'s code', async () => {
 });
 await does('plain mode', async () => { start(); await press('Menu'); await press('Look'); picture('look'); const p = await scrollTo('Plain mode'); sh(`input tap ${p.x} ${p.y}`); await sleep(800); picture('plain-look'); await back(); await press('Menu'); await wait('Search this menu'); picture('plain-menu'); await press('App settings'); picture('plain-settings'); await press('Look'); const q = await scrollTo('Plain mode'); sh(`input tap ${q.x} ${q.y}`); await sleep(500); });
 await does('Cantonese, and both at once', async () => {
-  await back(); await press('Language'); await press('Words on the screen'); await wait('Search this list'); picture('list-of-choices'); await press(/^Both$/); await sleep(600); picture('both');
-  await press('文字 · Words on the screen'.replace('文字', '畫面嘅文字')); await press('English'); await back(); await back();
+  await back(); await press('Language'); await press('English'); await wait('Search this list'); picture('list-of-choices'); await press(/^Both$/); await sleep(600); picture('both');
+  await press(/^兩樣都要/); await wait(/Search this list/); await press('English'); await back(); await back();
 });
 await does('the page about right now', async () => { await press('🐤'); await wait(/Connected to/); picture('right-now'); await back(); });
 await does('looks for a new version without a fault', async () => { await press('Menu'); await press('App settings'); const v = await scrollTo('Version'); sh(`input tap ${v.x} ${v.y}`); await wait(/newest version|is here|could not be read/, 40); picture('version'); const t = screen().map((n) => n.text).find((x) => /newest version|is here|could not be read/.test(x)); await back(); await back(); return t; });
@@ -161,7 +161,7 @@ await does('the next update with the new key goes over it', () => { const r = in
 if (mode !== 'quick') await does('alerts carry on after the phone starts again, without opening the app', async () => {
   adb('reboot'); await sleep(8000); adb('wait-for-device'); await until('the phone did not start', () => { try { return sh('getprop sys.boot_completed').trim() === '1'; } catch { return false; } }, 150);
   await until('no line', async () => (await control('/seen')).lines >= 1, 120);
-  await control('/alert?kind=failed&title=Restarted'); await until('no notice', () => /Restarted/.test(notes()), 40);
+  await control('/alert?kind=failed&title=Restarted'); await until('no notice', () => /Restarted/.test(shade()), 40);
 });
 await does('forgets everything', async () => {
   sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); start(); await wait('Studio PC', 60); await press('Menu'); await press('App settings');

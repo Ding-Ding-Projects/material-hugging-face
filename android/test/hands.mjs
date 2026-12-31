@@ -69,6 +69,8 @@ export const does = async (name, run) => {
 export const install = (file, ...more) => { try { return adb('install', ...more, join(apks, file)).trim(); } catch (e) { return `${e.stdout || ''}${e.stderr || ''}`.trim(); } };
 export const start = () => sh(`am start -W -n ${APP}/.MainActivity`);
 export const notes = () => sh('dumpsys notification --noredact');
+/** Only what hangs in the shade right now, without the phone's memory of older notices. */
+export const shade = () => (notes().split(/Notification List:?/)[1] ?? '').split(/\n {2}\S/)[0];
 export const field = (what) => (n) => /EditText/.test(n.cls) && (!what || is(what)(n));
 /** A field of the page: by its name where this Android tells it, otherwise the lowest one. */
 export const box = (what) => until(`no field "${what}"`, () => { const f = screen().filter((n) => /EditText/.test(n.cls)); return f.find(is(what)) || f.sort((a, b) => b.y - a.y)[0]; });

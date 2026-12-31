@@ -58,8 +58,9 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
                 if (model.canBack) model.back() else if (!model.locked && view?.canGoBack() == true) view?.goBack() else moveTaskToBack(true)
             }
             val dark = isDark(model.settings)
-            LaunchedEffect(dark, model.pageDark, model.screen) {
-                val style = if (if (model.screen == Screen.Page) model.pageDark ?: dark else dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+            LaunchedEffect(dark, model.pageDark, model.screen, model.bar) {
+                // Under the status bar lies either this app's own bar or, once that is hidden, the page.
+                val style = if (if (model.screen == Screen.Page && !model.bar) model.pageDark ?: dark else dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
                 enableEdgeToEdge(style, style)
             }
             Whole(model) { modifier ->

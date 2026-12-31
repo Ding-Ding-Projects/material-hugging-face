@@ -7,7 +7,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.text.format.DateUtils
 import android.text.format.Formatter
@@ -18,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -463,7 +463,7 @@ private fun Look(m: Model) = Sheet(Say.look, m::back) {
             if (v == Colours.PHONE && android.os.Build.VERSION.SDK_INT < 31) continue
             val on = s.colours == v || (v == Colours.BLUE && s.colours == Colours.PHONE && android.os.Build.VERSION.SDK_INT < 31)
             val c = scheme(s.copy(colours = v, plain = false))
-            Surface({ m.set(s.copy(colours = v)) }, Modifier.weight(1f).semantics { selected = on }, shape = round(22.dp), color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
+            Surface({ m.set(s.copy(colours = v)) }, Modifier.weight(1f).semantics { selected = on }, shape = round(22.dp), border = if (plain) BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline) else null, color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.padding(6.dp, 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                     Column(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape)) { Box(Modifier.weight(1f).fillMaxWidth().background(c.primary)); Row(Modifier.weight(1f)) { Box(Modifier.weight(1f).fillMaxHeight().background(c.tertiaryContainer)); Box(Modifier.weight(1f).fillMaxHeight().background(c.secondary)) } }
                     Text(w.now(), style = MaterialTheme.typography.titleSmall, maxLines = 1)
@@ -476,7 +476,7 @@ private fun Look(m: Model) = Sheet(Say.look, m::back) {
         listOf(Triple(Light.PHONE, Say.ofPhone, Sym.devices), Triple(Light.LIGHT, Say.lightOn, Sym.light), Triple(Light.DARK, Say.darkOn, Sym.dark)).forEachIndexed { i, (v, w, icon) ->
             val on = s.light == v
             val shape = if (plain) round(3.dp) else if (on) androidx.compose.foundation.shape.RoundedCornerShape(24.dp) else androidx.compose.foundation.shape.RoundedCornerShape(if (i == 0) 24.dp else 8.dp, if (i == 2) 24.dp else 8.dp, if (i == 2) 24.dp else 8.dp, if (i == 0) 24.dp else 8.dp)
-            Surface({ m.set(s.copy(light = v)) }, Modifier.weight(1f).semantics { selected = on }, shape = shape, color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.padding(8.dp, 14.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp)); Text(w.now(), style = MaterialTheme.typography.labelLarge, maxLines = 1) } }
+            Surface({ m.set(s.copy(light = v)) }, Modifier.weight(1f).semantics { selected = on }, shape = shape, border = if (plain) BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline) else null, color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) { Row(Modifier.padding(8.dp, 14.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp)); Text(w.now(), style = MaterialTheme.typography.labelLarge, maxLines = 1) } }
         }
     }
     Group(
@@ -607,10 +607,11 @@ private fun Hold(w: W, done: () -> Unit) {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()
-                    val from = SystemClock.elapsedRealtime()
-                    val job = run.launch { part.animateTo(1f, tween(1400)); if (SystemClock.elapsedRealtime() - from >= 1300) done() }
+                    var held = false
+                    val job = run.launch { launch { part.animateTo(1f, tween(1400)) }; delay(1400); held = true; done() }
                     waitForUpOrCancellation()
-                    if (part.value < 1f) { job.cancel(); run.launch { part.animateTo(0f, tween(200)) } }
+                    // The clock counts and not the picture of it: with animations switched off the bar is full at once.
+                    if (!held) { job.cancel(); run.launch { part.animateTo(0f, tween(200)) } }
                 }
             },
     ) {
