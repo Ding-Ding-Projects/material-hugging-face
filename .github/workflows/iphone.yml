@@ -81,8 +81,9 @@ jobs:
           cp -R iphone/build/ipa/Payload/WebControl.app "$RUNNER_TEMP/WebControl.app"
           iphone/signing/trial.sh "$RUNNER_TEMP/WebControl.app"
 
+  # An older Mac on purpose: the app is built with the newest tools above, and opened on the iOS before it here.
   simulator:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +110,7 @@ jobs:
         run: |
           set -o pipefail
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[67]"))] | last | .udid')
-          xcrun simctl list devices | grep "$id"
+          xcodebuild -version; xcrun simctl list devices | grep -E "^--|$id" | grep -B1 "$id"
           xcrun simctl bootstatus "$id" -b | tail -1
           # The first web page in a new simulator takes long. Safari gets that behind us.
           xcrun simctl openurl "$id" http://127.0.0.1:8790/; sleep 25; xcrun simctl terminate "$id" com.apple.mobilesafari || true
