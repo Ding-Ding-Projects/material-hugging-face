@@ -266,3 +266,4 @@ ul.h-repos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 reset-count { font-variant-numeric: tabular-nums; }
 :root[data-motion="reduced"] :is(.rs-bar i, .rs-new) { animation: none; } @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) :is(.rs-bar i, .rs-new) { animation: none; } }
 :root[data-m-off~="list"] .rs-new { animation: none; }
+.h-tell { align-items: flex-end; gap: 8px; margin: 8px 0; }

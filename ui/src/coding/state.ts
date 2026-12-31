@@ -15,12 +15,12 @@ export interface Model { own?: true; hub?: string; what?: Here; name?: string; l
 export interface FileChange { path: string; to?: string; how: 'add' | 'edit' | 'delete'; add?: number; del?: number; diff?: string; text?: string; big?: boolean }
 export interface Question { id: string; text: string; options: { label: string; about: string }[]; many: boolean; free: boolean; secret?: boolean }
 export interface Item { id: string; seq: number; at: number; kind: string; text?: string; state?: 'running' | 'done' | 'failed' | 'refused'; line?: string; folder?: string; output?: string; code?: number; took?: number; files?: any[]; name?: string; about?: string; what?: string; choices?: string[]; open?: boolean; answer?: string; questions?: Question[]; net?: string; url?: string; beyond?: boolean; credit?: number; mine?: boolean }
-export interface Session { id: string; tool: Tool; title: string; folder: string; model: Model; rights: Rights; yolo: boolean; yoloSince?: number; scope?: 'session' | 'folder' | 'always'; helper?: string; effort?: string; state: 'starting' | 'working' | 'asking' | 'idle' | 'failed'; step?: { what: string; detail: string; done: number; total: number }; error?: string; needs?: string; note?: string; at: number; made: number; tokens?: { in: number; out: number; now?: number; window?: number }; yes?: { left: number; used: number; beyond: boolean }; plan?: { text: string; state: string }[]; turns: number; ran: number; cut?: boolean; copies: boolean; left?: string[]; share?: string; live: boolean; files?: FileChange[]; archived?: boolean; seq: number }
+export interface Session { outside?: boolean; id: string; tool: Tool; title: string; folder: string; model: Model; rights: Rights; yolo: boolean; yoloSince?: number; scope?: 'session' | 'folder' | 'always'; helper?: string; effort?: string; state: 'starting' | 'working' | 'asking' | 'idle' | 'failed'; step?: { what: string; detail: string; done: number; total: number }; error?: string; needs?: string; note?: string; at: number; made: number; tokens?: { in: number; out: number; now?: number; window?: number }; yes?: { left: number; used: number; beyond: boolean }; plan?: { text: string; state: string }[]; turns: number; ran: number; cut?: boolean; copies: boolean; left?: string[]; share?: string; live: boolean; files?: FileChange[]; archived?: boolean; seq: number }
 export interface Agent { id: Tool; name: string; maker: string; licence: string; site: string; docs: string; terms?: string; can: boolean; versions: string[]; version?: string; own?: { path: string; version: string }; use?: 'own' | 'app'; program?: string; running?: string; newest?: string; job?: { step: string; done: number; total: number } }
 export interface Prefs { yolo: { always: boolean; folders: string[] }; leave: string[]; outside: { yolo: boolean }; last: { tool?: Tool; model?: Model; rights?: Rights; folder?: string } }
 export interface Turn { n: number; at: number; text: string; count?: number; size?: number; files: FileChange[]; git?: boolean; back?: number | 'start'; error?: string; open: boolean }
 
-export const know = { ready: false, sessions: new Map<string, Session>(), items: new Map<string, Map<string, Item>>(), agents: [] as Agent[], prefs: undefined as Prefs | undefined, folders: [] as string[], problem: '' };
+export const know = { ready: false, sessions: new Map<string, Session>(), items: new Map<string, Map<string, Item>>(), agents: [] as Agent[], prefs: undefined as Prefs | undefined, folders: [] as string[], problem: '', follow: { on: false, list: [] as Session[], problems: {} as Record<string, string>, at: 0, reading: false } };
 export const NAMES: Record<Tool, string> = { codex: 'Codex', opencode: 'OpenCode' };
 export class Refused extends Error { constructor(m: string, public needs?: string) { super(m); } }
 export async function run<T = any>(op: string, o: object = {}): Promise<T> { const r = await askBridge({ op: `code-${op}`, ...o } as any) as any; if (!r.ok) throw new Refused(r.error, r.needs); return JSON.parse(r.output) as T; }
@@ -41,6 +41,12 @@ export async function readAll(): Promise<void> {
   try { const [l, a] = await Promise.all([run<{ list: Session[]; prefs: Prefs; folders: string[] }>('list'), run<Agent[]>('agents')]); know.sessions = new Map(l.list.map((s) => [s.id, s])); know.prefs = l.prefs; know.folders = l.folders; know.agents = a; know.problem = ''; } catch (e) { know.problem = (e as Error).message; }
   know.ready = true; redraw();
 }
+/** The sessions of a terminal of the person's own. Asked again at most every ten seconds, and only once that is switched on. */
+export function readOutside(now = false): void {
+  const f = know.follow; if (f.reading || (!now && Date.now() - f.at < 10_000)) return; f.reading = true;
+  void run<{ on: boolean; list: Session[]; problems?: Record<string, string> }>('follow').then((r) => { f.on = r.on; f.list = r.list; f.problems = r.problems ?? {}; }, (e) => { f.problems = { all: (e as Error).message }; }).finally(() => { f.reading = false; f.at = Date.now(); redraw(); });
+}
+export async function setOutside(on: boolean): Promise<void> { know.follow.on = on; if (!on) know.follow.list = []; redraw(); await run('follow-set', { on }); readOutside(true); }
 const reading = new Set<string>();
 /** The steps of one session, read once and then kept up to date by what is told. */
 export function itemsOf(id: string): Item[] | undefined {
@@ -58,9 +64,13 @@ function tell(was: Session | undefined, s: Session): void {
 }
 /** The pages beside the sessions hear of their commands and sign-ins here. */
 export const also: { command?: (id: string) => void; account?: (id: Tool) => void } = {};
+/** Others in this window that follow a session step by step, such as its film. */
+export const followers = new Set<(e: any) => void>();
 export function hear(e: any): void {
+  for (const f of followers) f(e);
   if (e.command) { also.command?.(e.command); return; } if (e.account) { also.account?.(e.account); return; }
   if (e.agent) { const a = know.agents.find((x) => x.id === e.agent); if (a) { a.job = e.job; if (!e.job) void run<Agent[]>('agents').then((l) => { know.agents = l; redraw(); }, () => {}); } soon(); return; }
+  if (String(e.id).startsWith('o-')) { if (e.session) { const l = know.follow.list, n = l.findIndex((x) => x.id === e.id); if (n >= 0) l[n] = e.session; soon(); } return; }
   if (e.gone) { know.sessions.delete(e.id); know.items.delete(e.id); workChanged(); redraw(); return; }
   if (e.session) { const was = know.sessions.get(e.id); know.sessions.set(e.id, e.session); tell(was, e.session); if (!know.folders.includes(e.session.folder)) know.folders.unshift(e.session.folder); if (was?.state !== e.session.state) workChanged(); }
   const l = know.items.get(e.id);

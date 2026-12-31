@@ -27,7 +27,7 @@ export function createRemote({ dir, files, vault, coding, need, version, emit, c
   const view = () => ({ name: s.name, level: s.level, keep: s.keep, place: s.place, page: s.page ? { address: s.page.address, own: !!s.page.own } : null, link: state, unkept: !!s.page && !s.page.kept, job: job && { steps: job.steps, done: job.done, error: job.error, needs: job.needs, kept: job.kept, where: job.where, stopped: job.stopped }, seen, topics: [...watched] });
 
   // What the coding agents say. The page gets it in the words it already knows.
-  const outside = () => coding?.(), row = (x) => ({ id: x.id, tool: x.tool, title: x.title, folder: x.folder, model: x.model?.label ?? String(x.model ?? ''), state: x.state, error: x.error, rights: x.rights, yolo: !!x.yolo, at: x.at, archived: x.archived, yes: x.yes, tokens: x.tokens });
+  const outside = () => coding?.(), row = (x) => ({ id: x.id, tool: x.tool, title: x.title, folder: x.folder, model: x.model?.label ?? String(x.model ?? ''), state: x.state, error: x.error, rights: x.rights, yolo: !!x.yolo, at: x.at, archived: x.archived, yes: x.yes, tokens: x.tokens, plan: x.plan });
   const flat = (r) => (r.ok ? r : { ok: false, code: r.needs === 'yolo' ? 'yolo' : r.code, error: r.error, needs: r.needs });
   const list = async () => { const r = await outside()?.list(); return r?.ok ? r.sessions : []; };
   async function asking(l) {

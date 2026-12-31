@@ -15,6 +15,7 @@ import workspaceCss from '@app/styles/workspace.css?inline';
 import hubCss from '@app/styles/hub.css?inline';
 import glassCss from '@app/styles/glass.css?inline';
 import googleCss from '@app/styles/google.css?inline';
+import filmCss from '@app/styles/film.css?inline';
 import ownCss from './web.css?inline';
 import bothCss from './both.css?inline';
 import { applyTheme, themeKey, watchSystem } from '@app/theme';
@@ -26,7 +27,7 @@ import { begin } from './net';
 import { startPhone } from './phone';
 
 const add = (css: string, id = '') => { const s = document.createElement('style'); if (id) s.id = id; s.textContent = css; document.head.append(s); };
-add([appCss, shellCss, recordsCss, lookCss, personalCss, workspaceCss, hubCss, glassCss, googleCss, ownCss].join('\n'), 'modern-look'); add(bothCss);
+add([appCss, shellCss, recordsCss, lookCss, personalCss, workspaceCss, hubCss, glassCss, googleCss, filmCss, ownCss].join('\n'), 'modern-look'); add(bothCss);
 for (const [name, value] of Object.entries(shapeVars())) document.documentElement.style.setProperty(name, value);
 applyTheme(); watchSystem(); watchPress();
 let shade = themeKey();
