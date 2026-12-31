@@ -165,7 +165,7 @@ final class AppModel: ObservableObject {
             guard s.lastAlert != seq, (Int(seq) ?? .max) > (Int(s.lastAlert ?? "") ?? 0) else { return }
             change(id) { $0.lastAlert = seq; $0.seen = .now }
             Bell.shared.show(alert, from: s, settings: settings)
-            note(word("Alert: %@", alert.title))
+            note(word("Alert: %@", alert.title.isEmpty ? alert.text ?? "" : alert.title))
         }
     }
 
