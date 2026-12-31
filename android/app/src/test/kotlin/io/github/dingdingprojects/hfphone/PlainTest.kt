@@ -85,4 +85,12 @@ class PlainTest {
         assertEquals("連接 · Connect", both.one(Lang.BOTH))
         assertEquals("連接", both.one(Lang.YUE))
     }
+
+    @Test fun theNameOfAFile() {
+        assertEquals("menu.txt", nameIn("attachment; filename=\"menu.txt\""))
+        assertEquals("menu.txt", nameIn("attachment; filename=menu.txt"))
+        assertEquals("點心 1+1.txt", nameIn("attachment; filename=\"x.txt\"; filename*=UTF-8''%E9%BB%9E%E5%BF%83%201+1.txt"))
+        assertEquals(null, nameIn("inline"))
+        assertEquals(null, nameIn(null))
+    }
 }

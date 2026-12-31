@@ -47,7 +47,7 @@ await does('alerts switched on bring what already waits', async () => {
 await does('the notice opens that job, and a yes there reaches the coding agent', async () => {
   tap(await wait(/npm test -- --run src/)); await wait(/May Codex run this/, 60); await sleep(1000); picture('approval');
   tap(await scrollTo(/^Yes, once$/)); await until('no answer', async () => (await job('French menu page')).choice === 'once');
-  await until('the notice stayed', () => !/npm test -- --run src\/menu/.test(shade())); await sleep(1500); picture('approved');
+  await until('the notice stayed', () => !/npm test -- --run src\/menu/.test(shade())).catch((e) => { throw new Error(`${e.message}: ${shade().split('\n').filter((l) => /npm test|key=|title|when/i.test(l)).slice(0, 8).join(' / ')}`); }); await sleep(1500); picture('approved');
 });
 await does('a new question arrives while the app is closed', async () => {
   sh('input keyevent KEYCODE_HOME'); await sleep(2500);

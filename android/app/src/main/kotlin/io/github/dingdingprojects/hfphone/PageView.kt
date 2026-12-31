@@ -73,7 +73,7 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
         webChromeClient = Chrome()
         setDownloadListener { url, _, disposition, type, size ->
             val now = server ?: return@setDownloadListener
-            val name = URLUtil.guessFileName(url, disposition, type)
+            val name = nameIn(disposition) ?: URLUtil.guessFileName(url, disposition, type)
             when {
                 url.startsWith("blob:") -> readBlob(url, name, type)
                 now.origin.holds(url) -> app.files.fetch(now, Uri.parse(url).let { (it.encodedPath ?: "/") + (it.encodedQuery?.let { q -> "?$q" } ?: "") }, name, type.orEmpty(), size)
@@ -149,7 +149,7 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
             if (address.startsWith("blob:") || address.startsWith("data:")) return if (blobs.size < 4) pour(name.ifEmpty { "file" }, type) else ""
             if (!now.origin.holds(address)) return ""
             val at = Uri.parse(address)
-            app.files.fetch(now, (at.encodedPath ?: "/") + (at.encodedQuery?.let { "?$it" } ?: ""), name.ifEmpty { URLUtil.guessFileName(address, null, null) }, "", -1)
+            app.files.fetch(now, (at.encodedPath ?: "/") + (at.encodedQuery?.let { "?$it" } ?: ""), name, "", -1)
             return "-"
         }
         @JavascriptInterface fun part(token: String, data: String) {
