@@ -40,7 +40,7 @@ jobs:
         run: node scripts/coding-known.mjs --check
       - run: node scripts/coding-check.mjs ${{ matrix.tool }}
 
-  # Slow without a graphics card, so only when asked for.
+  # Slow without a graphics card, so only when it is started by hand or a commit says real model.
   real:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'real model')
     strategy:
