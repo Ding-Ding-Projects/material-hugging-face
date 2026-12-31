@@ -217,6 +217,8 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
     fun oldIsFine(version: Int) { app.store.oldView = version; back() }
 
     private var tries = 0
+    // Nobody is looking: neither the page nor another try is worth the power until the app is back.
+    private var rested = false
     fun tryNow() { tries = 0; attempt() }
 
     private fun attempt() {
@@ -228,6 +230,7 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
             val hello = hello(server)
             main.post {
                 if (mine != turn) return@post
+                if (leftAt > 0) { rested = true; return@post }
                 when (hello) {
                     Hello.Ours -> {
                         reach = Reach.OPEN
@@ -252,6 +255,7 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
         fun tick() {
             main.postDelayed({
                 if (mine != turn || reach != Reach.GONE) return@postDelayed
+                if (leftAt > 0) { rested = true; return@postDelayed }
                 if (againIn <= 1) { againIn = 0; attempt() } else { againIn--; tick() }
             }, 1000)
         }
@@ -292,6 +296,7 @@ class Model(val app: PhoneApp, private val page: PageDoor) {
         }
         phoneSlept = false
         leftAt = 0
+        if (rested) { rested = false; tryNow() }
     }
     var phoneSlept = false
 

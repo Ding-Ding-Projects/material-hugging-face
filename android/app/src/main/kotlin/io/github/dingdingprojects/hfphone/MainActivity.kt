@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
     }
 
     override fun onStop() {
-        app.watching = null
+        app.leftThePage()
         model.leave()
         view?.rest()
         super.onStop()
@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
         if (!s.pageColours) return
         val look = JSONObject().put("plain", s.plain).put("lang", s.lang.name.lowercase())
             .put("dark", when (s.light) { Light.DARK -> true; Light.LIGHT -> false; Light.PHONE -> resources.configuration.uiMode and 48 == 32 })
-        if (s.colours == Colours.PHONE && Build.VERSION.SDK_INT >= 31) look.put("seed", "#%06x".format(getColor(android.R.color.system_accent1_600) and 0xffffff))
+        if (s.colours == Colours.PHONE && Build.VERSION.SDK_INT >= 31) look.put("seed", "#%06x".format(getColor(if (Build.VERSION.SDK_INT >= 34) android.R.color.system_primary_light else android.R.color.system_accent1_600) and 0xffffff))
         else if (s.colours == Colours.MARIGOLD) look.put("seed", "#cc9801")
         view?.look(JSONObject().put("look", look))
     }
@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity(), Model.PageDoor, PageView.Host {
             "ready" -> { model.bar = !value.optBoolean("menu"); lookChanged() }
             "look" -> model.pageDark = value.optBoolean("dark")
             "open" -> when (value.optString("what")) { "menu" -> model.menu = true; "servers" -> model.go(Screen.Servers); "alerts" -> model.go(Screen.Alerts); "settings" -> model.go(Screen.Settings) }
-            "key" -> model.alertKey(value.optString("key"))
+            "key" -> { model.alertKey(value.optString("key")); view?.settle() }
             "died" -> { view?.let { frame.removeView(it); it.destroy() }; view = null; model.current?.let { model.open(it) } }
         }
     }

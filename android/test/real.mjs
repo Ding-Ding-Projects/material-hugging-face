@@ -22,7 +22,7 @@ await does('shows the same code as the desktop app shows', async () => {
   await wait(new RegExp(code.map((p) => [...p].join(' ')).join(', '))); picture('compare');
   return code.join(' ');
 });
-await does('opens the real page', async () => { await press('It is the same'); await wait('Welcome back', 60); await sleep(1500); picture('sign-in'); });
+await does('opens the real page', async () => { await press('It is the same'); await until('no page', async () => screen().some(is('Welcome back')) || (screen().some(is('Go on anyway')) && (picture('old-web-view'), await press('Go on anyway'), true)), 60); await wait('Welcome back', 60); await sleep(1500); picture('sign-in'); });
 await does('signs in with the username and password', async () => {
   tap((await fields(2))[0]); await sleep(600); await type('Owner');
   tap((await fields(2))[1]); await sleep(600); await type('warm-dumplings-at-noon'); picture('keyboard'); await hide();
@@ -64,7 +64,7 @@ await does('the app\'s look reaches the page', async () => {
   await press(/Your account/); await press(/This phone/); await press('Look'); tap(await scrollTo('Plain mode')); await sleep(800); await back(); await sleep(1500); picture('plain');
 });
 await does('still signed in after being ended', async () => { sh('input keyevent KEYCODE_HOME'); await sleep(2500); sh(`am force-stop ${APP}`); start(); await wait(/Your account/, 60); });
-await does('signs out', async () => { await press(/Your account/); await press(/Sign out/); await wait('Welcome back', 40); picture('signed-out'); });
+await does('signs out', async () => { await press(/Your account/); await press(/Sign out/); await wait(/Use the username and password/, 40); picture('signed-out'); });
 await does('never crashed', () => { const c = sh('logcat -d -b crash'); must(!c.includes(APP), c.slice(0, 3000)); });
 server.kill();
 end(api);

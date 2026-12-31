@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.concurrent.ConcurrentHashMap
 
 /** What the whole app shares: what is remembered, the sign-ins, the notices, and what happened lately. */
 class PhoneApp : Application() {
@@ -27,8 +28,15 @@ class PhoneApp : Application() {
     /** The web app whose page is on the screen this very moment. */
     @Volatile var watching: String? = null
 
-    /** The version of the phone's part for web pages when it is too old for the page (it needs colour mixing, of 2023), and nobody said yet that it is fine. */
-    val oldView: Int? get() = runCatching { WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toInt() }.getOrNull()?.takeIf { it < 111 && it != store.oldView }
+    /** Questions that came while their page was on the screen. When the person leaves without an answer, they become notices. */
+    val unanswered = ConcurrentHashMap<String, Pair<Server, Alert>>()
+    fun leftThePage() {
+        watching = null
+        for (id in unanswered.keys) unanswered.remove(id)?.let { (server, alert) -> if (store.servers.any { it.id == server.id && it.alerts }) notices.tell(server, alert, store.settings) }
+    }
+
+    /** The version of the phone's part for web pages when it is too old for the page (its plain look loses every border before version 123, of 2024), and nobody said yet that it is fine. */
+    val oldView: Int? get() = runCatching { WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toInt() }.getOrNull()?.takeIf { it < 123 && it != store.oldView }
 
     override fun onCreate() {
         super.onCreate()

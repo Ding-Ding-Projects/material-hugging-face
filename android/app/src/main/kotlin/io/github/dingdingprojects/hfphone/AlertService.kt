@@ -115,7 +115,7 @@ class AlertService : Service() {
                         event.id?.let { app.store.lastAlert(server.id, it) }
                         when (event.kind) {
                             "alert" -> readAlert(event.data)?.let(::tell)
-                            "gone" -> runCatching { org.json.JSONObject(event.data).getString("id") }.getOrNull()?.let { app.notices.gone(server, it) }
+                            "gone" -> runCatching { org.json.JSONObject(event.data).getString("id") }.getOrNull()?.let { app.unanswered.remove("${server.id} $it"); app.notices.gone(server, it) }
                         }
                     }
                 }
@@ -129,7 +129,7 @@ class AlertService : Service() {
         private fun tell(alert: Alert) {
             app.note(Say.nWaits.takeIf { alert.kind == AlertKind.ASK } ?: Say.alerts, alert.title.ifEmpty { alert.tool })
             // Whoever is looking at the page sees it there already.
-            if (app.watching != server.id) app.notices.tell(server, alert, app.store.settings)
+            if (app.watching != server.id) app.notices.tell(server, alert, app.store.settings) else if (alert.kind == AlertKind.ASK) app.unanswered["${server.id} ${alert.id}"] = server to alert
         }
     }
 

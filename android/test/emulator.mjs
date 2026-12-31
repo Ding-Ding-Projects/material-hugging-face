@@ -136,7 +136,7 @@ await does('locks with the phone\'s code', async () => {
   const pin = async () => { await sleep(1200); if (screen().some(is(/Use PIN|Use screen lock/))) await press(/Use PIN|Use screen lock/); await type('2580'); sh('input keyevent KEYCODE_ENTER'); await sleep(1800); };
   await pin();
   await wait('Lock after'); picture('lock-settings'); await back(); await press('Menu'); await press('Lock now'); await sleep(1500);
-  await back(); await sleep(800); const n = screen(); must(!n.some(is('Studio PC')), 'the page shows behind the lock'); await wait('Locked'); picture('locked');
+  for (let i = 0; i < 3 && !screen().some(is('Locked')); i++) { must(!screen().some(is('Studio PC')), 'the page shows behind the lock'); await back(); await sleep(800); } await wait('Locked'); picture('locked');
   await press('Unlock'); await pin(); await wait('Studio PC', 30);
   await press('Menu'); await press('App settings'); await press('Lock'); await press('Ask before opening'); await pin();
   sh('locksettings clear --old 2580'); await back(); await back();

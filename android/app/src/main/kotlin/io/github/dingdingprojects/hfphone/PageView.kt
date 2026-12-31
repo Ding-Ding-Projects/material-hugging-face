@@ -47,6 +47,8 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
     @Volatile private var server: Server? = null
     @Volatile private var away = false
     @Volatile private var waking = false
+    // Coming and going overlap: only the newest of them says whether the page is here. Main thread only.
+    private var visit = 0
     private class Pour(val out: PipedOutputStream) { @Volatile var broken = false }
     private val blobs = ConcurrentHashMap<String, Pour>()
 
@@ -90,7 +92,8 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
 
     fun show(server: Server, place: String?) {
         this.server = server
-        app.session.give(server) { away = false; loadUrl(server.origin.url + "/" + place.orEmpty()) }
+        val v = ++visit
+        app.session.give(server) { if (v == visit) { away = false; waking = false; loadUrl(server.origin.url + "/" + place.orEmpty()) } }
     }
 
     /** An alert was pressed while its page is already there: only the place inside the page changes. */
@@ -106,8 +109,11 @@ class PageView(context: Context, private val app: PhoneApp, private val host: Ho
     }
 
     /** The app left the screen. The page rests, and its sign-in goes back into the vault. */
-    fun rest() { if (server == null) return; away = true; onPause(); pauseTimers(); app.session.take() }
-    fun wake() { val now = server; resumeTimers(); if (now == null) { onResume(); return }; waking = true; app.session.give(now) { away = false; waking = false; onResume() } }
+    fun rest() { if (server == null) return; visit++; away = true; waking = false; onPause(); pauseTimers(); app.session.take() }
+    fun wake() { val now = server; resumeTimers(); if (now == null) { onResume(); return }; waking = true; val v = ++visit; app.session.give(now) { if (v == visit) { away = false; waking = false; onResume() } } }
+
+    /** Someone has just signed in: into the vault with it at once, so it also outlives an app that is ended while it is open. The page waits a moment for its cookies. */
+    fun settle() { val now = server ?: return; if (away) return; away = true; waking = true; val v = ++visit; app.session.take(); app.session.give(now) { if (v == visit) { away = false; waking = false } } }
 
     fun look(json: JSONObject) = evaluateJavascript("window.dispatchEvent(new CustomEvent('hf-phone',{detail:$json}))", null)
 
