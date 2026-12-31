@@ -29,6 +29,7 @@ jobs:
           sparse-checkout: |
             desktop
             scripts
+            ui/src/coding
       - uses: actions/setup-node@v4
         with:
           node-version: 24

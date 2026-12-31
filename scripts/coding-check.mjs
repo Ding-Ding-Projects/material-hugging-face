@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createAgents } from '../desktop/src/coding/get.mjs';
 import { createSessions } from '../desktop/src/coding/sessions.mjs';
 import { closeTrees } from '../desktop/src/coding/tree.mjs';
@@ -36,6 +37,9 @@ for (const tool of process.argv[2] ? [process.argv[2]] : ['codex', 'opencode']) 
     if (a.beyond && a.about === r.items.find((i) => i.kind === 'run')?.id) { console.log(`--   it asks to go on without its sandbox: ${a.text}`); await api.answer(id, a.id, 'once'); const b = a.id; r = await until(id, 'it asks for the second one after that', (x) => asks(x) && asks(x).id !== b); a = asks(r); } await api.answer(id, a.id, 'no');
     r = await until(id, 'the turn ends', idle); const runs = r.items.filter((i) => i.kind === 'run');
     ok('the allowed command ran and the refused one did not', has('made.txt') === 'siu-mai' && has('refused.txt') === undefined && runs[0].state === 'done' && runs[1].state === 'refused', JSON.stringify({ runs: runs.map((x) => [x.line, x.state, x.code, x.folder, x.output]), made: has('made.txt'), there: readdirSync(folder), left: r.session.left, turn: r.turns[0] }));
+    // The film of the same session: only scenes of steps that were really there, in their order.
+    const film = join(import.meta.dirname, '..', 'ui', 'src', 'coding', 'movie', 'scenes.ts');
+    if (existsSync(film)) { const { cut } = await import(pathToFileURL(film).href), l = cut(r.items, r.session), real = new Set(r.items.map((i) => i.id)), kinds = l.map((x) => x.kind + (x.refused ? ' refused' : '')); ok('the film shows the task, the two commands and what it said', kinds[0] === 'task' && kinds.indexOf('run') > 0 && kinds.indexOf('run refused') > kinds.indexOf('run') && (kinds.at(-1) === 'say') === (r.items.at(-1).kind === 'text') && l.every((x) => x.ids.every((i) => real.has(i))), kinds.join(', ')); }
     ok('its answer is there', r.items.some((i) => i.kind === 'text' && /Both steps are over/.test(i.text)) || r.session.state === 'idle', r.items.at(-1)?.text);
     const c = await api.changes(id); ok('the change of the turn is listed', c.turns[0].files.length === 1 && c.turns[0].files[0].path === 'made.txt' && c.turns[0].files[0].how === 'add', JSON.stringify(c.turns[0].files));
     await api.takeBack(id, 1); ok('the turn was taken back', has('made.txt') === undefined && has('menu.txt') === 'har gow'); const n = (await api.changes(id)).turns.at(-1).n; await api.takeBack(id, n); ok('and the taking back too', has('made.txt') === 'siu-mai');
