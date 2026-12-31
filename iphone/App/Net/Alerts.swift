@@ -120,7 +120,9 @@ final class Bell: NSObject, UNUserNotificationCenterDelegate {
         }
         guard wanted else { return }
         let note = UNMutableNotificationContent()
-        note.title = settings.hideWords ? word("Something waits for you") : String(alert.title.prefix(120))
+        // The web app may send no title of its own. Then the kind says what it is about.
+        let usual = switch alert.kind { case "ask": "A coding agent asks for a yes"; case "failed": "Something failed"; case "download": "A download is done"; default: "A coding agent is finished" }
+        note.title = settings.hideWords ? word("Something waits for you") : alert.title.isEmpty ? word(usual) : String(alert.title.prefix(120))
         if !settings.hideWords, let text = alert.text { note.body = String(text.prefix(300)) }
         note.subtitle = server.name
         note.threadIdentifier = server.id.uuidString
