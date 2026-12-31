@@ -152,10 +152,11 @@ test('several models wait in line, a waiting one can be stopped, and sizes come 
   await until(() => held.length === 3); held.shift()(); await until(() => held.length === 3); while (held.length) held.shift()();
   await until(async () => (await states()).e === 'done');
   assert.deepEqual(await states(), { a: 'done', b: 'done', c: 'done', d: 'stopped', e: 'done' });
+  // Counted before that next start, which goes on with whatever still stood there as running when it read the list.
+  assert.equal(most, 3); assert.ok(!order.includes('d'));
   // The next start of the app knows them all: the paused one is still there to go on with.
   // The list is written a moment after the last model is in.
   const now = JSON.stringify(await states()); let later; await until(async () => { const again = createOllama({ url: base, root: () => kept }); later = Object.fromEntries(answer(await again.run({ op: 'ollama-downloads' })).map((d) => [d.name, d.state])); return JSON.stringify(later) === now; }); assert.deepEqual(later, JSON.parse(now));
-  assert.equal(most, 3); assert.ok(!order.includes('d'));
   assert.equal(answer(await o.run({ op: 'ollama-size', name: 'hf.co/some/model-GGUF:Q4_K_M' })).size, 125);
   assert.match((await o.run({ op: 'ollama-size', name: 'nothing' })).error, /no model with that name/);
   assert.deepEqual(asked, ['https://huggingface.co/v2/some/model-GGUF/manifests/Q4_K_M', 'https://registry.ollama.ai/v2/library/nothing/manifests/latest']);
