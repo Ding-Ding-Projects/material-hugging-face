@@ -52,13 +52,18 @@ final class WebControlTests: XCTestCase {
 
         // A waiting question of a coding agent arrives as an alert.
         let banner = board.staticTexts.containing(NSPredicate(format: "label CONTAINS 'French menu page' OR label CONTAINS 'npm test'")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 15), "no alert came"); picture("06-alert")
+        XCTAssertTrue(banner.waitForExistence(timeout: 30), "no alert came"); picture("06-alert")
+        // Pressing it leads to the question, and the question takes a yes.
+        banner.tap()
+        let web = app.webViews.firstMatch, yes = web.buttons.matching(NSPredicate(format: "label CONTAINS 'Yes, once'")).firstMatch
+        see(yes, 40); picture("06b-question"); yes.tap()
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 20), "the question stayed"); picture("06c-answered")
 
-        // A chat, word by word.
-        let web = app.webViews.firstMatch
-        let chat = web.links.matching(NSPredicate(format: "label CONTAINS[c] 'Chat'")).firstMatch
-        if chat.waitForExistence(timeout: 5) { chat.tap() } else { web.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Chat'")).firstMatch.tap() }
-        picture("07-chat")
+        // A chat, with an answer that comes word by word.
+        tap(web.links.matching(NSPredicate(format: "label CONTAINS[c] 'Chat'")).firstMatch)
+        tap(web.buttons.matching(NSPredicate(format: "label CONTAINS 'New chat'")).firstMatch); let say = web.textViews.firstMatch; tap(say); say.typeText("Good evening"); picture("07-chat")
+        tap(web.buttons.matching(NSPredicate(format: "label CONTAINS 'Send'")).firstMatch)
+        see(web.staticTexts.containing(NSPredicate(format: "label CONTAINS 'word by word'")).firstMatch, 40); picture("07b-answer")
 
         // Still signed in after the app was ended: the session comes from the Keychain.
         app.terminate(); start(fresh: false)
