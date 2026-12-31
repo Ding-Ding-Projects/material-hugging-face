@@ -16,7 +16,8 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] Every setting, command, tool server, helper, skill and account of both as forms, read from the makers' own lists
 - [x] A live film of a coding session in the app, and the same played again
 - [x] The film of Codex and OpenCode sessions started in a terminal of your own, only looked at, off until switched on
-- [ ] The same with both on Windows and a real model
+- [x] Both on Windows in GitHub Actions: with a stand-in model every step, full yolo and taking back; with a small real model a mended file, which OpenCode did each time and Codex did in one of two tries
+- [ ] Both with a larger real model on a computer with a graphics card, and with an account of one's own
 - [x] Web control: one press puts up a page in Docker that sees and steers this app from any browser; several computers join it; signing in, the home network, attacks from other websites and a real job of Codex and of OpenCode approved from the page are tried on Linux in GitHub Actions, in the engines of Chrome and Safari
 - [ ] The same hosted from Windows with Docker Desktop, on a real iPhone, and on another computer over SSH
 - [ ] The live movie of a coding session on that page
