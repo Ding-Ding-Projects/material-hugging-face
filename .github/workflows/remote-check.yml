@@ -4,7 +4,7 @@ name: Web control check
 # the whole thing in a real container.
 on:
   push:
-    branches: [main]
+    branches: [main, remote-check]
     paths: ['remote/**', 'desktop/src/remote/**', 'ui/src/remote/**', 'scripts/remote-check*', '.github/workflows/remote-check.yml']
   workflow_dispatch:
 
