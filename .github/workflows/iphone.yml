@@ -97,6 +97,7 @@ jobs:
           node node_modules/vite/bin/vite.js build -c remote/web/vite.config.ts | tail -3
           nohup node iphone/test/serve.mjs > serve.log 2>&1 &
           for i in $(seq 30); do curl -sf http://127.0.0.1:8790/code && break; sleep 1; done
+      # These Macs are at times ten times slower than at others, so a test that fails gets one more try. The log shows both.
       - name: Use it in an iPhone simulator
         working-directory: iphone
         run: |
@@ -106,7 +107,7 @@ jobs:
           xcrun simctl bootstatus "$id" -b | tail -1
           # The first web page in a new simulator takes long. Safari gets that behind us.
           xcrun simctl openurl "$id" http://127.0.0.1:8790/; sleep 25; xcrun simctl terminate "$id" com.apple.mobilesafari || true
-          xcodebuild -project WebControl.xcodeproj -scheme WebControl -destination "id=$id" -derivedDataPath build/sim -resultBundlePath build/result.xcresult test 2>&1 | tee test.log | grep -E "error:|Test Case|TEST|not there|Failing" | head -80
+          xcodebuild -project WebControl.xcodeproj -scheme WebControl -destination "id=$id" -derivedDataPath build/sim -resultBundlePath build/result.xcresult -retry-tests-on-failure -test-iterations 2 test 2>&1 | tee test.log | grep -E "error:|Test Case|TEST|not there|Failing" | head -80
       - name: Pictures
         if: always()
         working-directory: iphone

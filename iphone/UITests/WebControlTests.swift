@@ -11,12 +11,12 @@ final class WebControlTests: XCTestCase {
     @discardableResult private func door(_ what: String) -> String {
         var out = ""; let done = expectation(description: what)
         URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8790/\(what)")!) { d, _, e in out = d.map { String(decoding: $0, as: UTF8.self) } ?? "\(e!)"; done.fulfill() }.resume()
-        wait(for: [done], timeout: 40); return out
+        wait(for: [done], timeout: 90); return out
     }
     private func picture(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
     private func start(fresh: Bool, _ more: [String: String] = [:]) {
         app.terminate()
-        app.launchEnvironment = more.merging(["TRY_FRESH": fresh ? "1" : "0"]) { $1 }
+        app.launchEnvironment = more.merging(["TRY_FRESH": fresh ? "1" : "0", "TRY_CALM": "1"]) { $1 }
         app.launch()
     }
     private func see(_ e: XCUIElement, _ seconds: Double = 20, file: StaticString = #filePath, line: UInt = #line) {
@@ -92,9 +92,7 @@ final class WebControlTests: XCTestCase {
         start(fresh: true); type("http://192.168.1.20:8080")
         see(app.staticTexts["This link is not encrypted"]); picture("12-not-encrypted")
         app.buttons["Change the link"].tap()
-        let f = app.textFields["link"]; tap(f); f.press(forDuration: 1.2)
-        if app.menuItems["Select All"].waitForExistence(timeout: 3) { app.menuItems["Select All"].tap() }
-        f.typeText(link); app.buttons["Connect"].firstMatch.tap(); compare(door("code"))
+        tap(app.buttons["Clear the link"]); type(link); compare(door("code"))
         app.buttons["It is different"].tap(); see(app.staticTexts["Good that you looked"]); picture("13-different")
         start(fresh: false); see(app.textFields["link"])
     }

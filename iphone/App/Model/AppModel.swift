@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
     private var paused: Set<UUID> = []
     private var left: Date?
     private var active = false
+    private var asking = false
     private var grace = UIBackgroundTaskIdentifier.invalid
 
     private struct Kept: Codable { var servers: [Server] = []; var settings = Settings(); var current: UUID? }
@@ -56,7 +57,11 @@ final class AppModel: ObservableObject {
         #if DEBUG
         if ProcessInfo.processInfo.environment["TRY_FRESH"] == "1" { Self.wipe() }
         #endif
-        let kept = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+        var kept = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+        #if DEBUG
+        // A picture that never stands still keeps the tests waiting on a slow Mac.
+        if ProcessInfo.processInfo.environment["TRY_CALM"] == "1" { kept.settings.motion = false }
+        #endif
         // The Keychain outlives an app that was removed. A session without its web app is of no use to anyone.
         if kept.servers.isEmpty { Keychain.forgetAll() }
         servers = kept.servers; settings = kept.settings; current = kept.current ?? kept.servers.first?.id
@@ -136,7 +141,7 @@ final class AppModel: ObservableObject {
     // MARK: alerts
 
     func listen() {
-        guard active else { return }
+        guard active, !asking else { return }
         for s in servers where s.alerts && lines[s.id] == nil && !paused.contains(s.id) {
             guard let key = Keychain.key(s.id) else { continue }
             startLine(s, key)
@@ -193,8 +198,10 @@ final class AppModel: ObservableObject {
         Keychain.keep(key: key, for: id); signedOut.remove(id)
         let first = lines[id] == nil && listening.isEmpty
         lines[id]?.stop(); lines[id] = nil; paused.remove(id)
-        listen()
-        if first, server(id)?.alerts == true { Task { _ = await Bell.shared.ask() } }
+        guard first, server(id)?.alerts == true, !asking else { return listen() }
+        // iOS drops an alert that comes before the person has said yes, and what waits already comes at once. So the question goes first.
+        asking = true
+        Task { _ = await Bell.shared.ask(); asking = false; listen() }
     }
 
     func testAlert() {

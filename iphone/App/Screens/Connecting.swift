@@ -25,7 +25,7 @@ struct ConnectView: View {
                             HStack(spacing: 6) {
                                 Icon("link", 20).foregroundStyle(c.onVariant)
                                 TextField(text: $link, prompt: Text(verbatim: "https://192.168.1.20:8443")) { Say("Link") }.type(16, mono: true).foregroundStyle(c.onSurface).keyboardType(.URL).textContentType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.go).focused($typing).onSubmit(go).padding(.leading, 6).accessibilityIdentifier("link")
-                                IconButton(icon: "paste", label: "Paste", size: 20) { if let s = UIPasteboard.general.string { link = s } }
+                                if link.isEmpty { IconButton(icon: "paste", label: "Paste", size: 20) { if let s = UIPasteboard.general.string { link = s } } } else { IconButton(icon: "close", label: "Clear the link", size: 20) { link = ""; fault = nil; typing = true } }
                             }.padding(.leading, 14).frame(minHeight: 56).background(c.surface, in: RoundedRectangle(cornerRadius: look.plain ? 4 : 14)).overlay(RoundedRectangle(cornerRadius: look.plain ? 4 : 14).strokeBorder(typing ? c.primary : c.outline, lineWidth: typing ? 2 : 1))
                             if let fault { Say(fault).type(14).foregroundStyle(c.error).padding(.horizontal, 4) }
                         }.padding(.top, 60)

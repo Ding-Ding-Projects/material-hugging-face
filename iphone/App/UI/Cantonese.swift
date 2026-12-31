@@ -55,6 +55,7 @@ let cantonese: [String: String] = [
     "Change the link": "改條連結",
     "Change the lock": "改個鎖",
     "Checked %@": "檢查時間：%@",
+    "Clear the link": "清走條連結",
     "Clear the search": "清除搜尋",
     "Close": "閂",
     "Closed means quiet": "閂咗就靜晒",
