@@ -3,9 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml']
+    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml', 'iphone/**', '.github/workflows/iphone.yml']
   pull_request:
-    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml']
+    paths-ignore: ['huggingface/**', 'site/**', '.github/workflows/site.yml', 'android/**', '.github/workflows/android.yml', 'iphone/**', '.github/workflows/iphone.yml']
   workflow_dispatch:
 
 permissions:
