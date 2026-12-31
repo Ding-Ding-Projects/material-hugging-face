@@ -75,6 +75,8 @@ export function createSessions({ dir, agents, prepare, lend, unlend = () => {}, 
     if (t) t.end = now(); const first = s.turns.find((x) => x.before), last = s.turns.findLast((x) => x.after);
     if (first && last) s.files = (await copies.compare(first.before, last.after).catch(() => [])).filter((f) => !inGit(f.path)).slice(0, 2000);
     if (error) put(s, { id: `e-${s.seq}`, kind: 'error', text: error }); if (stopped) put(s, { id: `n-${s.seq}`, kind: 'note', what: 'stopped' });
+    // A model may say that it changed something when it did not. The copies know, so it is told as it is.
+    else if (!error && t?.files && !t.files.length && !t.git && s.rights !== 'read') { const l = [...s.items.values()]; if (l.slice(l.findLastIndex((i) => i.kind === 'you') + 1).some((i) => (i.kind === 'run' && i.state !== 'running') || i.kind === 'change')) put(s, { id: `n-${s.seq}`, kind: 'note', what: 'same' }); }
     if (stopped) s.yes = undefined; change(s, { state: error ? 'failed' : 'idle', error, at: now(), step: undefined }); void flush(s);
     const next = s.queue.shift(); if (next && !error) void turn(s, next).catch((e) => change(s, { state: 'failed', error: e.message }));
   }
