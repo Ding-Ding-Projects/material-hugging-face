@@ -1,0 +1,66 @@
+# Codex and OpenCode, driven by this app on computers that are thrown away afterwards: with a
+# stand-in model that does exactly what it is told, and with a small real one.
+name: Coding check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/src/coding/**', 'desktop/test/fake-coder.mjs', 'scripts/coding-check.mjs', 'scripts/coding-real.mjs', '.github/workflows/coding-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  stand-in:
+    concurrency:
+      group: coding-check-${{ matrix.tool }}-${{ matrix.os }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [codex, opencode]
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop
+            scripts
+            ui/src/coding
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --ignore-scripts --prefix desktop smol-toml@1.9.1 jsonc-parser@3.3.1
+      # Only told, never a failure: whether the makers added settings or commands since the lists were read.
+      - if: matrix.os == 'ubuntu-24.04' && matrix.tool == 'codex'
+        continue-on-error: true
+        run: node scripts/coding-known.mjs --check
+      - run: node scripts/coding-check.mjs ${{ matrix.tool }}
+
+  # Slow without a graphics card, so only when it is started by hand or a commit says real model.
+  real:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'real model')
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [codex, opencode]
+        model: ['granite4:micro']
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            desktop
+            scripts
+            ui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node scripts/coding-real.mjs ${{ matrix.tool }} ${{ matrix.model }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
