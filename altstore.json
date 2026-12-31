@@ -1,0 +1,44 @@
+{
+  "name": "Material Hugging Face",
+  "subtitle": "HF Control for iPhone",
+  "iconURL": "https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/iphone-source/icon.png",
+  "website": "https://github.com/Ding-Ding-Projects/material-hugging-face",
+  "tintColor": "#2155CD",
+  "featuredApps": [
+    "io.github.ding-ding-projects.webcontrol"
+  ],
+  "apps": [
+    {
+      "name": "HF Control",
+      "bundleIdentifier": "io.github.ding-ding-projects.webcontrol",
+      "developerName": "Ding-Ding-Projects",
+      "subtitle": "Your computers, from your iPhone",
+      "localizedDescription": "Opens the web control page of Material Hugging Face on your own computer: chats, downloads, model servers and coding agents. It compares the code of the certificate once and then talks to nothing else.",
+      "iconURL": "https://raw.githubusercontent.com/Ding-Ding-Projects/material-hugging-face/iphone-source/icon.png",
+      "tintColor": "#2155CD",
+      "category": "developer",
+      "versions": [
+        {
+          "version": "1.0.16",
+          "buildVersion": "16",
+          "date": "2026-12-31T17:14:43Z",
+          "localizedDescription": "The first real version: connect to the web control on your own computer, compare the code of its certificate, sign in and use every screen of it. Several computers, Face ID, a plain mode, English and Cantonese.",
+          "downloadURL": "https://github.com/Ding-Ding-Projects/material-hugging-face/releases/download/iphone-v1.0.16/HF-Control-1.0.16.ipa",
+          "size": 1649211,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "To reach the web app on your own computer. Nothing else on your network is looked at.",
+          "NSFaceIDUsageDescription": "To open the app only for you, if you switch the lock on.",
+          "NSMicrophoneUsageDescription": "To record your voice when you press the microphone on the page.",
+          "NSCameraUsageDescription": "To take a picture when you add one to a chat.",
+          "NSPhotoLibraryAddUsageDescription": "To put a saved picture into your photos when you share it there."
+        }
+      }
+    }
+  ],
+  "news": []
+}
