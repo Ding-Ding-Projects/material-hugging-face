@@ -8,6 +8,8 @@
 
 Choose who works, a folder, a model, and how much it may do alone. Then write what should be done and press **Start**. What is missing is fetched by itself: the agent from its maker's place on npm, checked by its signature and its sum, the model, and the program that runs it. A Codex or OpenCode that is on this computer already is left alone, and can be used instead.
 
+Small models on this computer often do better with OpenCode, which has tools of its own to edit files; Codex lets them edit only through commands. When a turn changed no file, the chat says so, whatever the model claims.
+
 A model on this computer counts in your AI plan. A model at Hugging Face needs your account and uses its credits. The key of your account stays in the app: the agent gets a key of its own that ends with the session. You can also use the agent's own account.
 
 ## What it may do alone
