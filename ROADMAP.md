@@ -56,4 +56,6 @@ A tick means it is on `main` and passed its checks. Anything not proved for real
 - [x] A web app builder; its sites ran in a real Docker
 - [ ] A site of the builder in a real Space
 - [ ] Used by a person on a Windows computer
+- [ ] An Android app for the web control page, in [android/](android/README.md): connects after comparing a code, tells about questions of coding agents without an outside service, and is tried on emulators only
+- [ ] The Android app on a real phone
 - [ ] The shared features marked partly or not yet in [docs/FEATURES.md](docs/FEATURES.md)

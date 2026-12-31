@@ -61,6 +61,7 @@ export const does = async (name, run) => {
     wrong++; results.push({ name, ok: false, more: e.message });
     console.log(`FAIL  ${name}: ${e.message}`);
     picture('fault-' + name.replace(/\W+/g, '-').slice(0, 40));
+    try { const l = sh(`logcat -d -t 600 | grep -E 'hfphone|AndroidRuntime|FATAL|chromium|DownloadManager|MediaProvider' | grep -vE 'ViewRootImpl|InputMethod|ActivityTaskManager|WindowManager' | tail -8 || true`).trim(); if (l) console.log(l.replace(/^/gm, '      | ')); } catch {}
     // The next step begins with a clean screen, so that one fault does not become ten.
     try { sh(`am force-stop ${APP}`); start(); await sleep(4000); } catch {}
   }
