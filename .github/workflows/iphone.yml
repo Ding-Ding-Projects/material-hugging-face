@@ -1,12 +1,19 @@
 # The iPhone app: built on GitHub's Mac, opened in an iPhone simulator, and its signing steps tried
 # with a certificate made here. No Apple account takes part, and no secret is read. On main, a build
 # that passes everything becomes a release of its own, and the list that AltStore reads gets it too.
+# TestFlight is a second way, for an owner with a paid membership. It runs only when somebody starts it
+# by hand and ticks the box.
 name: iPhone app
 
 on:
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send this build to TestFlight (needs the four secrets, see iphone/TESTFLIGHT.md)
+        type: boolean
+        default: false
   push:
-    branches: [main, iphone-next]
+    branches: [main, iphone-next, iphone-testflight]
     paths: ['iphone/**', 'remote/server/**', 'remote/web/phone.ts', '.github/workflows/iphone.yml']
 
 permissions:
@@ -127,7 +134,7 @@ jobs:
 
   release:
     needs: [checks, key-on-windows, app]
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.testflight
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -155,3 +162,61 @@ jobs:
           cd list; git add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "iPhone app $VERSION"
           git push -q "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO" iphone-source
+
+  # The app the way Apple wants it, still unsigned. No secret is near this job.
+  archive:
+    if: inputs.testflight || github.ref == 'refs/heads/iphone-testflight'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: iphone }
+      - name: Put it together
+        working-directory: iphone
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project WebControl.xcodeproj -scheme WebControl -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}.${{ github.run_attempt }} MARKETING_VERSION=1.0.${{ github.run_number }} archive 2>&1 | grep -E "error|ARCHIVE" | sort -u
+          app="$RUNNER_TEMP/App.xcarchive/Products/Applications/WebControl.app"
+          # The app counts its 90 days from here.
+          /usr/libexec/PlistBuddy -c "Add :HFTestFlight string $(date -u +%Y-%m-%dT%H:%M:%SZ)" "$app/Info.plist"
+      - name: What Apple looks at first
+        run: |
+          app="$RUNNER_TEMP/App.xcarchive/Products/Applications/WebControl.app"
+          for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTXcode DTSDKName HFTestFlight; do echo "$k $(/usr/libexec/PlistBuddy -c "Print :$k" "$app/Info.plist")"; done
+          [ "$(lipo -archs "$app/WebControl")" = arm64 ]
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          ls "$app/AppIcon60x60@2x.png" "$app/AppIcon76x76@2x~ipad.png"
+          /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleIdentifier' "$RUNNER_TEMP/App.xcarchive/Info.plist"
+          tar -czf archive.tgz -C "$RUNNER_TEMP" App.xcarchive
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone-archive, path: archive.tgz, if-no-files-found: error, retention-days: 3 }
+
+  # Signs and sends. It builds nothing and runs no file of this repository, so the key meets no other code.
+  testflight:
+    needs: [checks, key-on-windows, app, archive]
+    if: inputs.testflight && github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 30
+    environment: app-store
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: iphone-archive }
+      - name: Sign it and send it
+        env:
+          KEY: ${{ secrets.APPLE_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for n in KEY KEY_ID ISSUER TEAM; do [ -n "${!n}" ] || { echo "::error::$n is not in the environment app-store yet. iphone/TESTFLIGHT.md says how."; bad=1; }; done; [ -z "${bad:-}" ]
+          umask 077; p8="$RUNNER_TEMP/key.p8"; trap 'rm -f "$p8"' EXIT; printf '%s\n' "$KEY" > "$p8"; unset KEY
+          openssl pkey -in "$p8" -noout 2>/dev/null || { echo "::error::APPLE_KEY_P8 is not a whole key. Paste the whole file, with its first and last line."; exit 1; }
+          tar -xzf archive.tgz -C "$RUNNER_TEMP"
+          plist="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$plist"
+          plutil -insert method -string app-store-connect "$plist"; plutil -insert destination -string upload "$plist"; plutil -insert signingStyle -string automatic "$plist"
+          plutil -insert teamID -string "$TEAM" "$plist"; plutil -insert manageAppVersionAndBuildNumber -bool NO "$plist"; plutil -insert uploadSymbols -bool YES "$plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportPath "$RUNNER_TEMP/sent" -exportOptionsPlist "$plist" -allowProvisioningUpdates -authenticationKeyPath "$p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          echo "Sent. Apple works on it for some minutes, then it is in TestFlight." | tee -a "$GITHUB_STEP_SUMMARY"

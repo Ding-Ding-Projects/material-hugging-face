@@ -68,6 +68,10 @@ The old certificate is not revoked, so an installed app keeps opening until its 
 
 If the private key leaks: revoke the certificate at developer.apple.com, run `make-key.ps1` again, replace the secret and start a new build. The installed app stops opening until the new one is on. If the API key leaks: revoke it in App Store Connect, make a new one and replace its secrets. Nothing on the iPhone changes.
 
+### TestFlight
+
+With a membership there is a shorter way that needs no profile and no certificate of your own: [`TESTFLIGHT.md`](TESTFLIGHT.md).
+
 ## The designs
 
 [`design/`](design) holds every screen as a page of its own. Open any of them in a browser.

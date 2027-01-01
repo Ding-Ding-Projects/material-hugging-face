@@ -4,7 +4,9 @@ import Foundation
 struct Signature: Equatable {
     let until: Date
     let from: Date
-    var paid: Bool { until.timeIntervalSince(from) > 60 * 86_400 }
+    /// This copy came from TestFlight, where every build works for 90 days.
+    var test = false
+    var paid: Bool { !test && until.timeIntervalSince(from) > 60 * 86_400 }
     var days: Int { max(0, Int(ceil(until.timeIntervalSinceNow / 86_400))) }
     var part: Double { min(1, max(0, until.timeIntervalSinceNow / max(1, until.timeIntervalSince(from)))) }
 
@@ -21,6 +23,10 @@ struct Signature: Equatable {
             return Signature(until: .now.addingTimeInterval(days * 86_400 - 60), from: .now.addingTimeInterval((days - (days > 60 ? 365 : 7)) * 86_400))
         }
         #endif
+        // TestFlight leaves no day inside the app. The build that goes there carries its own birthday instead.
+        if let born = (Bundle.main.infoDictionary?["HFTestFlight"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) {
+            return Signature(until: born.addingTimeInterval(90 * 86_400), from: born, test: true)
+        }
         return Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }.flatMap(read)
     }()
 }

@@ -195,13 +195,13 @@ struct RenewView: View {
                     }.foregroundStyle(look.colors.onPrimaryContainer).padding(20).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).background(look.colors.primaryContainer, in: RoundedRectangle(cornerRadius: look.plain ? 0 : 20)).padding(-20)
                 }
                 Rows {
-                    if s.paid { Row(icon: "renew", title: "GitHub signs the next version", sub: "Each one starts a new year") } else { Row(icon: "renew", title: "AltStore renews it by itself", sub: "While AltServer runs on a computer in the same Wi-Fi") }
-                    Row(icon: "bellon", title: s.paid ? "Remind me a month before" : "Remind me 2 days before", sub: "Also while the app is closed") { Toggle3(label: "Remind me", on: $app.settings.remind) }
+                    if s.test { Row(icon: "renew", title: "A new version starts a new 90 days", sub: "TestFlight puts it on by itself, if you let it") } else if s.paid { Row(icon: "renew", title: "GitHub signs the next version", sub: "Each one starts a new year") } else { Row(icon: "renew", title: "AltStore renews it by itself", sub: "While AltServer runs on a computer in the same Wi-Fi") }
+                    Row(icon: "bellon", title: s.test ? "Remind me a week before" : s.paid ? "Remind me a month before" : "Remind me 2 days before", sub: "Also while the app is closed") { Toggle3(label: "Remind me", on: $app.settings.remind) }
                     Row(icon: "shieldlock", title: "Nothing is lost", sub: "Your web apps and settings stay")
                 }
                 Say("When the day has passed, the app stays on the Home Screen but does not open until it is renewed.").type(14).foregroundStyle(look.colors.onVariant)
             } else { Moment(icon: "hour", tone: .soft, title: "Not known for this copy", text: "Apple writes the day into an app when it is signed. This copy carries none.") }
-        } foot: { if app.signature?.paid == false { AltStoreButton(title: "Open AltStore") } }
+        } foot: { if app.signature?.test == true { TestFlightButton() } else if app.signature?.paid == false { AltStoreButton(title: "Open AltStore") } }
     }
 }
 
@@ -212,6 +212,16 @@ struct AltStoreButton: View {
         Btn(title, icon: "openin") {
             guard let url = URL(string: "altstore://") else { return }
             UIApplication.shared.open(url) { done in if !done { app.snack = word("AltStore is not on this iPhone.") } }
+        }
+    }
+}
+
+struct TestFlightButton: View {
+    @EnvironmentObject private var app: AppModel
+    var body: some View {
+        Btn("Open TestFlight", icon: "openin") {
+            guard let url = URL(string: "itms-beta://") else { return }
+            UIApplication.shared.open(url) { done in if !done { app.snack = word("TestFlight is not on this iPhone.") } }
         }
     }
 }
@@ -228,12 +238,14 @@ struct UpdateView: View {
                 if let text = v.localizedDescription { Label3("What is new"); Card { Text(text.prefix(1500)).type(15) } }
             } else { Card { Say(app.unsure || app.checked == nil ? "This is version %@." : "You have the newest version, %@.", Versions.mine).type(17, .medium); if app.unsure { Say("GitHub did not answer, so nobody knows if there is a newer one.").type(14).foregroundStyle(look.colors.onVariant) }; if let at = app.checked { Say("Checked %@", at.formatted(date: .abbreviated, time: .shortened)).type(14).foregroundStyle(look.colors.onVariant) } } }
             Rows {
-                Row(icon: "store", title: "AltStore installs new versions", sub: "An iPhone app cannot replace itself")
-                Row(icon: "link", title: "First time only", sub: "Copy the source and add it in AltStore, under Sources") { IconButton(icon: "copy", label: "Copy the source") { UIPasteboard.general.url = Versions.source; app.snack = word("Copied") } }
+                if app.signature?.test == true { Row(icon: "store", title: "TestFlight installs new versions", sub: "An iPhone app cannot replace itself") } else {
+                    Row(icon: "store", title: "AltStore installs new versions", sub: "An iPhone app cannot replace itself")
+                    Row(icon: "link", title: "First time only", sub: "Copy the source and add it in AltStore, under Sources") { IconButton(icon: "copy", label: "Copy the source") { UIPasteboard.general.url = Versions.source; app.snack = word("Copied") } }
+                }
                 Row(icon: "openin", title: "All versions", sub: "On GitHub", act: { UIApplication.shared.open(Versions.pages) }) { Next() }
             }
         } foot: {
-            if app.newer != nil { AltStoreButton(title: "Update in AltStore") }
+            if app.signature?.test == true { TestFlightButton() } else if app.newer != nil { AltStoreButton(title: "Update in AltStore") }
             Btn(looking ? "Looking" : "Look now", icon: "retry", .tonal) { looking = true; Task { await app.look(); looking = false } }.disabled(looking)
         }
     }

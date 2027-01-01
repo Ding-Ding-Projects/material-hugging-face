@@ -212,7 +212,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func remind() { Bell.shared.remind(until: signature?.until, days: signature?.paid == true ? 30 : 2, on: settings.remind) }
+    func remind() { Bell.shared.remind(until: signature?.until, days: signature?.paid == true ? 30 : signature?.test == true ? 7 : 2, on: settings.remind) }
 
     // MARK: coming and going
 
